@@ -1,5 +1,7 @@
 # Supernova Launcher 📱
 
+> **Fork notice:** this is an unofficial personal fork of [tanujnotes/Supernova](https://github.com/tanujnotes/Supernova), aiming for feature parity with Nova Launcher. It is not affiliated with the upstream project. Licensed under AGPL-3.0, same as upstream.
+
 #### Infinitely Customizable Android Homescreen.
 
 All the features you love from other launchers, without the things you hate.

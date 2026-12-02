@@ -85,7 +85,7 @@ class SearchOrchestrator(
         is SearchResult.Card -> 2
         is SearchResult.Folder -> 3
         is SearchResult.Shortcut -> 4
-        is SearchResult.Contact -> 5
+        is SearchResult.Contact, is SearchResult.Event -> 5
         is SearchResult.Web -> 6
         is SearchResult.ProviderChips -> 7
     }

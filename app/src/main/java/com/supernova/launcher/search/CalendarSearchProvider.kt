@@ -1,0 +1,69 @@
+package com.supernova.launcher.search
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import com.supernova.launcher.runLogged
+
+// Upcoming events whose title holds the query, for the async tier: the next
+// month's instances from the calendar provider, soonest first. Runs only with
+// READ_CALENDAR granted; the enable pref is enforced by the orchestrator's
+// flag map. Nothing is cached or written anywhere.
+class CalendarSearchProvider(private val context: Context) : SearchProvider {
+
+    override val id: String = ID
+
+    override fun search(query: String): List<SearchResult> {
+        val pattern = likePattern(query) ?: return emptyList()
+        if (!granted()) return emptyList()
+        val now = System.currentTimeMillis()
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(now.toString())
+            .appendPath((now + WINDOW_MS).toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.ALL_DAY
+        )
+        val found = ArrayList<SearchResult>()
+        runLogged("search calendar") {
+            context.contentResolver.query(
+                uri, projection, "${CalendarContract.Instances.TITLE} LIKE ?", arrayOf(pattern),
+                "${CalendarContract.Instances.BEGIN} ASC"
+            )?.use { cursor ->
+                while (cursor.moveToNext() && found.size < MAX_RESULTS) {
+                    val title = cursor.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    found += SearchResult.Event(
+                        eventId = cursor.getLong(0), title = title, beginMs = cursor.getLong(2),
+                        allDay = cursor.getInt(3) != 0
+                    )
+                }
+            }
+        }
+        return found
+    }
+
+    private fun granted(): Boolean =
+        context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    companion object {
+        const val ID = "calendar"
+
+        // As many as the search window has room for under the apps.
+        const val MAX_RESULTS = 3
+        private const val MIN_QUERY = 2
+        private const val WINDOW_MS = 30L * 24 * 60 * 60 * 1000
+
+        // A LIKE pattern for a title holding the query, or null when there is
+        // nothing to look for: too short, or only the characters LIKE treats
+        // as its own (% and _), which are dropped so they match as themselves
+        // would not.
+        fun likePattern(query: String): String? {
+            val text = query.trim().replace("%", "").replace("_", "")
+            return if (text.length < MIN_QUERY) null else "%$text%"
+        }
+    }
+}

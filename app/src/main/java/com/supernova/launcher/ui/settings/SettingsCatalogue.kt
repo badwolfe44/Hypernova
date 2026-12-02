@@ -121,6 +121,9 @@ object SettingsCatalogue {
         // Fired on a genuine user enable, so the activity can run the
         // READ_CONTACTS runtime request when it isn't granted yet.
         val onSearchContactsEnabled: () -> Unit = {},
+        // Fired on a genuine user enable of calendar events in search, so the
+        // activity can run the READ_CALENDAR runtime request.
+        val onSearchCalendarEnabled: () -> Unit = {},
         val editPopupRows: () -> Unit = {},
         // Feed page: contextual permission requests on genuine enables (the
         // contacts-search pattern), the custom-cards manager, and the
@@ -1120,6 +1123,15 @@ object SettingsCatalogue {
                         viewModel.set(Pref.searchContacts, enabled)
                         if (enabled) actions.onSearchContactsEnabled()
                     }
+                ),
+                SettingItem.Toggle(
+                    R.string.search_calendar,
+                    get = { it.searchCalendar },
+                    set = { enabled ->
+                        viewModel.set(Pref.searchCalendar, enabled)
+                        if (enabled) actions.onSearchCalendarEnabled()
+                    },
+                    subtitle = R.string.search_calendar_summary
                 ),
                 SettingItem.Toggle(
                     R.string.search_shortcuts,

@@ -39,6 +39,9 @@ sealed class SearchResult {
         // First phone number, resolved only when contact cards are on (D4).
         val phoneNumber: String? = null
     ) : SearchResult()
+    // An upcoming calendar event whose title matched (CalendarSearchProvider);
+    // a tap opens it in the calendar.
+    data class Event(val eventId: Long, val title: String, val beginMs: Long, val allDay: Boolean) : SearchResult()
     // A launcher folder (workspace item or drawer folder-group); exactly one
     // of itemId / groupId is set. The icon is resolved at match time.
     // privateSpace: neither is set, and the row opens the private space's

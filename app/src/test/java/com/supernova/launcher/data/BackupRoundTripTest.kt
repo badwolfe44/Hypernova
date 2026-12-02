@@ -121,6 +121,7 @@ class BackupRoundTripTest {
         dropTargets = true,
         dragWiggle = false,
         workBadge = false,
+        searchCalendar = true,
         folderRows = 3,
         drawerFrequentShortcuts = true,
         feedAutoKeyboard = true,

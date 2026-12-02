@@ -309,6 +309,16 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+    // Calendar events in search follow the same contract: denial flips the
+    // pref back off so the toggle reflects reality.
+    private val requestSearchCalendarPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                viewModel.set(Pref.searchCalendar, false)
+                Toast.makeText(this, R.string.calendar_permission_needed, Toast.LENGTH_LONG).show()
+            }
+        }
+
     private val requestFeedContactsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) {
@@ -605,6 +615,13 @@ class SettingsActivity : AppCompatActivity() {
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) {
                     requestContactsPermission.launch(android.Manifest.permission.READ_CONTACTS)
+                }
+            },
+            onSearchCalendarEnabled = {
+                if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestSearchCalendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
                 }
             },
             editPopupRows = ::showPopupRowsDialog,

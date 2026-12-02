@@ -436,7 +436,8 @@ class SearchController(
             ),
             ContactSearchProvider(context.applicationContext) {
                 viewModel.state.value.prefs.searchContactCards
-            }
+            },
+            com.supernova.launcher.search.CalendarSearchProvider(context.applicationContext)
         )
         return SearchOrchestrator(
             immediateProviders = immediate,
@@ -454,6 +455,7 @@ class SearchController(
             com.supernova.launcher.search.FolderSearchProvider.ID -> prefs.searchFolders
             com.supernova.launcher.search.CardSearchProvider.ID -> prefs.searchCards && hasCards
             ContactSearchProvider.ID -> prefs.searchContacts
+            com.supernova.launcher.search.CalendarSearchProvider.ID -> prefs.searchCalendar
             else -> true
         }
     }
@@ -633,6 +635,10 @@ class SearchController(
         onOpenLink = { url ->
             if (onOpenUri(url, null)) surface.dismiss()
         },
+        onEvent = { event ->
+            openEvent(event)
+            surface.dismiss()
+        },
         onFrequentApp = { view, app ->
             onLaunchApp(view, app)
             surface.afterLaunch()
@@ -682,6 +688,20 @@ class SearchController(
         val uri = ContactsContract.Contacts.getLookupUri(contact.contactId, contact.lookupKey)
         runLogged("open contact") {
             binding.root.context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        }
+    }
+
+    // The event in the calendar app, at the occurrence that matched.
+    private fun openEvent(event: SearchResult.Event) {
+        runLogged("open calendar event") {
+            binding.root.context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, event.eventId)
+                )
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMs)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 

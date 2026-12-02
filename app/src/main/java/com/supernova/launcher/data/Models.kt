@@ -530,6 +530,9 @@ data class LauncherPrefs(
     // Top drop-target bar (Remove / App info / Uninstall) during item drags.
     // Off by default: it was removed once by choice, so it returns opt-in.
     val dropTargets: Boolean = false,
+    // With the drop targets showing, the home page shrinks under them while
+    // a drag lasts. Off: the page stays full size, as it always did.
+    val dropTargetsZoom: Boolean = false,
     // The workspace rocks gently while an item is dragged. On: it always did.
     val dragWiggle: Boolean = true,
     // Undo snackbar after a workspace item removal.

@@ -756,6 +756,7 @@
     <string name="palette_seed_invalid">Not a valid hex color</string>
     <string name="style_popup">Popup menu</string>
     <string name="style_cards">Cards</string>
+    <string name="style_feed">Feed page</string>
     <string name="style_bar_glass_note">Glass takes the place of the surface color. It\'s set on the bar\'s own page.</string>
     <string name="style_slot_surface">Background</string>
     <string name="style_slot_text">Text</string>
@@ -985,6 +986,7 @@
     <string name="feed_enabled">Show before the first page</string>
     <string name="feed_enabled_subtitle">Show the feed as an additional home screen page before the first</string>
     <string name="feed_card_colors">Card colors</string>
+    <string name="feed_page_colors">Page colors</string>
     <string name="feed_edge_swipe">Open with a left-edge swipe</string>
     <string name="feed_show_search">Search bar</string>
     <string name="feed_auto_keyboard">Show keyboard when opened</string>

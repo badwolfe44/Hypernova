@@ -687,8 +687,13 @@ class FeedController(
         // text takes the DRAWER surface's text color, the embedded bar wears
         // SEARCH_BAR and the cards the CARDS surface (POPUP's colours until
         // styled), keeping every color user-styleable through the pickers.
-        val paneText = paneTextColor(prefs)
-        pane.root.setBackgroundColor(FEED_DIM)
+        // The page behind the cards: the Feed page style, else the half black
+        // dim; its text the style's once the page is styled, else the feed's own.
+        val feedSurface = resolved.of(SurfaceId.FEED)
+        val feedStyle = com.supernova.launcher.ui.theme.StyleConfig.decode(prefs.styleConfig).styleFor(SurfaceId.FEED)
+        val feedStyled = !(feedStyle.surface.isDefault && feedStyle.alpha == null && feedStyle.text.isDefault)
+        val paneText = if (feedStyled) feedSurface.text else paneTextColor(prefs)
+        pane.root.setBackgroundColor(feedSurface.surface)
         val cards = resolved.of(SurfaceId.CARDS)
         adapter.setAppearance(cards.surface, cards.text, cards.accent, paneText)
         // The feed bar borrows the desktop bar's styling (radius, wireframe,
@@ -812,7 +817,7 @@ class FeedController(
         const val OPEN_MS = 220L
         const val CLOSE_MS = 180L
         // The feed page dims the wallpaper by about half.
-        const val FEED_DIM = 0x80000000.toInt()
+        const val FEED_DIM = Styles.FEED_DIM
         // Pane text darker than this can't be read on FEED_DIM.
         const val DARK_TEXT_LUMINANCE = 0.5
     }

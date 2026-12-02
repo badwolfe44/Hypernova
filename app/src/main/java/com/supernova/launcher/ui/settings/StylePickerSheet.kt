@@ -48,7 +48,7 @@ object StylePickerSheet {
     // The home bar's opacity is on its own page, with its radius.
     private val OPACITY_SURFACES = setOf(
         SurfaceId.DRAWER, SurfaceId.DOCK, SurfaceId.FOLDER, SurfaceId.DRAWER_SEARCH_BAR, SurfaceId.HOME,
-        SurfaceId.CARDS
+        SurfaceId.CARDS, SurfaceId.FEED
     )
 
     private val BAR_SURFACES = setOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR)
@@ -168,6 +168,7 @@ object StylePickerSheet {
             val defaultOpacity = when (surfaceId) {
                 SurfaceId.HOME -> 0
                 SurfaceId.DRAWER_SEARCH_BAR -> DRAWER_FIELD_OPACITY
+                SurfaceId.FEED -> FEED_OPACITY
                 else -> null
             }
             if (defaultOpacity != null && style.alpha == null) {
@@ -485,4 +486,6 @@ object StylePickerSheet {
     private const val ALPHA_SHIFT = 24
     private const val ALPHA_MAX = 255
     private const val DRAWER_FIELD_OPACITY = 14
+    // The feed page's own dim: half black.
+    private const val FEED_OPACITY = 50
 }

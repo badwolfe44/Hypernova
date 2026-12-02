@@ -60,7 +60,8 @@ class StyleEngineTest {
                     cornerRadii = listOf(24f, 24f, 0f, 0f)
                 ),
                 SurfaceId.DOCK to SurfaceStyle(surface = ColorSpec(fixed = "#80112233")),
-                SurfaceId.POPUP to SurfaceStyle(minContrast = 40)
+                SurfaceId.POPUP to SurfaceStyle(minContrast = 40),
+                SurfaceId.FEED to SurfaceStyle(surface = ColorSpec(fixed = "#FF102030"), alpha = 0.7f)
             )
         )
         val decoded = StyleConfig.decode(config.encode())

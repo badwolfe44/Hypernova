@@ -1385,6 +1385,12 @@ object SettingsCatalogue {
                         R.string.feed_card_colors, SurfaceId.CARDS, { actions.openStylePicker(SurfaceId.CARDS) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // The page behind the cards: the Style tab's Feed page row.
+                add(
+                    SettingItem.StyleTarget(
+                        R.string.feed_page_colors, SurfaceId.FEED, { actions.openStylePicker(SurfaceId.FEED) }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
             }
         ),
         SettingsSection(
@@ -2115,6 +2121,9 @@ object SettingsCatalogue {
             SettingItem.StyleTarget(R.string.style_popup, SurfaceId.POPUP, { actions.openStylePicker(SurfaceId.POPUP) }),
             SettingItem.StyleTarget(
                 R.string.style_cards, SurfaceId.CARDS, { actions.openStylePicker(SurfaceId.CARDS) }
+            ),
+            SettingItem.StyleTarget(
+                R.string.style_feed, SurfaceId.FEED, { actions.openStylePicker(SurfaceId.FEED) }
             ),
             SettingItem.StyleTarget(
                 R.string.desktop_search_bar, SurfaceId.SEARCH_BAR,

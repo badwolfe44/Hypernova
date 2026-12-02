@@ -359,6 +359,7 @@ object EnumLabels {
         SurfaceId.SETTINGS -> R.string.settings
         SurfaceId.HOME -> R.string.settings_section_home
         SurfaceId.CARDS -> R.string.style_cards
+        SurfaceId.FEED -> R.string.style_feed
     }
 
     @StringRes

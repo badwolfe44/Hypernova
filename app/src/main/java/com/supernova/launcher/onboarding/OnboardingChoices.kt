@@ -138,8 +138,11 @@ internal object OnboardingChoices {
         }
 
         companion object {
-            fun of(prefs: LauncherPrefs): Names =
-                if (!prefs.showLabels) HIDDEN else entries.first { it.font == prefs.labelFont }
+            // Null for a lettering chosen in Settings that no tile stands for
+            // (Light, Medium, Bold): the step then shows none chosen, rather
+            // than failing to open.
+            fun of(prefs: LauncherPrefs): Names? =
+                if (!prefs.showLabels) HIDDEN else entries.firstOrNull { it.font == prefs.labelFont }
         }
     }
 

@@ -702,7 +702,7 @@ class FeedController(
         val buttons = SearchBarButtons.decode(prefs.feedBarButtons).map { it.name }
         pane.feedSearchBar.apply(
             SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = buttons),
-            resolved.of(SurfaceId.SEARCH_BAR)
+            resolved.of(SurfaceId.FEED_SEARCH_BAR)
         )
     }
 

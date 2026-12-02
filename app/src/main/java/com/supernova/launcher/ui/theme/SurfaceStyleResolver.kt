@@ -168,6 +168,11 @@ object Styles {
         val popup = resolved(SurfaceId.POPUP, themeSurface, themeText, null)
         val cardsText = cardText(config, onWallpaper)
         val cards = resolved(SurfaceId.CARDS, popup.surface, popup.text, null, popup.accent, cardsText)
+        val searchBar = resolved(SurfaceId.SEARCH_BAR, themeSurface, themeText, null)
+        // The feed's bar wears the desktop bar's colors until it is styled itself.
+        val feedSearchBar = resolved(
+            SurfaceId.FEED_SEARCH_BAR, searchBar.surface, searchBar.text, null, searchBar.accent
+        )
         val feed = resolved(SurfaceId.FEED, FEED_DIM, drawer.text, null, drawer.accent, feedText(config, onWallpaper))
 
         val styles = ResolvedStyles(
@@ -188,9 +193,8 @@ object Styles {
                 SurfaceId.POPUP to popup,
                 SurfaceId.CARDS to cards,
                 SurfaceId.FEED to feed,
-                SurfaceId.SEARCH_BAR to resolved(
-                    SurfaceId.SEARCH_BAR, themeSurface, themeText, null
-                ),
+                SurfaceId.SEARCH_BAR to searchBar,
+                SurfaceId.FEED_SEARCH_BAR to feedSearchBar,
                 SurfaceId.SETTINGS to resolved(
                     SurfaceId.SETTINGS, context.getColor(R.color.background), themeText, null
                 ),

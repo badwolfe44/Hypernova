@@ -1324,6 +1324,14 @@ object SettingsCatalogue {
                     ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
                         .waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // The bar's own colors: the Style tab's Feed search bar row.
+                add(
+                    SettingItem.StyleTarget(
+                        R.string.feed_search_bar_colors, SurfaceId.FEED_SEARCH_BAR,
+                        { actions.openStylePicker(SurfaceId.FEED_SEARCH_BAR) }
+                    ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
+                        .waitsOn(R.string.feed_enabled, feedOff)
+                )
                 // The feed bar's own buttons; gone with the bar.
                 add(SettingItem.Header(R.string.search_bar_chips))
                 SearchBarButtons.ROWS.forEach { add(feedBarButton(viewModel, it)) }
@@ -2132,6 +2140,10 @@ object SettingsCatalogue {
             SettingItem.StyleTarget(
                 R.string.drawer_search_bar, SurfaceId.DRAWER_SEARCH_BAR,
                 { actions.openStylePicker(SurfaceId.DRAWER_SEARCH_BAR) }
+            ),
+            SettingItem.StyleTarget(
+                R.string.style_feed_search_bar, SurfaceId.FEED_SEARCH_BAR,
+                { actions.openStylePicker(SurfaceId.FEED_SEARCH_BAR) }
             ),
             SettingItem.StyleTarget(R.string.settings, SurfaceId.SETTINGS, { actions.openStylePicker(SurfaceId.SETTINGS) })
         )

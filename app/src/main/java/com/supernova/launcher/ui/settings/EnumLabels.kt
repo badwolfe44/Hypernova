@@ -360,6 +360,7 @@ object EnumLabels {
         SurfaceId.HOME -> R.string.settings_section_home
         SurfaceId.CARDS -> R.string.style_cards
         SurfaceId.FEED -> R.string.style_feed
+        SurfaceId.FEED_SEARCH_BAR -> R.string.style_feed_search_bar
     }
 
     @StringRes

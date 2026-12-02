@@ -1029,6 +1029,8 @@
     <string name="feed_show_screenshots">Show your newest screenshots; asks for photo access</string>
     <string name="feed_games_title">Games</string>
     <string name="feed_show_games">Show your installed games, the most played first</string>
+    <string name="feed_shortcuts_title">Frequent shortcuts</string>
+    <string name="feed_show_shortcuts_row">Shortcuts of the apps you open most</string>
     <string name="feed_pictures_permission">Allow photo access to see your latest pictures</string>
     <string name="feed_picture_desc">Open picture</string>
     <string name="pictures_permission_needed">Photo permission is required for the photo and screenshot cards</string>

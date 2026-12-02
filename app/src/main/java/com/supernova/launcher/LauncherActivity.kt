@@ -1775,6 +1775,10 @@ class LauncherActivity :
                     }.onFailure { Toast.makeText(this@LauncherActivity, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
                 }
 
+                override fun launchShortcut(pill: com.supernova.launcher.ui.SuggestedShortcuts.Pill, anchor: View) {
+                    this@LauncherActivity.launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, anchor)
+                }
+
                 override fun launchGame(app: LaunchableApp, anchor: View) {
                     this@LauncherActivity.launchApp(app, anchor)
                 }

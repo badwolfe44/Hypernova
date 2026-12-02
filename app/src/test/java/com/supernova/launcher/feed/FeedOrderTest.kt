@@ -6,6 +6,7 @@ import com.supernova.launcher.feed.FeedOrder.GAMES
 import com.supernova.launcher.feed.FeedOrder.MEDIA
 import com.supernova.launcher.feed.FeedOrder.PHOTOS
 import com.supernova.launcher.feed.FeedOrder.SCREENSHOTS
+import com.supernova.launcher.feed.FeedOrder.SHORTCUTS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -14,12 +15,12 @@ class FeedOrderTest {
 
     // The cards added after the first three. An order saved before them does
     // not name them, so they come first; they stay hidden until turned on.
-    private val newer = listOf(PHOTOS, SCREENSHOTS, GAMES)
+    private val newer = listOf(PHOTOS, SCREENSHOTS, GAMES, SHORTCUTS)
 
     @Test
     fun emptyOrderKeepsBuiltInsFirstThenCardsInStoredOrder() {
         assertEquals(
-            listOf(MEDIA, CALENDAR, CONTACTS, PHOTOS, SCREENSHOTS, GAMES, "a", "b"),
+            listOf(MEDIA, CALENDAR, CONTACTS, PHOTOS, SCREENSHOTS, GAMES, SHORTCUTS, "a", "b"),
             FeedOrder.resolve(emptyList(), listOf("a", "b"))
         )
     }

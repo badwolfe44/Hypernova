@@ -21,6 +21,7 @@ import com.supernova.launcher.databinding.ItemFeedCustomBinding
 import com.supernova.launcher.databinding.ItemFeedEmptyBinding
 import com.supernova.launcher.databinding.ItemFeedGamesBinding
 import com.supernova.launcher.databinding.ItemFeedPicturesBinding
+import com.supernova.launcher.databinding.ItemFeedShortcutsBinding
 import com.supernova.launcher.databinding.ItemFeedMediaBinding
 import com.supernova.launcher.feed.CalendarCardSource
 import com.supernova.launcher.feed.ContactsCardSource
@@ -49,6 +50,7 @@ class FeedAdapter(
         val onGrantPictures: () -> Unit,
         val onOpenPicture: (android.net.Uri) -> Unit,
         val onLaunchGame: (LaunchableApp, View) -> Unit,
+        val onLaunchShortcut: (SuggestedShortcuts.Pill, View) -> Unit,
         val gameIcon: (LaunchableApp) -> android.graphics.drawable.Drawable?,
         // The footer's Add card (the add sheet) and Feed settings; the empty
         // page's two kinds of card, and a ready-made card turned on by its
@@ -68,6 +70,7 @@ class FeedAdapter(
         // The latest photos or the latest screenshots, by key.
         class Pictures(key: String, val state: PicturesCardSource.PicturesState) : Row(key)
         class Games(val apps: List<LaunchableApp>) : Row(FeedOrder.GAMES)
+        class Shortcuts(val pills: List<SuggestedShortcuts.Pill>) : Row(FeedOrder.SHORTCUTS)
         class Custom(val card: FeedCard) : Row(card.id)
         // No card at all: the page explains itself. readyMade holds the
         // order keys of the built-in cards that are turned off.
@@ -124,6 +127,7 @@ class FeedAdapter(
         is Row.Contacts -> TYPE_CONTACTS
         is Row.Pictures -> TYPE_PICTURES
         is Row.Games -> TYPE_GAMES
+        is Row.Shortcuts -> TYPE_SHORTCUTS
         is Row.Custom -> TYPE_CUSTOM
         is Row.Empty -> TYPE_EMPTY
     }
@@ -136,6 +140,7 @@ class FeedAdapter(
             TYPE_CALENDAR -> CalendarHolder(ItemFeedCalendarBinding.inflate(inflater, parent, false))
             TYPE_CONTACTS -> ContactsHolder(ItemFeedContactsBinding.inflate(inflater, parent, false))
             TYPE_PICTURES -> PicturesHolder(ItemFeedPicturesBinding.inflate(inflater, parent, false))
+            TYPE_SHORTCUTS -> ShortcutsHolder(ItemFeedShortcutsBinding.inflate(inflater, parent, false))
             TYPE_GAMES -> GamesHolder(ItemFeedGamesBinding.inflate(inflater, parent, false))
             TYPE_CUSTOM -> CustomHolder(ItemFeedCustomBinding.inflate(inflater, parent, false))
             else -> EmptyHolder(ItemFeedEmptyBinding.inflate(inflater, parent, false))
@@ -149,6 +154,7 @@ class FeedAdapter(
             is Row.Contacts -> (holder as ContactsHolder).bind(row.state)
             is Row.Pictures -> (holder as PicturesHolder).bind(row.key, row.state)
             is Row.Games -> (holder as GamesHolder).bind(row.apps)
+            is Row.Shortcuts -> (holder as ShortcutsHolder).bind(row.pills)
             is Row.Custom -> (holder as CustomHolder).bind(row.card)
             is Row.Empty -> (holder as EmptyHolder).bind(row.readyMade)
         }
@@ -344,6 +350,20 @@ class FeedAdapter(
         }
     }
 
+    private inner class ShortcutsHolder(private val binding: ItemFeedShortcutsBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(pills: List<SuggestedShortcuts.Pill>) {
+            tintCard(binding.root)
+            binding.shortcutsHeader.setTextColor(accentColor)
+            val entries = pills.map { pill ->
+                FrequentAppsRowView.Entry(pill.label, pill.icon) { view -> callbacks.onLaunchShortcut(pill, view) }
+            }
+            // A fixed number of slots, so one or two keep the size of a full row's.
+            binding.shortcutsRow.bindLabeled(entries, textColor, columns = SHORTCUT_SLOTS, sidePaddingDp = 0)
+        }
+    }
+
     private inner class GamesHolder(private val binding: ItemFeedGamesBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
@@ -459,6 +479,8 @@ class FeedAdapter(
         private const val TYPE_EMPTY = 5
         private const val TYPE_PICTURES = 6
         private const val TYPE_GAMES = 7
+        private const val TYPE_SHORTCUTS = 8
+        const val SHORTCUT_SLOTS = 5
 
         // The ready-made cards as the empty page names them.
         val BUILT_IN_LABELS = mapOf(
@@ -467,7 +489,8 @@ class FeedAdapter(
             FeedOrder.CONTACTS to R.string.feed_contacts_title,
             FeedOrder.PHOTOS to R.string.feed_photos_title,
             FeedOrder.SCREENSHOTS to R.string.feed_screenshots_title,
-            FeedOrder.GAMES to R.string.feed_games_title
+            FeedOrder.GAMES to R.string.feed_games_title,
+            FeedOrder.SHORTCUTS to R.string.feed_shortcuts_title
         )
     }
 }

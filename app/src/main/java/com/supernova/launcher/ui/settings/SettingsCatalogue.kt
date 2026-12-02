@@ -859,6 +859,12 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.drawerFrequentRow, it) },
                     subtitle = R.string.drawer_frequent_row_summary
                 ),
+                SettingItem.Toggle(
+                    R.string.drawer_frequent_shortcuts,
+                    get = { it.drawerFrequentShortcuts },
+                    set = { viewModel.set(Pref.drawerFrequentShortcuts, it) },
+                    subtitle = R.string.drawer_frequent_shortcuts_summary
+                ),
                 // Horizontal Scroll group: paged style only.
                 SettingItem.Toggle(
                     R.string.drawer_infinite_scroll,

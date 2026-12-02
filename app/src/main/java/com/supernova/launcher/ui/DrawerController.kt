@@ -68,7 +68,9 @@ class DrawerController(
     private val customTabIcon: (DrawerGroup) -> Drawable? = { null },
     // The search bar held: its menu (Paste, Search bar settings), anchored
     // to the pill.
-    private val onSearchBarLongPress: (View) -> Unit = {}
+    private val onSearchBarLongPress: (View) -> Unit = {},
+    // A tap on a shortcut in the frequent shortcuts row.
+    private val onShortcutClick: (View, SuggestedShortcuts.Pill) -> Unit = { _, _ -> }
 ) {
 
     // Tab identity: null = All (or Personal when the work tab is on).
@@ -770,6 +772,9 @@ class DrawerController(
     // list.
     private val sortBars = DrawerSortBars(context, binding.drawerFrequentDivider, viewModel)
 
+    // The second top row: the most used apps' shortcuts, under the apps row.
+    private val frequentShortcutsRow = FrequentAppsRowView(context).apply { visibility = View.GONE }
+
     private val listHeader: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         layoutParams = ViewGroup.LayoutParams(
@@ -777,6 +782,7 @@ class DrawerController(
         )
         binding.drawerSheet.removeView(binding.drawerFrequentRow)
         addView(binding.drawerFrequentRow)
+        addView(frequentShortcutsRow)
         addView(sortBars.listBar)
     }
 
@@ -2143,9 +2149,57 @@ class DrawerController(
     private var lastIconGeneration = -1
     private var lastPaused: Set<Long> = emptySet()
 
+    // Whether the shortcuts row has any to show now, and what it was last bound to.
+    private var shortcutsShown = false
+    private var frequentShortcutsKey: String? = null
+    private var pillsCountsHash = 0
+    private var pillsAppCount = -1
+    private var pillsColumns = 0
+    private var pillsCache: List<SuggestedShortcuts.Pill> = emptyList()
+
+    // The frequent shortcuts row: the first shortcuts of the most launched
+    // apps, one per column, under the apps row. Looked up again only when the
+    // launch counts or the grid move, as asking the apps for shortcuts is not free.
+    private fun updateFrequentShortcuts(prefs: LauncherPrefs, searching: Boolean) {
+        if (!prefs.drawerFrequentShortcuts || selectedTab != null || searching) {
+            shortcutsShown = false
+            return
+        }
+        val columns = columnCount(prefs)
+        val countsHash = viewModel.launchCounts().hashCode()
+        // The app list is empty at startup: a lookup made then must not stand
+        // once the apps are in.
+        val appCount = viewModel.visibleApps().size
+        if (countsHash != pillsCountsHash || columns != pillsColumns || appCount != pillsAppCount) {
+            pillsCountsHash = countsHash
+            pillsAppCount = appCount
+            pillsColumns = columns
+            pillsCache = SuggestedShortcuts.pills(viewModel, columns)
+        }
+        val pills = pillsCache
+        shortcutsShown = pills.isNotEmpty()
+        if (!shortcutsShown) return
+        val textColor = Styles.resolve(context, prefs).of(SurfaceId.DRAWER).text
+        val (iconSizePx, labelScale) = frequentRowSizes(prefs, columns)
+        val key = pills.joinToString { "${it.userSerial}/${it.packageName}/${it.shortcutId}" } +
+            "|$columns|$textColor|$iconSizePx|$labelScale|${styleKey(prefs)}"
+        if (key == frequentShortcutsKey) return
+        frequentShortcutsKey = key
+        val entries = pills.map { pill ->
+            FrequentAppsRowView.Entry(pill.label, pill.icon) { view -> onShortcutClick(view, pill) }
+        }
+        val look = FrequentAppsRowView.CellLook(iconSizePx) { label ->
+            LabelStyler.apply(label, prefs, onWallpaper = false, context = LabelContext.DRAWER)
+            if (labelScale != 1f) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, label.textSize * labelScale)
+            label.visibility = if (prefs.drawerLabels) View.VISIBLE else View.GONE
+        }
+        frequentShortcutsRow.bindLabeled(entries, textColor, columns, sidePaddingDp = 0, look = look)
+    }
+
     private fun updateFrequentRow() {
         val prefs = viewModel.state.value.prefs
         val searching = !binding.drawerSearch.text.isNullOrBlank()
+        updateFrequentShortcuts(prefs, searching)
         if (!prefs.drawerFrequentRow || selectedTab != null || searching) {
             setFrequentRowVisible(prefs, false, list = !searching)
             return
@@ -2239,8 +2293,10 @@ class DrawerController(
 
     private fun setFrequentRowVisible(prefs: LauncherPrefs, visible: Boolean, list: Boolean) {
         binding.drawerFrequentRow.visibility = if (visible) View.VISIBLE else View.GONE
-        sortBars.show(prefs, topRow = visible, list = list)
-        headerVisible = visible || sortBars.listBar.visibility == View.VISIBLE
+        frequentShortcutsRow.visibility = if (shortcutsShown) View.VISIBLE else View.GONE
+        val anyRow = visible || shortcutsShown
+        sortBars.show(prefs, topRow = anyRow, list = list)
+        headerVisible = anyRow || sortBars.listBar.visibility == View.VISIBLE
         placeListHeader()
     }
 

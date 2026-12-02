@@ -51,6 +51,8 @@ class SearchResultsAdapter(
         val onChip: (SearchChip, String) -> Unit,
         val onWeb: (SearchResult.Web) -> Unit,
         val onCopyCalculation: (String) -> Unit,
+        // A typed web or IP address: open it.
+        val onOpenLink: (String) -> Unit = {},
         val onFrequentApp: (View, LaunchableApp) -> Unit,
         val onFolder: (SearchResult.Folder) -> Unit,
         // The top hit's gear.
@@ -156,6 +158,7 @@ class SearchResultsAdapter(
         is Row.Recent -> "recent/${row.query}"
         is Row.Result -> when (val result = row.result) {
             is SearchResult.Calculation -> "calc"
+            is SearchResult.Link -> "link/${result.url}"
             is SearchResult.Card -> "card/${result.card.id}"
             is SearchResult.Folder -> "folder/${result.itemId}/${result.groupId}"
             is SearchResult.Shortcut -> "shortcut/${result.userSerial}/${result.packageName}/${result.shortcutId}"
@@ -189,6 +192,7 @@ class SearchResultsAdapter(
     ) {
         rows.clear()
         results.filterIsInstance<SearchResult.Calculation>().mapTo(rows) { Row.Result(it) }
+        results.filterIsInstance<SearchResult.Link>().mapTo(rows) { Row.Result(it) }
         if (topHit != null) rows.add(Row.Top(topHit))
         val apps = results.filterIsInstance<SearchResult.App>()
             .filter { it.app != topHit?.app }
@@ -259,7 +263,7 @@ class SearchResultsAdapter(
         Row.RecentHeader -> TYPE_RECENT_HEADER
         is Row.Recent -> TYPE_ROW
         is Row.Result -> when (row.result) {
-            is SearchResult.Calculation -> TYPE_CALC
+            is SearchResult.Calculation, is SearchResult.Link -> TYPE_CALC
             is SearchResult.Card -> TYPE_CARD
             else -> TYPE_ROW
         }
@@ -307,6 +311,7 @@ class SearchResultsAdapter(
             is Row.Top -> (holder as TopHitHolder).bind(row.hit)
             is Row.Result -> when (val result = row.result) {
                 is SearchResult.Calculation -> (holder as CalcHolder).bind(result)
+                is SearchResult.Link -> (holder as CalcHolder).bindLink(result)
                 is SearchResult.Shortcut -> (holder as RowHolder).bindShortcut(result)
                 is SearchResult.Contact -> (holder as RowHolder).bindContact(result)
                 is SearchResult.Folder -> (holder as RowHolder).bindFolder(result)
@@ -513,12 +518,21 @@ class SearchResultsAdapter(
     private inner class CalcHolder(
         private val binding: ItemSearchCalcBinding
     ) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(result: SearchResult.Calculation) {
+        fun bind(result: SearchResult.Calculation) =
+            show(result.expression, result.display) { callbacks.onCopyCalculation(result.display) }
+
+        // The typed address over "Open", on the same plate.
+        fun bindLink(result: SearchResult.Link) =
+            show(result.url, binding.root.context.getString(R.string.search_open_link)) {
+                callbacks.onOpenLink(result.url)
+            }
+
+        private fun show(expression: String, display: String, onClick: () -> Unit) {
             // On the cards' colours, as the top hit is: the theme's text
             // could vanish on a restyled panel.
             // Until a style is applied the layout's own colours stand.
-            binding.calcExpression.text = result.expression
-            binding.calcResult.text = result.display
+            binding.calcExpression.text = expression
+            binding.calcResult.text = display
             if (cardTextColor != 0) {
                 (binding.root.background?.mutate() as? android.graphics.drawable.GradientDrawable)?.setColor(cardColor)
                 binding.calcExpression.setTextColor(
@@ -526,7 +540,7 @@ class SearchResultsAdapter(
                 )
                 binding.calcResult.setTextColor(cardTextColor)
             }
-            binding.root.setOnClickListener { callbacks.onCopyCalculation(result.display) }
+            binding.root.setOnClickListener { onClick() }
         }
     }
 

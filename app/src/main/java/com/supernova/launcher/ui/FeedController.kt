@@ -677,12 +677,12 @@ class FeedController(
         // the key: restyling the search bar never reached the feed's.
         val key = listOf(
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor, prefs.searchBarConfig,
-            prefs.feedBarButtons
+            prefs.feedBarButtons, prefs.feedTheme
         )
         if (key == appliedStyle) return
         appliedStyle = key
         val pane = ui ?: return
-        val resolved = Styles.resolve(context, prefs)
+        val resolved = Styles.resolve(prefs.feedTheme.contextFor(context), prefs)
         // The pane is a dim over the wallpaper (the feed page look); its
         // text takes the DRAWER surface's text color, the embedded bar wears
         // SEARCH_BAR and the cards the CARDS surface (POPUP's colours until
@@ -710,7 +710,7 @@ class FeedController(
     // FEED_DIM, which is always dark: a light drawer theme's
     // dark text vanished there, so a dark drawer text falls back to white.
     private fun paneTextColor(prefs: LauncherPrefs): Int {
-        val text = Styles.resolve(context, prefs).of(SurfaceId.DRAWER).text
+        val text = Styles.resolve(prefs.feedTheme.contextFor(context), prefs).of(SurfaceId.DRAWER).text
         val dark = androidx.core.graphics.ColorUtils.calculateLuminance(text) < DARK_TEXT_LUMINANCE
         return if (dark) android.graphics.Color.WHITE else text
     }

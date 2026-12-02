@@ -15,6 +15,7 @@ import com.supernova.launcher.ui.FolderMode
 import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.FolderScroll
 import com.supernova.launcher.ui.IndicatorStyle
+import com.supernova.launcher.ui.FeedTheme
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupMenuStyle
@@ -553,6 +554,8 @@ data class LauncherPrefs(
     // Opening the feed opens the search window, keyboard up, at once. Off:
     // the feed just opens, as it always did. Needs the feed's search bar.
     val feedAutoKeyboard: Boolean = false,
+    // The feed page's light or dark apart from the launcher's. Follow: the launcher's.
+    val feedTheme: FeedTheme = FeedTheme.FOLLOW,
     // The buttons at the feed bar's right end, as drawerActionButtons; the
     // date and Settings (the Feed page) until changed.
     val feedBarButtons: String = "DATE,SETTINGS",

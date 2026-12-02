@@ -1308,6 +1308,13 @@ object SettingsCatalogue {
                         set = { viewModel.set(Pref.feedEdgeSwipe, it) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // Light or dark for the feed alone; Follow is the launcher's.
+                add(
+                    rows.choice(
+                        R.string.feed_theme, com.supernova.launcher.ui.FeedTheme.entries,
+                        { it.feedTheme }, { EnumLabels.of(it) }
+                    ) { viewModel.set(Pref.feedTheme, it) }.waitsOn(R.string.feed_enabled, feedOff)
+                )
                 add(
                     SettingItem.Toggle(
                         R.string.feed_show_search,

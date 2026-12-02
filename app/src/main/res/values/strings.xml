@@ -990,6 +990,10 @@
     <string name="feed_page_colors">Page colors</string>
     <string name="feed_search_bar_colors">Search bar colors</string>
     <string name="feed_edge_swipe">Open with a left-edge swipe</string>
+    <string name="feed_theme">Feed theme</string>
+    <string name="feed_theme_follow">Follow launcher</string>
+    <string name="feed_theme_light">Light</string>
+    <string name="feed_theme_dark">Dark</string>
     <string name="feed_show_search">Search bar</string>
     <string name="feed_auto_keyboard">Show keyboard when opened</string>
     <string name="feed_auto_keyboard_summary">Open search with the keyboard as soon as the feed opens</string>

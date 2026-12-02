@@ -48,6 +48,7 @@ import com.supernova.launcher.data.imports.PickedBackup
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.NovaGestures
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import kotlinx.coroutines.CompletableDeferred
@@ -1083,6 +1084,23 @@ class LauncherViewModel(
 
     fun gestureBindings(): Map<Gesture, GestureBinding> =
         GestureDefaults.decode(state.value.prefs.gestureBindings)
+
+    // What the Nova-style preset would change in the gestures now.
+    fun novaGestureChanges(): List<NovaGestures.Change> {
+        val prefs = state.value.prefs
+        return NovaGestures.changes(prefs.gestureBindings, prefs.homeButtonAction, prefs.homeSearch)
+    }
+
+    // Applies the Nova-style preset: every gesture and the Home button, in one write.
+    fun applyNovaGestures() {
+        viewModelScope.launch {
+            preferences.setGestures(
+                NovaGestures.bindings.map { (gesture, binding) -> gesture.name to GestureDefaults.encode(gesture, binding) }.toMap(),
+                GestureDefaults.encodeBinding(NovaGestures.homeButton),
+                NovaGestures.homeSearch
+            )
+        }
+    }
 
     fun shortcutsFor(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo> =
         catalog.shortcutsFor(packageName, userSerial)

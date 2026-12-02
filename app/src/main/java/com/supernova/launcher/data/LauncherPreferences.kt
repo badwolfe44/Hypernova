@@ -134,6 +134,19 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // Several gestures and the Home button's action in one write, so a preset
+    // is never seen half applied. gestures: each gesture's name to its stored
+    // "GESTURE:ACTION" entry; gestures not named are left as they are.
+    suspend fun setGestures(gestures: Map<String, String>, homeButtonAction: String, homeSearch: Boolean) {
+        context.supernovaStore.edit { prefs ->
+            val kept = prefs[Pref.gestureBindings.key].orEmpty()
+                .filterNot { entry -> gestures.keys.any { entry.startsWith("$it:") } }
+            prefs[Pref.gestureBindings.key] = kept.toSet() + gestures.values
+            prefs[Pref.homeButtonAction.key] = homeButtonAction
+            prefs[Pref.homeSearch.key] = homeSearch
+        }
+    }
+
     suspend fun setAppHidden(key: String, hidden: Boolean) {
         context.supernovaStore.edit { prefs ->
             val current = prefs[Pref.hiddenApps.key].orEmpty()

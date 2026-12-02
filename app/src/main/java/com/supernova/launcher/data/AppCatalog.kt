@@ -46,6 +46,14 @@ class AppCatalog(
     // monochrome layer, tinted foreground on a tonal background, so unthemed
     // apps match the system's themed-icon look. Colors come from the palette.
     @Volatile private var themedIcons: Boolean = false
+
+    // The work-profile briefcase the system badges work apps' icons with
+    // (the workBadge pref). The disk cache holds icons without it, so only
+    // the in-memory one is dropped when this changes.
+    @Volatile private var workBadge: Boolean = true
+
+    private fun badged(icon: Drawable, user: UserHandle): Drawable =
+        if (workBadge) pm.getUserBadgedIcon(icon, user) else icon
     @Volatile private var themedIconsAutogen: Boolean = false
     private var themedIconBg: Int = 0
     private var themedIconFg: Int = 0
@@ -251,7 +259,7 @@ class AppCatalog(
             if (job.own == null && LARGE_KEY !in job.cacheKey) {
                 dominantColorOf(IconRenderer.bitmapOf(rendered))?.let { dominantColors[job.appKey] = it }
             }
-            runLogged("badge icon for its profile") { pm.getUserBadgedIcon(rendered, job.user) }
+            runLogged("badge icon for its profile") { badged(rendered, job.user) }
                 .getOrNull()?.also { iconCache.put(job.cacheKey, it) }
         }
     }
@@ -265,7 +273,7 @@ class AppCatalog(
             if (job.own == null && LARGE_KEY !in job.cacheKey) {
                 dominantColorOf(IconRenderer.bitmapOf(stored))?.let { dominantColors[job.appKey] = it }
             }
-            (runLogged("badge icon for its profile") { pm.getUserBadgedIcon(stored, job.user) }.getOrNull() ?: stored)
+            (runLogged("badge icon for its profile") { badged(stored, job.user) }.getOrNull() ?: stored)
                 .also { iconCache.put(job.cacheKey, it) }
         }
     }
@@ -317,7 +325,7 @@ class AppCatalog(
                 }.getOrNull()
             }
             ?.let { rendered ->
-                (runLogged("badge icon for its profile") { pm.getUserBadgedIcon(rendered, job.user) }.getOrNull()
+                (runLogged("badge icon for its profile") { badged(rendered, job.user) }.getOrNull()
                     ?: rendered).also { iconCache.put(calKey, it) }
             }
     }
@@ -574,6 +582,12 @@ class AppCatalog(
         }
     }
 
+    fun applyWorkBadge(value: Boolean) = synchronized(renderLock) {
+        if (workBadge == value) return
+        workBadge = value
+        iconCache.evictAll()
+    }
+
     fun applyIconShadow(value: Boolean) = synchronized(renderLock) {
         if (iconRenderer.shadow == value) return
         iconRenderer.shadow = value
@@ -730,7 +744,7 @@ class AppCatalog(
             .getOrNull()
             ?.let { raw ->
                 val rendered = renderThemedDrawable(raw) ?: raw
-                runCatching { pm.getUserBadgedIcon(rendered, user) }.getOrDefault(rendered)
+                runCatching { badged(rendered, user) }.getOrDefault(rendered)
             }
     }
 

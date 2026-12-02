@@ -1529,6 +1529,15 @@ object SettingsCatalogue {
                     dependsOn(R.string.reshape_legacy, reshape != com.supernova.launcher.data.ReshapeLegacy.OFF)
                 },
                 SettingItem.Toggle(
+                    R.string.work_badge,
+                    get = { it.workBadge },
+                    set = { viewModel.set(Pref.workBadge, it) },
+                    subtitle = R.string.work_badge_summary,
+                    // Only a work profile decides, as for the work tab: a pref
+                    // clause would hide the switch for good once it is off.
+                    visibleIf = { viewModel.hasWorkApps() }
+                ),
+                SettingItem.Toggle(
                     R.string.icon_shadow,
                     get = { it.iconShadow },
                     set = { viewModel.set(Pref.iconShadow, it) }

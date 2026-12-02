@@ -19,6 +19,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Toast
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,6 +114,16 @@ class OnboardingActivity : AppCompatActivity() {
     private val backup = com.supernova.launcher.ui.BackupTransfer(
         this, { viewModel }, onImported = { askHomeRoleThen { finishOnboarding(askAnimations = false) } }
     )
+
+    // Contact search asks for contacts the moment it is picked; a refusal
+    // falls back to the shortcuts alone, so the tile shows what is real.
+    private val requestContacts =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                choose(OnboardingChoices.SearchSources.SHORTCUTS.writes())
+                Toast.makeText(this, R.string.contacts_permission_needed, Toast.LENGTH_LONG).show()
+            }
+        }
 
     // What Set as my home screen does once the default-home prompt answers
     // waits in OnboardingHomeHandover, which the home screen can answer too.
@@ -451,6 +462,7 @@ class OnboardingActivity : AppCompatActivity() {
             STEP_FINISH -> buildFinishes()
             STEP_DENSITY -> buildDensities()
             STEP_NAMES -> buildNames()
+            STEP_SEARCH -> buildSearch()
             else -> buildDone()
         }
         options.addView(content, FrameLayout.LayoutParams(
@@ -728,6 +740,53 @@ class OnboardingActivity : AppCompatActivity() {
         return tiles.grid(views.size, views)
     }
 
+    // Search -------------------------------------------------------------
+
+    // How search opens (the whole screen or a window over the home screen)
+    // and what it looks through: both are settings that already exist.
+    private fun buildSearch(): View {
+        setTexts(R.string.onboarding_search_title, getString(R.string.onboarding_search_summary))
+        val modes = com.supernova.launcher.data.SearchWindowMode.entries.map { mode ->
+            // A phone outline with the search surface in it: all of it, or a card.
+            val outline = FrameLayout(this).apply { background = roundedPlate(MINI_GRID, dp(MINI_RADIUS_DP).toFloat()) }
+            val inset = if (mode == com.supernova.launcher.data.SearchWindowMode.WINDOW) dp(SEARCH_INSET_DP) else 0
+            val surface = View(this).apply { background = roundedPlate(MINI_PLATE, dp(MINI_RADIUS_DP).toFloat()) }
+            outline.addView(surface, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply { setMargins(inset, inset, inset, inset) })
+            val holder = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL }
+            holder.addView(outline, LinearLayout.LayoutParams(dp(SEARCH_SAMPLE_W_DP), dp(SEARCH_SAMPLE_H_DP)))
+            val label = if (mode == com.supernova.launcher.data.SearchWindowMode.WINDOW) {
+                R.string.search_window_window
+            } else {
+                R.string.search_window_immersive
+            }
+            tiles.tile(getString(label), holder, SEARCH_MODE_TILE_DP, { it.searchWindowMode == mode }) {
+                choose(listOf(PrefWrite(Pref.searchWindowMode, mode)))
+            }
+        }
+        val sources = OnboardingChoices.SearchSources.entries.map { source ->
+            tiles.tile(getString(source.labelRes), null, SEARCH_SOURCE_TILE_DP, { OnboardingChoices.SearchSources.of(it) == source }) {
+                choose(source.writes())
+                if (source.contacts &&
+                    checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestContacts.launch(android.Manifest.permission.READ_CONTACTS)
+                }
+            }
+        }
+        // Two short rows that fit above the buttons; a small screen scrolls them.
+        val column = tiles.vertical()
+        column.addView(tiles.grid(modes.size, modes), tiles.matchWrap())
+        column.addView(tiles.grid(sources.size, sources), tiles.matchWrap().apply { topMargin = dp(OnboardingTiles.GAP_DP) })
+        return android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(column)
+        }
+    }
+
     // Done ---------------------------------------------------------------
 
     private fun buildDone(): View {
@@ -820,8 +879,9 @@ class OnboardingActivity : AppCompatActivity() {
         private const val STEP_FINISH = 4
         private const val STEP_DENSITY = 5
         private const val STEP_NAMES = 6
-        private const val STEP_DONE = 7
-        private const val CHOICE_STEPS = 6
+        private const val STEP_SEARCH = 7
+        private const val STEP_DONE = 8
+        private const val CHOICE_STEPS = 7
 
         // The steps that look closely at the icons in the dock (the names
         // step needs the page, where the names are).
@@ -875,6 +935,12 @@ class OnboardingActivity : AppCompatActivity() {
         private const val GRID_W_DP = 54
         private const val GRID_H_DP = 66
         private const val MINI_GRID = 0x99FFFFFF.toInt()
+
+        private const val SEARCH_MODE_TILE_DP = 88
+        private const val SEARCH_SOURCE_TILE_DP = 76
+        private const val SEARCH_SAMPLE_W_DP = 32
+        private const val SEARCH_SAMPLE_H_DP = 40
+        private const val SEARCH_INSET_DP = 7
 
         private const val NAMES_TILE_DP = 104
         private const val SAMPLE_SP = 28f

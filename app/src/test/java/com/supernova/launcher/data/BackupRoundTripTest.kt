@@ -120,6 +120,7 @@ class BackupRoundTripTest {
         popupItemsDrawer = "NONE",
         dropTargets = true,
         dragWiggle = false,
+        workBadge = false,
         undoRemove = false,
         disableAnimations = true,
         animationSpeed = AnimationSpeed.FAST,

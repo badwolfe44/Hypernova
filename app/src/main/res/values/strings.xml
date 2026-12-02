@@ -291,6 +291,8 @@
     <string name="label_size_value">%1$d sp</string>
     <string name="label_color">Label color</string>
     <string name="label_shadow">Label shadow</string>
+    <string name="work_badge">Work profile badge</string>
+    <string name="work_badge_summary">The small briefcase on the icons of work apps</string>
     <string name="icon_shadow">Icon shadow</string>
     <string name="icon_glass">Glass background</string>
     <string name="icon_glass_frosted">Frosted</string>

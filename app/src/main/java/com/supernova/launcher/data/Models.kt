@@ -329,6 +329,9 @@ data class LauncherPrefs(
     val iconNormalization: Boolean = true,
     // On by default. The shadow falls outside the icon, which keeps
     // its size (ShadowedIconDrawable).
+    // The work-profile briefcase on the icons of work apps. On: the system
+    // always drew it.
+    val workBadge: Boolean = true,
     val iconShadow: Boolean = true,
     // IconGlass name (OFF/FROSTED/CLEAR/SMOKED): icon backgrounds as glass.
     val iconGlass: IconGlass = IconGlass.OFF,

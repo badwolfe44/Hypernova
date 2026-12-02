@@ -1568,14 +1568,14 @@ class LiveDragController(
     }
 
     // Adaptive icon animations: the workspace rocks gently while a drag
-    // is live, so the grid reads as editable. Always, while the launcher's
-    // animations are on; there is no switch of its own. Each icon is offset a little so
-    // the page doesn't sway as one block.
+    // is live, so the grid reads as editable. While the launcher's animations
+    // are on and the dragWiggle setting is (it is by default). Each icon is
+    // offset a little so the page doesn't sway as one block.
     private val wiggleAnimators = mutableListOf<android.animation.Animator>()
 
     private fun startIconWiggle() {
         val prefs = viewModel.state.value.prefs
-        if (!Animations.enabled(prefs)) return
+        if (!Animations.enabled(prefs) || !prefs.dragWiggle) return
         stopIconWiggle()
         val duration = Animations.duration(prefs, WIGGLE_MS)
         if (duration == 0L) return

@@ -917,6 +917,8 @@
     <!-- Phase 6: drag UX -->
     <string name="drop_targets">Drag drop targets</string>
     <string name="drop_targets_summary">Remove, App info and Uninstall at the top while dragging</string>
+    <string name="drag_wiggle">Wiggle while dragging</string>
+    <string name="drag_wiggle_summary">Icons rock gently while you move an item</string>
     <string name="undo_remove">Undo bar after removing</string>
     <string name="item_removed">Removed</string>
     <string name="undo">Undo</string>

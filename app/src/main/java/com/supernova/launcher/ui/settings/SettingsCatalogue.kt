@@ -575,6 +575,12 @@ object SettingsCatalogue {
                     subtitle = R.string.drop_targets_summary
                 ),
                 SettingItem.Toggle(
+                    R.string.drag_wiggle,
+                    get = { it.dragWiggle },
+                    set = { viewModel.set(Pref.dragWiggle, it) },
+                    subtitle = R.string.drag_wiggle_summary
+                ).waitsOn(R.string.disable_animations, noAnimations),
+                SettingItem.Toggle(
                     R.string.undo_remove,
                     get = { it.undoRemove },
                     set = { viewModel.set(Pref.undoRemove, it) }

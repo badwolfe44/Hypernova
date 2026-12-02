@@ -39,7 +39,11 @@ data class FeedCard(
     // "Fullscreen": a featured widget grows so the whole card fills the
     // feed page's visible height (CardFill). Elsewhere (search, previews)
     // it keeps widgetHeight. Absent in older stores, so off.
-    val fillPage: Boolean = false
+    val fillPage: Boolean = false,
+    // "Show in app drawer": while this schedule holds, the card also sits
+    // at the top of the app drawer (DrawerCards). Null, as every older
+    // store and backup has it: the feed only.
+    val drawerSchedule: DrawerSchedule? = null
 ) {
     // The stored widget height, kept to the stepper's range: a backup or an
     // old store may hold anything.
@@ -72,6 +76,18 @@ enum class FeaturedType {
             entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
 }
+
+// When a card shows in the app drawer: on these days, between these times.
+// Days are ISO (1 = Monday .. 7 = Sunday); none listed means every day.
+// Minutes are since midnight: start equal to end is the whole day, and an end
+// before the start runs past midnight, the night belonging to the day it
+// began on.
+@Serializable
+data class DrawerSchedule(
+    val days: List<Int> = emptyList(),
+    val startMinute: Int = 0,
+    val endMinute: Int = 0
+)
 
 // One tappable chip under a card. type/target reuse the FeaturedType names and
 // target encodings (APP and SHORTCUT only; a widget is never an action).

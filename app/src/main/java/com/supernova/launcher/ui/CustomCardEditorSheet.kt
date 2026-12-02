@@ -46,6 +46,8 @@ object CustomCardEditorSheet {
     private class Draft(base: FeedCard) {
         val items = CardItems.of(base).toMutableList()
         var fillPage = base.fillPage
+        // Null: the feed only.
+        var drawerSchedule = base.drawerSchedule
     }
 
     fun show(
@@ -78,7 +80,8 @@ object CustomCardEditorSheet {
             base.copy(
                 name = binding.cardName.text?.toString()?.trim().orEmpty(),
                 showFrame = if (widget) binding.cardFrame.isChecked else base.showFrame,
-                fillPage = widget && draft.fillPage
+                fillPage = widget && draft.fillPage,
+                drawerSchedule = draft.drawerSchedule
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -100,6 +103,8 @@ object CustomCardEditorSheet {
 
         binding.cardFullscreen.setOnCheckedChangeListener { _, checked -> draft.fillPage = checked }
         binding.cardFullscreenRow.setOnClickListener { binding.cardFullscreen.toggle() }
+
+        bindDrawerSchedule(activity, binding, draft)
 
         // ---- Preview (apps and shortcuts) ----
         val previewBinder = CardViewBinder(
@@ -178,6 +183,130 @@ object CustomCardEditorSheet {
         refreshPreview()
         dialog.show()
     }
+
+    // ---- Show in app drawer ----
+    // A switch, and under it while on the days (every day to start with) and
+    // the times (all day to start with). Turned off, the schedule goes: the
+    // card is the feed's only.
+    private fun bindDrawerSchedule(activity: AppCompatActivity, binding: SheetCardEditorBinding, draft: Draft) {
+        val dayChips = ArrayList<TextView>()
+        fun refresh() {
+            val schedule = draft.drawerSchedule
+            binding.cardDrawerSchedule.visibility = if (schedule == null) View.GONE else View.VISIBLE
+            binding.cardDrawerSummary.text = schedule?.let { scheduleSummary(activity, it) }
+                ?: activity.getString(R.string.card_drawer_off)
+            if (schedule == null) return
+            val days = schedule.days.ifEmpty { ALL_DAYS }
+            dayChips.forEachIndexed { index, chip -> styleDayChip(chip, (index + 1) in days) }
+            binding.cardDrawerFrom.text = activity.getString(R.string.card_drawer_from, timeText(activity, schedule.startMinute))
+            binding.cardDrawerUntil.text = activity.getString(R.string.card_drawer_until, timeText(activity, schedule.endMinute))
+        }
+        binding.cardDrawer.isChecked = draft.drawerSchedule != null
+        binding.cardDrawer.setOnCheckedChangeListener { _, checked ->
+            draft.drawerSchedule = if (checked) draft.drawerSchedule ?: com.supernova.launcher.feed.DrawerSchedule() else null
+            refresh()
+        }
+        binding.cardDrawerRow.setOnClickListener { binding.cardDrawer.toggle() }
+        ALL_DAYS.forEach { day ->
+            val name = java.time.DayOfWeek.of(day)
+            val chip = TextView(activity).apply {
+                text = name.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                contentDescription = name.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+                gravity = Gravity.CENTER
+                textSize = DAY_CHIP_SP
+                setPadding(0, activity.dp(8), 0, activity.dp(8))
+                setOnClickListener {
+                    val schedule = draft.drawerSchedule ?: return@setOnClickListener
+                    val days = schedule.days.ifEmpty { ALL_DAYS }.toMutableSet()
+                    // Never no day at all: that card would never show.
+                    if (day in days && days.size > 1) days.remove(day) else days.add(day)
+                    // Every day is kept as none listed.
+                    val stored = if (days.size == ALL_DAYS.size) emptyList() else days.sorted()
+                    draft.drawerSchedule = schedule.copy(days = stored)
+                    refresh()
+                }
+            }
+            dayChips += chip
+            binding.cardDrawerDays.addView(
+                chip,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = if (day < ALL_DAYS.last()) activity.dp(4) else 0
+                }
+            )
+        }
+        // The phone's own 12- or 24-hour clock, as the theme schedule's.
+        fun pickTime(minute: Int, title: Int, set: (Int) -> Unit) {
+            android.app.TimePickerDialog(
+                activity, { _, hour, min -> set(hour * 60 + min) },
+                minute / 60, minute % 60, android.text.format.DateFormat.is24HourFormat(activity)
+            ).apply { setTitle(activity.getString(title)) }.show()
+        }
+        binding.cardDrawerFrom.setOnClickListener {
+            val schedule = draft.drawerSchedule ?: return@setOnClickListener
+            pickTime(schedule.startMinute, R.string.card_drawer_pick_from) {
+                draft.drawerSchedule = draft.drawerSchedule?.copy(startMinute = it)
+                refresh()
+            }
+        }
+        binding.cardDrawerUntil.setOnClickListener {
+            val schedule = draft.drawerSchedule ?: return@setOnClickListener
+            pickTime(schedule.endMinute, R.string.card_drawer_pick_until) {
+                draft.drawerSchedule = draft.drawerSchedule?.copy(endMinute = it)
+                refresh()
+            }
+        }
+        refresh()
+    }
+
+    // A picked day is filled; the rest are outlined.
+    private fun styleDayChip(chip: TextView, picked: Boolean) {
+        val context = chip.context
+        val ink = context.getColor(R.color.textPrimary)
+        chip.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = context.dp(DAY_CHIP_RADIUS_DP).toFloat()
+            if (picked) {
+                setColor((DAY_CHIP_FILL_ALPHA shl 24) or (ink and 0xFFFFFF))
+            } else {
+                setStroke(context.dp(1), (DAY_CHIP_STROKE_ALPHA shl 24) or (ink and 0xFFFFFF))
+            }
+        }
+        chip.setTextColor(if (picked) ink else context.getColor(R.color.textSecondary))
+        chip.isSelected = picked
+    }
+
+    // "Every day, all day" or "Mon, Wed, 08:00 to 10:00".
+    private fun scheduleSummary(context: Context, schedule: com.supernova.launcher.feed.DrawerSchedule): String {
+        val days = schedule.days.filter { it in ALL_DAYS }.sorted()
+        val dayText = if (days.isEmpty() || days.size == ALL_DAYS.size) {
+            context.getString(R.string.card_drawer_every_day)
+        } else {
+            days.joinToString(", ") {
+                java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+            }
+        }
+        val window = if (schedule.startMinute == schedule.endMinute) {
+            context.getString(R.string.card_drawer_all_day)
+        } else {
+            context.getString(
+                R.string.card_drawer_window, timeText(context, schedule.startMinute), timeText(context, schedule.endMinute)
+            )
+        }
+        return context.getString(R.string.card_drawer_summary, dayText, window)
+    }
+
+    private fun timeText(context: Context, minute: Int): String {
+        val time = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, minute / 60)
+            set(java.util.Calendar.MINUTE, minute % 60)
+        }
+        return android.text.format.DateFormat.getTimeFormat(context).format(time.time)
+    }
+
+    private val ALL_DAYS = (1..7).toList()
+    private const val DAY_CHIP_SP = 13f
+    private const val DAY_CHIP_RADIUS_DP = 16
+    private const val DAY_CHIP_FILL_ALPHA = 0x33
+    private const val DAY_CHIP_STROKE_ALPHA = 0x40
 
     private fun bindItems(
         activity: AppCompatActivity,

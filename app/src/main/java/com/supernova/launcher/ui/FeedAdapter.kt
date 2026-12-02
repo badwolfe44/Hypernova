@@ -167,29 +167,7 @@ class FeedAdapter(
     private inner class MediaHolder(private val binding: ItemFeedMediaBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(state: MediaCardSource.MediaState) {
-            tintCard(binding.root)
-            binding.mediaTitle.setTextColor(textColor)
-            binding.mediaArtist.setTextColor(textColor)
-            binding.mediaTitle.text = state.title
-            binding.mediaArtist.text = state.artist
-            if (state.artwork != null) {
-                binding.mediaArt.setImageBitmap(state.artwork)
-                binding.mediaArt.visibility = View.VISIBLE
-            } else {
-                binding.mediaArt.setImageDrawable(null)
-                binding.mediaArt.visibility = View.GONE
-            }
-            binding.mediaPlayPause.setImageResource(
-                if (state.isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play
-            )
-            val controls = state.controller.transportControls
-            binding.mediaPlayPause.setOnClickListener {
-                runLogged("media play or pause") { if (state.isPlaying) controls.pause() else controls.play() }
-            }
-            binding.mediaNext.setOnClickListener { runLogged("media next") { controls.skipToNext() } }
-            binding.mediaPrev.setOnClickListener { runLogged("media previous") { controls.skipToPrevious() } }
-        }
+        fun bind(state: MediaCardSource.MediaState) = MediaCardViews.bind(binding, state, cardColor, textColor)
     }
 
     private inner class CalendarHolder(private val binding: ItemFeedCalendarBinding) :

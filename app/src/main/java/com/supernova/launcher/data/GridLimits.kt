@@ -16,6 +16,9 @@ object GridLimits {
     const val FOLDER_COLUMNS = 6
     const val FOLDER_COLUMNS_BIG = 10
 
+    // The most rows an open folder can be held to (folderRows; 0 is as many as fit).
+    const val FOLDER_ROWS = 6
+
     fun desktop(prefs: LauncherPrefs) = if (prefs.labsBigGrid) DESKTOP_BIG else DESKTOP
     fun drawerColumns(prefs: LauncherPrefs) = if (prefs.labsBigGrid) DRAWER_COLUMNS_BIG else DRAWER_COLUMNS
     fun drawerRows(prefs: LauncherPrefs) = if (prefs.labsBigGrid) DRAWER_ROWS_BIG else DRAWER_ROWS

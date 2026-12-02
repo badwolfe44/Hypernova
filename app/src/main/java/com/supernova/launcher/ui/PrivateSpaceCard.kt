@@ -158,6 +158,7 @@ class PrivateSpaceCard(
             columnsOverride = prefs.folderColumns,
             mode = prefs.folderMode,
             alignBottom = prefs.folderAlignBottom,
+            rowsOverride = prefs.folderRows,
             scroll = prefs.folderScroll,
             surfaceColor = surface.surface,
             // Its title, count, Lock and menu read on the folder's colour.

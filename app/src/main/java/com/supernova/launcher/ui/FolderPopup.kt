@@ -38,6 +38,9 @@ class FolderPopup(private val context: Context) {
         // folderAlignBottom pref, IMMERSIVE only: the card rests at the bottom
         // of the screen, in reach of a thumb, instead of its middle.
         alignBottom: Boolean = false,
+        // folderRows pref: the most rows shown before the folder scrolls or
+        // pages; 0 leaves it to the room there is.
+        rowsOverride: Int = 0,
         scroll: FolderScroll = FolderScroll.VERTICAL,
         // Resolved FOLDER surface; null keeps the drawable's default color.
         surfaceColor: Int? = null,
@@ -151,15 +154,20 @@ class FolderPopup(private val context: Context) {
         when (scroll) {
             FolderScroll.VERTICAL -> {
                 binding.folderGrid.layoutManager = GridLayoutManager(context, columns)
-                // Content-sized up to the cap, scrolling beyond it.
-                binding.folderGrid.maxHeight = maxGridHeight
+                // Content-sized up to the cap, scrolling beyond it; the rows
+                // limit, when set, is a cap of its own.
+                binding.folderGrid.maxHeight = if (rowsOverride > 0) {
+                    minOf(maxGridHeight, rowsOverride * measureCellHeight(adapter, members, gridWidth / columns))
+                } else {
+                    maxGridHeight
+                }
                 binding.folderGrid.layoutParams = binding.folderGrid.layoutParams.apply {
                     width = gridWidth
                 }
             }
             FolderScroll.HORIZONTAL -> {
                 val cellHeight = measureCellHeight(adapter, members, gridWidth / columns)
-                val visibleRows = rowsNeeded.coerceAtMost((maxGridHeight / cellHeight).coerceAtLeast(1))
+                val visibleRows = visibleRowsFor(rowsNeeded, (maxGridHeight / cellHeight).coerceAtLeast(1), rowsOverride)
                 // Pages filled row by row, the order the preview reads.
                 binding.folderGrid.layoutManager = PagedGridLayoutManager(columns, visibleRows)
                 // Fixed viewport so paging has a page to snap to.
@@ -509,6 +517,11 @@ class FolderPopup(private val context: Context) {
 
         // 70%-black dim behind the immersive card (#B3000000).
         private const val IMMERSIVE_SCRIM = -0x4D000000
+
+        // How many rows a paged folder shows: those it needs, no more than fit
+        // the room, and no more than the rows limit when one is set (0 is none).
+        fun visibleRowsFor(rowsNeeded: Int, fitInRoom: Int, rowsLimit: Int): Int =
+            minOf(rowsNeeded, fitInRoom, if (rowsLimit > 0) rowsLimit else Int.MAX_VALUE).coerceAtLeast(1)
 
         // Where the full-screen card sits in its window: the middle, or the
         // bottom edge (still centred across) when aligned to the bottom.

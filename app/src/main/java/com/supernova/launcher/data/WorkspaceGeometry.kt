@@ -17,9 +17,14 @@ object WorkspaceGeometry {
 
     // widgetOverlap pref, pushed from the ViewModel's prefs collector. When
     // set, space occupied by a widget counts as free, so items can be placed
-    // on top of widgets; grid bounds still apply.
+    // on top of widgets, and a widget being resized may grow over or under
+    // any other item (resizeOverItems); grid bounds still apply.
     @Volatile
     var allowWidgetOverlap: Boolean = false
+
+    // Whether a widget's resize ignores the items around it (only the grid
+    // edge stops it): the frame's room and the saved resize both ask this.
+    fun resizeOverItems(): Boolean = allowWidgetOverlap
 
     // overlapWhenPlacing pref, pushed the same way. When set, explicit drops
     // may land on occupied cells (resolvePlacement keeps the requested spot
@@ -298,7 +303,7 @@ object WorkspaceGeometry {
 
     // resizeRoom in steps of `step` cells (a half with the subgrid on): how
     // many free steps lie beyond each edge of `rect` before another item or
-    // the grid edge.
+    // the grid edge (only the grid edge with widget overlap on).
     fun resizeRoom(
         model: LauncherModel,
         page: Int,
@@ -309,7 +314,8 @@ object WorkspaceGeometry {
         rows: Int
     ): ResizeRoom {
         val exclude = setOf(itemId)
-        fun free(area: CellRect) = isAreaFree(model, page, area, cols, rows, exclude)
+        val overItems = resizeOverItems()
+        fun free(area: CellRect) = isAreaFree(model, page, area, cols, rows, exclude, ignoreItems = overItems)
         fun count(next: (Int) -> CellRect): Int {
             var n = 0
             while (free(next(n))) n++
@@ -329,30 +335,29 @@ object WorkspaceGeometry {
     }
 
     // How many free whole cells lie beyond each edge of a widget before
-    // another item or the grid edge. Scans one strip at a time per direction.
+    // another item or the grid edge (only the grid edge with widget overlap
+    // on). Scans one strip at a time per direction.
     fun resizeRoom(model: LauncherModel, item: LauncherItem, cols: Int, rows: Int): ResizeRoom {
         val exclude = setOf(item.id)
+        val overItems = resizeOverItems()
+        fun free(area: CellRect) = isAreaFree(model, item.page, area, cols, rows, exclude, ignoreItems = overItems)
         var left = 0
-        while (item.cellX - left > 0 &&
-            isAreaFree(model, item.page, cellRect(item.cellX - left - 1, item.cellY, 1, item.spanY), cols, rows, exclude)
-        ) {
+        while (item.cellX - left > 0 && free(cellRect(item.cellX - left - 1, item.cellY, 1, item.spanY))) {
             left++
         }
         var right = 0
         while (item.cellX + item.spanX + right < cols &&
-            isAreaFree(model, item.page, cellRect(item.cellX + item.spanX + right, item.cellY, 1, item.spanY), cols, rows, exclude)
+            free(cellRect(item.cellX + item.spanX + right, item.cellY, 1, item.spanY))
         ) {
             right++
         }
         var top = 0
-        while (item.cellY - top > 0 &&
-            isAreaFree(model, item.page, cellRect(item.cellX, item.cellY - top - 1, item.spanX, 1), cols, rows, exclude)
-        ) {
+        while (item.cellY - top > 0 && free(cellRect(item.cellX, item.cellY - top - 1, item.spanX, 1))) {
             top++
         }
         var bottom = 0
         while (item.cellY + item.spanY + bottom < rows &&
-            isAreaFree(model, item.page, cellRect(item.cellX, item.cellY + item.spanY + bottom, item.spanX, 1), cols, rows, exclude)
+            free(cellRect(item.cellX, item.cellY + item.spanY + bottom, item.spanX, 1))
         ) {
             bottom++
         }

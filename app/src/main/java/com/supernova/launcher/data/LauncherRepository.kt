@@ -541,13 +541,15 @@ class LauncherRepository(private val context: Context) {
             // Items already under the widget were let in there (widget
             // overlap, overlap when placing); like the frame's room check,
             // the resize only has to keep clear of the rest. Counted, they
-            // refused every resize, shrinking included.
+            // refused every resize, shrinking included. With widget overlap
+            // on, a widget may be resized over anything (the grid edge still
+            // holds).
             val underneath = WorkspaceGeometry.idsOverlapping(
                 current, widget.page, WorkspaceGeometry.itemRect(widget, cols, rows), cols, rows
             )
             if (!WorkspaceGeometry.isAreaFree(
                     current, widget.page, area, cols, rows, underneath + widget.id,
-                    ignoreItems = WorkspaceGeometry.allowPlacementOverlap
+                    ignoreItems = WorkspaceGeometry.allowPlacementOverlap || WorkspaceGeometry.resizeOverItems()
                 )
             ) {
                 return@mutateFitted current

@@ -650,7 +650,8 @@
     <string name="desktop_padding_v">Vertical page padding</string>
     <string name="padding_dp_value">%1$d dp</string>
     <string name="desktop_locked">Lock layout</string>
-    <string name="widget_overlap">Allow placing items over widgets</string>
+    <string name="widget_overlap">Allow widget overlap</string>
+    <string name="widget_overlap_summary">Items may be placed on widgets, and a widget resized over or under other items</string>
     <string name="widget_colors">Widget colours</string>
     <string name="widget_colors_subtitle">%1$s · only widgets that use the system colours change</string>
     <string name="widget_colors_default">Their own</string>

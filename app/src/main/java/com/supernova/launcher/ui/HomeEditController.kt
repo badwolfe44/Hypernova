@@ -196,6 +196,8 @@ class HomeEditController(
                 if (!host.onAddPage() && host.canRemoveCurrentPage()) host.removeCurrentPage()
             }
             inflated.editChipWallpapers.setOnClickListener {
+                // Locked, the home screen's look is as fixed as its layout.
+                if (DesktopLock.refused(activity, viewModel)) return@setOnClickListener
                 exit()
                 host.openWallpapers()
             }

@@ -5,8 +5,9 @@ import android.widget.Toast
 import com.supernova.launcher.R
 
 // Lock layout: nothing on the home screen is added, moved, removed or
-// re-paged, by drag or by tap. Every path that would change it asks here
-// first, so a refusal always says why rather than doing nothing.
+// re-paged, by drag or by tap, and its wallpaper is not changed from the edit
+// panel either. Every path that would change it asks here first, so a refusal
+// always says why rather than doing nothing.
 object DesktopLock {
 
     // True, with the "locked" message, when the layout is locked.

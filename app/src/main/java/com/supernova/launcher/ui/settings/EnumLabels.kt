@@ -393,6 +393,9 @@ object EnumLabels {
     @StringRes
     fun of(font: LabelFont): Int = when (font) {
         LabelFont.DEFAULT -> R.string.font_default
+        LabelFont.LIGHT -> R.string.font_light
+        LabelFont.MEDIUM -> R.string.font_medium
+        LabelFont.BOLD -> R.string.font_bold
         LabelFont.CONDENSED -> R.string.font_condensed
         LabelFont.SERIF -> R.string.font_serif
         LabelFont.MONOSPACE -> R.string.font_monospace

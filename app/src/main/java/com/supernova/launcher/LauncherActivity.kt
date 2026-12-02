@@ -1532,7 +1532,8 @@ class LauncherActivity :
             customTabIcon = { group ->
                 itemIcons.customFolderIcon(group.iconBase64, group.iconPack, group.iconName, group.iconRaw)
             },
-            onSearchBarLongPress = ::showDrawerSearchBarMenu
+            onSearchBarLongPress = ::showDrawerSearchBarMenu,
+            onShortcutClick = { view, pill -> launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, view) }
         )
         // Covers every close path (back, close button, drag-dismiss); opening
         // is also triggered directly from openDrawer for immediacy.

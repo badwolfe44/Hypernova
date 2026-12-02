@@ -1489,6 +1489,12 @@ object SettingsCatalogue {
                     { it.folderMode }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.folderMode, it) },
                 SettingItem.Toggle(
+                    R.string.folder_align_bottom,
+                    get = { it.folderAlignBottom },
+                    set = { viewModel.set(Pref.folderAlignBottom, it) },
+                    subtitle = R.string.folder_align_bottom_summary
+                ).hiddenWhen { dependsOn(R.string.folder_mode, it.folderMode != FolderMode.IMMERSIVE) },
+                SettingItem.Toggle(
                     R.string.folder_shadow,
                     get = { it.folderShadow },
                     set = { viewModel.set(Pref.folderShadow, it) }

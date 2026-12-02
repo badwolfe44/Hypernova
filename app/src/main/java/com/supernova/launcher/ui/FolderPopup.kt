@@ -35,6 +35,9 @@ class FolderPopup(private val context: Context) {
         adapter: FolderMemberAdapter,
         columnsOverride: Int = 0,
         mode: FolderMode = FolderMode.WINDOW,
+        // folderAlignBottom pref, IMMERSIVE only: the card rests at the bottom
+        // of the screen, in reach of a thumb, instead of its middle.
+        alignBottom: Boolean = false,
         scroll: FolderScroll = FolderScroll.VERTICAL,
         // Resolved FOLDER surface; null keeps the drawable's default color.
         surfaceColor: Int? = null,
@@ -230,13 +233,13 @@ class FolderPopup(private val context: Context) {
         binding.folderCard.layoutParams = FrameLayout.LayoutParams(
             if (immersive) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            if (immersive) Gravity.CENTER else Gravity.TOP or Gravity.START
+            if (immersive) immersiveGravity(alignBottom) else Gravity.TOP or Gravity.START
         ).apply { if (immersive) setMargins(context.dp(24), context.dp(24), context.dp(24), context.dp(24)) }
         // The card swallows taps; only true outside taps reach the scrim.
         binding.folderCard.isClickable = true
 
         // Where the card rests once positioned: over its icon in WINDOW mode,
-        // centred in IMMERSIVE.
+        // centred in IMMERSIVE, or along its bottom when alignBottom says so.
         var restingY = 0f
 
         // Collapse back into the folder icon, then dismiss for real. The
@@ -506,6 +509,11 @@ class FolderPopup(private val context: Context) {
 
         // 70%-black dim behind the immersive card (#B3000000).
         private const val IMMERSIVE_SCRIM = -0x4D000000
+
+        // Where the full-screen card sits in its window: the middle, or the
+        // bottom edge (still centred across) when aligned to the bottom.
+        fun immersiveGravity(alignBottom: Boolean): Int =
+            if (alignBottom) Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL else Gravity.CENTER
 
         // Member tile width at the base icon size: the 48dp icon plus room
         // for a one-line 12sp label.

@@ -370,6 +370,9 @@ data class LauncherPrefs(
     val folderShowCount: Boolean = false,
     // WINDOW = anchored popup card; IMMERSIVE = full-screen folder (FolderMode).
     val folderMode: FolderMode = FolderMode.WINDOW,
+    // IMMERSIVE only: the card sits at the bottom of the screen instead of
+    // its middle. Off: the middle, as it always was.
+    val folderAlignBottom: Boolean = false,
     // Drop shadow under the folder card. Off flattens it onto the wallpaper,
     // which is what a translucent folder surface usually wants.
     val folderShadow: Boolean = true,

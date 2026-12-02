@@ -69,6 +69,7 @@ class BackupRoundTripTest {
         smartFolders = true,
         smartFoldersDismissed = setOf("Games"),
         folderMode = FolderMode.IMMERSIVE,
+        folderAlignBottom = true,
         folderScroll = FolderScroll.HORIZONTAL,
         folderIconShape = "CIRCLE",
         folderIconOutline = true,

@@ -80,6 +80,34 @@ class GestureBindingCodecTest {
         assertEquals(GestureBinding(GestureAction.NONE), HomeButtonAction.effective("LAUNCH_APP", false))
     }
 
+    // The home button offers every launcher action a gesture can run, the
+    // four it always had among them, and each one it offers is stored and
+    // read back as itself.
+    @Test
+    fun theHomeButtonOffersWhatAGestureDoes() {
+        assertEquals(GestureDefaults.pickerActions, HomeButtonAction.choices)
+        for (old in listOf(
+            GestureAction.OPEN_SEARCH, GestureAction.OPEN_DRAWER,
+            GestureAction.EXPAND_NOTIFICATIONS, GestureAction.DEFAULT_PAGE
+        )) {
+            assert(old in HomeButtonAction.choices)
+        }
+        for (action in listOf(GestureAction.RECENTS, GestureAction.LOCK_SCREEN, GestureAction.QUICK_SETTINGS, GestureAction.TOGGLE_DOCK)) {
+            assert(action in HomeButtonAction.choices)
+        }
+        for (action in HomeButtonAction.choices.filterNot { it.needsPayload }) {
+            val stored = GestureDefaults.encodeBinding(GestureBinding(action))
+            assertEquals(GestureBinding(action), HomeButtonAction.effective(stored, homeSearch = false))
+        }
+    }
+
+    // Widening the list changes no default: an unset home button still derives
+    // from the old search switch.
+    @Test
+    fun theHomeButtonsDefaultIsUnchanged() {
+        assertEquals(GestureBinding(GestureAction.OPEN_SEARCH), HomeButtonAction.effective("", homeSearch = true))
+    }
+
     @Test
     fun pickerNeverOffersTheSavedSearchAction() {
         assert(GestureAction.SEARCH_QUERY !in GestureDefaults.pickerActions)

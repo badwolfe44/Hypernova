@@ -86,6 +86,8 @@ object SettingsCatalogue {
         val editGesture: (Gesture) -> Unit = {},
         val editHomeButton: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
+        // Gestures page: confirm, then set every gesture like Nova's defaults.
+        val applyNovaGestures: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
         val pickDrawerGrid: () -> Unit = {},
@@ -1849,7 +1851,13 @@ object SettingsCatalogue {
                 ) {
                     it.lockMethod == LockMethod.DEVICE_ADMIN &&
                         !com.supernova.launcher.SupernovaDeviceAdmin.isActive(context)
-                }
+                },
+                SettingItem.Header(R.string.group_gesture_presets),
+                SettingItem.Row(
+                    R.string.nova_gestures,
+                    subtitle = { context.getString(R.string.nova_gestures_subtitle) },
+                    onClick = actions.applyNovaGestures
+                ).describedBy(R.string.nova_gestures_subtitle)
             )
         ),
         SettingsSection(

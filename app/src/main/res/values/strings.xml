@@ -760,6 +760,14 @@
     <string name="style_opacity">Opacity</string>
     <string name="labs">Labs</string>
     <string name="group_home_button">Home button</string>
+    <string name="group_gesture_presets">Presets</string>
+    <string name="nova_gestures">Nova-style gestures</string>
+    <string name="nova_gestures_subtitle">Set the gestures and the Home button like Nova Launcher\'s defaults</string>
+    <string name="nova_gestures_message">These change:\n\n%1$s</string>
+    <string name="nova_gestures_line">%1$s: %2$s → %3$s</string>
+    <string name="nova_gestures_recents_note">Recent apps needs the accessibility service; Supernova asks for it the first time it runs.</string>
+    <string name="nova_gestures_apply">Apply</string>
+    <string name="nova_gestures_already">Your gestures already match</string>
     <string name="section_labs_subtitle">Experiments and icon theme tools</string>
     <string name="labs_show_component">Show component in edit dialog</string>
     <string name="labs_show_component_summary">Show the component name in the app edit sheet</string>

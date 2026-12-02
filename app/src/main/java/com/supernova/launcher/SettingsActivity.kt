@@ -574,6 +574,7 @@ class SettingsActivity : AppCompatActivity() {
                 showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
             },
             pickLockMethod = ::showLockMethodPicker,
+            applyNovaGestures = ::confirmNovaGestures,
             editHiddenApps = ::showHiddenAppsPicker,
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
@@ -2065,6 +2066,33 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle(R.string.reset_hidden_labels)
             .setMessage(R.string.reset_hidden_labels_message)
             .setPositiveButton(R.string.reset) { _, _ -> viewModel.resetHiddenLabels() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // The Nova-style gesture preset: says what it would change, and only then
+    // writes it, so no gesture is replaced unseen.
+    private fun confirmNovaGestures() {
+        val changes = viewModel.novaGestureChanges()
+        if (changes.isEmpty()) {
+            Toast.makeText(this, R.string.nova_gestures_already, Toast.LENGTH_SHORT).show()
+            return
+        }
+        fun name(binding: GestureBinding) = binding.label ?: getString(EnumLabels.of(binding.action))
+        val lines = changes.joinToString("\n") {
+            val what = it.gesture?.let { gesture -> getString(EnumLabels.of(gesture)) }
+                ?: getString(R.string.home_button_action)
+            getString(R.string.nova_gestures_line, what, name(it.from), name(it.to))
+        }
+        val note = if (changes.any { it.to.action == GestureAction.RECENTS }) {
+            "\n\n" + getString(R.string.nova_gestures_recents_note)
+        } else {
+            ""
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.nova_gestures)
+            .setMessage(getString(R.string.nova_gestures_message, lines) + note)
+            .setPositiveButton(R.string.nova_gestures_apply) { _, _ -> viewModel.applyNovaGestures() }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }

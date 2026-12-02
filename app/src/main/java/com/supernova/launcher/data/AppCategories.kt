@@ -13,7 +13,10 @@ enum class SmartCategory {
     NEWS,
     MAPS,
     PRODUCTIVITY,
-    FINANCE
+    FINANCE,
+    FOOD,
+    SHOPPING,
+    TRAVEL
 }
 
 // Resolves an app to a Smart Folder category: the curated package-prefix map
@@ -72,6 +75,19 @@ object AppCategories {
         "flipboard.app" to SmartCategory.NEWS,
         "com.dailyhunt" to SmartCategory.NEWS,
         "bbc.mobile.news" to SmartCategory.NEWS,
+        // Food: delivery and restaurants. Before the ride apps below, so
+        // Uber Eats is food and not "com.ubercab" maps.
+        "com.ubercab.eats" to SmartCategory.FOOD,
+        "com.application.zomato" to SmartCategory.FOOD,
+        "in.swiggy" to SmartCategory.FOOD,
+        "com.doordash" to SmartCategory.FOOD,
+        "com.grubhub" to SmartCategory.FOOD,
+        "com.dominos" to SmartCategory.FOOD,
+        "com.mcdonalds" to SmartCategory.FOOD,
+        "com.starbucks" to SmartCategory.FOOD,
+        "com.yelp" to SmartCategory.FOOD,
+        "com.opentable" to SmartCategory.FOOD,
+        "com.instacart" to SmartCategory.FOOD,
         // Maps / travel
         "com.google.android.apps.maps" to SmartCategory.MAPS,
         "com.waze" to SmartCategory.MAPS,
@@ -106,7 +122,39 @@ object AppCategories {
         "com.coinbase" to SmartCategory.FINANCE,
         "com.zerodha" to SmartCategory.FINANCE,
         "in.zerodha" to SmartCategory.FINANCE,
-        "com.groww" to SmartCategory.FINANCE
+        "com.groww" to SmartCategory.FINANCE,
+        // Shopping
+        "com.amazon.mShop" to SmartCategory.SHOPPING,
+        "in.amazon.mShop" to SmartCategory.SHOPPING,
+        "com.flipkart" to SmartCategory.SHOPPING,
+        "com.ebay" to SmartCategory.SHOPPING,
+        "com.etsy" to SmartCategory.SHOPPING,
+        "com.walmart" to SmartCategory.SHOPPING,
+        "com.target" to SmartCategory.SHOPPING,
+        "com.alibaba" to SmartCategory.SHOPPING,
+        "com.aliexpress" to SmartCategory.SHOPPING,
+        "com.shopee" to SmartCategory.SHOPPING,
+        "com.zalando" to SmartCategory.SHOPPING,
+        "com.myntra" to SmartCategory.SHOPPING,
+        "com.meesho" to SmartCategory.SHOPPING,
+        "com.shein" to SmartCategory.SHOPPING,
+        "com.bestbuy" to SmartCategory.SHOPPING,
+        // Travel: stays and flights (rides stay under maps)
+        "com.booking" to SmartCategory.TRAVEL,
+        "com.airbnb" to SmartCategory.TRAVEL,
+        "com.tripadvisor" to SmartCategory.TRAVEL,
+        "com.expedia" to SmartCategory.TRAVEL,
+        "com.kayak" to SmartCategory.TRAVEL,
+        "com.makemytrip" to SmartCategory.TRAVEL,
+        "com.goibibo" to SmartCategory.TRAVEL,
+        "com.skyscanner" to SmartCategory.TRAVEL,
+        "com.agoda" to SmartCategory.TRAVEL,
+        "com.hopper" to SmartCategory.TRAVEL,
+        "com.ryanair" to SmartCategory.TRAVEL,
+        "com.delta" to SmartCategory.TRAVEL,
+        "com.united" to SmartCategory.TRAVEL,
+        "com.aa.android" to SmartCategory.TRAVEL,
+        "com.lufthansa" to SmartCategory.TRAVEL
     )
 
     // systemCategory is ApplicationInfo.category (CATEGORY_UNDEFINED when the

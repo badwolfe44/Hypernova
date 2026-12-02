@@ -265,6 +265,9 @@ object EnumLabels {
         SmartCategory.NEWS -> R.string.category_news
         SmartCategory.MAPS -> R.string.category_maps
         SmartCategory.PRODUCTIVITY -> R.string.category_productivity
+        SmartCategory.FOOD -> R.string.category_food
+        SmartCategory.SHOPPING -> R.string.category_shopping
+        SmartCategory.TRAVEL -> R.string.category_travel
         SmartCategory.FINANCE -> R.string.category_finance
     }
 

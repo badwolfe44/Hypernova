@@ -984,6 +984,8 @@
     <string name="feed_card_colors">Card colors</string>
     <string name="feed_edge_swipe">Open with a left-edge swipe</string>
     <string name="feed_show_search">Search bar</string>
+    <string name="feed_auto_keyboard">Show keyboard when opened</string>
+    <string name="feed_auto_keyboard_summary">Open search with the keyboard as soon as the feed opens</string>
     <string name="feed_show_media">Show when media is playing</string>
     <string name="cards_media_title">Media controls</string>
     <string name="feed_show_calendar">Show upcoming events</string>

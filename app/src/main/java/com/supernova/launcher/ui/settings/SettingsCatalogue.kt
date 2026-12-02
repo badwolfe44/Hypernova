@@ -627,7 +627,24 @@ object SettingsCatalogue {
                     get = { it.widgetCornerRadius },
                     set = { viewModel.set(Pref.widgetCornerRadius, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
-                )
+                ),
+                // Only Android 14 lets a host answer a widget's colour resources.
+                rows.choice(
+                    R.string.widget_colors, com.supernova.launcher.data.WidgetColorMode.entries,
+                    { it.widgetColorMode }, { EnumLabels.of(it) },
+                    subtitle = {
+                        context.getString(R.string.widget_colors_subtitle, context.getString(EnumLabels.of(it.widgetColorMode)))
+                    },
+                    visibleIf = { com.supernova.launcher.widget.WidgetColors.supported() }
+                ) { viewModel.set(Pref.widgetColorMode, it) },
+                rows.choice(
+                    R.string.widget_color_accent, AccentColor.entries,
+                    { it.widgetColorAccent }, { EnumLabels.of(it) },
+                    visibleIf = {
+                        com.supernova.launcher.widget.WidgetColors.supported() &&
+                            it.widgetColorMode == com.supernova.launcher.data.WidgetColorMode.ACCENT
+                    }
+                ) { viewModel.set(Pref.widgetColorAccent, it) }
             )
         ),
         SettingsSection(

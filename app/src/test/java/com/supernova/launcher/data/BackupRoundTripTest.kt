@@ -125,6 +125,8 @@ class BackupRoundTripTest {
         feedShowPhotos = true,
         feedShowScreenshots = true,
         feedShowGames = true,
+        widgetColorMode = com.supernova.launcher.data.WidgetColorMode.ACCENT,
+        widgetColorAccent = com.supernova.launcher.ui.theme.AccentColor.TEAL,
         folderRows = 3,
         drawerFrequentShortcuts = true,
         feedAutoKeyboard = true,

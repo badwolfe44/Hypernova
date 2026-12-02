@@ -186,6 +186,12 @@ object EnumLabels {
     }
 
     @StringRes
+    fun of(mode: com.supernova.launcher.data.WidgetColorMode): Int = when (mode) {
+        com.supernova.launcher.data.WidgetColorMode.DEFAULT -> R.string.widget_colors_default
+        com.supernova.launcher.data.WidgetColorMode.LAUNCHER -> R.string.widget_colors_launcher
+        com.supernova.launcher.data.WidgetColorMode.ACCENT -> R.string.widget_colors_accent
+    }
+
     fun of(accent: AccentColor): Int = when (accent) {
         AccentColor.BLUE -> R.string.accent_blue
         AccentColor.INDIGO -> R.string.accent_indigo

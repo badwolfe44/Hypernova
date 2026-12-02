@@ -126,7 +126,7 @@ class WidgetController(
             cardWidgetViews.remove(appWidgetId)
             null
         } else {
-            cardWidgetViews[appWidgetId]
+            cardWidgetViews[appWidgetId]?.also(::applyWidgetColors)
                 ?: createWidgetHostView(appWidgetId, info)?.also { hostView ->
                     cardWidgetViews[appWidgetId] = hostView
                     // The card sets the height (its stepper, or the whole
@@ -429,7 +429,7 @@ class WidgetController(
             hostedSearchWidgetId = 0
             return null
         }
-        if (hostedSearchWidgetId == id && slot.childCount > 0) return slot.getChildAt(0)
+        if (hostedSearchWidgetId == id && slot.childCount > 0) return slot.getChildAt(0).also(::applyWidgetColors)
         val info = appWidgetManager.getAppWidgetInfo(id)
         if (info == null) {
             // The provider went away with an uninstall; fall back rather than
@@ -450,6 +450,7 @@ class WidgetController(
             hostedSearchWidgetId = 0
             return null
         }
+        applyWidgetColors(view)
         view.setOnLongClickListener { host.onSearchBarWidgetLongPress(slot); true }
         slot.addView(
             view,
@@ -672,12 +673,23 @@ class WidgetController(
         // away all landed in onStart, on the Home press.
         hostView.setExecutor(WIDGET_INFLATION)
         applyWidgetCornerRadius(hostView)
+        applyWidgetColors(hostView)
         return hostView
+    }
+
+    // The colours the Widget colours setting asks the widget to wear; only a
+    // widget that uses the system palette answers them.
+    private fun applyWidgetColors(view: View) {
+        val hostView = view as? AppWidgetHostView ?: return
+        com.supernova.launcher.widget.WidgetColors.apply(hostView, activity, viewModel.state.value.prefs)
     }
 
     fun buildWidgetView(item: LauncherItem): View {
         val widgetId = item.appWidgetId ?: return fallbackWidgetView(item)
-        val hostView = widgetHostViews[widgetId]?.also(::applyWidgetCornerRadius)
+        val hostView = widgetHostViews[widgetId]?.also {
+            applyWidgetCornerRadius(it)
+            applyWidgetColors(it)
+        }
             ?: run {
                 val info = appWidgetManager.getAppWidgetInfo(widgetId) ?: return fallbackWidgetView(item)
                 createWidgetHostView(widgetId, info)?.also { widgetHostViews[widgetId] = it }

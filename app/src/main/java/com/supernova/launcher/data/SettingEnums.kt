@@ -49,3 +49,15 @@ enum class SearchWindowMode {
 
     object Names : SettingEnumSerializer<SearchWindowMode>("SearchWindowMode", entries, IMMERSIVE)
 }
+
+// Whether widgets that take their colours from the system palette (Material
+// You widgets, Android 14 and up) keep those colours, wear the launcher's
+// palette, or wear a preset accent.
+@kotlinx.serialization.Serializable(with = WidgetColorMode.Names::class)
+enum class WidgetColorMode {
+    DEFAULT,
+    LAUNCHER,
+    ACCENT;
+
+    object Names : SettingEnumSerializer<WidgetColorMode>("WidgetColorMode", entries, DEFAULT)
+}

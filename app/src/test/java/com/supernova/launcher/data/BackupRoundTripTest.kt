@@ -118,6 +118,7 @@ class BackupRoundTripTest {
         popupItemsHome = "PLAY_STORE,CLOSE_APP",
         popupItemsDrawer = "NONE",
         dropTargets = true,
+        dragWiggle = false,
         undoRemove = false,
         disableAnimations = true,
         animationSpeed = AnimationSpeed.FAST,

@@ -62,6 +62,10 @@ object Styles {
 
     fun isSeeThrough(alpha: Float): Boolean = alpha < SEE_THROUGH_ALPHA
 
+    // The feed page's own background until styled: half black over the home
+    // screen, which the pane has always drawn.
+    const val FEED_DIM = 0x80000000.toInt()
+
     // The corner radii (dp) a surface's style gives it, or null for the
     // surface's own. Only the folder window and the popup menu have a radius,
     // each on its own page; one an older Style tab stored for another surface
@@ -164,6 +168,7 @@ object Styles {
         val popup = resolved(SurfaceId.POPUP, themeSurface, themeText, null)
         val cardsText = cardText(config, onWallpaper)
         val cards = resolved(SurfaceId.CARDS, popup.surface, popup.text, null, popup.accent, cardsText)
+        val feed = resolved(SurfaceId.FEED, FEED_DIM, drawer.text, null, drawer.accent, feedText(config, onWallpaper))
 
         val styles = ResolvedStyles(
             mapOf(
@@ -182,6 +187,7 @@ object Styles {
                 ),
                 SurfaceId.POPUP to popup,
                 SurfaceId.CARDS to cards,
+                SurfaceId.FEED to feed,
                 SurfaceId.SEARCH_BAR to resolved(
                     SurfaceId.SEARCH_BAR, themeSurface, themeText, null
                 ),
@@ -203,6 +209,15 @@ object Styles {
     // one), and the wallpaper's once the plate barely covers it.
     private fun cardText(config: StyleConfig, onWallpaper: Int): ((Int, Float) -> Int)? =
         if (config.styleFor(SurfaceId.CARDS).let { it.surface.isDefault && it.alpha == null }) {
+            null
+        } else {
+            { base, alpha -> drawerText(base, alpha, onWallpaper) }
+        }
+
+    // The feed page's text follows its plate once the page is styled (dark on
+    // a light one); unstyled, the feed picks its own, as it always did.
+    private fun feedText(config: StyleConfig, onWallpaper: Int): ((Int, Float) -> Int)? =
+        if (config.styleFor(SurfaceId.FEED).let { it.surface.isDefault && it.alpha == null }) {
             null
         } else {
             { base, alpha -> drawerText(base, alpha, onWallpaper) }

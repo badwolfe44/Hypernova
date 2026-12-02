@@ -53,6 +53,8 @@ class SearchResultsAdapter(
         val onCopyCalculation: (String) -> Unit,
         // A typed web or IP address: open it.
         val onOpenLink: (String) -> Unit = {},
+        // A calendar event found by title: open it.
+        val onEvent: (SearchResult.Event) -> Unit = {},
         val onFrequentApp: (View, LaunchableApp) -> Unit,
         val onFolder: (SearchResult.Folder) -> Unit,
         // The top hit's gear.
@@ -163,6 +165,7 @@ class SearchResultsAdapter(
             is SearchResult.Folder -> "folder/${result.itemId}/${result.groupId}"
             is SearchResult.Shortcut -> "shortcut/${result.userSerial}/${result.packageName}/${result.shortcutId}"
             is SearchResult.Contact -> "contact/${result.contactId}"
+            is SearchResult.Event -> "event/${result.eventId}/${result.beginMs}"
             is SearchResult.App -> "app/${result.app.userSerial}/${result.app.packageName}/${result.app.className}"
             is SearchResult.Web -> "web"
             is SearchResult.ProviderChips -> "chips"
@@ -205,6 +208,7 @@ class SearchResultsAdapter(
             .filter { topHit == null || it.packageName != topHit.app.packageName }
             .mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Contact>().mapTo(rows) { Row.Result(it) }
+        results.filterIsInstance<SearchResult.Event>().mapTo(rows) { Row.Result(it) }
         // Nothing on the phone matched: said, above the ways to search on.
         if (rows.isEmpty() && showNoMatches) rows.add(Row.Header(R.string.search_no_matches))
         // Every query ends with the providers; the web engine leads them.
@@ -314,6 +318,7 @@ class SearchResultsAdapter(
                 is SearchResult.Link -> (holder as CalcHolder).bindLink(result)
                 is SearchResult.Shortcut -> (holder as RowHolder).bindShortcut(result)
                 is SearchResult.Contact -> (holder as RowHolder).bindContact(result)
+                is SearchResult.Event -> (holder as RowHolder).bindEvent(result)
                 is SearchResult.Folder -> (holder as RowHolder).bindFolder(result)
                 is SearchResult.Card -> (holder as CardHolder).bind(result)
                 is SearchResult.Web -> (holder as RowHolder).bindWeb(result)
@@ -583,6 +588,28 @@ class SearchResultsAdapter(
                 callbacks.onShortcutLongPress(it, shortcut)
                 true
             }
+        }
+
+        // An event: its title over when it begins, on the calendar icon.
+        fun bindEvent(event: SearchResult.Event) {
+            reset()
+            val context = binding.root.context
+            binding.resultIcon.setImageResource(R.drawable.ic_search_event)
+            tintIcon()
+            binding.resultLabel.text = event.title
+            prefs?.let { LabelStyler.apply(binding.resultLabel, it, onWallpaper = false) }
+            binding.resultLabel.setTextColor(textColor)
+            // An all-day event's date is in UTC, with no time of day.
+            val flags = android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_ALL or
+                if (event.allDay) android.text.format.DateUtils.FORMAT_UTC else android.text.format.DateUtils.FORMAT_SHOW_TIME
+            val whenText = android.text.format.DateUtils.formatDateTime(context, event.beginMs, flags)
+            binding.resultApp.text = whenText
+            binding.resultApp.setTextColor(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, APP_NAME_ALPHA)
+            )
+            binding.resultApp.visibility = View.VISIBLE
+            binding.root.contentDescription = "${event.title}, $whenText"
+            binding.root.setOnClickListener { callbacks.onEvent(event) }
         }
 
         fun bindContact(contact: SearchResult.Contact) {

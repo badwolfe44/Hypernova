@@ -452,6 +452,8 @@ data class LauncherPrefs(
     // The search URL for the Custom engine, %s where the query goes.
     val searchWebCustomUrl: String = "",
     val searchContacts: Boolean = false,
+    // Upcoming calendar events by title in the search window (needs READ_CALENDAR).
+    val searchCalendar: Boolean = false,
     val searchShortcuts: Boolean = true,
     // Folder names (workspace and drawer groups) as search results. Off by
     // default.

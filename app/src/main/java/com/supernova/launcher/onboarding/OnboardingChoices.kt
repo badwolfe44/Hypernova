@@ -146,6 +146,25 @@ internal object OnboardingChoices {
         }
     }
 
+    // What search looks through besides the apps: nothing more, the apps'
+    // shortcuts, or the shortcuts and the contacts as well. A pair that is
+    // none of these (contacts without shortcuts, set in Settings) has no tile.
+    enum class SearchSources(val labelRes: Int, val shortcuts: Boolean, val contacts: Boolean) {
+        APPS(R.string.onboarding_search_apps, shortcuts = false, contacts = false),
+        SHORTCUTS(R.string.onboarding_search_shortcuts, shortcuts = true, contacts = false),
+        CONTACTS(R.string.onboarding_search_contacts, shortcuts = true, contacts = true);
+
+        fun writes(): List<PrefWrite<*>> = listOf(
+            PrefWrite(Pref.searchShortcuts, shortcuts),
+            PrefWrite(Pref.searchContacts, contacts)
+        )
+
+        companion object {
+            fun of(prefs: LauncherPrefs): SearchSources? =
+                entries.firstOrNull { it.shortcuts == prefs.searchShortcuts && it.contacts == prefs.searchContacts }
+        }
+    }
+
     // A starting point: one tap that sets every later step. None of them
     // moves the search bar or gives the dock a background: both stay as
     // they are (on a fresh install, the bar under the dock and no

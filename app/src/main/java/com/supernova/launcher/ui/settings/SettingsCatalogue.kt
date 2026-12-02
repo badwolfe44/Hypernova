@@ -767,6 +767,12 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.dockPaddingV, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
+                SettingItem.Toggle(
+                    R.string.dock_side_landscape,
+                    get = { it.dockSideLandscape },
+                    set = { viewModel.set(Pref.dockSideLandscape, it) },
+                    subtitle = R.string.dock_side_landscape_summary
+                ).waitsOn(R.string.dock_enabled, dockOff),
                 SettingItem.Accordion(R.string.advanced),
                 SettingItem.Toggle(
                     R.string.dock_infinite_scroll,

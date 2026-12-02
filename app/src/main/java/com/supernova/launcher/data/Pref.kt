@@ -297,6 +297,7 @@ object Pref {
     val folderEvenRows = bool("folder_even_rows")
     val dockInfiniteScroll = bool("dock_infinite_scroll")
     val dockMatchDesktop = bool("dock_match_desktop")
+    val dockSideLandscape = bool("dock_side_landscape")
     val dockOverlay = bool("dock_overlay")
     val dockAutoClose = bool("dock_auto_close")
     val dockRememberPosition = bool("dock_remember_position")

@@ -444,6 +444,9 @@ data class LauncherPrefs(
     // On by default.
     val dockMatchDesktop: Boolean = true,
     // The dock draws over the workspace instead of reserving bottom space.
+    // A phone on its side stands the dock up as a column at its bottom
+    // edge (SideDock). Off: the dock stays a row under the page, as it was.
+    val dockSideLandscape: Boolean = false,
     val dockOverlay: Boolean = false,
     val dockAutoClose: Boolean = false,
     val dockRememberPosition: Boolean = false,

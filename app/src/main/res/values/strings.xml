@@ -959,6 +959,8 @@
     <string name="anim_speed_fast">Fast</string>
 
     <!-- Phase 6: drag UX -->
+    <string name="dock_side_landscape">Side dock in landscape</string>
+    <string name="dock_side_landscape_summary">On a phone turned sideways, the dock stands as a column along the bottom edge of the phone</string>
     <string name="drop_targets">Drag drop targets</string>
     <string name="drop_targets_summary">Remove, App info and Uninstall at the top while dragging</string>
     <string name="drop_targets_zoom">Zoom out while dragging</string>

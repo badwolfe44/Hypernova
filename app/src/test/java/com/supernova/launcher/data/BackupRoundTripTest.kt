@@ -118,6 +118,7 @@ class BackupRoundTripTest {
         popupStyle = PopupMenuStyle.PILLS,
         popupItemsHome = "PLAY_STORE,CLOSE_APP",
         popupItemsDrawer = "NONE",
+        dockSideLandscape = true,
         dropTargets = true,
         dropTargetsZoom = true,
         dragWiggle = false,

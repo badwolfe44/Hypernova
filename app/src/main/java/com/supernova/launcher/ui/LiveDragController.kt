@@ -1076,10 +1076,12 @@ class LiveDragController(
         // has; it is only when the drop was aimed by the picture that the
         // picture picks the column too.
         val visual = dragLayer.visualRect()
-        val aimX = if (visual != null && !bar.screenRect().contains(fingerX, fingerY)) {
-            visual.centerX().toInt()
+        // A side dock is a column: its slots are told apart by y.
+        val vertical = bar.orientation == android.widget.LinearLayout.VERTICAL
+        val aim = if (visual != null && !bar.screenRect().contains(fingerX, fingerY)) {
+            if (vertical) visual.centerY().toInt() else visual.centerX().toInt()
         } else {
-            fingerX
+            if (vertical) fingerY else fingerX
         }
         var nearest: DragTarget.Dock? = null
         var nearestGap = Int.MAX_VALUE
@@ -1087,12 +1089,14 @@ class LiveDragController(
             val slot = bar.getChildAt(i)
             val rank = slot.getTag(R.id.tag_dock_rank) as? Int ?: continue
             val box = slot.screenRect()
-            // Zero for the column the aim is in, so it wins outright; the
+            val from = if (vertical) box.top else box.left
+            val to = if (vertical) box.bottom else box.right
+            // Zero for the slot the aim is in, so it wins outright; the
             // rest compete on how far outside it they are.
-            val gap = if (aimX >= box.left && aimX < box.right) {
+            val gap = if (aim >= from && aim < to) {
                 0
             } else {
-                minOf(abs(aimX - box.left), abs(aimX - box.right))
+                minOf(abs(aim - from), abs(aim - to))
             }
             if (gap < nearestGap) {
                 nearestGap = gap

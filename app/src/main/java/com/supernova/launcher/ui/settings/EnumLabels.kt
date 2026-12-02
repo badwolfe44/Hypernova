@@ -20,6 +20,7 @@ import com.supernova.launcher.ui.FolderScroll
 import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.HomeOrientation
 import com.supernova.launcher.ui.IndicatorStyle
+import com.supernova.launcher.ui.FeedTheme
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.AnimationSpeed
 import com.supernova.launcher.ui.LaunchAnimation
@@ -402,6 +403,13 @@ object EnumLabels {
         LabelFont.CONDENSED -> R.string.font_condensed
         LabelFont.SERIF -> R.string.font_serif
         LabelFont.MONOSPACE -> R.string.font_monospace
+    }
+
+    @StringRes
+    fun of(theme: FeedTheme): Int = when (theme) {
+        FeedTheme.FOLLOW -> R.string.feed_theme_follow
+        FeedTheme.LIGHT -> R.string.feed_theme_light
+        FeedTheme.DARK -> R.string.feed_theme_dark
     }
 
     @StringRes

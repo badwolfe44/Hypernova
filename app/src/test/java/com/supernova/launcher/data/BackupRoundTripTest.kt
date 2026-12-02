@@ -122,6 +122,7 @@ class BackupRoundTripTest {
         dragWiggle = false,
         workBadge = false,
         feedAutoKeyboard = true,
+        feedTheme = com.supernova.launcher.ui.FeedTheme.DARK,
         undoRemove = false,
         disableAnimations = true,
         animationSpeed = AnimationSpeed.FAST,

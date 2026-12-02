@@ -121,6 +121,7 @@ class BackupRoundTripTest {
         dropTargets = true,
         dragWiggle = false,
         workBadge = false,
+        folderRows = 3,
         drawerFrequentShortcuts = true,
         feedAutoKeyboard = true,
         feedTheme = com.supernova.launcher.ui.FeedTheme.DARK,

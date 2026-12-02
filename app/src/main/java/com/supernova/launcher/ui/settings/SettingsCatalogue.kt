@@ -1449,6 +1449,14 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.folderColumns, it) },
                     display = { if (it == 0) context.getString(R.string.folder_columns_auto) else it.toString() }
                 ),
+                // The most rows shown before a folder scrolls (or pages); Auto is as many as fit.
+                SettingItem.Slider(
+                    R.string.folder_rows,
+                    min = 0, max = com.supernova.launcher.data.GridLimits.FOLDER_ROWS,
+                    get = { it.folderRows },
+                    set = { viewModel.set(Pref.folderRows, it) },
+                    display = { if (it == 0) context.getString(R.string.folder_columns_auto) else it.toString() }
+                ),
                 SettingItem.Toggle(
                     R.string.dock_match_desktop,
                     get = { it.folderMatchDesktop },

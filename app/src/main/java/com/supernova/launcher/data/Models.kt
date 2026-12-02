@@ -366,6 +366,9 @@ data class LauncherPrefs(
     val folderPrioritizeFirst: Boolean = false,
     // 0 = derive from member count.
     val folderColumns: Int = 0,
+    // The most rows an open folder shows before it scrolls or pages; 0 = as
+    // many as fit, as it always did.
+    val folderRows: Int = 0,
     val folderCloseOnLaunch: Boolean = true,
     // Scale of member icons inside the open folder window; matchDesktop
     // follows iconScale instead and hides the slider.

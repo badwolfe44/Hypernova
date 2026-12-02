@@ -1017,6 +1017,15 @@
     <string name="feed_contacts_title">Starred contacts</string>
     <string name="feed_contacts_permission">Allow contacts access to see starred contacts</string>
     <string name="feed_grant_access">Grant access</string>
+    <string name="feed_photos_title">Latest photos</string>
+    <string name="feed_show_photos">Show your newest photos; asks for photo access</string>
+    <string name="feed_screenshots_title">Latest screenshots</string>
+    <string name="feed_show_screenshots">Show your newest screenshots; asks for photo access</string>
+    <string name="feed_games_title">Games</string>
+    <string name="feed_show_games">Show your installed games, the most played first</string>
+    <string name="feed_pictures_permission">Allow photo access to see your latest pictures</string>
+    <string name="feed_picture_desc">Open picture</string>
+    <string name="pictures_permission_needed">Photo permission is required for the photo and screenshot cards</string>
     <string name="calendar_permission_needed">Calendar permission is required for the calendar card</string>
     <string name="contacts_permission_feed_needed">Contacts permission is required for the contacts card</string>
     <string name="media_play_pause">Play or pause</string>

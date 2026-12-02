@@ -50,6 +50,9 @@ class FeedCardOrder(
             FeedOrder.MEDIA -> Pref.feedShowMedia
             FeedOrder.CALENDAR -> Pref.feedShowCalendar
             FeedOrder.CONTACTS -> Pref.feedShowContacts
+            FeedOrder.PHOTOS -> Pref.feedShowPhotos
+            FeedOrder.SCREENSHOTS -> Pref.feedShowScreenshots
+            FeedOrder.GAMES -> Pref.feedShowGames
             else -> return
         }
         val anchor = holder.itemView

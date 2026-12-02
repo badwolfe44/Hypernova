@@ -174,7 +174,12 @@ class LauncherActivity :
         com.supernova.launcher.ui.FeedCardRoutes(
             this, viewModel, { actions }, { widgets },
             requestCalendar = { requestFeedCalendarPermission.launch(android.Manifest.permission.READ_CALENDAR) },
-            requestContacts = { requestFeedContactsPermission.launch(android.Manifest.permission.READ_CONTACTS) }
+            requestContacts = { requestFeedContactsPermission.launch(android.Manifest.permission.READ_CONTACTS) },
+            requestPictures = {
+                requestFeedPicturesPermission.launch(
+                    com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
+                )
+            }
         )
     }
     // A home swipe turns the page or swipes up or down, never both (#82).
@@ -1677,6 +1682,12 @@ class LauncherActivity :
             if (granted && ::feed.isInitialized) feed.refreshSources()
         }
 
+    // The photo and screenshot cards' grant button, and the add sheet's.
+    private val requestFeedPicturesPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && ::feed.isInitialized) feed.refreshSources()
+        }
+
     private fun setupFeed() {
         feed = FeedController(
             binding = binding,
@@ -1745,6 +1756,27 @@ class LauncherActivity :
                     }.onFailure {
                         runLogged("open contact") { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                     }
+                }
+
+                override fun requestPicturesPermission() {
+                    val permission =
+                        com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
+                    com.supernova.launcher.ui.PermissionPrompts.askRuntime(this@LauncherActivity, permission) {
+                        requestFeedPicturesPermission.launch(permission)
+                    }
+                }
+
+                override fun openPicture(uri: android.net.Uri) {
+                    runLogged("open picture") {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/*")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        )
+                    }.onFailure { Toast.makeText(this@LauncherActivity, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
+                }
+
+                override fun launchGame(app: LaunchableApp, anchor: View) {
+                    this@LauncherActivity.launchApp(app, anchor)
                 }
 
                 override fun addWidgetCard() = cards.addWidget()

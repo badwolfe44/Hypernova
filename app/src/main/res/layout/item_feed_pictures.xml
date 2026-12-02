@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginVertical="@dimen/space_sm"
+    android:background="@drawable/bg_feed_card"
+    android:orientation="vertical"
+    android:padding="@dimen/space_ms">
+
+    <TextView
+        android:id="@+id/picturesHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/text_secondary"
+        android:textStyle="bold" />
+
+    <!-- Square thumbnails are added programmatically (<= 6). -->
+    <LinearLayout
+        android:id="@+id/picturesRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:orientation="horizontal" />
+
+    <TextView
+        android:id="@+id/picturesPermissionText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:text="@string/feed_pictures_permission"
+        android:textSize="@dimen/text_secondary"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/picturesGrantButton"
+        style="@style/Widget.Supernova.Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/feed_grant_access"
+        android:visibility="gone" />
+</LinearLayout>

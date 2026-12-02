@@ -37,6 +37,14 @@
          settings rows, in-card grant buttons) - never at startup.
          READ_CALENDAR backs the upcoming-events card. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- The Latest photos and Latest screenshots feed cards read the newest
+         pictures. Runtime-gated like the others: asked for only when a card
+         is turned on. Android 13 split the storage permission by kind of
+         file, so the older one is declared for earlier versions alone. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <queries>
         <intent>

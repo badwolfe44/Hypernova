@@ -19,7 +19,10 @@ import com.supernova.launcher.feed.CalendarCardSource
 import com.supernova.launcher.feed.ContactsCardSource
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.FeedOrder
+import com.supernova.launcher.feed.FeedGames
 import com.supernova.launcher.feed.MediaCardSource
+import com.supernova.launcher.feed.PicturesCardSource
+import com.supernova.launcher.feed.PicturesQuery
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +75,13 @@ class FeedController(
 
         fun requestContactsPermission()
 
+        // The photo and screenshot cards read pictures.
+        fun requestPicturesPermission()
+
+        fun openPicture(uri: android.net.Uri)
+
+        fun launchGame(app: com.supernova.launcher.data.LaunchableApp, anchor: View)
+
         // The media card reads sessions through notification access.
         fun requestMediaAccess()
 
@@ -101,6 +111,10 @@ class FeedController(
             onGrantContacts = { host.requestContactsPermission() },
             onOpenEvent = { id -> host.openCalendarEvent(id) },
             onOpenContact = { contact, view -> host.openContact(contact, view) },
+            onGrantPictures = { host.requestPicturesPermission() },
+            onOpenPicture = { uri -> host.openPicture(uri) },
+            onLaunchGame = { app, view -> host.launchGame(app, view) },
+            gameIcon = { app -> viewModel.appCatalog().iconFor(app) },
             onFeedSettings = { host.openFeedSettings() },
             onAddWidget = { host.addWidgetCard() },
             onAddShortcuts = { host.addShortcutsCard() },
@@ -114,6 +128,9 @@ class FeedController(
     private val mediaSource = MediaCardSource(context.applicationContext)
     private val calendarSource = CalendarCardSource(context.applicationContext, scope)
     private val contactsSource = ContactsCardSource(context.applicationContext, scope)
+    private val photosSource = PicturesCardSource(context.applicationContext, scope, PicturesQuery.Kind.PHOTOS)
+    private val screenshotsSource =
+        PicturesCardSource(context.applicationContext, scope, PicturesQuery.Kind.SCREENSHOTS)
     private var collectJob: Job? = null
 
     // Swipe state. The drag path mutates translationX only - no allocations
@@ -445,11 +462,14 @@ class FeedController(
         mediaSource.onShown()
         calendarSource.onShown()
         contactsSource.onShown()
+        photosSource.onShown()
+        screenshotsSource.onShown()
         collectJob = scope.launch {
             launch {
                 combine(
-                    mediaSource.state, calendarSource.state, contactsSource.state
-                ) { _, _, _ -> Unit }.collect { rebuild() }
+                    mediaSource.state, calendarSource.state, contactsSource.state,
+                    photosSource.state, screenshotsSource.state
+                ) { _, _, _, _, _ -> Unit }.collect { rebuild() }
             }
             launch {
                 // Card edits made while the pane is open (editor sheet on top),
@@ -484,6 +504,8 @@ class FeedController(
         mediaSource.onHidden()
         calendarSource.onHidden()
         contactsSource.onHidden()
+        photosSource.onHidden()
+        screenshotsSource.onHidden()
     }
 
     // In-card permission grants land while the pane is open; re-pull both
@@ -497,6 +519,8 @@ class FeedController(
         if (!shown) return
         calendarSource.refresh()
         contactsSource.refresh()
+        photosSource.refresh()
+        screenshotsSource.refresh()
     }
 
     private fun rebuild() {
@@ -533,6 +557,24 @@ class FeedController(
                 null -> Unit
             }
         }
+        for ((key, on, source) in listOf(
+            Triple(FeedOrder.PHOTOS, prefs.feedShowPhotos, photosSource),
+            Triple(FeedOrder.SCREENSHOTS, prefs.feedShowScreenshots, screenshotsSource)
+        )) {
+            if (!on) continue
+            when (val state = source.state.value) {
+                PicturesCardSource.PicturesState.NeedsPermission ->
+                    builtIns[key] = FeedAdapter.Row.Pictures(key, state)
+                is PicturesCardSource.PicturesState.Pictures ->
+                    // Nothing taken yet: no card beats an empty card.
+                    if (state.pictures.isNotEmpty()) builtIns[key] = FeedAdapter.Row.Pictures(key, state)
+                null -> Unit
+            }
+        }
+        if (prefs.feedShowGames) {
+            val games = viewModel.gameApps(FeedGames.MAX_GAMES)
+            if (games.isNotEmpty()) builtIns[FeedOrder.GAMES] = FeedAdapter.Row.Games(games)
+        }
         val rows = ArrayList<FeedAdapter.Row>()
         FeedOrder.layout(viewModel.feedOrder(), viewModel.feedCards(), builtIns.keys).forEach { entry ->
             val card = entry.card
@@ -559,7 +601,10 @@ class FeedController(
     private fun readyMadeOff(prefs: LauncherPrefs): List<String> = listOfNotNull(
         FeedOrder.MEDIA.takeUnless { prefs.feedShowMedia },
         FeedOrder.CALENDAR.takeUnless { prefs.feedShowCalendar },
-        FeedOrder.CONTACTS.takeUnless { prefs.feedShowContacts }
+        FeedOrder.CONTACTS.takeUnless { prefs.feedShowContacts },
+        FeedOrder.PHOTOS.takeUnless { prefs.feedShowPhotos },
+        FeedOrder.SCREENSHOTS.takeUnless { prefs.feedShowScreenshots },
+        FeedOrder.GAMES.takeUnless { prefs.feedShowGames }
     )
 
     // A ready-made card turned on from the empty page; calendar and contacts
@@ -578,6 +623,15 @@ class FeedController(
                 viewModel.set(com.supernova.launcher.data.Pref.feedShowContacts, true)
                 host.requestContactsPermission()
             }
+            FeedOrder.PHOTOS -> {
+                viewModel.set(com.supernova.launcher.data.Pref.feedShowPhotos, true)
+                host.requestPicturesPermission()
+            }
+            FeedOrder.SCREENSHOTS -> {
+                viewModel.set(com.supernova.launcher.data.Pref.feedShowScreenshots, true)
+                host.requestPicturesPermission()
+            }
+            FeedOrder.GAMES -> viewModel.set(com.supernova.launcher.data.Pref.feedShowGames, true)
         }
     }
 
@@ -661,7 +715,10 @@ class FeedController(
             appliedHeader = prefs.feedShowSearch
             configureHeader()
         }
-        val rows = listOf(prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts)
+        val rows = listOf(
+            prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts,
+            prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames
+        )
         if (rows != appliedRows) {
             appliedRows = rows
             rebuild()

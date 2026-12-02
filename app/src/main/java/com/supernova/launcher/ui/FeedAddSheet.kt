@@ -19,7 +19,8 @@ object FeedAddSheet {
         onWidget: (() -> Unit)?,
         onShortcuts: () -> Unit,
         requestCalendar: () -> Unit,
-        requestContacts: () -> Unit
+        requestContacts: () -> Unit,
+        requestPictures: () -> Unit
     ) {
         val binding = SheetFeedAddBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -57,6 +58,17 @@ object FeedAddSheet {
         ready(binding.readyContacts, binding.readyContactsSwitch, prefs.feedShowContacts) {
             viewModel.set(Pref.feedShowContacts, it)
             if (it) requestContacts()
+        }
+        ready(binding.readyPhotos, binding.readyPhotosSwitch, prefs.feedShowPhotos) {
+            viewModel.set(Pref.feedShowPhotos, it)
+            if (it) requestPictures()
+        }
+        ready(binding.readyScreenshots, binding.readyScreenshotsSwitch, prefs.feedShowScreenshots) {
+            viewModel.set(Pref.feedShowScreenshots, it)
+            if (it) requestPictures()
+        }
+        ready(binding.readyGames, binding.readyGamesSwitch, prefs.feedShowGames) {
+            viewModel.set(Pref.feedShowGames, it)
         }
         dialog.show()
     }

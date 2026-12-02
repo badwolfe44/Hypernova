@@ -573,6 +573,10 @@ data class LauncherPrefs(
     val feedShowMedia: Boolean = true,
     val feedShowCalendar: Boolean = false,
     val feedShowContacts: Boolean = false,
+    // The feed's latest photos, latest screenshots and games cards.
+    val feedShowPhotos: Boolean = false,
+    val feedShowScreenshots: Boolean = false,
+    val feedShowGames: Boolean = false,
     // How many rows of suggested-shortcut pills the feed shows
     // ("Suggested shortcuts rows"), 1..3.
     val feedShortcutRows: Int = 1,

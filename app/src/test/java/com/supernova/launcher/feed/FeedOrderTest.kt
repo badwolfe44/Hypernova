@@ -2,17 +2,24 @@ package com.supernova.launcher.feed
 
 import com.supernova.launcher.feed.FeedOrder.CALENDAR
 import com.supernova.launcher.feed.FeedOrder.CONTACTS
+import com.supernova.launcher.feed.FeedOrder.GAMES
 import com.supernova.launcher.feed.FeedOrder.MEDIA
+import com.supernova.launcher.feed.FeedOrder.PHOTOS
+import com.supernova.launcher.feed.FeedOrder.SCREENSHOTS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FeedOrderTest {
 
+    // The cards added after the first three. An order saved before them does
+    // not name them, so they come first; they stay hidden until turned on.
+    private val newer = listOf(PHOTOS, SCREENSHOTS, GAMES)
+
     @Test
     fun emptyOrderKeepsBuiltInsFirstThenCardsInStoredOrder() {
         assertEquals(
-            listOf(MEDIA, CALENDAR, CONTACTS, "a", "b"),
+            listOf(MEDIA, CALENDAR, CONTACTS, PHOTOS, SCREENSHOTS, GAMES, "a", "b"),
             FeedOrder.resolve(emptyList(), listOf("a", "b"))
         )
     }
@@ -21,7 +28,7 @@ class FeedOrderTest {
     fun resolveDropsGoneKeysAndAddsNewCardsLast() {
         val stored = listOf("b", CONTACTS, "gone", MEDIA, "a", CALENDAR, "b")
         assertEquals(
-            listOf("b", CONTACTS, MEDIA, "a", CALENDAR, "c"),
+            newer + listOf("b", CONTACTS, MEDIA, "a", CALENDAR, "c"),
             FeedOrder.resolve(stored, listOf("a", "b", "c"))
         )
     }
@@ -29,7 +36,7 @@ class FeedOrderTest {
     @Test
     fun resolvePutsAMissingBuiltInAtTheFront() {
         assertEquals(
-            listOf(CONTACTS, "a", MEDIA, CALENDAR),
+            listOf(CONTACTS) + newer + listOf("a", MEDIA, CALENDAR),
             FeedOrder.resolve(listOf("a", MEDIA, CALENDAR), listOf("a"))
         )
     }

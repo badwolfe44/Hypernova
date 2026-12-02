@@ -335,6 +335,8 @@
     <string name="folder_mode">Folder open style</string>
     <string name="folder_mode_window">Window</string>
     <string name="folder_mode_immersive">Full screen</string>
+    <string name="folder_align_bottom">Align to bottom</string>
+    <string name="folder_align_bottom_summary">A full-screen folder sits at the bottom of the screen, within reach of a thumb</string>
     <string name="folder_scroll">Folder scrolling</string>
     <string name="folder_scroll_vertical">Vertical</string>
     <string name="folder_scroll_horizontal">Horizontal pages</string>

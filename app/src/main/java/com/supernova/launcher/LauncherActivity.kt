@@ -4330,6 +4330,7 @@ class LauncherActivity :
             adapter = adapter,
             columnsOverride = prefs.folderColumns,
             mode = prefs.folderMode,
+            alignBottom = prefs.folderAlignBottom,
             scroll = prefs.folderScroll,
             surfaceColor = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
                 .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).surface,
@@ -4556,6 +4557,7 @@ class LauncherActivity :
             adapter = adapter,
             columnsOverride = prefs.folderColumns,
             mode = prefs.folderMode,
+            alignBottom = prefs.folderAlignBottom,
             scroll = prefs.folderScroll,
             surfaceColor = com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
                 .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER).surface,

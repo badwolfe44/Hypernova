@@ -263,6 +263,7 @@ object Pref {
     val folderShowName = bool("folder_show_name")
     val folderShowCount = bool("folder_show_count")
     val folderMode = choice("folder_mode", FolderMode.entries)
+    val folderAlignBottom = bool("folder_align_bottom")
     val folderShadow = bool("folder_shadow")
     val folderScroll = choice("folder_scroll", FolderScroll.entries)
     val folderIconShape = text("folder_icon_shape")

@@ -19,12 +19,16 @@ import com.supernova.launcher.databinding.ItemFeedCalendarBinding
 import com.supernova.launcher.databinding.ItemFeedContactsBinding
 import com.supernova.launcher.databinding.ItemFeedCustomBinding
 import com.supernova.launcher.databinding.ItemFeedEmptyBinding
+import com.supernova.launcher.databinding.ItemFeedGamesBinding
+import com.supernova.launcher.databinding.ItemFeedPicturesBinding
 import com.supernova.launcher.databinding.ItemFeedMediaBinding
 import com.supernova.launcher.feed.CalendarCardSource
 import com.supernova.launcher.feed.ContactsCardSource
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.FeedOrder
+import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.feed.MediaCardSource
+import com.supernova.launcher.feed.PicturesCardSource
 import com.supernova.launcher.runLogged
 
 // Renders the feed pane's card list. One view type per card kind; the list is
@@ -42,6 +46,10 @@ class FeedAdapter(
         val onGrantContacts: () -> Unit,
         val onOpenEvent: (Long) -> Unit,
         val onOpenContact: (ContactsCardSource.Starred, View) -> Unit,
+        val onGrantPictures: () -> Unit,
+        val onOpenPicture: (android.net.Uri) -> Unit,
+        val onLaunchGame: (LaunchableApp, View) -> Unit,
+        val gameIcon: (LaunchableApp) -> android.graphics.drawable.Drawable?,
         // The footer's Add card (the add sheet) and Feed settings; the empty
         // page's two kinds of card, and a ready-made card turned on by its
         // order key.
@@ -57,6 +65,9 @@ class FeedAdapter(
         class Media(val state: MediaCardSource.MediaState) : Row(FeedOrder.MEDIA)
         class CalendarRow(val state: CalendarCardSource.CalendarState) : Row(FeedOrder.CALENDAR)
         class Contacts(val state: ContactsCardSource.ContactsState) : Row(FeedOrder.CONTACTS)
+        // The latest photos or the latest screenshots, by key.
+        class Pictures(key: String, val state: PicturesCardSource.PicturesState) : Row(key)
+        class Games(val apps: List<LaunchableApp>) : Row(FeedOrder.GAMES)
         class Custom(val card: FeedCard) : Row(card.id)
         // No card at all: the page explains itself. readyMade holds the
         // order keys of the built-in cards that are turned off.
@@ -111,6 +122,8 @@ class FeedAdapter(
         is Row.Media -> TYPE_MEDIA
         is Row.CalendarRow -> TYPE_CALENDAR
         is Row.Contacts -> TYPE_CONTACTS
+        is Row.Pictures -> TYPE_PICTURES
+        is Row.Games -> TYPE_GAMES
         is Row.Custom -> TYPE_CUSTOM
         is Row.Empty -> TYPE_EMPTY
     }
@@ -122,6 +135,8 @@ class FeedAdapter(
             TYPE_MEDIA -> MediaHolder(ItemFeedMediaBinding.inflate(inflater, parent, false))
             TYPE_CALENDAR -> CalendarHolder(ItemFeedCalendarBinding.inflate(inflater, parent, false))
             TYPE_CONTACTS -> ContactsHolder(ItemFeedContactsBinding.inflate(inflater, parent, false))
+            TYPE_PICTURES -> PicturesHolder(ItemFeedPicturesBinding.inflate(inflater, parent, false))
+            TYPE_GAMES -> GamesHolder(ItemFeedGamesBinding.inflate(inflater, parent, false))
             TYPE_CUSTOM -> CustomHolder(ItemFeedCustomBinding.inflate(inflater, parent, false))
             else -> EmptyHolder(ItemFeedEmptyBinding.inflate(inflater, parent, false))
         }
@@ -132,6 +147,8 @@ class FeedAdapter(
             is Row.Media -> (holder as MediaHolder).bind(row.state)
             is Row.CalendarRow -> (holder as CalendarHolder).bind(row.state)
             is Row.Contacts -> (holder as ContactsHolder).bind(row.state)
+            is Row.Pictures -> (holder as PicturesHolder).bind(row.key, row.state)
+            is Row.Games -> (holder as GamesHolder).bind(row.apps)
             is Row.Custom -> (holder as CustomHolder).bind(row.card)
             is Row.Empty -> (holder as EmptyHolder).bind(row.readyMade)
         }
@@ -280,6 +297,94 @@ class FeedAdapter(
         }
     }
 
+    private inner class PicturesHolder(private val binding: ItemFeedPicturesBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(key: String?, state: PicturesCardSource.PicturesState) {
+            tintCard(binding.root)
+            binding.picturesHeader.setText(
+                if (key == FeedOrder.SCREENSHOTS) R.string.feed_screenshots_title else R.string.feed_photos_title
+            )
+            binding.picturesHeader.setTextColor(accentColor)
+            binding.picturesRow.removeAllViews()
+            // A fixed number of slots, so a picture or two keep the size of a full row's.
+            binding.picturesRow.weightSum = com.supernova.launcher.feed.PicturesQuery.MAX_PICTURES.toFloat()
+            when (state) {
+                PicturesCardSource.PicturesState.NeedsPermission -> {
+                    binding.picturesPermissionText.visibility = View.VISIBLE
+                    binding.picturesPermissionText.setTextColor(textColor)
+                    binding.picturesGrantButton.visibility = View.VISIBLE
+                    binding.picturesGrantButton.setOnClickListener { callbacks.onGrantPictures() }
+                }
+                is PicturesCardSource.PicturesState.Pictures -> {
+                    binding.picturesPermissionText.visibility = View.GONE
+                    binding.picturesGrantButton.visibility = View.GONE
+                    val context = binding.root.context
+                    state.pictures.forEachIndexed { index, picture ->
+                        val tile = ImageView(context).apply {
+                            setImageBitmap(picture.thumbnail)
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            contentDescription = context.getString(R.string.feed_picture_desc)
+                            // Rounded, and a quiet tint behind a picture that is still loading or gone.
+                            background = GradientDrawable().apply {
+                                cornerRadius = dp(8).toFloat()
+                                setColor((0x33 shl 24) or (accentColor and 0xFFFFFF))
+                            }
+                            outlineProvider = ViewOutlineProvider.BACKGROUND
+                            clipToOutline = true
+                            setOnClickListener { callbacks.onOpenPicture(picture.uri) }
+                        }
+                        binding.picturesRow.addView(
+                            tile,
+                            LinearLayout.LayoutParams(0, dp(64), 1f).apply { if (index > 0) leftMargin = dp(6) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private inner class GamesHolder(private val binding: ItemFeedGamesBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(apps: List<LaunchableApp>) {
+            tintCard(binding.root)
+            binding.gamesHeader.setTextColor(accentColor)
+            binding.gamesRow.removeAllViews()
+            binding.gamesRow.weightSum = com.supernova.launcher.feed.FeedGames.MAX_GAMES.toFloat()
+            val context = binding.root.context
+            apps.forEach { app ->
+                val tile = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    contentDescription = app.label
+                    setOnClickListener { callbacks.onLaunchGame(app, it) }
+                }
+                // A copy for this view: the catalog's drawable is shared.
+                val drawable = callbacks.gameIcon(app)
+                tile.addView(
+                    ImageView(context).apply {
+                        setImageDrawable(drawable?.constantState?.newDrawable(context.resources)?.mutate() ?: drawable)
+                    },
+                    LinearLayout.LayoutParams(dp(48), dp(48))
+                )
+                tile.addView(
+                    TextView(context).apply {
+                        text = app.label
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        gravity = Gravity.CENTER
+                        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setTextColor(textColor)
+                    },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                        .apply { topMargin = dp(2) }
+                )
+                binding.gamesRow.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+        }
+    }
+
     // A custom card's own menu (its ⋮'s), for a card put down unmoved;
     // false for any other row, whose menu the feed builds itself.
     fun openCardMenu(holder: RecyclerView.ViewHolder, at: android.graphics.PointF?): Boolean {
@@ -352,12 +457,17 @@ class FeedAdapter(
         private const val TYPE_CONTACTS = 2
         private const val TYPE_CUSTOM = 3
         private const val TYPE_EMPTY = 5
+        private const val TYPE_PICTURES = 6
+        private const val TYPE_GAMES = 7
 
         // The ready-made cards as the empty page names them.
         val BUILT_IN_LABELS = mapOf(
             FeedOrder.MEDIA to R.string.cards_media_title,
             FeedOrder.CALENDAR to R.string.feed_calendar_title,
-            FeedOrder.CONTACTS to R.string.feed_contacts_title
+            FeedOrder.CONTACTS to R.string.feed_contacts_title,
+            FeedOrder.PHOTOS to R.string.feed_photos_title,
+            FeedOrder.SCREENSHOTS to R.string.feed_screenshots_title,
+            FeedOrder.GAMES to R.string.feed_games_title
         )
     }
 }

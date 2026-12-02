@@ -1335,6 +1335,17 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
+    // The games on the phone for the feed's Games card, the most played first.
+    // Work apps are left out: the card is the personal side of the phone.
+    fun gameApps(limit: Int): List<LaunchableApp> = com.supernova.launcher.feed.FeedGames.pick(
+        personalApps().filter {
+            com.supernova.launcher.data.AppCategories.categoryOf(it.packageName, catalog.appCategory(it.packageName)) ==
+                com.supernova.launcher.data.SmartCategory.GAMES
+        },
+        { launchCounts()[hiddenKey(it)] ?: 0 },
+        limit
+    )
+
     fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }

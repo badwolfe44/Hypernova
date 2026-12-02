@@ -21,7 +21,8 @@ class FeedCardRoutes(
     private val widgets: () -> WidgetController,
     // A ready-made card turned on from the add sheet that needs its access.
     private val requestCalendar: () -> Unit,
-    private val requestContacts: () -> Unit
+    private val requestContacts: () -> Unit,
+    private val requestPictures: () -> Unit
 ) {
 
     private val widgetFlow = CustomCardEditorSheet.WidgetFlow(
@@ -40,7 +41,8 @@ class FeedCardRoutes(
             onWidget = ::addWidget,
             onShortcuts = { edit(null) },
             requestCalendar = requestCalendar,
-            requestContacts = requestContacts
+            requestContacts = requestContacts,
+            requestPictures = requestPictures
         )
     }
 

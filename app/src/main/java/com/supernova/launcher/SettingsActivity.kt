@@ -319,6 +319,17 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+    // The photo and screenshot cards: a refusal turns both back off, as the
+    // other cards' toggles do, so each shows what is real.
+    private val requestFeedPicturesPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                viewModel.set(Pref.feedShowPhotos, false)
+                viewModel.set(Pref.feedShowScreenshots, false)
+                Toast.makeText(this, R.string.pictures_permission_needed, Toast.LENGTH_LONG).show()
+            }
+        }
+
     private val requestFeedContactsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) {
@@ -627,6 +638,7 @@ class SettingsActivity : AppCompatActivity() {
             editPopupRows = ::showPopupRowsDialog,
             onFeedCalendarEnabled = ::requestFeedCalendarIfNeeded,
             onFeedContactsEnabled = ::requestFeedContactsIfNeeded,
+            onFeedPicturesEnabled = ::requestFeedPicturesIfNeeded,
             editCard = { card ->
                 com.supernova.launcher.ui.CustomCardEditorSheet
                     .show(this, viewModel, card, undoAnchor = binding.settingsTabs.takeIf { it.isVisible })
@@ -651,7 +663,8 @@ class SettingsActivity : AppCompatActivity() {
                             .show(this, viewModel, null, undoAnchor = binding.settingsTabs.takeIf { it.isVisible })
                     },
                     requestCalendar = ::requestFeedCalendarIfNeeded,
-                    requestContacts = ::requestFeedContactsIfNeeded
+                    requestContacts = ::requestFeedContactsIfNeeded,
+                    requestPictures = ::requestFeedPicturesIfNeeded
                 )
             },
             openSection = { title -> navigateTo(title, 0) }
@@ -920,6 +933,13 @@ class SettingsActivity : AppCompatActivity() {
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             requestFeedCalendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
+        }
+    }
+
+    private fun requestFeedPicturesIfNeeded() {
+        val permission = com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
+        if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestFeedPicturesPermission.launch(permission)
         }
     }
 

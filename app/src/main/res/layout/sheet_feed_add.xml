@@ -132,4 +132,72 @@
             android:layout_height="wrap_content"
             android:contentDescription="@string/feed_contacts_title" />
     </LinearLayout>
+    <LinearLayout
+        android:id="@+id/readyPhotos"
+        style="@style/SheetRow">
+
+        <LinearLayout style="@style/SheetRowText">
+
+            <TextView
+                style="@style/SheetRowTitle"
+                android:layout_width="match_parent"
+                android:text="@string/feed_photos_title" />
+
+            <TextView
+                style="@style/SheetRowSubtitle"
+                android:text="@string/feed_show_photos" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/readyPhotosSwitch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/feed_photos_title" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/readyScreenshots"
+        style="@style/SheetRow">
+
+        <LinearLayout style="@style/SheetRowText">
+
+            <TextView
+                style="@style/SheetRowTitle"
+                android:layout_width="match_parent"
+                android:text="@string/feed_screenshots_title" />
+
+            <TextView
+                style="@style/SheetRowSubtitle"
+                android:text="@string/feed_show_screenshots" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/readyScreenshotsSwitch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/feed_screenshots_title" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/readyGames"
+        style="@style/SheetRow">
+
+        <LinearLayout style="@style/SheetRowText">
+
+            <TextView
+                style="@style/SheetRowTitle"
+                android:layout_width="match_parent"
+                android:text="@string/feed_games_title" />
+
+            <TextView
+                style="@style/SheetRowSubtitle"
+                android:text="@string/feed_show_games" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/readyGamesSwitch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/feed_games_title" />
+    </LinearLayout>
 </LinearLayout>

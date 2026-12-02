@@ -124,6 +124,8 @@ object SettingsCatalogue {
         // Fired on a genuine user enable of calendar events in search, so the
         // activity can run the READ_CALENDAR runtime request.
         val onSearchCalendarEnabled: () -> Unit = {},
+        // A feed picture card (photos or screenshots) turned on: asks for the images permission.
+        val onFeedPicturesEnabled: () -> Unit = {},
         val editPopupRows: () -> Unit = {},
         // Feed page: contextual permission requests on genuine enables (the
         // contacts-search pattern), the custom-cards manager, and the
@@ -1408,6 +1410,36 @@ object SettingsCatalogue {
                             viewModel.set(Pref.feedShowContacts, enabled)
                             if (enabled) actions.onFeedContactsEnabled()
                         }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_photos_title,
+                        subtitle = R.string.feed_show_photos,
+                        get = { it.feedShowPhotos },
+                        set = { enabled ->
+                            viewModel.set(Pref.feedShowPhotos, enabled)
+                            if (enabled) actions.onFeedPicturesEnabled()
+                        }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_screenshots_title,
+                        subtitle = R.string.feed_show_screenshots,
+                        get = { it.feedShowScreenshots },
+                        set = { enabled ->
+                            viewModel.set(Pref.feedShowScreenshots, enabled)
+                            if (enabled) actions.onFeedPicturesEnabled()
+                        }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_games_title,
+                        subtitle = R.string.feed_show_games,
+                        get = { it.feedShowGames },
+                        set = { viewModel.set(Pref.feedShowGames, it) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
                 add(SettingItem.Row(R.string.cards_add, onClick = actions.addCard)

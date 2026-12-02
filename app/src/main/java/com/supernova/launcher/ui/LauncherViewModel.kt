@@ -45,6 +45,9 @@ import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.data.imports.BackupFiles
 import com.supernova.launcher.data.imports.LayoutConverter
 import com.supernova.launcher.data.imports.PickedBackup
+import com.supernova.launcher.gesture.DrawerOpenMode
+import com.supernova.launcher.gesture.DrawerOpenNote
+import com.supernova.launcher.gesture.DrawerOpening
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
@@ -1078,6 +1081,49 @@ class LauncherViewModel(
     fun setGestureBinding(gesture: Gesture, binding: GestureBinding) {
         viewModelScope.launch {
             preferences.setGestureBinding(gesture.name, GestureDefaults.encode(gesture, binding))
+        }
+    }
+
+    // The Open App Drawer row's pick. It writes the swipe-up gesture and, for
+    // Icon, adds one dock icon; nothing else. The icon goes in first and the
+    // swipe is freed after it, so a refusal (the dock is off, or its main
+    // page has no free slot) leaves everything as it was and is reported.
+    // No icon is ever removed: Other with a drawer icon in the dock frees
+    // the swipe and says the icon still opens it.
+    fun setDrawerOpenMode(
+        mode: DrawerOpenMode,
+        iconLabel: String,
+        onNote: (DrawerOpenNote) -> Unit = {}
+    ) {
+        val current = state.value
+        val prefs = current.prefs
+        val needsIcon = mode == DrawerOpenMode.ICON &&
+            !DrawerOpening.hasDockIcon(current.model.items)
+        var rank: Int? = null
+        if (needsIcon) {
+            if (!prefs.dockEnabled) {
+                onNote(DrawerOpenNote.DOCK_OFF)
+                return
+            }
+            rank = DrawerOpening.freeDockRank(current.model.items, prefs.dockCount)
+            if (rank == null) {
+                onNote(DrawerOpenNote.DOCK_FULL)
+                return
+            }
+        }
+        viewModelScope.launch {
+            if (rank != null) {
+                repository.addIntentItemToDock(
+                    DrawerOpening.iconUri, iconLabel, rank,
+                    prefs.gridCols, prefs.gridRows
+                )
+            }
+            DrawerOpening.swipeUpFor(mode, prefs.gestureBindings)?.let {
+                preferences.setGestureBinding(Gesture.SWIPE_UP.name, GestureDefaults.encode(Gesture.SWIPE_UP, it))
+            }
+            if (mode == DrawerOpenMode.OTHER && DrawerOpening.hasDockIcon(current.model.items)) {
+                onNote(DrawerOpenNote.ICON_KEPT)
+            }
         }
     }
 

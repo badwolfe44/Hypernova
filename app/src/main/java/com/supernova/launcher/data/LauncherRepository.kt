@@ -289,6 +289,30 @@ class LauncherRepository(private val context: Context) {
         )
     }
 
+    // A launcher action as a dock icon, as addIntentItemToWorkspace places
+    // one on a page. The caller picks a free rank: a taken one would move its
+    // icon out of the dock.
+    suspend fun addIntentItemToDock(
+        intentUri: String,
+        label: String,
+        rank: Int,
+        cols: Int,
+        rows: Int,
+        preferredPage: Int = 0
+    ) {
+        addNewItemToDock(
+            LauncherItem(
+                id = id(),
+                itemType = ItemType.SHORTCUT,
+                container = ContainerType.DOCK,
+                rank = rank,
+                label = label,
+                intentUri = intentUri
+            ),
+            emptyList(), rank, cols, rows, preferredPage
+        )
+    }
+
     suspend fun addFolderToDock(
         group: DrawerGroup,
         apps: List<LaunchableApp>,

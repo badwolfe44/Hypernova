@@ -2,6 +2,7 @@ package com.supernova.launcher.ui.settings
 
 import androidx.core.graphics.toColorInt
 import android.content.Context
+import android.widget.Toast
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
 import com.supernova.launcher.data.IconGlass
@@ -16,6 +17,9 @@ import com.supernova.launcher.ui.BadgeStyle
 import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.FolderPreviewStyle
 import androidx.annotation.StringRes
+import com.supernova.launcher.gesture.DrawerOpenMode
+import com.supernova.launcher.gesture.DrawerOpenNote
+import com.supernova.launcher.gesture.DrawerOpening
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
@@ -795,6 +799,28 @@ object SettingsCatalogue {
                         SearchBarConfig.decode(it.searchBarConfig).drawer.enabled
                     }
                 },
+                // How the drawer opens: a swipe up, a dock icon (the pick adds
+                // it) or neither. Read off the swipe-up gesture and the dock,
+                // so nothing of its own is stored (DrawerOpening).
+                rows.choice(
+                    R.string.drawer_open_trigger,
+                    DrawerOpenMode.entries,
+                    current = { DrawerOpening.modeOf(it.gestureBindings, viewModel.state.value.model.items) },
+                    label = { EnumLabels.of(it) },
+                    onPick = { mode ->
+                        viewModel.setDrawerOpenMode(mode, context.getString(R.string.drawer_open_icon_label)) {
+                            Toast.makeText(
+                                context,
+                                when (it) {
+                                    DrawerOpenNote.DOCK_OFF -> R.string.drawer_open_dock_off
+                                    DrawerOpenNote.DOCK_FULL -> R.string.drawer_open_dock_full
+                                    DrawerOpenNote.ICON_KEPT -> R.string.drawer_open_icon_kept
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                ),
                 // Open App Drawer options, live only while a swipe opens the
                 // drawer (and, for the arrow, a dock to draw it on).
                 SettingItem.Toggle(

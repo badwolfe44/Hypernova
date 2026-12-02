@@ -70,6 +70,9 @@ object FeedAddSheet {
         ready(binding.readyGames, binding.readyGamesSwitch, prefs.feedShowGames) {
             viewModel.set(Pref.feedShowGames, it)
         }
+        ready(binding.readyShortcuts, binding.readyShortcutsSwitch, prefs.feedShowFrequentShortcuts) {
+            viewModel.set(Pref.feedShowFrequentShortcuts, it)
+        }
         dialog.show()
     }
 }

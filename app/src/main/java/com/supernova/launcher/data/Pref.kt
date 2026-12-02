@@ -360,6 +360,7 @@ object Pref {
     val feedShowPhotos = bool("feed_show_photos")
     val feedShowScreenshots = bool("feed_show_screenshots")
     val feedShowGames = bool("feed_show_games")
+    val feedShowFrequentShortcuts = bool("feed_show_frequent_shortcuts")
     val feedShortcutRows = int("feed_shortcut_rows", 1..FEED_SHORTCUT_ROWS_MAX)
     val labsEnabled = bool("labs_enabled")
     val labsShowComponent = bool("labs_show_component")

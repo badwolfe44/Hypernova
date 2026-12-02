@@ -14,9 +14,10 @@ object FeedOrder {
     const val PHOTOS = "builtin:photos"
     const val SCREENSHOTS = "builtin:screenshots"
     const val GAMES = "builtin:games"
+    const val SHORTCUTS = "builtin:shortcuts"
 
     // Where they stood before the order could be changed: first.
-    val BUILT_INS = listOf(MEDIA, CALENDAR, CONTACTS, PHOTOS, SCREENSHOTS, GAMES)
+    val BUILT_INS = listOf(MEDIA, CALENDAR, CONTACTS, PHOTOS, SCREENSHOTS, GAMES, SHORTCUTS)
 
     // One card as the feed shows it; card is null for a built-in.
     data class Entry(val key: String, val card: FeedCard?)

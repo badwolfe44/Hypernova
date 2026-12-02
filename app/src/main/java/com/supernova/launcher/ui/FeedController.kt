@@ -82,6 +82,8 @@ class FeedController(
 
         fun launchGame(app: com.supernova.launcher.data.LaunchableApp, anchor: View)
 
+        fun launchShortcut(pill: SuggestedShortcuts.Pill, anchor: View)
+
         // The media card reads sessions through notification access.
         fun requestMediaAccess()
 
@@ -114,6 +116,7 @@ class FeedController(
             onGrantPictures = { host.requestPicturesPermission() },
             onOpenPicture = { uri -> host.openPicture(uri) },
             onLaunchGame = { app, view -> host.launchGame(app, view) },
+            onLaunchShortcut = { pill, view -> host.launchShortcut(pill, view) },
             gameIcon = { app -> viewModel.appCatalog().iconFor(app) },
             onFeedSettings = { host.openFeedSettings() },
             onAddWidget = { host.addWidgetCard() },
@@ -575,6 +578,16 @@ class FeedController(
             val games = viewModel.gameApps(FeedGames.MAX_GAMES)
             if (games.isNotEmpty()) builtIns[FeedOrder.GAMES] = FeedAdapter.Row.Games(games)
         }
+        if (prefs.feedShowFrequentShortcuts) {
+            // Asking the apps for their shortcuts is not free: looked up again
+            // only when the launch counts or the apps change.
+            val key = viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size
+            if (key != shortcutsKey) {
+                shortcutsKey = key
+                shortcutsCache = SuggestedShortcuts.pills(viewModel, FeedAdapter.SHORTCUT_SLOTS)
+            }
+            if (shortcutsCache.isNotEmpty()) builtIns[FeedOrder.SHORTCUTS] = FeedAdapter.Row.Shortcuts(shortcutsCache)
+        }
         val rows = ArrayList<FeedAdapter.Row>()
         FeedOrder.layout(viewModel.feedOrder(), viewModel.feedCards(), builtIns.keys).forEach { entry ->
             val card = entry.card
@@ -598,13 +611,17 @@ class FeedController(
         fullscreenCard = fullscreen
     }
 
+    private var shortcutsKey: Int? = null
+    private var shortcutsCache: List<SuggestedShortcuts.Pill> = emptyList()
+
     private fun readyMadeOff(prefs: LauncherPrefs): List<String> = listOfNotNull(
         FeedOrder.MEDIA.takeUnless { prefs.feedShowMedia },
         FeedOrder.CALENDAR.takeUnless { prefs.feedShowCalendar },
         FeedOrder.CONTACTS.takeUnless { prefs.feedShowContacts },
         FeedOrder.PHOTOS.takeUnless { prefs.feedShowPhotos },
         FeedOrder.SCREENSHOTS.takeUnless { prefs.feedShowScreenshots },
-        FeedOrder.GAMES.takeUnless { prefs.feedShowGames }
+        FeedOrder.GAMES.takeUnless { prefs.feedShowGames },
+        FeedOrder.SHORTCUTS.takeUnless { prefs.feedShowFrequentShortcuts }
     )
 
     // A ready-made card turned on from the empty page; calendar and contacts
@@ -632,6 +649,7 @@ class FeedController(
                 host.requestPicturesPermission()
             }
             FeedOrder.GAMES -> viewModel.set(com.supernova.launcher.data.Pref.feedShowGames, true)
+            FeedOrder.SHORTCUTS -> viewModel.set(com.supernova.launcher.data.Pref.feedShowFrequentShortcuts, true)
         }
     }
 
@@ -717,7 +735,7 @@ class FeedController(
         }
         val rows = listOf(
             prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts,
-            prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames,
+            prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames, prefs.feedShowFrequentShortcuts,
             // Widgets in cards wear the widget colours too.
             com.supernova.launcher.widget.WidgetColors.key(prefs)
         )

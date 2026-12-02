@@ -1459,6 +1459,14 @@ object SettingsCatalogue {
                         set = { viewModel.set(Pref.feedShowGames, it) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_shortcuts_title,
+                        subtitle = R.string.feed_show_shortcuts_row,
+                        get = { it.feedShowFrequentShortcuts },
+                        set = { viewModel.set(Pref.feedShowFrequentShortcuts, it) }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
                 add(SettingItem.Row(R.string.cards_add, onClick = actions.addCard)
                     .waitsOn(R.string.feed_enabled, feedOff))
                 // The cards' color and opacity: the Style tab's Cards row.

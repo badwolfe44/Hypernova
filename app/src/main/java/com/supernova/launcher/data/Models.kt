@@ -580,6 +580,8 @@ data class LauncherPrefs(
     val feedShowPhotos: Boolean = false,
     val feedShowScreenshots: Boolean = false,
     val feedShowGames: Boolean = false,
+    // The feed card of the most used apps' shortcuts (not feedShowShortcuts, which defaults on).
+    val feedShowFrequentShortcuts: Boolean = false,
     // How many rows of suggested-shortcut pills the feed shows
     // ("Suggested shortcuts rows"), 1..3.
     val feedShortcutRows: Int = 1,

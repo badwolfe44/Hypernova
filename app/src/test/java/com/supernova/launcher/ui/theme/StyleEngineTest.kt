@@ -61,7 +61,8 @@ class StyleEngineTest {
                 ),
                 SurfaceId.DOCK to SurfaceStyle(surface = ColorSpec(fixed = "#80112233")),
                 SurfaceId.POPUP to SurfaceStyle(minContrast = 40),
-                SurfaceId.FEED to SurfaceStyle(surface = ColorSpec(fixed = "#FF102030"), alpha = 0.7f)
+                SurfaceId.FEED to SurfaceStyle(surface = ColorSpec(fixed = "#FF102030"), alpha = 0.7f),
+                SurfaceId.FEED_SEARCH_BAR to SurfaceStyle(text = ColorSpec(fixed = "#FFFFFFFF"))
             )
         )
         val decoded = StyleConfig.decode(config.encode())

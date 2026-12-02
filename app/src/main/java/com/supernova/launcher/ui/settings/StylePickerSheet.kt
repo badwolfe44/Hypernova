@@ -51,12 +51,13 @@ object StylePickerSheet {
         SurfaceId.CARDS, SurfaceId.FEED
     )
 
-    private val BAR_SURFACES = setOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR)
+    private val BAR_SURFACES = setOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR, SurfaceId.FEED_SEARCH_BAR)
 
     private fun barGlassOn(surfaceId: SurfaceId, prefs: com.supernova.launcher.data.LauncherPrefs): Boolean {
         val bars = com.supernova.launcher.ui.SearchBarConfig.decode(prefs.searchBarConfig)
         val glass = when (surfaceId) {
-            SurfaceId.SEARCH_BAR -> bars.desktop.glass
+            // The feed's bar wears the desktop bar's glass.
+            SurfaceId.SEARCH_BAR, SurfaceId.FEED_SEARCH_BAR -> bars.desktop.glass
             SurfaceId.DRAWER_SEARCH_BAR -> bars.drawer.glass
             else -> return false
         }

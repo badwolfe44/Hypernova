@@ -39,12 +39,23 @@ sealed class ActionPick {
     data class App(val app: LaunchableApp) : ActionPick()
     data class Shortcut(val app: LaunchableApp, val shortcutId: String, val label: String) : ActionPick()
     data class Legacy(val component: ComponentName, val label: String) : ActionPick()
+
+    // Any exported activity of any app, from the Activities tab's browser.
+    data class Activity(val component: ComponentName, val label: String) : ActionPick() {
+        // The intent that opens it, stored as a gesture's or a swipe's target
+        // the way an app's own shortcut screen's intent is.
+        val intentUri: String
+            get() = Intent().setComponent(component)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .toUri(Intent.URI_INTENT_SCHEME)
+    }
 }
 
-// The action picker for gestures and icon swipes: three tabs, each a list
+// The action picker for gestures and icon swipes: four tabs, each a list
 // with icons - the launcher's own actions, every app (hidden ones too; an app
-// kept out of the drawer is exactly the one a gesture should reach), and the
-// apps' shortcut screens (a direct dial, a Maps route, a Gmail label).
+// kept out of the drawer is exactly the one a gesture should reach), the
+// apps' shortcut screens (a direct dial, a Maps route, a Gmail label), and a
+// door to every activity any app exports.
 class ActionPickerSheet private constructor(
     private val context: Context,
     private val viewModel: LauncherViewModel,
@@ -92,14 +103,17 @@ class ActionPickerSheet private constructor(
         // a tab switch keeps the query. Each tab's rows are built once.
         search.setHint(R.string.search_hint)
         val tabs = TabLayout(context).apply {
-            tabMode = TabLayout.MODE_FIXED
-            tabGravity = TabLayout.GRAVITY_FILL
+            // Four tabs no longer share the width evenly: SUPERNOVA and
+            // SHORTCUTS wrapped onto two lines. Each takes the width its name
+            // needs, and the bar scrolls if they outgrow the screen.
+            tabMode = TabLayout.MODE_SCROLLABLE
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setTabTextColors(context.getColor(R.color.textSecondary), context.getColor(R.color.textPrimary))
             setSelectedTabIndicatorColor(com.supernova.launcher.ui.theme.CustomAccent.of(this))
             addTab(newTab().setText(R.string.app_name))
             addTab(newTab().setText(R.string.picker_tab_apps))
             addTab(newTab().setText(R.string.picker_tab_shortcuts))
+            addTab(newTab().setText(R.string.picker_tab_activities))
         }
         root.addView(tabs)
         val built = arrayOfNulls<List<Row>>(TAB_COUNT)
@@ -177,7 +191,20 @@ class ActionPickerSheet private constructor(
     private fun rowsFor(tab: Int): List<Row> = when (tab) {
         0 -> launcherRows()
         1 -> appRows()
-        else -> shortcutRows()
+        2 -> shortcutRows()
+        else -> activityRows()
+    }
+
+    // One row: the activities browser, where any app's activity is picked.
+    private fun activityRows(): List<Row> {
+        val host = context as? androidx.activity.ComponentActivity ?: return emptyList()
+        return listOf(
+            Row(null, context.getString(R.string.picker_choose_activity)) {
+                ActivitiesPickerSheet.show(host, WidgetPickerIcons.of(viewModel.appCatalog())) { pick ->
+                    picked(ActionPick.Activity(pick.component, pick.label))
+                }
+            }
+        )
     }
 
     private fun launcherRows(): List<Row> {
@@ -326,7 +353,7 @@ class ActionPickerSheet private constructor(
         private const val LABEL_SP = 16f
         private const val KEYBOARD_GAP_DP = 24
         private const val MIN_TYPING_LIST_DP = 120
-        private const val TAB_COUNT = 3
+        private const val TAB_COUNT = 4
 
         fun show(
             context: Context,

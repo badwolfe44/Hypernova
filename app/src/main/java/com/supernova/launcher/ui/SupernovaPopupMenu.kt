@@ -128,6 +128,10 @@ class SupernovaPopupMenu(
     private val subTextColor = (0xB3 shl 24) or (surface.text and 0xFFFFFF)
     private val dividerColor = (0x33 shl 24) or (surface.text and 0xFFFFFF)
 
+    // The menu's outer corner radius: the Popup menu page's, else the style's own.
+    private val outerRadiusDp: Float =
+        surface.cornerRadiiDp?.firstOrNull() ?: if (style == PopupMenuStyle.ANDROID12) 28f else 20f
+
     private val content = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         minimumWidth = context.dp(216)
@@ -139,7 +143,7 @@ class SupernovaPopupMenu(
                 background = com.supernova.launcher.ui.theme.SurfaceShapes.background(
                     surface.surface,
                     null,
-                    context.dp(if (style == PopupMenuStyle.ANDROID12) 28 else 20).toFloat()
+                    context.dp(outerRadiusDp)
                 )
                 clipToOutline = true
             }
@@ -374,7 +378,8 @@ class SupernovaPopupMenu(
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
             setColor(0)
-            cornerRadius = context.dp(if (style == PopupMenuStyle.ANDROID12) 20 else 12).toFloat()
+            // Concentric with the menu's corners, inset as the group is.
+            cornerRadius = context.dp((outerRadiusDp - GROUP_INSET_DP).coerceAtLeast(0f))
         }
         clipToOutline = true
         layoutParams = LinearLayout.LayoutParams(

@@ -1769,6 +1769,37 @@ object SettingsCatalogue {
                     { it.popupStyle }, { EnumLabels.of(it) },
                     onPick = { viewModel.set(Pref.popupStyle, it) }
                 ),
+                // Stored in the popup's style like the folder window's radius;
+                // unset it is the style's own (Block 20, Android 12 28). Pills
+                // float every row as its own pill, so it has nothing to round.
+                SettingItem.Slider(
+                    R.string.popup_corner_radius,
+                    min = 0, max = 32,
+                    step = 2,
+                    get = {
+                        com.supernova.launcher.ui.theme.StyleConfig.decode(it.styleConfig)
+                            .styleFor(com.supernova.launcher.ui.theme.SurfaceId.POPUP)
+                            .cornerRadii?.firstOrNull()?.roundToInt()
+                            ?: if (it.popupStyle == com.supernova.launcher.ui.PopupMenuStyle.ANDROID12) 28 else 20
+                    },
+                    set = { v ->
+                        val prefs = viewModel.state.value.prefs
+                        val config = com.supernova.launcher.ui.theme.StyleConfig.decode(prefs.styleConfig)
+                        val popup = com.supernova.launcher.ui.theme.SurfaceId.POPUP
+                        viewModel.set(
+                            Pref.styleConfig,
+                            config.with(popup, config.styleFor(popup).copy(cornerRadii = List(4) { v.toFloat() })).encode()
+                        )
+                    },
+                    display = { context.getString(R.string.padding_dp_value, it) },
+                    preview = { p, v ->
+                        val config = com.supernova.launcher.ui.theme.StyleConfig.decode(p.styleConfig)
+                        val popup = com.supernova.launcher.ui.theme.SurfaceId.POPUP
+                        p.copy(
+                            styleConfig = config.with(popup, config.styleFor(popup).copy(cornerRadii = List(4) { v.toFloat() })).encode()
+                        )
+                    }
+                ).hiddenWhen { dependsOn(R.string.popup_style, it.popupStyle == com.supernova.launcher.ui.PopupMenuStyle.PILLS) },
                 SettingItem.Toggle(
                     R.string.popup_group_shortcuts,
                     get = { it.popupGroupShortcuts },

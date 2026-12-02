@@ -62,6 +62,15 @@ object Styles {
 
     fun isSeeThrough(alpha: Float): Boolean = alpha < SEE_THROUGH_ALPHA
 
+    // The corner radii (dp) a surface's style gives it, or null for the
+    // surface's own. Only the folder window and the popup menu have a radius,
+    // each on its own page; one an older Style tab stored for another surface
+    // goes unread.
+    fun radiiFor(id: SurfaceId, radii: List<Float>?): FloatArray? =
+        radii?.takeIf { id == SurfaceId.FOLDER || id == SurfaceId.POPUP }?.let { list ->
+            FloatArray(4) { list.getOrElse(it) { 0f } }
+        }
+
     // The drawer's text with no text color set: read off the drawer's own
     // color, dark on a light one and light on a dark one whatever the
     // theme, or the wallpaper's (`onWallpaper`) when the drawer barely
@@ -132,11 +141,7 @@ object Styles {
                 text = autoText(styledText, surfaceBase, alpha, textFor, style.minContrast)
                     ?: Contrast.ensure(styledText ?: defaultText, surfaceBase, style.minContrast),
                 accent = colorFor(style.accent, palette) ?: defaultAccent,
-                // Only the folder window has a radius, on the Folders page. One
-                // an older Style tab stored for another surface goes unread.
-                cornerRadiiDp = style.cornerRadii?.takeIf { id == SurfaceId.FOLDER }?.let { radii ->
-                    FloatArray(4) { radii.getOrElse(it) { 0f } }
-                }
+                cornerRadiiDp = radiiFor(id, style.cornerRadii)
             )
         }
 

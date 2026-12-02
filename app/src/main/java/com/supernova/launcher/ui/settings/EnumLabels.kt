@@ -6,6 +6,7 @@ import com.supernova.launcher.data.CornerCut
 import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.SmartCategory
+import com.supernova.launcher.gesture.DrawerOpenMode
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.ui.BadgePosition
@@ -399,5 +400,12 @@ object EnumLabels {
         LabelFont.CONDENSED -> R.string.font_condensed
         LabelFont.SERIF -> R.string.font_serif
         LabelFont.MONOSPACE -> R.string.font_monospace
+    }
+
+    @StringRes
+    fun of(mode: DrawerOpenMode): Int = when (mode) {
+        DrawerOpenMode.SWIPE -> R.string.drawer_open_swipe
+        DrawerOpenMode.ICON -> R.string.drawer_open_icon
+        DrawerOpenMode.OTHER -> R.string.drawer_open_other
     }
 }

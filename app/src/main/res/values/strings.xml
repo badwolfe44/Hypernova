@@ -156,6 +156,14 @@
     <string name="drawer_grid_value">%1$s × %2$s</string>
     <string name="drawer_grid_rows_note">Rows share out the drawer\'s height; Auto keeps rows close together</string>
     <string name="drawer_auto_keyboard">Show keyboard when opened</string>
+    <string name="drawer_open_trigger">Open app drawer</string>
+    <string name="drawer_open_swipe">Swipe</string>
+    <string name="drawer_open_icon">Icon</string>
+    <string name="drawer_open_other">Other</string>
+    <string name="drawer_open_icon_label">App drawer</string>
+    <string name="drawer_open_dock_off">Turn the dock on first, then pick Icon</string>
+    <string name="drawer_open_dock_full">The dock is full. Free a slot, then pick Icon</string>
+    <string name="drawer_open_icon_kept">The dock icon still opens the drawer. Remove it to have neither</string>
     <string name="drawer_swipe_indicator">Swipe indicator</string>
     <string name="drawer_swipe_indicator_summary">Place a small arrow above the dock</string>
     <string name="drawer_swipe_haptic">Haptic feedback</string>

@@ -414,6 +414,7 @@ class SearchController(
         val context = binding.root.context
         val immediate = listOf(
             MathSearchProvider(),
+            com.supernova.launcher.search.LinkSearchProvider(),
             appProvider,
             com.supernova.launcher.search.FolderSearchProvider(folderHits, folderIcon),
             com.supernova.launcher.search.PrivateSpaceSearchProvider(privateSpaceLabel, privateSpaceIcon),
@@ -629,6 +630,9 @@ class SearchController(
             if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()
         },
         onCopyCalculation = ::copyToClipboard,
+        onOpenLink = { url ->
+            if (onOpenUri(url, null)) surface.dismiss()
+        },
         onFrequentApp = { view, app ->
             onLaunchApp(view, app)
             surface.afterLaunch()

@@ -14,6 +14,8 @@ interface SearchProvider {
 // and contact icons), so binds stay allocation-free.
 sealed class SearchResult {
     data class Calculation(val expression: String, val display: String) : SearchResult()
+    // A web or IP address typed in full (LinkParser); a tap opens it in the browser.
+    data class Link(val url: String) : SearchResult()
     // highlight: the label ranges the query matched (AppMatcher), which
     // the search window emboldens.
     data class App(
@@ -64,6 +66,17 @@ sealed class SearchResult {
                 ?: results.firstOrNull { it is Folder }
                 ?: results.firstOrNull { it is Shortcut }
                 ?: results.firstOrNull { it is Contact }
+    }
+}
+
+class LinkSearchProvider : SearchProvider {
+    override val id: String = ID
+
+    override fun search(query: String): List<SearchResult> =
+        LinkParser.parse(query)?.let { listOf(SearchResult.Link(it)) } ?: emptyList()
+
+    companion object {
+        const val ID = "link"
     }
 }
 

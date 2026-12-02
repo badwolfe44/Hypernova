@@ -550,6 +550,9 @@ data class LauncherPrefs(
     val feedEnabled: Boolean = true,
     val feedEdgeSwipe: Boolean = true,
     val feedShowSearch: Boolean = true,
+    // Opening the feed opens the search window, keyboard up, at once. Off:
+    // the feed just opens, as it always did. Needs the feed's search bar.
+    val feedAutoKeyboard: Boolean = false,
     // The buttons at the feed bar's right end, as drawerActionButtons; the
     // date and Settings (the Feed page) until changed.
     val feedBarButtons: String = "DATE,SETTINGS",

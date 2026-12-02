@@ -161,7 +161,15 @@ class FeedController(
                 pane.translationX = 0f
                 applyHomeFade(1f)
             }
+            openSearchIfWanted()
         }
+    }
+
+    // The feedAutoKeyboard setting: the search window, keyboard up, as the
+    // feed arrives. Both ways in (open() and a swipe settling open) ask.
+    private fun openSearchIfWanted() {
+        val prefs = viewModel.state.value.prefs
+        if (prefs.feedAutoKeyboard && prefs.feedShowSearch) host.onOpenSearch()
     }
 
     // The search window opened from the feed's bar is see-through wherever the
@@ -388,6 +396,8 @@ class FeedController(
         }
         val duration = settle.durationMs
         if (shouldOpen) {
+            // A drag that began on the open feed and let go open is no arrival.
+            val arriving = !isOpen || dragOrigin != 0f
             isOpen = true
             if (Animations.enabled(viewModel.state.value.prefs)) {
                 pane.animate()
@@ -400,6 +410,7 @@ class FeedController(
                 pane.translationX = 0f
                 applyHomeFade(1f)
             }
+            if (arriving) openSearchIfWanted()
         } else {
             isOpen = false
             endShown()

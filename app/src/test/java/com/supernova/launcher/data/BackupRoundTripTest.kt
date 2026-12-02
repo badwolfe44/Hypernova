@@ -121,6 +121,7 @@ class BackupRoundTripTest {
         dropTargets = true,
         dragWiggle = false,
         workBadge = false,
+        feedAutoKeyboard = true,
         undoRemove = false,
         disableAnimations = true,
         animationSpeed = AnimationSpeed.FAST,

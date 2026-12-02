@@ -1315,6 +1315,15 @@ object SettingsCatalogue {
                         set = { viewModel.set(Pref.feedShowSearch, it) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_auto_keyboard,
+                        get = { it.feedAutoKeyboard },
+                        set = { viewModel.set(Pref.feedAutoKeyboard, it) },
+                        subtitle = R.string.feed_auto_keyboard_summary
+                    ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
+                        .waitsOn(R.string.feed_enabled, feedOff)
+                )
                 // The feed bar's own buttons; gone with the bar.
                 add(SettingItem.Header(R.string.search_bar_chips))
                 SearchBarButtons.ROWS.forEach { add(feedBarButton(viewModel, it)) }

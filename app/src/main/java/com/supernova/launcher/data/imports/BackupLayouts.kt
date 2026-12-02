@@ -36,7 +36,7 @@ internal object BackupLayouts {
             SplitLayout.TABLES.take(2).all { it in contents.tables } -> SplitLayout(contents).read()
             else -> null
         }
-        return layout?.copy(groups = DrawerGroupTables.read(contents))
+        return layout?.copy(groups = DrawerGroupTables.read(contents), settings = NovaSettings.read(contents.prefs))
     }
 
     // A work profile carries its serial number; anything below 1 is the

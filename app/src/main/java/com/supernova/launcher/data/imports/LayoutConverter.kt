@@ -111,7 +111,15 @@ internal object LayoutConverter {
                 drawerColumns = grid.drawerCols?.let { Pref.drawerColumns.clamped(max(1, it)) } ?: base.drawerColumns,
                 drawerRows = grid.drawerRows?.let { Pref.drawerRows.clamped(max(1, it)) } ?: base.drawerRows,
                 folderColumns = grid.folderCols?.let { Pref.folderColumns.clamped(max(1, it)) } ?: base.folderColumns,
-                smartFolders = base.smartFolders && groups == null,
+                // A backup with the drawer's tabs and folders sorts the apps itself,
+                // so Smart Folders stay off whatever it says of them.
+                smartFolders = (layout.settings.smartFolders ?: base.smartFolders) && groups == null,
+                drawerAutoKeyboard = layout.settings.drawerKeyboard ?: base.drawerAutoKeyboard,
+                drawerFrequentRow = layout.settings.frequentApps ?: base.drawerFrequentRow,
+                drawerFrequentShortcuts = layout.settings.frequentShortcuts ?: base.drawerFrequentShortcuts,
+                drawerFoldersFirst = layout.settings.foldersFirst ?: base.drawerFoldersFirst,
+                drawerWorkTab = layout.settings.workTab ?: base.drawerWorkTab,
+                homeButtonOnMainPage = layout.settings.homeButtonMainPageOnly ?: base.homeButtonOnMainPage,
                 drawerGroups = groups?.let { DrawerGroupConverter.merged(it, base.drawerGroups, maker.phone) }
                     ?: base.drawerGroups
             )

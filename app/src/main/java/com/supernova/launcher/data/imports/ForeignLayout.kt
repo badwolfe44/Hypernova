@@ -82,6 +82,18 @@ internal data class ForeignGroup(
     val icon: ByteArray? = null
 )
 
+// The on/off settings a backup states, which Supernova has too; null where it
+// says nothing, which keeps the setting Supernova has.
+internal data class ForeignSettings(
+    val smartFolders: Boolean? = null,
+    val drawerKeyboard: Boolean? = null,
+    val frequentApps: Boolean? = null,
+    val frequentShortcuts: Boolean? = null,
+    val foldersFirst: Boolean? = null,
+    val workTab: Boolean? = null,
+    val homeButtonMainPageOnly: Boolean? = null
+)
+
 internal data class ForeignLayout(
     val items: List<ForeignItem>,
     val grid: ForeignGrid,
@@ -94,5 +106,7 @@ internal data class ForeignLayout(
     val unread: Int = 0,
     // The app drawer's tabs and folders; null where the backup holds no
     // table of them.
-    val groups: List<ForeignGroup>? = null
+    val groups: List<ForeignGroup>? = null,
+    // The settings the backup states; none where it states none.
+    val settings: ForeignSettings = ForeignSettings()
 )

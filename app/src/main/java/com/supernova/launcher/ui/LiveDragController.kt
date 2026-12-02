@@ -740,6 +740,10 @@ class LiveDragController(
 
     private val dragLayer: DragLayer get() = binding.dragLayer
 
+    // Zoom out while dragging (drop targets): the page shrinks under the
+    // target bar for the length of a drag.
+    private val dragZoom = DragZoom(binding.workspacePager, binding.dropTargetBar)
+
     // `outset`: room round an icon's picture for its shadow (iconPictureWithRoom).
     private class DragPicture(val bitmap: Bitmap, val source: Rect?, val outset: Int = 0)
 
@@ -820,6 +824,11 @@ class LiveDragController(
         // cells from where they were aimed, and the dock, faded out, still
         // took them too.
         host.exitEditMode()
+        // After edit mode's own zoom has been told to go, so this one takes
+        // over from wherever that has got to.
+        if (prefs.dropTargets && prefs.dropTargetsZoom) {
+            dragZoom.zoomOut(context.dp(DRAG_ZOOM_GAP_DP), Animations.duration(prefs, DRAG_ZOOM_MS))
+        }
         val index = ev.findPointerIndex(dragPointerId).takeIf { it >= 0 } ?: 0
         onLiveDragMove(ev.getX(index) + (ev.rawX - ev.x), ev.getY(index) + (ev.rawY - ev.y))
         return true
@@ -1028,6 +1037,12 @@ class LiveDragController(
         binding.workspacePager.currentWorkspaceCanvas()?.let { canvas ->
             val page = canvas.getTag(R.id.tag_page) as? Int ?: return@let
             val rect = canvas.screenRect().apply { offset(-pageSlideX(canvas), 0) }
+            // Zoomed out, the margins the zoom opens round the page still
+            // land on its nearest cells, as they did at full size.
+            if (dragZoom.zoomed) {
+                val rest = dragZoom.snapshot().atRest(android.graphics.RectF(rect))
+                rect.union(rest.left.toInt(), rest.top.toInt(), rest.right.toInt(), rest.bottom.toInt())
+            }
             if (rect.contains(x, y)) return DragTarget.Workspace(canvas, page)
         }
         return DragTarget.None
@@ -1251,6 +1266,17 @@ class LiveDragController(
     }
 
     private fun onLiveDragRelease(rawX: Float, rawY: Float) {
+        // The page's zoom as the finger lets go: the settles aim where their
+        // targets will be at full size, and the page grows back as they fly.
+        val zoom = dragZoom.takeIf { it.zoomed }?.snapshot()
+        try {
+            dropAt(rawX, rawY, zoom)
+        } finally {
+            dragZoom.release(Animations.duration(viewModel.state.value.prefs, DRAG_SETTLE_MS))
+        }
+    }
+
+    private fun dropAt(rawX: Float, rawY: Float, zoom: DragZoom.Snapshot?) {
         // Before the bar goes: with animations off it hides at once, and the
         // zones, hit-tested only while it shows, never took a drop.
         val target = findDragTarget(rawX, rawY)
@@ -1301,7 +1327,8 @@ class LiveDragController(
                     if (accepted) {
                         dropHaptic(landed = true)
                         markSettling(payload)
-                        dragLayer.settle(workspaceSettleRect(target.canvas, payload, p, prefs), settleMs) {
+                        val settled = workspaceSettleRect(target.canvas, payload, p, prefs)
+                        dragLayer.settle(zoom?.atRest(settled) ?: settled, settleMs) {
                             finishDrag(accepted = true)
                         }
                         return
@@ -1340,10 +1367,23 @@ class LiveDragController(
         }
             ?.let { sourceRect(it, payload) }
         if (home != null) {
-            dragLayer.settle(RectF(home), settleMs) { finishDrag(accepted = false, flewBack = true) }
+            // A source on the page is where the page will have it at full size.
+            val back = RectF(home).let { rect ->
+                if (zoom != null && source?.isInside(binding.workspacePager) == true) zoom.atRest(rect) else rect
+            }
+            dragLayer.settle(back, settleMs) { finishDrag(accepted = false, flewBack = true) }
         } else {
             dragLayer.consume(rawX, rawY, settleMs) { finishDrag(accepted = false) }
         }
+    }
+
+    private fun View.isInside(ancestor: View): Boolean {
+        var current: View? = this
+        while (current != null) {
+            if (current === ancestor) return true
+            current = current.parent as? View
+        }
+        return false
     }
 
     // The rect the picture was lifted from, for the fly-back.
@@ -1529,6 +1569,7 @@ class LiveDragController(
         cancelEdgeFlip()
         watchDragPage(false)
         hideDropTargetBar()
+        dragZoom.release(0L)
         dragGrid.hide(animate = false)
         stopIconWiggle()
         leaveDragTarget(dragTarget)
@@ -1772,6 +1813,10 @@ class LiveDragController(
         // How far a finger on a locked layout moves before it hears why the item stays.
         private const val LOCKED_DRAG_DP = 24
         private const val DRAG_SETTLE_MS = 220L
+        // Zoom out while dragging: how long the page takes to shrink, and
+        // the gap it keeps under the target bar.
+        private const val DRAG_ZOOM_MS = 220L
+        private const val DRAG_ZOOM_GAP_DP = 8
         // Half-width of a dock icon's merge zone, as a share of its slot.
         private const val DOCK_MERGE_ZONE = 0.3f
         private const val DOCK_MERGE_SCALE = 1.15f

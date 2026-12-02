@@ -586,6 +586,13 @@ object SettingsCatalogue {
                     subtitle = R.string.drop_targets_summary
                 ),
                 SettingItem.Toggle(
+                    R.string.drop_targets_zoom,
+                    get = { it.dropTargetsZoom },
+                    set = { viewModel.set(Pref.dropTargetsZoom, it) },
+                    visibleIf = { it.dropTargets },
+                    subtitle = R.string.drop_targets_zoom_summary
+                ),
+                SettingItem.Toggle(
                     R.string.drag_wiggle,
                     get = { it.dragWiggle },
                     set = { viewModel.set(Pref.dragWiggle, it) },

@@ -119,6 +119,7 @@ class BackupRoundTripTest {
         popupItemsHome = "PLAY_STORE,CLOSE_APP",
         popupItemsDrawer = "NONE",
         dropTargets = true,
+        dropTargetsZoom = true,
         dragWiggle = false,
         workBadge = false,
         searchCalendar = true,

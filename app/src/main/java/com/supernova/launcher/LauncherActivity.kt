@@ -993,6 +993,8 @@ class LauncherActivity :
         // showing; its media and calendar listeners are registered with the
         // system and would keep this activity alive for good.
         if (::feed.isInitialized) feed.release()
+        // The drawer's cards (its media listener) likewise.
+        if (::drawer.isInitialized) drawer.releaseCards()
         WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColorsListener)
         runCatching { unregisterReceiver(screenOffReceiver) }
         // It takes itself off once the dock has settled; a destroy can come
@@ -1682,6 +1684,12 @@ class LauncherActivity :
         // the same results (top hit, bold tiles, "Search with") and completes
         // inline. An app or shortcut launched from there behaves like any
         // drawer tap; everything else closes the drawer on its way out.
+        // Cards at the top of the drawer: the media card while something
+        // plays, and custom cards on their schedule. A launch from one closes
+        // the drawer like an app tap.
+        drawer.cardHost = com.supernova.launcher.ui.DrawerCardHost(
+            this, viewModel, cards.binder(afterLaunch = { hideDrawer() })
+        ) { drawer.refreshCards() }
         drawer.externalSearch = search.attachDrawer(
             input = binding.drawerSearch,
             ghost = binding.drawerSearchGhost,

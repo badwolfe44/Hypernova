@@ -132,6 +132,7 @@ class BackupRoundTripTest {
         widgetColorAccent = com.supernova.launcher.ui.theme.AccentColor.TEAL,
         folderRows = 3,
         drawerFrequentShortcuts = true,
+        drawerMediaCard = true,
         feedAutoKeyboard = true,
         feedTheme = com.supernova.launcher.ui.FeedTheme.DARK,
         undoRemove = false,

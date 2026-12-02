@@ -73,6 +73,24 @@ class DrawerController(
     private val onShortcutClick: (View, SuggestedShortcuts.Pill) -> Unit = { _, _ -> }
 ) {
 
+    // The cards at the top of the list (Nova's drawer cards: the media card
+    // while something plays, custom cards on their schedule). The activity
+    // owns them; the drawer says when it shows and hides, so their listeners
+    // run no longer than it does, and asks what to show.
+    interface CardHost {
+        fun onShown()
+
+        fun onHidden()
+
+        fun cards(): List<DrawerCard>
+    }
+
+    // One card: a key that changes whenever what it draws does, and its view.
+    class DrawerCard(val key: String, val view: (ViewGroup) -> View)
+
+    // Set by the activity once the cards it hands out are ready.
+    var cardHost: CardHost? = null
+
     // Tab identity: null = All (or Personal when the work tab is on).
     private object WorkTab
 
@@ -775,6 +793,14 @@ class DrawerController(
     // The second top row: the most used apps' shortcuts, under the apps row.
     private val frequentShortcutsRow = FrequentAppsRowView(context).apply { visibility = View.GONE }
 
+    // The drawer cards, under the top rows and above the sort bar.
+    private val cardsContainer = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = View.GONE
+        val side = context.resources.getDimensionPixelSize(R.dimen.space_ms)
+        setPadding(side, 0, side, 0)
+    }
+
     private val listHeader: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         layoutParams = ViewGroup.LayoutParams(
@@ -783,6 +809,7 @@ class DrawerController(
         binding.drawerSheet.removeView(binding.drawerFrequentRow)
         addView(binding.drawerFrequentRow)
         addView(frequentShortcutsRow)
+        addView(cardsContainer)
         addView(sortBars.listBar)
     }
 
@@ -1130,6 +1157,12 @@ class DrawerController(
     // Everything an open needs ready before the sheet shows: list current,
     // scroll parked. Shared by open() and the finger pull.
     private fun prepareContent(prefs: LauncherPrefs) {
+        // The cards first: the host starts their listeners, so what the
+        // refresh below shows is as fresh as it can be.
+        if (!cardsShown) {
+            cardsShown = true
+            cardHost?.onShown()
+        }
         dateButton?.text = SearchBarButtons.dateText(context)
         // Neighbour and spare pages for the paged style (stockSparePages).
         if (spareTiles > 0) stockSparePages(spareTiles)
@@ -1536,6 +1569,8 @@ class DrawerController(
     // Clears the query once the sheet is off screen, so the next open starts
     // on the full list.
     private fun resetSearch() {
+        // The drawer is off screen: its cards' listeners stop.
+        releaseCards()
         // The All tab's hidden-apps peek ends with the drawer, as a query does.
         showHiddenApps(false)
         // Only the drawer's own keyboard. The window has one IME, and when
@@ -2196,7 +2231,51 @@ class DrawerController(
         frequentShortcutsRow.bindLabeled(entries, textColor, columns, sidePaddingDp = 0, look = look)
     }
 
+    // Whether the host has been told the drawer is showing.
+    private var cardsShown = false
+    private var cardsKey: String? = null
+
+    // The drawer cards: on the All tab only, and not while a query filters
+    // the list; rebuilt only when what they show has changed.
+    private fun updateCards() {
+        val host = cardHost
+        val searching = !binding.drawerSearch.text.isNullOrBlank()
+        val cards = if (host == null || !cardsShown || selectedTab != null || searching) emptyList() else host.cards()
+        if (cards.isEmpty()) {
+            if (cardsContainer.childCount > 0) cardsContainer.removeAllViews()
+            cardsKey = null
+            cardsContainer.visibility = View.GONE
+            return
+        }
+        val key = cards.joinToString("|") { it.key }
+        if (key != cardsKey || cardsContainer.childCount == 0) {
+            cardsKey = key
+            cardsContainer.removeAllViews()
+            cards.forEach { card -> cardsContainer.addView(card.view(cardsContainer)) }
+        }
+        cardsContainer.visibility = View.VISIBLE
+    }
+
+    // What the cards show changed while the drawer is up (music started or
+    // stopped, a card was edited, a schedule began or ended).
+    fun refreshCards() {
+        if (!cardsShown) return
+        cardsKey = null
+        updateFrequentRow()
+    }
+
+    // The drawer has gone, or the activity is going with it up.
+    fun releaseCards() {
+        if (!cardsShown) return
+        cardsShown = false
+        cardHost?.onHidden()
+        cardsKey = null
+        cardsContainer.removeAllViews()
+        cardsContainer.visibility = View.GONE
+    }
+
     private fun updateFrequentRow() {
+        updateCards()
         val prefs = viewModel.state.value.prefs
         val searching = !binding.drawerSearch.text.isNullOrBlank()
         updateFrequentShortcuts(prefs, searching)
@@ -2294,7 +2373,7 @@ class DrawerController(
     private fun setFrequentRowVisible(prefs: LauncherPrefs, visible: Boolean, list: Boolean) {
         binding.drawerFrequentRow.visibility = if (visible) View.VISIBLE else View.GONE
         frequentShortcutsRow.visibility = if (shortcutsShown) View.VISIBLE else View.GONE
-        val anyRow = visible || shortcutsShown
+        val anyRow = visible || shortcutsShown || cardsContainer.visibility == View.VISIBLE
         sortBars.show(prefs, topRow = anyRow, list = list)
         headerVisible = anyRow || sortBars.listBar.visibility == View.VISIBLE
         placeListHeader()

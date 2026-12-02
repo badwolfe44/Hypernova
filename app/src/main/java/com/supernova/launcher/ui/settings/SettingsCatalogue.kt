@@ -901,6 +901,12 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.drawerFrequentShortcuts, it) },
                     subtitle = R.string.drawer_frequent_shortcuts_summary
                 ),
+                SettingItem.Toggle(
+                    R.string.drawer_media_card,
+                    get = { it.drawerMediaCard },
+                    set = { viewModel.set(Pref.drawerMediaCard, it) },
+                    subtitle = R.string.drawer_media_card_summary
+                ),
                 // Horizontal Scroll group: paged style only.
                 SettingItem.Toggle(
                     R.string.drawer_infinite_scroll,

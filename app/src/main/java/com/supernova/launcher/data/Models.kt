@@ -257,6 +257,9 @@ data class LauncherPrefs(
     // A second row above the apps: the first shortcuts of the most used apps
     // (SuggestedShortcuts). Off: the drawer shows what it always did.
     val drawerFrequentShortcuts: Boolean = false,
+    // The now-playing card at the top of the drawer while something plays.
+    // Off: the drawer shows no cards for media, as before.
+    val drawerMediaCard: Boolean = false,
     // Keep the scroll position across close/reopen instead of resetting to top.
     val drawerRememberPosition: Boolean = false,
     // Hide the drawer when an app is launched from it; false keeps it open

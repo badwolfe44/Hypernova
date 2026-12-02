@@ -78,15 +78,12 @@ enum class GestureAction {
 // pre-phase-4 configurations keep behaving identically.
 object HomeButtonAction {
 
-    // The launcher actions its picker offers: the ones that make sense for a
-    // home re-press (nothing that needs the accessibility service). Nothing,
-    // the apps and their shortcuts are the picker's own.
-    val choices = listOf(
-        GestureAction.OPEN_SEARCH,
-        GestureAction.OPEN_DRAWER,
-        GestureAction.EXPAND_NOTIFICATIONS,
-        GestureAction.DEFAULT_PAGE
-    )
+    // The launcher actions its picker offers: every one a gesture can run, so
+    // the home button can do whatever a swipe can. Those that need the
+    // accessibility service (recents, quick settings, and screen lock without
+    // device admin) explain the permission when run without it, as they do
+    // from a gesture. Nothing, the apps and their shortcuts are the picker's own.
+    val choices: List<GestureAction> = GestureDefaults.pickerActions
 
     fun effective(homeButtonAction: String, homeSearch: Boolean): GestureBinding =
         if (homeButtonAction.isEmpty()) {

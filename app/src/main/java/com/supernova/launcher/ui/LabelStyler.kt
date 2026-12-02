@@ -17,6 +17,9 @@ import java.util.EnumMap
 @kotlinx.serialization.Serializable(with = LabelFont.Names::class)
 enum class LabelFont {
     DEFAULT,
+    LIGHT,
+    MEDIUM,
+    BOLD,
     CONDENSED,
     SERIF,
     MONOSPACE;
@@ -39,6 +42,9 @@ object LabelStyler {
     private fun typefaceFor(font: LabelFont): Typeface = typefaces.getOrPut(font) {
         when (font) {
             LabelFont.DEFAULT -> Typeface.SANS_SERIF
+            LabelFont.LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+            LabelFont.MEDIUM -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            LabelFont.BOLD -> Typeface.create("sans-serif", Typeface.BOLD)
             LabelFont.CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
             LabelFont.SERIF -> Typeface.SERIF
             LabelFont.MONOSPACE -> Typeface.MONOSPACE

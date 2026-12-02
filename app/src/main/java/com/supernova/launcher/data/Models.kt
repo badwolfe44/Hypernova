@@ -419,6 +419,9 @@ data class LauncherPrefs(
     val styleConfig: String = "",
     // Corner clip radius for widget host views in dp; 0 = no clip.
     val widgetCornerRadius: Int = 16,
+    // Colours for the widgets that use the system palette (Android 14 and up).
+    val widgetColorMode: WidgetColorMode = WidgetColorMode.DEFAULT,
+    val widgetColorAccent: com.supernova.launcher.ui.theme.AccentColor = com.supernova.launcher.ui.theme.AccentColor.BLUE,
     val showScrims: Boolean = false,
     val wallpaperZoom: Boolean = true,
     // New installs go on the home screen. On by default.

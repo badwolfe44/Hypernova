@@ -717,7 +717,9 @@ class FeedController(
         }
         val rows = listOf(
             prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts,
-            prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames
+            prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames,
+            // Widgets in cards wear the widget colours too.
+            com.supernova.launcher.widget.WidgetColors.key(prefs)
         )
         if (rows != appliedRows) {
             appliedRows = rows

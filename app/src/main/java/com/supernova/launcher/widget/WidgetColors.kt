@@ -126,6 +126,10 @@ object WidgetColors {
     // make the widget redraw.
     private val worn = WeakHashMap<AppWidgetHostView, String>()
 
+    // The wallpaper's colours moved, which "Launcher palette" follows though
+    // nothing in its key does: every widget takes its colours again (B21).
+    fun invalidate() = worn.clear()
+
     fun supported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     fun apply(hostView: AppWidgetHostView, context: Context, prefs: LauncherPrefs) {

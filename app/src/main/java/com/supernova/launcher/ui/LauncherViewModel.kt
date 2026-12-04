@@ -1722,9 +1722,11 @@ class LauncherViewModel(
     // the default tablet dock. The first-run wizard plants it as it opens. Planted once per install, and only over a layout that
     // is still empty: an import brought its own arrangement. The drawer's
     // first smart folders come with it, the small ones only.
-    suspend fun seedDefaultLayout() {
-        if (!preferences.claimDefaultLayoutSeed()) return
-        if (repository.modelFlow.first().items.isNotEmpty()) return
+    // True only for the one call that plants the layout. The first-run wizard
+    // keeps that answer: only the run that planted may plant it again.
+    suspend fun seedDefaultLayout(): Boolean {
+        if (!preferences.claimDefaultLayoutSeed()) return false
+        if (repository.modelFlow.first().items.isNotEmpty()) return false
         val prefs = preferences.snapshot()
         val items = withContext(Dispatchers.Default) {
             DefaultLayoutBuilder.buildItems(getApplication(), catalog, prefs.gridCols, prefs.gridRows, prefs.dockCount)
@@ -1732,6 +1734,7 @@ class LauncherViewModel(
         repository.seedDefaultLayout(items)
         placeDefaultSearchBar()
         if (prefs.smartFolders) regenerateSmartFolders(freshInstall = true)
+        return true
     }
 
     // The default home-screen bar: the pill under the dock

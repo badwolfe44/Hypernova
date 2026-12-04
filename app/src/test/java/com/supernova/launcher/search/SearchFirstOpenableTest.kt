@@ -25,4 +25,12 @@ class SearchFirstOpenableTest {
     fun onlyWebLeavesNothingToOpen() {
         assertNull(SearchResult.firstOpenable(listOf(web, SearchResult.Calculation("1+1", "2"))))
     }
+
+    // B4: Enter on a typed address opens it, not a web search for the text.
+    @Test
+    fun aTypedAddressIsOpenedFirst() {
+        val link = SearchResult.Link("https://example.org")
+        assertEquals(link, SearchResult.firstOpenable(listOf(link, app, web)))
+        assertEquals(link, SearchResult.firstOpenable(listOf(app, link)))
+    }
 }

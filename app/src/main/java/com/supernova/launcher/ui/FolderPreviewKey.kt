@@ -13,14 +13,12 @@ object FolderPreviewKey {
         NestedFolders.members(state.model.items, folderId)
             .sortedBy { it.rank }
             .joinToString(",", prefix = "[", postfix = "]") {
-                // A shortcut member's Edit changes its tile in the preview.
-                "${it.id}:${it.packageName}/${it.className}/${it.shortcutEdit?.hashCode()}" +
-                    "/${it.appEdit?.hashCode()}" +
+                // Any member's own picked icon changes its tile in the
+                // preview: a launcher action's picked icon too, which the
+                // key missed (B73), not only a shortcut's or an app's Edit.
+                "${it.id}:${it.packageName}/${it.className}" +
+                    FolderIconDrawable.customIconKey(it) +
                     PausedIcon.mark(state, it.userSerial) +
-                    if (it.itemType == ItemType.FOLDER && depth == 0) {
-                        FolderIconDrawable.customIconKey(it) + of(state, it.id, depth + 1)
-                    } else {
-                        ""
-                    }
+                    if (it.itemType == ItemType.FOLDER && depth == 0) of(state, it.id, depth + 1) else ""
             }
 }

@@ -1378,7 +1378,12 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun selectTab(tab: Tab) {
         styleFromList = false
-        if (tab == currentTab) return
+        if (tab == currentTab) {
+            // Still the Style tab, now not reached from the list: Back must
+            // not stay armed for a return that is no longer there (B104).
+            backCallback.isEnabled = currentSection != null || searchActive
+            return
+        }
         // A section's search lives in its toolbar, which the other tab
         // doesn't show, so it ends here. A query in the pill stays: both
         // tabs wear the pill.

@@ -10,6 +10,7 @@ import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import androidx.core.content.edit
 import com.supernova.launcher.runLogged
 import org.xmlpull.v1.XmlPullParser
 
@@ -251,7 +252,7 @@ class IconPackRepository(private val context: Context) {
                 (backDrawables + listOfNotNull(maskDrawable, uponDrawable)).any(::changesByNight) ||
                 sampleChangesByNight(map.values, resources)
             if (version != null) {
-                probes.edit().putString(packageName, "$version|$decodeDensity|${if (followsNight) 1 else 0}").apply()
+                probes.edit { putString(packageName, "$version|$decodeDensity|${if (followsNight) 1 else 0}") }
             }
         }
     }

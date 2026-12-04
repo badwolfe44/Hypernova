@@ -78,17 +78,36 @@ object WorkspaceGeometry {
         } else {
             val misfitIds = misfits.mapTo(HashSet()) { it.id }
             val placed = HashMap<String, LauncherItem>()
-            misfits.groupBy { it.page }.forEach { (page, items) ->
-                val taken = model.items
+            val takenByPage = HashMap<Int, MutableList<CellRect>>()
+            fun taken(page: Int) = takenByPage.getOrPut(page) {
+                model.items
                     .filter { it.container == ContainerType.WORKSPACE && it.page == page && it.id !in misfitIds }
                     .mapTo(ArrayList()) { itemRect(it, cols, rows) }
+            }
+            val unplaced = ArrayList<LauncherItem>()
+            misfits.groupBy { it.page }.forEach { (page, items) ->
                 items.sortedWith(compareBy({ it.cellY }, { it.cellX })).forEach { item ->
-                    val fit = refit(item, taken, cols, rows)
-                    placed[item.id] = fit
-                    taken += itemRect(fit, cols, rows)
+                    val fit = refit(item, taken(page), cols, rows)
+                    if (fit === item) {
+                        unplaced += item
+                    } else {
+                        placed[item.id] = fit
+                        taken(page) += itemRect(fit, cols, rows)
+                    }
                 }
             }
-            model.copy(items = model.items.map { placed[it.id] ?: it })
+            // A full page's overflow: the next page with room, or a new one
+            // at the end (B23). Left where it was only past the page limit.
+            var pageCount = model.pageCount
+            unplaced.forEach { item ->
+                val moved = overflow(item, taken = ::taken, cols, rows)
+                if (moved != null) {
+                    placed[item.id] = moved
+                    taken(moved.page) += itemRect(moved, cols, rows)
+                    pageCount = maxOf(pageCount, moved.page + 1)
+                }
+            }
+            model.copy(items = model.items.map { placed[it.id] ?: it }, pageCount = pageCount)
         }
         fitCache = FitCache(model, cols, rows, result)
         return result
@@ -138,6 +157,30 @@ object WorkspaceGeometry {
         val near = (rect.left + rect.right) / 2f to (rect.top + rect.bottom) / 2f
         val cell = stayed?.takeIf(::free) ?: nearest(near, spanX to spanY, cols, rows, ::free) ?: return item
         return placedOn(item, cellRect(cell.first, cell.second, spanX, spanY), cols, rows)
+    }
+
+    // The first free cell, from the top left, on the first page after the
+    // item's own that has one; null past the page limit.
+    private fun overflow(
+        item: LauncherItem,
+        taken: (Int) -> List<CellRect>,
+        cols: Int,
+        rows: Int
+    ): LauncherItem? {
+        val widget = item.itemType == ItemType.WIDGET
+        val rect = itemRect(item, cols, rows)
+        val spanX = if (widget) ceil(rect.right - rect.left - EPSILON).toInt().coerceIn(1, cols) else item.spanX
+        val spanY = if (widget) ceil(rect.bottom - rect.top - EPSILON).toInt().coerceIn(1, rows) else item.spanY
+        if (spanX > cols || spanY > rows) return null
+        for (page in (item.page + 1) until LauncherRepository.MAX_PAGES) {
+            val onPage = taken(page)
+            val cell = nearest(0f to 0f, spanX to spanY, cols, rows) { cell ->
+                val area = cellRect(cell.first, cell.second, spanX, spanY)
+                onPage.none { overlaps(it, area) }
+            } ?: continue
+            return placedOn(item, cellRect(cell.first, cell.second, spanX, spanY), cols, rows).copy(page = page)
+        }
+        return null
     }
 
     private fun placedOn(item: LauncherItem, area: CellRect, cols: Int, rows: Int): LauncherItem {

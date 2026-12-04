@@ -1127,6 +1127,11 @@ class LauncherActivity :
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // A finger is down: a page can only be lifted under one (B51).
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> fingerDown = true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> fingerDown = false
+        }
         // Ahead of every route below: it has to see each stream's lift.
         if (::binding.isInitialized) pageSwipeGuard.onTouch(ev)
         // A press on the home screen: a home press after it is the user's
@@ -5495,7 +5500,12 @@ class LauncherActivity :
 
     // A long-press on a page in edit mode: the rest of the stream moves the
     // page, so the pager and the canvas let it go.
+    // A long-click with no finger down (an accessibility service's) used to
+    // lift a page that nothing could then move or put down (B51).
+    private var fingerDown = false
+
     private fun startPageDrag() {
+        if (!fingerDown) return
         if (com.supernova.launcher.ui.DesktopLock.refused(this, viewModel) || !pageDrag.start()) return
         val now = android.os.SystemClock.uptimeMillis()
         val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)

@@ -31,6 +31,15 @@ object IconThread {
         }
     }
 
+    // Any icon-heavy lookup (shortcuts with their icons, say), its answer
+    // then handed back on the main thread.
+    fun <T> compute(work: () -> T, onReady: (T) -> Unit) {
+        executor.execute {
+            val result = runLogged("icon lookup") { work() }.getOrNull() ?: return@execute
+            mainHandler.post { onReady(result) }
+        }
+    }
+
     // iconFor goes ahead of a running warm, as a bind's render did.
     fun render(catalog: AppCatalog, app: LaunchableApp, onReady: (Drawable?) -> Unit) {
         executor.execute {

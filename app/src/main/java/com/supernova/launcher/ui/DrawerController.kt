@@ -2191,14 +2191,16 @@ class DrawerController(
     // Whether the shortcuts row has any to show now, and what it was last bound to.
     private var shortcutsShown = false
     private var frequentShortcutsKey: String? = null
-    private var pillsCountsHash = 0
-    private var pillsAppCount = -1
-    private var pillsColumns = 0
+    // What pillsCache was looked up for, and what a lookup under way is for.
+    private var pillsKey: String? = null
+    private var pillsLoading: String? = null
     private var pillsCache: List<SuggestedShortcuts.Pill> = emptyList()
 
     // The frequent shortcuts row: the first shortcuts of the most launched
     // apps, one per column, under the apps row. Looked up again only when the
-    // launch counts or the grid move, as asking the apps for shortcuts is not free.
+    // launch counts, the grid, the app list or the icons move, and off the
+    // main thread, as asking the apps for shortcuts and icons is not free:
+    // the row keeps what it shows until the new pills arrive.
     private fun updateFrequentShortcuts(prefs: LauncherPrefs, searching: Boolean) {
         if (!prefs.drawerFrequentShortcuts || selectedTab != null || searching) {
             shortcutsShown = false
@@ -2209,11 +2211,19 @@ class DrawerController(
         // The app list is empty at startup: a lookup made then must not stand
         // once the apps are in.
         val appCount = viewModel.visibleApps().size
-        if (countsHash != pillsCountsHash || columns != pillsColumns || appCount != pillsAppCount) {
-            pillsCountsHash = countsHash
-            pillsAppCount = appCount
-            pillsColumns = columns
-            pillsCache = SuggestedShortcuts.pills(viewModel, columns)
+        // The icon generation too: a new icon pack or shape redraws the apps
+        // row, and the shortcuts row with it (B13).
+        val wanted = "$countsHash|$columns|$appCount|$lastIconGeneration"
+        if (wanted != pillsKey && wanted != pillsLoading) {
+            pillsLoading = wanted
+            IconThread.compute({ SuggestedShortcuts.pills(viewModel, columns) }) { result ->
+                if (pillsLoading != wanted) return@compute
+                pillsLoading = null
+                pillsKey = wanted
+                pillsCache = result
+                frequentShortcutsKey = null
+                updateFrequentRow()
+            }
         }
         val pills = pillsCache
         shortcutsShown = pills.isNotEmpty()
@@ -2221,7 +2231,7 @@ class DrawerController(
         val textColor = Styles.resolve(context, prefs).of(SurfaceId.DRAWER).text
         val (iconSizePx, labelScale) = frequentRowSizes(prefs, columns)
         val key = pills.joinToString { "${it.userSerial}/${it.packageName}/${it.shortcutId}" } +
-            "|$columns|$textColor|$iconSizePx|$labelScale|${styleKey(prefs)}"
+            "|$columns|$textColor|$lastIconGeneration|$iconSizePx|$labelScale|${styleKey(prefs)}"
         if (key == frequentShortcutsKey) return
         frequentShortcutsKey = key
         val entries = pills.map { pill ->

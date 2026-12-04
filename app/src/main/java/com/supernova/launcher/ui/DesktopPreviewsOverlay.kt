@@ -186,8 +186,11 @@ class DesktopPreviewsOverlay(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = context.dp(6) }
         }
+        // The row mirrors in a right-to-left language, where the earlier
+        // page lies to the right: the arrows point the way the page goes (B82).
+        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         if (page > 0) {
-            actions.addView(glyphButton("◀", R.string.move_page_left) {
+            actions.addView(glyphButton(if (rtl) "▶" else "◀", R.string.move_page_left) {
                 host.movePage(page, page - 1)
             })
         }
@@ -205,7 +208,7 @@ class DesktopPreviewsOverlay(
             })
         }
         if (page < pages - 1) {
-            actions.addView(glyphButton("▶", R.string.move_page_right) {
+            actions.addView(glyphButton(if (rtl) "◀" else "▶", R.string.move_page_right) {
                 host.movePage(page, page + 1)
             })
         }

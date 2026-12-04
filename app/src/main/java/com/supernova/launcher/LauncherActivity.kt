@@ -4907,10 +4907,12 @@ class LauncherActivity :
         get() = ::drawer.isInitialized && drawer.isExpanded
 
     // The dock's top on screen, which a folder card opened over the home
-    // screen stays above: none with the dock hidden or the drawer over it.
+    // screen stays above: none with the dock hidden or the drawer over it,
+    // or as a side column (landscape), which is beside the cards, not below.
     private fun dockTopOnScreen(): Int? {
         val dock = binding.dockBar
         if (!dock.isShown || dock.height == 0 || drawerExpanded) return null
+        if (dock.orientation == android.widget.LinearLayout.VERTICAL) return null
         return IntArray(2).also(dock::getLocationOnScreen)[1]
     }
 

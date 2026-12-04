@@ -1203,7 +1203,13 @@ class LiveDragController(
     private fun trackEdgeFlip(rawX: Float, rawY: Float) {
         val pagerRect = binding.workspacePager.screenRect()
         val edge = context.dp(EDGE_FLIP_DP)
+        // A side dock's column lies past the pager's edge: holding an icon
+        // over a dock slot is aiming for the dock, not turning the page.
+        val dock = binding.dockBar
+        val overSideDock = dock.isShown && dock.orientation == android.widget.LinearLayout.VERTICAL &&
+            dock.screenRect().contains(rawX.toInt(), rawY.toInt())
         val direction = when {
+            overSideDock -> 0
             rawY < pagerRect.top || rawY > pagerRect.bottom -> 0
             rawX <= pagerRect.left + edge -> -1
             rawX >= pagerRect.right - edge -> 1

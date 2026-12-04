@@ -1,5 +1,6 @@
 package com.supernova.launcher.feed
 
+import android.annotation.SuppressLint
 import android.Manifest
 import kotlin.math.max
 
@@ -29,6 +30,9 @@ object PicturesQuery {
 
     // Android 13 split the one storage permission by kind of file; before it
     // pictures came with the storage permission itself.
+    // READ_MEDIA_IMAGES only from Android 13, which the sdk check guards;
+    // lint can't see through the parameter.
+    @SuppressLint("InlinedApi")
     fun permissionFor(sdk: Int): String =
         if (sdk >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
 

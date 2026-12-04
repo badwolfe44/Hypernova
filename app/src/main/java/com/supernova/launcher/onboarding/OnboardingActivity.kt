@@ -95,6 +95,10 @@ class OnboardingActivity : AppCompatActivity() {
     private val profile by lazy { DeviceProfile.forDevice(this) }
     private val accents by lazy { AccentColor.entries.associateWith { ThemeEngine.accentColor(this, it) } }
     private var seedJob: Job? = null
+    // This run planted the home screen. Only then may a new grid plant it
+    // again: a wizard reopened after Home was pressed sits over a layout the
+    // user may have built since. Kept across a rotation.
+    private var plantedThisRun = false
 
     private var step = STEP_WELCOME
 
@@ -152,6 +156,7 @@ class OnboardingActivity : AppCompatActivity() {
         setContentView(binding.root)
         step = savedInstanceState?.getInt(KEY_STEP, STEP_WELCOME) ?: STEP_WELCOME
         shuffled = savedInstanceState?.getBoolean(KEY_SHUFFLED, false) ?: false
+        plantedThisRun = savedInstanceState?.getBoolean(KEY_PLANTED, false) ?: false
         setUpWindow()
         setUpPreview()
 
@@ -183,12 +188,16 @@ class OnboardingActivity : AppCompatActivity() {
 
         if (!isRerun) {
             seedJob = lifecycleScope.launch {
-                withContext(NonCancellable) { viewModel.seedDefaultLayout() }
+                val planted = withContext(NonCancellable) { viewModel.seedDefaultLayout() }
+                // The first run starts on the wallpaper's colours, so that is
+                // the colour step's pick until another is tapped. Only the run
+                // that planted: a rotation keeps whatever was picked since, and
+                // a reopened wizard keeps the colours the user has.
+                if (planted) {
+                    plantedThisRun = true
+                    choose(OnboardingChoices.wallpaperWrites(wallpaperColors?.first, accents))
+                }
             }
-            // The first run starts on the wallpaper's colours, so that is the
-            // colour step's pick until another is tapped. Once per run: a
-            // rotation keeps whatever was picked since.
-            if (savedInstanceState == null) choose(OnboardingChoices.wallpaperWrites(wallpaperColors?.first, accents))
         }
         // The preview and the chosen tiles follow the settings and the layout
         // as they change.
@@ -218,6 +227,7 @@ class OnboardingActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_STEP, step)
         outState.putBoolean(KEY_SHUFFLED, shuffled)
+        outState.putBoolean(KEY_PLANTED, plantedThisRun)
     }
 
     // Edge to edge: light system bar icons on the dark page, the pages clear
@@ -486,15 +496,15 @@ class OnboardingActivity : AppCompatActivity() {
         liveText?.let { (view, text) -> view.text = text(prefs) }
     }
 
-    // Writes a choice. A new grid on the first run plants the home screen
-    // again for it, so its apps keep their places.
+    // Writes a choice. A new grid on the run that planted the home screen
+    // plants it again for that grid, so its apps keep their places.
     private fun choose(writes: List<PrefWrite<*>>) {
         val current = prefs
         val gridMoves = writes.any {
             it.spec == Pref.gridCols && it.value != current.gridCols ||
                 it.spec == Pref.gridRows && it.value != current.gridRows
         }
-        viewModel.setAll(writes, replant = gridMoves && !isRerun)
+        viewModel.setAll(writes, replant = gridMoves && !isRerun && plantedThisRun)
         // Shown now: the chosen tile, and the preview with the icons it has
         // (re-rendered ones follow as they come). Should the write not come
         // back as worked out, the stored settings take over after a moment.
@@ -871,6 +881,7 @@ class OnboardingActivity : AppCompatActivity() {
 
         private const val KEY_STEP = "step"
         private const val KEY_SHUFFLED = "shuffled"
+        private const val KEY_PLANTED = "planted"
 
         private const val STEP_WELCOME = 0
         private const val STEP_LOOK = 1

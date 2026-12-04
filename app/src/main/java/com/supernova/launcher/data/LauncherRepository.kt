@@ -1071,8 +1071,8 @@ class LauncherRepository(private val context: Context) {
     }
 
     // The first run's grid step: the planted layout again, built for the
-    // grid just picked. Only ever over the layout the wizard planted, which
-    // nobody can have touched under it.
+    // grid just picked. Only ever called by the wizard run that planted it
+    // (OnboardingActivity.plantedThisRun), so nobody has touched it yet.
     suspend fun replantDefaultLayout(items: List<LauncherItem>) {
         if (items.isEmpty()) return
         mutate { current -> current.copy(items = items) }

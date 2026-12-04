@@ -967,8 +967,10 @@ object SettingsCatalogue {
                     get = { it.drawerLabels },
                     set = { viewModel.set(Pref.drawerLabels, it) }
                 ).hiddenWhen { dependsOn(R.string.drawer_style, it.drawerStyle == DrawerStyle.VERTICAL_LIST) },
+                // The list style always shows labels, and hides the Labels
+                // switch: its label rows stay reachable there (B107).
                 *labelOverrideItems(context, viewModel, actions, LabelContext.DRAWER) {
-                    needsOn(R.string.drawer_labels, !it.drawerLabels)
+                    needsOn(R.string.drawer_labels, !it.drawerLabels && it.drawerStyle != DrawerStyle.VERTICAL_LIST)
                 }.toTypedArray(),
                 evenRowsItem(viewModel, LabelContext.DRAWER) { needsOn(R.string.drawer_labels, !it.drawerLabels) },
                 SettingItem.Toggle(

@@ -349,7 +349,12 @@ class LauncherViewModel(
         // this first pass only covers a store that has none yet.
         launchWrite {
             val ready = state.first { it.loaded && it.apps.isNotEmpty() }
-            if (ready.prefs.smartFolders && drawerGroups().none { it.smart }) regenerateSmartFolders()
+            // Once per install: after that, the toggle, Reset and installs
+            // keep the smart folders up to date (E6).
+            if (ready.prefs.smartFolders && !preferences.smartFoldersFirstPassDone()) {
+                if (drawerGroups().none { it.smart }) regenerateSmartFolders()
+                preferences.markSmartFoldersFirstPassDone()
+            }
         }
         viewModelScope.launch {
             repository.modelFlow.map { it.appOverrides }.distinctUntilChanged().collect { overrides ->

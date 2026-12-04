@@ -44,6 +44,12 @@ object StoreKeys {
     // restored backup never brings it back. See DefaultLayoutBuilder.
     val defaultLayoutSeeded: Preferences.Key<Boolean> = booleanPreferencesKey("default_layout_seeded")
 
+    // The smart folders' first pass has run on this install. Device-local
+    // like the flag above, never in a backup: with every automatic folder
+    // deleted or made the user's own, each start used to scan every app
+    // again only to find nothing to make (E6).
+    val smartFoldersFirstPass: Preferences.Key<Boolean> = booleanPreferencesKey("smart_folders_first_pass")
+
     // Settings > Folders "Sort apps A-Z", retired (#156): it showed every
     // folder A-Z without changing its order, and kept apps from being
     // dragged into an order of their own. Read only to sort the folders of

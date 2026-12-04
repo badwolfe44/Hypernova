@@ -1030,7 +1030,9 @@ class LauncherRepository(private val context: Context) {
             ),
             prefs = converted.prefs
         )
-        val restored = restore(payload, currentPrefs, isInstalled, widgetBound)
+        // Only the converted home items are the file's: the cards and the
+        // settings beyond the grid are the user's own (B134 review).
+        val restored = restore(payload, currentPrefs, isInstalled, widgetBound, settingsFromFile = false)
         return restored.copy(
             droppedMissingApps = restored.droppedMissingApps + converted.missing, leftOut = converted.skipped
         )
@@ -1041,7 +1043,11 @@ class LauncherRepository(private val context: Context) {
         currentPrefs: LauncherPrefs,
         isInstalled: (packageName: String, userSerial: Long) -> Boolean,
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
-        snapshotFirst: Boolean = true
+        snapshotFirst: Boolean = true,
+        // Whether the feed cards and settings came from the file too. Another
+        // launcher's layout brings home items only: its cards and settings
+        // are the user's own, carried through, and left as they are.
+        settingsFromFile: Boolean = true
     ): ImportResult {
         val migrated = ModelBounds.clamped(ModelMigrations.migrate(payload.model)).let(::onOwnUser)
 
@@ -1059,11 +1065,15 @@ class LauncherRepository(private val context: Context) {
         val validated = RestoredWidgets.withStaleCleared(
             migrated.copy(
                 items = NestedFolders.withEmptyFoldersRemoved(kept),
-                feedCards = StoredIntents.cardsWithoutDirectCalls(migrated.feedCards)
+                feedCards = if (settingsFromFile) {
+                    StoredIntents.cardsWithoutDirectCalls(migrated.feedCards)
+                } else {
+                    migrated.feedCards
+                }
             ),
             widgetBound
         )
-        val backupPrefs = StoredIntents.prefsWithoutDirectCalls(payload.prefs)
+        val backupPrefs = if (settingsFromFile) StoredIntents.prefsWithoutDirectCalls(payload.prefs) else payload.prefs
         val restoredPrefs = if (widgetBound(backupPrefs.searchBarWidgetId, backupPrefs.searchBarWidgetProvider)) {
             backupPrefs
         } else {

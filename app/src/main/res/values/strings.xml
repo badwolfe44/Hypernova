@@ -1054,6 +1054,8 @@
     <string name="feed_pictures_permission">Allow photo access to see your latest pictures</string>
     <string name="feed_pictures_none_chosen">Only the pictures you choose show here, and none are chosen yet</string>
     <string name="feed_pictures_choose">Choose pictures</string>
+    <string name="feed_pictures_none_screenshots">None of the pictures you chose are screenshots</string>
+    <string name="feed_pictures_none_photos">None of the pictures you chose are photos</string>
     <string name="feed_picture_desc">Open picture</string>
     <string name="pictures_permission_needed">Photo permission is required for the photo and screenshot cards</string>
     <string name="calendar_permission_needed">Calendar permission is required for the calendar card</string>

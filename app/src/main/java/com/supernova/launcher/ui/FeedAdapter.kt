@@ -310,7 +310,15 @@ class FeedAdapter(
                 is PicturesCardSource.PicturesState.Pictures -> {
                     // Only picked pictures readable: the same request opens
                     // the system's picker again, to change the picks (B158).
-                    binding.picturesPermissionText.setText(R.string.feed_pictures_none_chosen)
+                    // Nothing picked at all, or picks that are all of the
+                    // other card's kind (photos for Screenshots, or the reverse).
+                    binding.picturesPermissionText.setText(
+                        when {
+                            !state.anyChosen -> R.string.feed_pictures_none_chosen
+                            key == FeedOrder.SCREENSHOTS -> R.string.feed_pictures_none_screenshots
+                            else -> R.string.feed_pictures_none_photos
+                        }
+                    )
                     binding.picturesPermissionText.setTextColor(textColor)
                     binding.picturesPermissionText.visibility =
                         if (state.partial && state.pictures.isEmpty()) View.VISIBLE else View.GONE

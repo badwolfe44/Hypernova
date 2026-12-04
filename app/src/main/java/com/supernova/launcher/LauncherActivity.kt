@@ -790,6 +790,8 @@ class LauncherActivity :
     // anchored to a view that has just moved, so it is torn down and rebuilt
     // rather than left pointing at the previous geometry.
     private fun relayoutForConfiguration() {
+        // A choice menu is a popup placed against the old window too.
+        com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
         // Overlays positioned against the old window. A PopupWindow does not
         // reposition itself, and a resize frame's span limits were worked out
         // in the old cells.
@@ -993,6 +995,8 @@ class LauncherActivity :
         }
 
     override fun onDestroy() {
+        // Its static reference would otherwise hold this activity (B70).
+        com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
         liveLaunchers.removeAll { it.get() == null || it.get() === this }
         // A recreate (a theme flip, an accent change) can come with the feed
         // showing; its media and calendar listeners are registered with the
@@ -2972,6 +2976,8 @@ class LauncherActivity :
     // is looking at.
     private fun resetToHome(animate: Boolean, keepDrawer: Boolean, keepPage: Boolean = false): Boolean {
         var closed = false
+        // Home closes a choice menu as it does every other menu (B70).
+        com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
         homeMenuDialog?.let {
             it.dismiss()
             closed = true

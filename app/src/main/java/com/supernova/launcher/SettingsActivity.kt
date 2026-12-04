@@ -893,6 +893,12 @@ class SettingsActivity : AppCompatActivity() {
         outState.putIntArray(STATE_OPEN_ACCORDIONS, adapter.openAccordions)
     }
 
+    override fun onDestroy() {
+        // Its static reference would otherwise hold this screen (B70).
+        com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
+        super.onDestroy()
+    }
+
     override fun onStop() {
         super.onStop()
         saveOpenAccordions()

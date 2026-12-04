@@ -161,7 +161,9 @@ class SearchBarView @JvmOverloads constructor(
         if (visibility == VISIBLE) refreshDate()
     }
 
-    private fun refreshDate() {
+    // Also told by the launcher at midnight and on a time or zone change
+    // while home stays on screen, when no visibility change comes.
+    fun refreshDate() {
         val chip = dateChip ?: return
         val text = SearchBarButtons.dateText(context)
         if (chip.text != text) chip.text = text

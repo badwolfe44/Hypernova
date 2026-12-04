@@ -1160,6 +1160,12 @@ class DrawerController(
 
     // Everything an open needs ready before the sheet shows: list current,
     // scroll parked. Shared by open() and the finger pull.
+    // The date button's text: on each open, and from the launcher when the
+    // day, the time or the zone changes with the drawer open.
+    fun refreshDate() {
+        dateButton?.text = SearchBarButtons.dateText(context)
+    }
+
     private fun prepareContent(prefs: LauncherPrefs) {
         // The cards first: the host starts their listeners, so what the
         // refresh below shows is as fresh as it can be.
@@ -1167,7 +1173,7 @@ class DrawerController(
             cardsShown = true
             cardHost?.onShown()
         }
-        dateButton?.text = SearchBarButtons.dateText(context)
+        refreshDate()
         // Neighbour and spare pages for the paged style (stockSparePages).
         if (spareTiles > 0) stockSparePages(spareTiles)
         // Usage orders shift with every launch; those changes no longer

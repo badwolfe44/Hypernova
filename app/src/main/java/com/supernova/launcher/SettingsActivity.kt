@@ -429,6 +429,11 @@ class SettingsActivity : AppCompatActivity() {
         appliedText = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, viewModel.state.value.prefs)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        lifecycleScope.launch {
+            viewModel.saveFailed.collect {
+                Toast.makeText(this@SettingsActivity, R.string.save_failed, Toast.LENGTH_LONG).show()
+            }
+        }
         // Edge-to-edge, like the launcher window: the toolbar takes the status
         // bar and the tab bar takes the navigation bar, so the background runs
         // to both edges.

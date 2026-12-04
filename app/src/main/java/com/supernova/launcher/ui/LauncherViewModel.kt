@@ -147,7 +147,20 @@ class LauncherViewModel(
     // setter below is one of these.
     // A write that fails (a full disk) is noted, not a crash on every tap.
     private fun persist(block: suspend () -> Unit) {
-        viewModelScope.launch { com.supernova.launcher.runLogged("save to the settings store") { block() } }
+        viewModelScope.launch {
+            com.supernova.launcher.runLogged("save to the settings store") { block() }.onFailure { tellSaveFailed() }
+        }
+    }
+
+    // A change that couldn't be saved (a full disk): said once per run, not
+    // only logged, so it isn't silently gone at the next start (B157).
+    private val saveFailedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val saveFailed: kotlinx.coroutines.flow.SharedFlow<Unit> = saveFailedFlow
+
+    private fun tellSaveFailed() {
+        if (saveFailureTold) return
+        saveFailureTold = true
+        saveFailedFlow.tryEmit(Unit)
     }
 
     // A layout or drawer-group write started from the screen, guarded as
@@ -156,7 +169,7 @@ class LauncherViewModel(
         context: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
         block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit
     ): kotlinx.coroutines.Job = viewModelScope.launch(context) {
-        com.supernova.launcher.runLogged("save a layout change") { block() }
+        com.supernova.launcher.runLogged("save a layout change") { block() }.onFailure { tellSaveFailed() }
     }
 
     // Any one setting: viewModel.set(Pref.gridRows, 7). The settings that
@@ -1950,6 +1963,10 @@ class LauncherViewModel(
     }
 
     private companion object {
+        // Whether a failed save has been told this run (tellSaveFailed).
+        @Volatile
+        private var saveFailureTold = false
+
         // The icon size settings' top.
         const val MAX_ICON_RESOLUTION = 2f
         // A large icon fills its 2x2 block (largeIconBoxPx), about two and a

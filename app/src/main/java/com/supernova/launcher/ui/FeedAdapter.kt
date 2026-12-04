@@ -320,7 +320,7 @@ class FeedAdapter(
                         }
                         binding.picturesRow.addView(
                             tile,
-                            LinearLayout.LayoutParams(0, dp(64), 1f).apply { if (index > 0) leftMargin = dp(6) }
+                            LinearLayout.LayoutParams(0, dp(64), 1f).apply { if (index > 0) marginStart = dp(6) }
                         )
                     }
                 }

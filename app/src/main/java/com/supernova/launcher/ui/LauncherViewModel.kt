@@ -1025,6 +1025,9 @@ class LauncherViewModel(
     // across a recreate while the app's shortcut screen is up
     // (ShortcutPlacer).
     var pendingShortcutCell: ShortcutPlacer.DropCell? = null
+    // The app whose shortcut screen is open: whether it may place calls
+    // decides whether its direct-call shortcut stays one (StoredIntents).
+    var pendingShortcutCreator: String? = null
 
     fun feedCards(): List<com.supernova.launcher.feed.FeedCard> = state.value.model.feedCards
 

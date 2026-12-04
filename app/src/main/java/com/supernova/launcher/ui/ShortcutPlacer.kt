@@ -41,9 +41,11 @@ class ShortcutPlacer(
         activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             // The cell goes with the screen it was kept for, answered or not.
             val cell = viewModel().pendingShortcutCell
+            val creator = viewModel().pendingShortcutCreator
             viewModel().pendingShortcutCell = null
+            viewModel().pendingShortcutCreator = null
             if (result.resultCode == Activity.RESULT_OK) {
-                result.data?.let { handleCreateShortcutResult(it, cell) }
+                result.data?.let { handleCreateShortcutResult(it, cell, creator) }
             }
         }
 
@@ -60,9 +62,11 @@ class ShortcutPlacer(
                 // Kept in the view model: a recreate while the app's screen is
                 // up still places its answer where the row was dropped.
                 viewModel().pendingShortcutCell = cell
+                viewModel().pendingShortcutCreator = target.packageName
                 runLogged("open shortcut creator") { createShortcutLauncher.launch(intent) }
                     .onFailure {
                         viewModel().pendingShortcutCell = null
+                        viewModel().pendingShortcutCreator = null
                         Toast.makeText(activity, R.string.launch_failed, Toast.LENGTH_SHORT).show()
                     }
             }
@@ -114,7 +118,8 @@ class ShortcutPlacer(
         android.widget.Toast.makeText(activity, R.string.shortcut_unusable, android.widget.Toast.LENGTH_SHORT).show()
     }
 
-    private fun handleCreateShortcutResult(data: Intent, cell: DropCell?) {
+    // creator: the app whose shortcut screen answered, when still known.
+    private fun handleCreateShortcutResult(data: Intent, cell: DropCell?, creator: String?) {
         // Newer apps return a pinnable shortcut request; accepting it pins the
         // shortcut to us, so it launches reliably through startShortcut.
         val launcherApps = activity.getSystemService(LauncherApps::class.java)
@@ -140,13 +145,25 @@ class ShortcutPlacer(
         }
 
         // Legacy result: an intent to fire plus a name and an optional icon.
+        // An app may hand back anything here, and the launcher fires it as
+        // itself: none of the launcher's own screens, and a direct call only
+        // from an app that may place calls (else it opens the dialler).
         @Suppress("DEPRECATION")
-        val shortcutIntent = data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT)
+        val shortcutIntent = runCatching { data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT) }.getOrNull()
             ?: return unusable()
-        val name = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME).orEmpty()
-        addIntentItem(
-            shortcutIntent.toUri(Intent.URI_INTENT_SCHEME), name, extractLegacyShortcutIcon(data), cell
-        )
+        if (shortcutIntent.component?.packageName == activity.packageName ||
+            shortcutIntent.`package` == activity.packageName
+        ) {
+            return unusable()
+        }
+        val name = runCatching { data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME) }.getOrNull().orEmpty()
+        val mayCall = creator != null && activity.packageManager.checkPermission(
+            android.Manifest.permission.CALL_PHONE, creator
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val uri = shortcutIntent.toUri(Intent.URI_INTENT_SCHEME).let {
+            if (mayCall) it else com.supernova.launcher.data.StoredIntents.dialInsteadOfCall(it)
+        }
+        addIntentItem(uri, name, extractLegacyShortcutIcon(data), cell)
     }
 
     private fun addPinnedShortcut(

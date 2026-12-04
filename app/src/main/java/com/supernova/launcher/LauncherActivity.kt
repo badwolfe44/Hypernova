@@ -3367,6 +3367,14 @@ class LauncherActivity :
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
             return
         }
+        // Fired as the launcher, so a stored intent could open the
+        // launcher's own unexported screens (the setup wizard): those are
+        // refused, and a selector can't redirect it somewhere else.
+        intent.selector = null
+        if (opensOwnHiddenScreen(intent)) {
+            Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // A Direct dial shortcut places the call itself, which needs the
         // phone permission; ask once, then call (or dial, when refused).
@@ -3384,6 +3392,15 @@ class LauncherActivity :
                 .onFailure { Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
                 .isSuccess
         }
+    }
+
+    // An intent aimed at one of this app's activities that other apps can't
+    // open. The exported ones (the Settings entry) stay launchable.
+    private fun opensOwnHiddenScreen(intent: Intent): Boolean {
+        val target = intent.component?.packageName ?: intent.`package` ?: return false
+        if (target != packageName) return false
+        val info = runCatching { packageManager.resolveActivity(intent, 0)?.activityInfo }.getOrNull()
+        return info == null || !info.exported
     }
 
     // The resolved POPUP surface styles every SupernovaPopupMenu.

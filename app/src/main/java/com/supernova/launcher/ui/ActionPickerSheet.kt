@@ -117,10 +117,27 @@ class ActionPickerSheet private constructor(
         }
         root.addView(tabs)
         val built = arrayOfNulls<List<Row>>(TAB_COUNT)
+        // The Shortcuts tab asks every app's shortcut screen for its name and
+        // icon, which stalled the tap that opened it: built off the main
+        // thread, shown empty for that moment, then filled in.
+        var shortcutsLoading = false
+        lateinit var refilterLater: () -> Unit
         val refilter = showSearchable(root, search, list) {
             val tab = tabs.selectedTabPosition.coerceAtLeast(0)
-            built[tab] ?: rowsFor(tab).also { built[tab] = it }
+            built[tab] ?: if (tab == SHORTCUTS_TAB) {
+                if (!shortcutsLoading) {
+                    shortcutsLoading = true
+                    com.supernova.launcher.data.IconThread.compute({ shortcutRows() }) { rows ->
+                        built[SHORTCUTS_TAB] = rows
+                        if (tabs.selectedTabPosition == SHORTCUTS_TAB) refilterLater()
+                    }
+                }
+                emptyList()
+            } else {
+                rowsFor(tab).also { built[tab] = it }
+            }
         }
+        refilterLater = refilter
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) = refilter()
 
@@ -343,6 +360,9 @@ class ActionPickerSheet private constructor(
     }
 
     companion object {
+        // The Shortcuts tab's place in the bar (rowsFor).
+        private const val SHORTCUTS_TAB = 2
+
         private const val LIST_HEIGHT_DP = 440
         private const val BOTTOM_PADDING_DP = 8
         private const val ROW_MIN_HEIGHT_DP = 56

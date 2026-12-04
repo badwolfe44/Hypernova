@@ -10,6 +10,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.util.AttributeSet
+import androidx.core.graphics.withClip
 import androidx.core.view.children
 import androidx.core.view.isEmpty
 import androidx.recyclerview.widget.RecyclerView
@@ -55,6 +56,22 @@ class EdgeFadeRecyclerView @JvmOverloads constructor(
     // per edge by the matrix.
     private val gradient = LinearGradient(0f, 0f, 0f, 1f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
     private val matrix = Matrix()
+
+    // The edge effects this list has made. While one is running the list
+    // draws in a single pass: on Android 12+ each extra draw pass merged
+    // the overscroll stretch again and doubled it.
+    private val edgeEffects = ArrayList<android.widget.EdgeEffect>(4)
+
+    // The default effects, noted as they are made. Nothing sets another
+    // factory on this list; one that did would go untracked.
+    init {
+        edgeEffectFactory = object : EdgeEffectFactory() {
+            override fun createEdgeEffect(view: RecyclerView, direction: Int): android.widget.EdgeEffect =
+                super.createEdgeEffect(view, direction).also { edgeEffects += it }
+        }
+    }
+
+    private fun overscrolling(): Boolean = edgeEffects.any { !it.isFinished }
     private val paint = Paint().apply {
         shader = gradient
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
@@ -69,26 +86,59 @@ class EdgeFadeRecyclerView @JvmOverloads constructor(
         }
         val w = width.toFloat()
         val h = height.toFloat()
-        val layer = canvas.saveLayer(0f, 0f, w, h, null)
-        super.draw(canvas)
-        if (top >= 1f) {
-            // Clear at the edge, whole a fade's length in.
-            matrix.setScale(1f, top)
-            gradient.setLocalMatrix(matrix)
-            // Set again after each matrix, as View's own fading edges do:
-            // the paint picks the shader's new state up here.
-            paint.shader = gradient
-            canvas.drawRect(0f, 0f, w, top, paint)
+        // Only the fade bands go through an offscreen layer: the whole list
+        // did, on every frame of a scroll, though a long list fades at rest
+        // (E17). The middle is drawn straight, clipped to between the bands,
+        // and each band in a layer of its own size; on whole pixels, so the
+        // parts meet without a seam.
+        val topEnd = kotlin.math.ceil(top).toInt()
+        val bottomStart = kotlin.math.floor(h - bottom).toInt()
+        if (topEnd > bottomStart || overscrolling()) {
+            // Bands that meet or overlap (a very short list), or an
+            // overscroll under way: one layer and one pass, as before.
+            val layer = canvas.saveLayer(0f, 0f, w, h, null)
+            super.draw(canvas)
+            fadeTopBand(canvas, top, w)
+            fadeBottomBand(canvas, bottom, w, h)
+            canvas.restoreToCount(layer)
+            return
         }
-        if (bottom >= 1f) {
-            // The same, upside down from the bottom edge.
-            matrix.setScale(1f, -bottom)
-            matrix.postTranslate(0f, h)
-            gradient.setLocalMatrix(matrix)
-            paint.shader = gradient
-            canvas.drawRect(0f, h - bottom, w, h, paint)
+        canvas.withClip(0, topEnd, width, bottomStart) { super.draw(canvas) }
+        if (topEnd > 0) {
+            val layer = canvas.saveLayer(0f, 0f, w, topEnd.toFloat(), null)
+            canvas.clipRect(0, 0, width, topEnd)
+            super.draw(canvas)
+            if (top >= 1f) fadeTopBand(canvas, top, w)
+            canvas.restoreToCount(layer)
         }
-        canvas.restoreToCount(layer)
+        if (bottomStart < height) {
+            val layer = canvas.saveLayer(0f, bottomStart.toFloat(), w, h, null)
+            canvas.clipRect(0, bottomStart, width, height)
+            super.draw(canvas)
+            if (bottom >= 1f) fadeBottomBand(canvas, bottom, w, h)
+            canvas.restoreToCount(layer)
+        }
+    }
+
+    // Clear at the edge, whole a fade's length in.
+    private fun fadeTopBand(canvas: Canvas, top: Float, w: Float) {
+        if (top < 1f) return
+        matrix.setScale(1f, top)
+        gradient.setLocalMatrix(matrix)
+        // Set again after each matrix, as View's own fading edges do:
+        // the paint picks the shader's new state up here.
+        paint.shader = gradient
+        canvas.drawRect(0f, 0f, w, top, paint)
+    }
+
+    // The same, upside down from the bottom edge.
+    private fun fadeBottomBand(canvas: Canvas, bottom: Float, w: Float, h: Float) {
+        if (bottom < 1f) return
+        matrix.setScale(1f, -bottom)
+        matrix.postTranslate(0f, h)
+        gradient.setLocalMatrix(matrix)
+        paint.shader = gradient
+        canvas.drawRect(0f, h - bottom, w, h, paint)
     }
 
     // How much of the list is out of sight past the top: the first item's

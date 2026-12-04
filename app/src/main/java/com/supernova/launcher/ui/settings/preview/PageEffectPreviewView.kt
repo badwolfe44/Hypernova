@@ -26,6 +26,9 @@ class PageEffectPreviewView(
         offscreenPageLimit = 1
         // The see-through pages must not draw past the box's rounded edge.
         clipChildren = true
+        // The preview drives the pager by a left-to-right offset; mirrored, it
+        // started late and out of phase in a right-to-left layout (B110).
+        layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
     }
 
     private var effect: ScrollEffect = ScrollEffect.NONE

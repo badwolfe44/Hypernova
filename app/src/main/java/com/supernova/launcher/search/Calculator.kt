@@ -263,6 +263,11 @@ object Calculator {
     private fun formatNumber(value: Double): String {
         if (value == 0.0) return "0"
         if (abs(value) >= 1e15 || abs(value) < 1e-9) return value.toString()
+        // Small values by significant digits: six decimals printed 0.0000004
+        // as "0" and kept one digit of 0.000123456 (B64).
+        if (abs(value) < 1e-3) {
+            return java.math.BigDecimal(value).round(java.math.MathContext(6)).stripTrailingZeros().toPlainString()
+        }
         val whole = value.toLong()
         if (whole.toDouble() == value) return whole.toString()
         // Up to 6 decimals, trailing zeros trimmed.

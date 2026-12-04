@@ -96,4 +96,11 @@ class CalculatorTest {
         assertNull(display("5 kg to km"))
         assertNull(display("5 xyz to m"))
     }
+
+    // B64: small results keep their significant digits instead of "0".
+    @Test
+    fun smallResultsKeepTheirDigits() {
+        assertEquals("= 0.0000004", Calculator.evaluate("4/10000000")?.display)
+        assertEquals("= 0.000123457", Calculator.evaluate("0.000123456789*1")?.display)
+    }
 }

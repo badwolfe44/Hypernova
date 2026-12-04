@@ -128,6 +128,8 @@ class FeedCardDrag(
     private var liftedThisTouch = false
     // Where that touch went down.
     private val press = android.graphics.PointF()
+    // The held card is the full-page one, which stays where it is (B93).
+    private var heldFullscreen = false
 
     // ItemTouchHelper only takes the touch over on a move once a card is up,
     // so a finger lifted dead still left the release with whatever was
@@ -157,13 +159,11 @@ class FeedCardDrag(
     // Cards move, up and down; the Add card button doesn't.
     override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
         val row = adapter.rowsShown.getOrNull(viewHolder.bindingAdapterPosition)
-        // The full-page card stays last: dragged out, its drop snapped back
-        // and then stuck where it was dropped (B93). Its menu still opens.
-        return if (row?.key == null || heldIsFullscreen(viewHolder)) {
-            0
-        } else {
-            makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
-        }
+        // The full-page card is picked up too: the pick-up is what opens a
+        // card's menu, and with no drag flags its long-press did nothing (or
+        // fell through to the widget as a tap). It stays last all the same:
+        // it drops over nothing and is drawn where it is (B93).
+        return if (row?.key == null) 0 else makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
     }
 
     override fun canDropOver(
@@ -175,7 +175,7 @@ class FeedCardDrag(
         val held = rows.getOrNull(current.bindingAdapterPosition)
         val over = rows.getOrNull(target.bindingAdapterPosition)
         val overFullscreen = (over as? FeedAdapter.Row.Custom)?.card?.fillPage == true
-        return held?.key != null && over?.key != null && !overFullscreen
+        return held?.key != null && over?.key != null && !overFullscreen && !heldIsFullscreen(current)
     }
 
     override fun onMove(
@@ -202,6 +202,7 @@ class FeedCardDrag(
         holding = true
         liftedThisTouch = true
         heldKey = adapter.rowsShown.getOrNull(viewHolder.bindingAdapterPosition)?.key
+        heldFullscreen = heldIsFullscreen(viewHolder)
         reordered = false
         travelled = false
         val view = viewHolder.itemView
@@ -236,11 +237,30 @@ class FeedCardDrag(
         actionState: Int,
         isCurrentlyActive: Boolean
     ) {
+        // The full-page card is held in place: it is the screen, and it
+        // can't move (B93). Its menu stays up while the finger is down.
+        if (heldFullscreen) {
+            super.onChildDraw(c, recyclerView, viewHolder, dX, 0f, actionState, isCurrentlyActive)
+            return
+        }
         super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
         if (isCurrentlyActive && abs(dY) > touchSlop && !travelled) {
             travelled = true
             ChoiceMenu.dismissCurrent()
         }
+    }
+
+    // Nor does the list scroll under a held full-page card.
+    override fun interpolateOutOfBoundsScroll(
+        recyclerView: RecyclerView,
+        viewSize: Int,
+        viewSizeOutOfBounds: Int,
+        totalSize: Int,
+        msSinceStartScroll: Long
+    ): Int = if (heldFullscreen) {
+        0
+    } else {
+        super.interpolateOutOfBoundsScroll(recyclerView, viewSize, viewSizeOutOfBounds, totalSize, msSinceStartScroll)
     }
 
     // A card put down unmoved settles at once, so its menu isn't late.
@@ -261,6 +281,7 @@ class FeedCardDrag(
         val key = heldKey
         holding = false
         heldKey = null
+        heldFullscreen = false
         recyclerView.itemAnimator = null
         // The menu opened when the card was picked up; a card that then
         // travelled has had it dismissed, and its new place is stored.

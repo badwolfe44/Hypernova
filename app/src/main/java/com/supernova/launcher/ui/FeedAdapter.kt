@@ -300,14 +300,23 @@ class FeedAdapter(
             binding.picturesRow.weightSum = com.supernova.launcher.feed.PicturesQuery.MAX_PICTURES.toFloat()
             when (state) {
                 PicturesCardSource.PicturesState.NeedsPermission -> {
+                    binding.picturesPermissionText.setText(R.string.feed_pictures_permission)
                     binding.picturesPermissionText.visibility = View.VISIBLE
                     binding.picturesPermissionText.setTextColor(textColor)
+                    binding.picturesGrantButton.setText(R.string.feed_grant_access)
                     binding.picturesGrantButton.visibility = View.VISIBLE
                     binding.picturesGrantButton.setOnClickListener { callbacks.onGrantPictures() }
                 }
                 is PicturesCardSource.PicturesState.Pictures -> {
-                    binding.picturesPermissionText.visibility = View.GONE
-                    binding.picturesGrantButton.visibility = View.GONE
+                    // Only picked pictures readable: the same request opens
+                    // the system's picker again, to change the picks (B158).
+                    binding.picturesPermissionText.setText(R.string.feed_pictures_none_chosen)
+                    binding.picturesPermissionText.setTextColor(textColor)
+                    binding.picturesPermissionText.visibility =
+                        if (state.partial && state.pictures.isEmpty()) View.VISIBLE else View.GONE
+                    binding.picturesGrantButton.setText(R.string.feed_pictures_choose)
+                    binding.picturesGrantButton.setOnClickListener { callbacks.onGrantPictures() }
+                    binding.picturesGrantButton.visibility = if (state.partial) View.VISIBLE else View.GONE
                     val context = binding.root.context
                     state.pictures.forEachIndexed { index, picture ->
                         val tile = ImageView(context).apply {

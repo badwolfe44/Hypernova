@@ -569,8 +569,12 @@ class FeedController(
                 PicturesCardSource.PicturesState.NeedsPermission ->
                     builtIns[key] = FeedAdapter.Row.Pictures(key, state)
                 is PicturesCardSource.PicturesState.Pictures ->
-                    // Nothing taken yet: no card beats an empty card.
-                    if (state.pictures.isNotEmpty()) builtIns[key] = FeedAdapter.Row.Pictures(key, state)
+                    // Nothing taken yet: no card beats an empty card. With
+                    // only picked pictures readable and none picked, the card
+                    // stays, as the one way to pick some (B158).
+                    if (state.pictures.isNotEmpty() || state.partial) {
+                        builtIns[key] = FeedAdapter.Row.Pictures(key, state)
+                    }
                 null -> Unit
             }
         }

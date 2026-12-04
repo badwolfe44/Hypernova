@@ -30,7 +30,8 @@ class PicturesCardSource(
 
     sealed class PicturesState {
         object NeedsPermission : PicturesState()
-        data class Pictures(val pictures: List<Picture>) : PicturesState()
+        // `partial`: only the pictures picked at "Select photos" are readable.
+        data class Pictures(val pictures: List<Picture>, val partial: Boolean = false) : PicturesState()
     }
 
     data class Picture(val uri: Uri, val thumbnail: Bitmap?)
@@ -72,7 +73,8 @@ class PicturesCardSource(
         queryJob?.cancel()
         queryJob = scope.launch {
             val pictures = withContext(Dispatchers.IO) { queryLatest() }
-            if (shown) state.value = PicturesState.Pictures(pictures)
+            val partial = PicturesQuery.hasPartialAccessOnly(context)
+            if (shown) state.value = PicturesState.Pictures(pictures, partial)
         }
     }
 

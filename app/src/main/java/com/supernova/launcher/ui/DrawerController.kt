@@ -1069,7 +1069,15 @@ class DrawerController(
                     ?: Integer.signum(tab.position - shownTabIndex)
                 val slide = !rebuildingTabs && shownTabIndex >= 0 && direction != 0
                 swipeDirection = 0
+                // A tab-bar rebuild selecting the tab that already shows (by
+                // its group's id): the list stays where it was, rather than
+                // going back to the top and being built a second time (B57).
+                val same = rebuildingTabs && sameTab(tab.tag, selectedTab)
                 shownTabIndex = tab.position
+                if (same) {
+                    selectedTab = tab.tag
+                    return
+                }
                 if (selectedTab == null) snapshotAllHeader()
                 selectedTab = tab.tag
                 // Another tab's list replaces this one outright, from its top.
@@ -1085,6 +1093,9 @@ class DrawerController(
                 }
                 if (slide) slideInTab(direction)
             }
+
+            private fun sameTab(a: Any?, b: Any?): Boolean =
+                if (a is DrawerGroup && b is DrawerGroup) a.id == b.id else a == b
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
 

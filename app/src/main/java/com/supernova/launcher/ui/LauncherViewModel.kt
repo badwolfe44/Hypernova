@@ -1096,6 +1096,24 @@ class LauncherViewModel(
     fun restoreFeedCard(card: com.supernova.launcher.feed.FeedCard, index: Int) =
         persist { repository.restoreFeedCard(card, index) }
 
+    // A removed widget card whose Undo has gone gives its host id back then,
+    // rather than at the next start's sweep (B47). Not while anything saved
+    // still points at the id: an Undo that raced the bar, or a store that
+    // can't be read, keeps it. The host is addressed by id alone, so a local
+    // instance frees it.
+    fun releaseRemovedCardWidget(card: com.supernova.launcher.feed.FeedCard) {
+        val id = card.appWidgetId ?: return
+        viewModelScope.launch {
+            val referenced = persistedWidgetIds() ?: return@launch
+            if (id in referenced) return@launch
+            com.supernova.launcher.runLogged("release removed card widget") {
+                android.appwidget.AppWidgetHost(
+                    getApplication(), com.supernova.launcher.widget.SupernovaWidgetHost.HOST_ID
+                ).deleteAppWidgetId(id)
+            }
+        }
+    }
+
     fun feedOrder(): List<String> = state.value.model.feedOrder
 
     fun setFeedOrder(keys: List<String>) = persist { repository.setFeedOrder(keys) }

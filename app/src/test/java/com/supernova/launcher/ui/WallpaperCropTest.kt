@@ -111,4 +111,11 @@ class WallpaperCropTest {
         val pixels = 10000L * 10000 / (sample * sample)
         assertTrue(pixels <= WallpaperCrop.MAX_DECODE_PIXELS)
     }
+
+    // B116: an ordinary phone photo decodes at full size, not halved.
+    @Test
+    fun commonCameraPhotosDecodeWhole() {
+        assertEquals(1, WallpaperCrop.sampleSize(3024, 4032, 4032f, 2340))
+        assertEquals(1, WallpaperCrop.sampleSize(3072, 4080, 4080f, 2340))
+    }
 }

@@ -36,6 +36,27 @@ object PicturesQuery {
     fun permissionFor(sdk: Int): String =
         if (sdk >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
 
+    // What a card asks for. From Android 14 the partial-access permission
+    // goes in the same request, so "Select photos" is a choice the launcher
+    // keeps; asked for alone, the full one came back each time as a grant
+    // for that session only, and the cards asked again (B6).
+    @SuppressLint("InlinedApi")
+    fun requestFor(sdk: Int): Array<String> =
+        if (sdk >= 34) {
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        } else {
+            arrayOf(permissionFor(sdk))
+        }
+
+    // Whether the cards can read pictures: all of them, or those picked.
+    @SuppressLint("InlinedApi")
+    fun hasAccess(context: android.content.Context, sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean {
+        fun granted(permission: String) =
+            context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return granted(permissionFor(sdk)) ||
+            (sdk >= 34 && granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))
+    }
+
     // The power of two to sample a picture of this size down by, so its
     // shorter side stays at least `target` pixels: a tile is small and a
     // full photo is not.

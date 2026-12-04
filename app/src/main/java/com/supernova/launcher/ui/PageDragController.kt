@@ -95,8 +95,16 @@ class PageDragController(
         step = width + context.dp(GAP_DP).toFloat()
         sign = if (pager.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
 
+        // Laid out left to right whatever the language: every picture is
+        // placed by its translation from x = 0. Inherited right to left, a
+        // FrameLayout put each at the right edge first, so the lifted page
+        // jumped a page-width's slack to the right and its neighbours were
+        // pushed off screen (B50, seen on the emulator).
         val strip = FrameLayout(context).apply { clipChildren = false }
-        val cover = FrameLayout(context).apply { clipChildren = false }
+        val cover = FrameLayout(context).apply {
+            clipChildren = false
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
         cover.addView(
             strip,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)

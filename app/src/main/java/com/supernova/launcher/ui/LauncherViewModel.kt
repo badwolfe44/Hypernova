@@ -1081,6 +1081,13 @@ class LauncherViewModel(
     var pendingCall: android.content.Intent? = null
     var pendingSwipeShortcut: Pair<String, Boolean>? = null
 
+    // An app checklist open in Settings (Hidden apps, Badged apps): which
+    // one, and its ticks by app as they stand, unsaved. A recreate closes
+    // the dialog with the screen; the new screen opens it again with these
+    // ticks (B126). Cleared when it is saved, cancelled or left.
+    class OpenChecklist(val kind: String, val keys: List<String>, val ticks: BooleanArray)
+    var openChecklist: OpenChecklist? = null
+
     // A widget part way through being added (LauncherActivity's
     // PendingWidget), held across a recreate while the system's bind or the
     // widget's own setup screen is up.

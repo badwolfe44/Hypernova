@@ -136,10 +136,18 @@ data class SearchBarConfig(
 
         val DEFAULT = SearchBarConfig()
 
-        fun decode(raw: String): SearchBarConfig =
-            if (raw.isBlank()) DEFAULT
+        // The last text decoded, kept, as StyleConfig.decode does (E29).
+        @Volatile
+        private var last: Pair<String, SearchBarConfig>? = null
+
+        fun decode(raw: String): SearchBarConfig {
+            last?.takeIf { it.first == raw }?.let { return it.second }
+            val decoded = if (raw.isBlank()) DEFAULT
             else runLogged("read search bar settings") {
                 json.decodeFromString(serializer(), raw)
             }.getOrDefault(DEFAULT)
+            last = raw to decoded
+            return decoded
+        }
     }
 }

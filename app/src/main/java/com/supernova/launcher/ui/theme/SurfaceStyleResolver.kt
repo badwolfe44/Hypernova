@@ -43,7 +43,12 @@ object Styles {
         val folderBgColor: String,
         val drawerAlpha: Float,
         val dockAlpha: Float,
-        val generation: Int
+        val generation: Int,
+        // The system's own palette, for the System source: it can change
+        // (a new wallpaper elsewhere, a colour picked in Android's settings)
+        // with nothing else here moving, and the styles stayed on the old
+        // one (B121). 0 for the other sources and before Android 12.
+        val system: Long = 0L
     )
 
     private var cachedKey: Key? = null
@@ -109,7 +114,8 @@ object Styles {
         val key = Key(
             prefs.styleConfig, prefs.paletteSource.name, prefs.paletteSeed, night,
             prefs.accentColor.name, prefs.drawerBgColor, prefs.folderBgColor,
-            prefs.drawerBgOpacity, prefs.dockBgOpacity, wallpaperGeneration
+            prefs.drawerBgOpacity, prefs.dockBgOpacity, wallpaperGeneration,
+            systemPaletteStamp(context, prefs)
         )
         cachedStyles?.let { if (key == cachedKey) return it }
 
@@ -231,6 +237,19 @@ object Styles {
         spec.fixed != null -> runCatching { android.graphics.Color.parseColor(spec.fixed) }.getOrNull()
         spec.role != null && spec.tone != null -> palette.tone(spec.role, spec.tone)
         else -> null
+    }
+
+    private fun systemPaletteStamp(context: Context, prefs: LauncherPrefs): Long {
+        if (prefs.paletteSource.name != "SYSTEM" ||
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S
+        ) {
+            return 0L
+        }
+        return runCatching {
+            val accent = context.getColor(android.R.color.system_accent1_500).toLong() and 0xFFFFFFFFL
+            val neutral = context.getColor(android.R.color.system_neutral1_500).toLong() and 0xFFFFFFFFL
+            (accent shl 32) or neutral
+        }.getOrDefault(0L)
     }
 
     private fun paletteFor(context: Context, prefs: LauncherPrefs, key: Key): TonalPalette {

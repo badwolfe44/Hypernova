@@ -302,8 +302,10 @@ object Pref {
     val dockOverlay = bool("dock_overlay")
     val dockAutoClose = bool("dock_auto_close")
     val dockRememberPosition = bool("dock_remember_position")
-    val dockPaddingH = int("dock_padding_h")
-    val dockPaddingV = int("dock_padding_v")
+    // Ranged like the other paddings, so a hand-edited backup's value can't
+    // push the dock off screen (B31). The settings never go past 48.
+    val dockPaddingH = int("dock_padding_h", 0..DESKTOP_PADDING_MAX)
+    val dockPaddingV = int("dock_padding_v", 0..DESKTOP_PADDING_MAX)
     val searchWebProvider = choice("search_web_provider", WebProvider.entries)
     val searchWebCustomUrl = text("search_web_custom_url")
     val searchContacts = bool("search_contacts")

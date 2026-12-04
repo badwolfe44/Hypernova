@@ -664,9 +664,16 @@ class SearchController(
         onOpenLink = { url ->
             if (onOpenUri(url, null)) surface.dismiss()
         },
+        // Closed only when the event opened: with no app to show it, a
+        // toast says so and the search stays (B19).
         onEvent = { event ->
-            openEvent(event)
-            surface.dismiss()
+            if (openEvent(event)) {
+                surface.dismiss()
+            } else {
+                android.widget.Toast.makeText(
+                    binding.root.context, R.string.launch_failed, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
         },
         onFrequentApp = { view, app ->
             onLaunchApp(view, app)
@@ -738,7 +745,7 @@ class SearchController(
     }
 
     // The event in the calendar app, at the occurrence that matched.
-    private fun openEvent(event: SearchResult.Event) {
+    private fun openEvent(event: SearchResult.Event): Boolean =
         runLogged("open calendar event") {
             binding.root.context.startActivity(
                 Intent(
@@ -748,8 +755,7 @@ class SearchController(
                     .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMs)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }
-    }
+        }.isSuccess
 
     private fun copyToClipboard(value: String) {
         val context = binding.root.context

@@ -1,8 +1,10 @@
 package com.supernova.launcher.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +12,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,11 +34,18 @@ class UsageMigrationTest {
     @After
     fun tearDown() = scope.cancel()
 
+    // Okio storage, not the File-based one: that one saves by renaming over the
+    // old file, which Windows refuses under unit tests (SDK_INT is 0 there, so
+    // DataStore skips its replacing move). Okio's move replaces it on every OS.
     private fun store(name: String, migration: UsageMigration? = null): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
+            storage = OkioStorage(
+                fileSystem = FileSystem.SYSTEM,
+                serializer = PreferencesSerializer,
+                producePath = { folder.root.resolve("$name.preferences_pb").absolutePath.toPath() }
+            ),
             migrations = listOfNotNull(migration),
-            scope = scope,
-            produceFile = { folder.root.resolve("$name.preferences_pb") }
+            scope = scope
         )
 
     @Test

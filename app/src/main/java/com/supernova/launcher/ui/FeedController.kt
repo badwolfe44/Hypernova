@@ -465,11 +465,7 @@ class FeedController(
         shown = true
         applyStyle()
         configureHeader()
-        mediaSource.onShown()
-        calendarSource.onShown()
-        contactsSource.onShown()
-        photosSource.onShown()
-        screenshotsSource.onShown()
+        syncSources(viewModel.state.value.prefs)
         collectJob = scope.launch {
             launch {
                 combine(
@@ -727,6 +723,19 @@ class FeedController(
     // Settings reach an open pane as well. Changed from the pane's own menu
     // (the ⋮, then Settings) and back, it went on showing its old rows and
     // styling; turned off, an open pane could no longer be swiped shut.
+    // Only the switched-on cards' sources run: each open queried photos,
+    // contacts, the calendar and media sessions even for cards that were
+    // off (E25).
+    private fun syncSources(prefs: LauncherPrefs) {
+        fun sync(source: com.supernova.launcher.feed.CardSource<*>, on: Boolean) =
+            if (on) source.onShown() else source.onHidden()
+        sync(mediaSource, prefs.feedShowMedia)
+        sync(calendarSource, prefs.feedShowCalendar)
+        sync(contactsSource, prefs.feedShowContacts)
+        sync(photosSource, prefs.feedShowPhotos)
+        sync(screenshotsSource, prefs.feedShowScreenshots)
+    }
+
     fun onPrefs(prefs: LauncherPrefs) {
         if (!shown) return
         if (!prefs.feedEnabled) {
@@ -734,6 +743,8 @@ class FeedController(
             return
         }
         applyStyle()
+        // A card turned on while the feed is open starts its source.
+        syncSources(prefs)
         if (prefs.feedShowSearch != appliedHeader) {
             appliedHeader = prefs.feedShowSearch
             configureHeader()

@@ -18,6 +18,12 @@ class PagedGridLayoutManager(private val columns: Int, private val rows: Int) : 
     private var offset = 0
 
     private val perPage: Int get() = columns * rows
+
+    // Right to left, the first page is the rightmost and each page fills
+    // from its right edge, as the scrolling style and the drawer read (B58).
+    // `offset` stays in page order; scrolling and the scroll offset handed
+    // out are on screen, which the folder's paging works in.
+    private val rtl: Boolean get() = layoutDirection == View.LAYOUT_DIRECTION_RTL
     private val pageWidth: Int get() = width - paddingLeft - paddingRight
     private val cellWidth: Int get() = pageWidth / columns
     private val cellHeight: Int get() = (height - paddingTop - paddingBottom) / rows
@@ -38,8 +44,10 @@ class PagedGridLayoutManager(private val columns: Int, private val rows: Int) : 
     }
 
     override fun scrollHorizontallyBy(dx: Int, recycler: RecyclerView.Recycler, state: RecyclerView.State): Int {
-        val next = if (pageWidth > 0) (offset + dx).coerceIn(0, maxOffset(state.itemCount)) else offset
-        val moved = next - offset
+        val max = maxOffset(state.itemCount)
+        val step = if (rtl) -dx else dx
+        val next = if (pageWidth > 0) (offset + step).coerceIn(0, max) else offset
+        val moved = if (rtl) offset - next else next - offset
         if (moved != 0) {
             offset = next
             fill(recycler, state.itemCount)
@@ -50,7 +58,8 @@ class PagedGridLayoutManager(private val columns: Int, private val rows: Int) : 
         return moved
     }
 
-    override fun computeHorizontalScrollOffset(state: RecyclerView.State): Int = offset
+    override fun computeHorizontalScrollOffset(state: RecyclerView.State): Int =
+        if (rtl) maxOffset(state.itemCount) - offset else offset
 
     override fun computeHorizontalScrollExtent(state: RecyclerView.State): Int = pageWidth
 
@@ -78,7 +87,8 @@ class PagedGridLayoutManager(private val columns: Int, private val rows: Int) : 
     private fun place(view: View, position: Int) {
         val page = position / perPage
         val inPage = position % perPage
-        val cellLeft = paddingLeft + page * pageWidth + (inPage % columns) * cellWidth - offset
+        val along = page * pageWidth + (inPage % columns) * cellWidth - offset
+        val cellLeft = if (rtl) width - paddingRight - along - cellWidth else paddingLeft + along
         val cellTop = paddingTop + (inPage / columns) * cellHeight
         measureChildWithMargins(view, 0, 0)
         val w = getDecoratedMeasuredWidth(view)

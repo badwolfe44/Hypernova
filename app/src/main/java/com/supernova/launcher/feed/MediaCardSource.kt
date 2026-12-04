@@ -87,6 +87,15 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         teardown()
     }
 
+    // Shown with no access, and access granted since (in Settings, coming
+    // back to the open feed): start listening now rather than at the next
+    // open (B90).
+    fun refresh() {
+        if (!shown || manager != null) return
+        shown = false
+        onShown()
+    }
+
     private fun teardown() {
         manager?.let {
             runCatching { it.removeOnActiveSessionsChangedListener(sessionsListener) }

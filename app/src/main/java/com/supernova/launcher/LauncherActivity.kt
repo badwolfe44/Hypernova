@@ -1104,6 +1104,9 @@ class LauncherActivity :
         // open is one they came back to, not one parked behind an app.
         drawerKeptBehindLaunch = false
         reopenDockIfAutoClosed()
+        // Back from granting an access (notification access, say) with the
+        // feed still open: its cards look again.
+        if (::feed.isInitialized) feed.refreshSources()
     }
 
     override fun onPause() {

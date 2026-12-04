@@ -523,6 +523,7 @@ class FeedController(
 
     fun refreshSources() {
         if (!shown) return
+        mediaSource.refresh()
         calendarSource.refresh()
         contactsSource.refresh()
         photosSource.refresh()

@@ -49,16 +49,22 @@ object PausedIcon {
     private const val ALPHA = 0.8f
 }
 
+private val sharedFilter by lazy { ColorMatrixColorFilter(PausedIcon.matrix()) }
+
 private class PausedIconDrawable(private val icon: Drawable) : Drawable() {
 
-    private val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(PausedIcon.matrix()) }
+    // One shared grey filter, not one per bind (E34).
+    private val paint = Paint().apply { colorFilter = sharedFilter }
 
     override fun draw(canvas: Canvas) {
         // The icon may be the catalog's shared instance, drawn elsewhere at
         // other bounds: borrow them for this draw only.
         val saved = icon.copyBounds()
         icon.bounds = bounds
-        val layer = canvas.saveLayer(null, paint)
+        // A layer the icon's size, not the whole canvas (E34).
+        val layer = canvas.saveLayer(
+            bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), paint
+        )
         icon.draw(canvas)
         canvas.restoreToCount(layer)
         icon.bounds = saved

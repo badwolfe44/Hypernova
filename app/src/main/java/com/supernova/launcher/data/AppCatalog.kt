@@ -52,8 +52,16 @@ class AppCatalog(
     // the in-memory one is dropped when this changes.
     @Volatile private var workBadge: Boolean = true
 
+    // "Work profile badge" off drops only the work briefcase: a clone or
+    // private space app keeps its own badge, which tells it from the main
+    // app's icon (B11). Whether a user is a work one is asked once each.
     private fun badged(icon: Drawable, user: UserHandle): Drawable =
-        if (workBadge) pm.getUserBadgedIcon(icon, user) else icon
+        if (workBadge || !isWorkUserCached(user)) pm.getUserBadgedIcon(icon, user) else icon
+
+    private val workUsers = java.util.concurrent.ConcurrentHashMap<UserHandle, Boolean>()
+
+    private fun isWorkUserCached(user: UserHandle): Boolean =
+        workUsers.getOrPut(user) { profiles.isWorkUser(user) }
     @Volatile private var themedIconsAutogen: Boolean = false
     private var themedIconBg: Int = 0
     private var themedIconFg: Int = 0

@@ -90,7 +90,13 @@ class FlowLayout @JvmOverloads constructor(
                 y += lineHeight + verticalGap
                 lineHeight = 0
             }
-            child.layout(x, y, x + cw, y + ch)
+            // Right to left, each line fills from the right edge (B127).
+            if (layoutDirection == LAYOUT_DIRECTION_RTL) {
+                val right = r - l - (x - paddingLeft) - paddingRight
+                child.layout(right - cw, y, right, y + ch)
+            } else {
+                child.layout(x, y, x + cw, y + ch)
+            }
             x += cw + horizontalGap
             lineHeight = max(lineHeight, ch)
         }

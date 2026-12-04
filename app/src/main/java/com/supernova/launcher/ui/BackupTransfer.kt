@@ -41,7 +41,15 @@ class BackupTransfer(
             if (uri != null) import(uri)
         }
 
-    fun pickExportFile() = exportLauncher.launch(exportFileName())
+    // The system's file pickers, guarded: with none to answer, launch threw
+    // and took the screen down.
+    fun pickExportFile() = openPicker { exportLauncher.launch(exportFileName()) }
+
+    private fun openPicker(launch: () -> Unit) {
+        com.supernova.launcher.runLogged("open backup file picker") { launch() }.onFailure {
+            android.widget.Toast.makeText(activity, com.supernova.launcher.R.string.launch_failed, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Supernova_v0.2.5_2026-11-20_19-05-42.json: the version that wrote it
     // and a readable local time, where it ended in a raw millisecond count
@@ -57,7 +65,7 @@ class BackupTransfer(
 
     // Any file: another launcher's backup has an extension of its own, which
     // the picker knows no type for.
-    fun pickImportFile() = importLauncher.launch(arrayOf("*/*"))
+    fun pickImportFile() = openPicker { importLauncher.launch(arrayOf("*/*")) }
 
     private fun export(uri: Uri) {
         val app = activity.applicationContext

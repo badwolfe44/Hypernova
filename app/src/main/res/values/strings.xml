@@ -209,7 +209,7 @@
     <string name="category_finance">Finance</string>
     <string name="category_food">Food</string>
     <string name="category_shopping">Shopping</string>
-    <string name="category_travel">Travel</string>
+    <string name="category_travel">Trips</string>
     <string name="drawer_icon_scale">Icon size</string>
     <string name="drawer_bg_opacity">Background opacity</string>
     <string name="drawer_fast_scroller">Fast scroller</string>

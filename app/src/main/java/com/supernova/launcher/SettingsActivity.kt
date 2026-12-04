@@ -546,7 +546,11 @@ class SettingsActivity : AppCompatActivity() {
             pickIconShape = ::showIconShapePicker,
             resetCustomIcons = ::confirmResetCustomIcons,
             resetHiddenLabels = ::confirmResetHiddenLabels,
-            exportIcons = { exportIconsLauncher.launch("supernova-icons.zip") },
+            // Guarded: a phone with no app to save files with threw here.
+            exportIcons = {
+                runLogged("open icon export picker") { exportIconsLauncher.launch("supernova-icons.zip") }
+                    .onFailure { Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
+            },
             managePermission = ::manageLabsPermission,
             clearIconCache = {
                 viewModel.clearIconCache()

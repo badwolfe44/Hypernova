@@ -18,11 +18,19 @@ object PackDrawableIds {
     private const val TYPE_MASK = 0xFFFF0000.toInt()
     private const val ENTRY_LIMIT = 0x10000
 
-    // Null when `probe` isn't one of the pack's drawables, or the walk
-    // found nothing: callers then ask by name as before.
+    // Probes tried before giving up, should the first names the pack lists
+    // be missing (a pack's appfilter often names drawables it doesn't ship).
+    private const val PROBES = 8
+
+    // Null when none of the first few `probes` is one of the pack's
+    // drawables, or the walk found nothing: callers then ask by name as
+    // before. Only the first probe used to be tried, so one missing name
+    // dropped the whole table (E24).
     @android.annotation.SuppressLint("DiscouragedApi")
-    fun read(resources: Resources, packageName: String, probe: String?): Map<String, Int>? {
-        val known = probe?.let { resources.getIdentifier(it, "drawable", packageName) } ?: 0
+    fun read(resources: Resources, packageName: String, probes: Collection<String>): Map<String, Int>? {
+        val known = probes.asSequence().distinct().take(PROBES)
+            .map { resources.getIdentifier(it, "drawable", packageName) }
+            .firstOrNull { it != 0 } ?: 0
         if (known == 0) return null
         val base = known and TYPE_MASK
         val ids = HashMap<String, Int>()

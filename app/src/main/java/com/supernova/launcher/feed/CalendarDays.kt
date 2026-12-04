@@ -11,6 +11,12 @@ object CalendarDays {
 
     enum class Day { TODAY, TOMORROW, OTHER }
 
+    // An all-day event's time is midnight UTC of its date; the same date's
+    // midnight in the phone's zone is when it starts and ends here.
+    fun utcDayToLocal(utcMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+        Instant.ofEpochMilli(utcMs).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(zone).toInstant().toEpochMilli()
+
     fun dayOf(timeMs: Long, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Day {
         val day = Instant.ofEpochMilli(timeMs).atZone(zone).toLocalDate()
         return when (day) {

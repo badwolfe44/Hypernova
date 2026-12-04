@@ -481,14 +481,16 @@ class LauncherActivity :
     private val shortcutPlacer = com.supernova.launcher.ui.ShortcutPlacer(this) { viewModel }
 
     // An icon swipe waiting on an app's shortcut screen (the action picker's
-    // Shortcuts tab), and where its answer goes.
-    private class PendingSwipeShortcut(val itemId: String, val down: Boolean, val onPicked: (String?) -> Unit)
-    private var pendingSwipeShortcut: PendingSwipeShortcut? = null
+    // Shortcuts tab): the item and side are kept in the view model, across
+    // a recreate (B39); the Edit sheet's row refresh only by this screen.
+    private var swipeShortcutPicked: ((String?) -> Unit)? = null
 
     private val createSwipeShortcutLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val pending = pendingSwipeShortcut ?: return@registerForActivityResult
-            pendingSwipeShortcut = null
+            val (itemId, down) = viewModel.pendingSwipeShortcut ?: return@registerForActivityResult
+            val onPicked = swipeShortcutPicked
+            viewModel.pendingSwipeShortcut = null
+            swipeShortcutPicked = null
             if (result.resultCode != RESULT_OK) return@registerForActivityResult
             val created = result.data?.let { com.supernova.launcher.ui.CreatedShortcuts.read(this, it) }
             if (created == null) {
@@ -499,8 +501,8 @@ class LauncherActivity :
                 is com.supernova.launcher.ui.CreatedShortcut.Pinned -> created.target
                 is com.supernova.launcher.ui.CreatedShortcut.Legacy -> created.intentUri
             }
-            viewModel.setSwipeAction(pending.itemId, target, created.label, pending.down)
-            pending.onPicked(created.label)
+            viewModel.setSwipeAction(itemId, target, created.label, down)
+            onPicked?.invoke(created.label)
         }
 
     // A search bar's mic: what was said goes into the search window, over
@@ -1757,14 +1759,13 @@ class LauncherActivity :
         binding.desktopSearchBar.onLongPress = { anchor -> showSearchBarMenu(anchor) }
     }
 
-    // The Direct dial intent waiting on the phone permission. Refused, it
-    // opens the dialer with the number in instead.
-    private var pendingCall: Intent? = null
-
+    // The Direct dial intent waiting on the phone permission (kept in the
+    // view model, B39). Refused, it opens the dialer with the number in
+    // instead.
     private val requestCallPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val call = pendingCall ?: return@registerForActivityResult
-            pendingCall = null
+            val call = viewModel.pendingCall ?: return@registerForActivityResult
+            viewModel.pendingCall = null
             val intent = if (granted) call else Intent(call).setAction(Intent.ACTION_DIAL).setComponent(null)
             runLogged("launch direct dial") { startActivity(intent) }
                 .onFailure { Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
@@ -3515,7 +3516,7 @@ class LauncherActivity :
         if (intent.action == Intent.ACTION_CALL &&
             checkSelfPermission(android.Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED
         ) {
-            pendingCall = intent
+            viewModel.pendingCall = intent
             requestCallPermission.launch(android.Manifest.permission.CALL_PHONE)
             return
         }
@@ -4478,10 +4479,12 @@ class LauncherActivity :
                     save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
                 is com.supernova.launcher.ui.ActionPick.Activity -> save(pick.intentUri, pick.label)
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
-                    pendingSwipeShortcut = PendingSwipeShortcut(item.id, down, onPicked)
+                    viewModel.pendingSwipeShortcut = item.id to down
+                    swipeShortcutPicked = onPicked
                     val create = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component)
                     runLogged("open shortcut creator") { createSwipeShortcutLauncher.launch(create) }.onFailure {
-                        pendingSwipeShortcut = null
+                        viewModel.pendingSwipeShortcut = null
+                        swipeShortcutPicked = null
                         Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
                     }
                 }

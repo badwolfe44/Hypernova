@@ -45,7 +45,7 @@ class FeedAdapter(
     class Callbacks(
         val onGrantCalendar: () -> Unit,
         val onGrantContacts: () -> Unit,
-        val onOpenEvent: (Long) -> Unit,
+        val onOpenEvent: (com.supernova.launcher.feed.CalendarCardSource.Event) -> Unit,
         val onOpenContact: (ContactsCardSource.Starred, View) -> Unit,
         val onGrantPictures: () -> Unit,
         val onOpenPicture: (android.net.Uri) -> Unit,
@@ -207,7 +207,7 @@ class FeedAdapter(
                             textSize = 14f
                             maxLines = 1
                             setPadding(0, dp(6), 0, dp(6))
-                            setOnClickListener { callbacks.onOpenEvent(event.eventId) }
+                            setOnClickListener { callbacks.onOpenEvent(event) }
                         }
                         binding.calendarEvents.addView(row)
                     }

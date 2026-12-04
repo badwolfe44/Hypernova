@@ -108,6 +108,10 @@ class HomeGestureDetector(
                         onGesture(
                             if (dy < 0) Gesture.DOUBLE_TAP_SWIPE_UP else Gesture.DOUBLE_TAP_SWIPE_DOWN
                         )
+                    } else if (dx >= minSwipeDistance) {
+                        // The second press became a sideways page swipe: no
+                        // double-tap on the lift (B118).
+                        doubleTapSwiped = true
                     }
                 }
                 MotionEvent.ACTION_UP -> {
@@ -127,6 +131,8 @@ class HomeGestureDetector(
         // source instead, by the view that owns the press.
         override fun onLongPress(e: MotionEvent) {
             swipeTracking = false
+            // A second press held into a long-press is not a double-tap.
+            if (doubleTapActive) doubleTapSwiped = true
         }
     })
 

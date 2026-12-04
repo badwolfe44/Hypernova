@@ -753,6 +753,20 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             binding.labelHeader.setOnClickListener {
                 if (shown) onToggle(item.title) else binding.labelSwitch.toggle()
             }
+            // Open or closed said as well as drawn, as an Accordion's is;
+            // with labels off the tap is the switch's, and says nothing of
+            // a group (B109).
+            val context = binding.root.context
+            androidx.core.view.ViewCompat.setStateDescription(
+                binding.labelHeader,
+                if (shown) context.getString(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed) else null
+            )
+            androidx.core.view.ViewCompat.replaceAccessibilityAction(
+                binding.labelHeader,
+                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                if (shown) context.getString(if (expanded) R.string.a11y_collapse else R.string.a11y_expand) else null,
+                null
+            )
             bindCheck(binding.labelSwitch, shown, item.setShown)
 
             // Same contract as a Slider row: ticks preview, release commits,
@@ -764,10 +778,17 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                 seek.progress = size - item.sizeMin
             }
             binding.labelSizeValue.text = item.sizeDisplay(size)
+            // The bar reads out the size it shows, not a percent, and its
+            // steppers say what they change (B109).
+            androidx.core.view.ViewCompat.setStateDescription(seek, item.sizeDisplay(item.sizeMin + seek.progress))
+            StylePickerSheet.nameSteppers(
+                context, binding.labelSizeDown, binding.labelSizeUp, R.string.label_card_size
+            )
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     val value = item.sizeMin + progress
                     binding.labelSizeValue.text = item.sizeDisplay(value)
+                    androidx.core.view.ViewCompat.setStateDescription(seekBar, item.sizeDisplay(value))
                     if (fromUser) previews.onTick(item.previewSize, value)
                     // Moved without a touch (TalkBack, keys): saved per step.
                     if (fromUser && !previews.isTracking) item.setSize(value)

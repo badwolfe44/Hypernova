@@ -2,6 +2,14 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="." />
+        <!-- Out of the cloud backup, which stops silently past 25 MB: the
+             automatic layout snapshots, the crash log and the copies of an
+             unreadable layout (B151). Device-to-device transfer below has
+             no such limit and keeps everything. -->
+        <exclude domain="file" path="auto_backups/" />
+        <exclude domain="file" path="supernova_crash.log" />
+        <exclude domain="file" path="unreadable_model.json" />
+        <exclude domain="file" path="datastore/supernova_store.unreadable" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="." />

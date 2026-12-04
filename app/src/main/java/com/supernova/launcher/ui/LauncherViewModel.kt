@@ -358,7 +358,14 @@ class LauncherViewModel(
             when (change) {
                 is AppChange.Removed -> {
                     viewModelScope.launch(Dispatchers.Default) { catalog.invalidatePackages(listOf(change.packageName)) }
-                    launchWrite { repository.removeItemsForPackage(change.packageName, change.userSerial) }
+                    // Only an app surely gone: one a work-profile manager hid,
+                    // or one being reinstalled, reports removed too and comes
+                    // back, so its icons stay (pruneUninstalled settles it).
+                    launchWrite(Dispatchers.Default) {
+                        if (catalog.isUninstalled(change.packageName, change.userSerial)) {
+                            repository.removeItemsForPackage(change.packageName, change.userSerial)
+                        }
+                    }
                 }
                 is AppChange.Added -> {
                     maybeAutoAddToHome(change.packageName, change.userSerial)

@@ -40,7 +40,8 @@ class ApplyIconPackActivity : AppCompatActivity() {
         // found no theme colours and this screen crashed on open.
         ThemeEngine.applyAccent(this, runBlocking { preferences.flow.first() }.accentColor)
 
-        val requested = requestedPack()
+        // Another app's extras: a malformed bundle reads as no pack (B124).
+        val requested = runCatching { requestedPack() }.getOrNull()
         if (requested == null) {
             Toast.makeText(this, R.string.icon_pack_apply_unknown, Toast.LENGTH_SHORT).show()
             finish()

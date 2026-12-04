@@ -4126,7 +4126,11 @@ class LauncherActivity :
     // Move to drawer: a home or dock folder becomes a drawer folder, on the
     // main list or in a tab, or a tab of its own. Its apps go with it; what a
     // drawer group can't hold (shortcuts, contacts) stays on the home screen.
-    private fun promptMoveFolderToDrawer(folder: LauncherItem) {
+    private fun promptMoveFolderToDrawer(opened: LauncherItem) {
+        // The folder as stored now: the open folder's menu hands over the
+        // copy it opened with, and a title renamed since then is in the store
+        // (B43).
+        val folder = viewModel.state.value.model.items.firstOrNull { it.id == opened.id } ?: opened
         val members = viewModel.folderMembers(folder.id)
         val apps = FolderToDrawer.movable(members).size
         val stays = members.size - apps
@@ -4158,7 +4162,8 @@ class LauncherActivity :
             } else {
                 tabTargets[view.moveTabs.checkedChipId] ?: DrawerTarget.MainList
             }
-            viewModel.moveFolderToDrawer(folder, target)?.let(::showFolderMovedBar)
+            val current = viewModel.state.value.model.items.firstOrNull { it.id == folder.id } ?: folder
+            viewModel.moveFolderToDrawer(current, target)?.let(::showFolderMovedBar)
         }
     }
 

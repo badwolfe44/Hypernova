@@ -1386,7 +1386,12 @@ class LauncherViewModel(
 
     @Volatile private var gameKeysMemo: Memo<Set<String>>? = null
 
-    fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
+    // Private space apps are not counted: the usage store stays readable (and
+    // in backups) while the space is locked, which would give them away.
+    fun noteLaunch(app: LaunchableApp) {
+        if (app.privateSpace) return
+        persist { preferences.recordLaunch(hiddenKey(app)) }
+    }
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }
 

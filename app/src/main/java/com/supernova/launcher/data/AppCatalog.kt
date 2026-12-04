@@ -304,6 +304,9 @@ class AppCatalog(
     // The loaded pack's own install time: an updated pack draws afresh.
     private var packStamp = 0L
 
+    private fun stampOf(pack: String?): Long =
+        pack?.let { runCatching { pm.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() } ?: 0L
+
     // Dynamic calendar icons: an isolated day-keyed cache entry, so the
     // date is always current and no normal icon key is touched. Null (the
     // standard icon) when the pack has no entry for today. Only for an app
@@ -447,7 +450,7 @@ class AppCatalog(
         // the first has warmed.
         if (iconPacks.isLoaded(packageName)) return
         iconPacks.load(packageName)
-        packStamp = packageName?.let { runCatching { pm.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() } ?: 0L
+        packStamp = stampOf(packageName)
         iconCache.evictAll()
         dominantColors.clear()
     }
@@ -962,6 +965,9 @@ class AppCatalog(
     fun onPackagesUpdated(packageNames: List<String>): Boolean = synchronized(renderLock) {
         if (packageNames.none(iconPacks::isLoaded)) return false
         iconPacks.reload()
+        // The pack's new install time: a new disk signature, so its icons
+        // are drawn afresh rather than read back from before the update.
+        packStamp = stampOf(iconPacks.loadedPack())
         iconCache.evictAll()
         dominantColors.clear()
         true

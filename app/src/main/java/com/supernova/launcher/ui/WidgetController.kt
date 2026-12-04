@@ -1029,9 +1029,17 @@ class WidgetController(
             }
             is Target.Restored -> viewModel.setWidgetId(target.itemId, pending.widgetId)
             is Target.Card -> {
+                // The card's old widget, replaced now, gives its host id back,
+                // as the search bar's does; it was kept for good (B47).
+                val previous = viewModel.state.value.model.feedCards.firstOrNull { it.id == target.cardId }?.appWidgetId
                 viewModel.setCardWidget(
                     target.cardId, pending.widgetId, info.provider?.flattenToString().orEmpty()
                 )
+                if (previous != null && previous != pending.widgetId) {
+                    runLogged("release replaced card widget") { appWidgetHost.deleteAppWidgetId(previous) }
+                    cardWidgetViews.remove(previous)
+                    lastReportedSizes.remove(previous)
+                }
             }
             Target.SearchBar -> {
                 // The old stand-in is dropped only once the new one is bound,

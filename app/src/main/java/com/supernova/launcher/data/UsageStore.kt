@@ -3,9 +3,11 @@ package com.supernova.launcher.data
 import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -19,8 +21,16 @@ import kotlinx.coroutines.flow.first
 //
 // Device-local, like the gate flags left in the main store: not part of
 // LauncherPrefs, never backed up, untouched by a reset.
+//
+// An unreadable file starts again empty rather than throwing on every read,
+// which crashed the launcher at each start: these are only counters and
+// recents, so losing them is the right recovery.
 val Context.supernovaUsageStore by preferencesDataStore(
     name = "supernova_usage",
+    corruptionHandler = ReplaceFileCorruptionHandler { failure ->
+        com.supernova.launcher.Diagnostics.caught("read the usage store; starting it again empty", failure)
+        emptyPreferences()
+    },
     produceMigrations = { context -> listOf(UsageMigration { context.supernovaStore }) }
 )
 

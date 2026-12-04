@@ -498,12 +498,27 @@ class SupernovaPopupMenu(
         // The window runs under the navigation bar, whose buttons draw over
         // anything there: a menu reaching into it (one off the drawer's
         // bottom tab bar) had its last row under them.
-        val navBar = androidx.core.view.ViewCompat.getRootWindowInsets(anchor)
-            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        val spaceBelow = window.height - navBar - (location[1] + anchor.height)
-        val cardTop =
-            if (spaceBelow < cardHeight + gap) location[1] - cardHeight - gap
-            else location[1] + anchor.height + gap
+        // The status bar and a display cutout too: a long menu flipped above
+        // its icon without asking whether there was room there, and slid
+        // under them (B72). It opens below if it fits, else above if that
+        // fits, else on the roomier side, kept inside the bars.
+        val bars = androidx.core.view.ViewCompat.getRootWindowInsets(window)
+            ?.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+        val topLimit = (bars?.top ?: 0) + edge
+        val bottomLimit = window.height - (bars?.bottom ?: 0)
+        val spaceBelow = bottomLimit - (location[1] + anchor.height)
+        val spaceAbove = location[1] - topLimit
+        val below = location[1] + anchor.height + gap
+        val above = location[1] - cardHeight - gap
+        val cardTop = when {
+            spaceBelow >= cardHeight + gap -> below
+            spaceAbove >= cardHeight + gap -> above
+            spaceBelow >= spaceAbove -> below
+            else -> above
+        }.coerceAtMost(bottomLimit - cardHeight).coerceAtLeast(topLimit)
         // The application window's token, never the anchor's own: a folder
         // card is itself a panel window, and the window manager refuses a
         // panel whose parent is another panel (BadTokenException on a member
@@ -511,7 +526,7 @@ class SupernovaPopupMenu(
         // window's too.
         popup.showAtLocation(
             appWindow, Gravity.NO_GRAVITY, cardLeft - pad,
-            cardTop.coerceAtLeast(edge) - pad
+            cardTop - pad
         )
         return this
     }

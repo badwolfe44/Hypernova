@@ -568,7 +568,12 @@ class LauncherActivity :
                 view.drawToBitmap()
             }.getOrNull() ?: return@addRow
             val file = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "supernova" }
-            exportPngLauncher.launch("$file.png")
+            // No app to save files with (a stripped-down phone) threw here.
+            runLogged("open PNG save picker") { exportPngLauncher.launch("$file.png") }
+                .onFailure {
+                    viewModel.pendingExportPng = null
+                    Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+                }
         }
     }
 
@@ -964,7 +969,7 @@ class LauncherActivity :
             if (!viewModel.onboardingDone()) return@launch
             if (viewModel.homePromptShown()) return@launch
             viewModel.markHomePromptShown()
-            requestHomeRoleLauncher.launch(request)
+            runLogged("ask for the home role") { requestHomeRoleLauncher.launch(request) }
         }
     }
 

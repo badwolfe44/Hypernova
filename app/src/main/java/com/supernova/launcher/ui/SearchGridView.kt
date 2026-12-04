@@ -27,6 +27,10 @@ class SearchGridView @JvmOverloads constructor(
         val cell = ((width - paddingLeft - paddingRight) / columns).coerceAtLeast(1)
         var total = 0
         var rowHeight = 0
+        // Hidden tiles (kept for reuse) take no cell: positions count only
+        // the shown ones.
+        val shown = (0 until childCount).count { getChildAt(it).visibility != View.GONE }
+        var position = 0
         for (index in 0 until childCount) {
             val child = getChildAt(index)
             if (child.visibility == View.GONE) continue
@@ -40,10 +44,11 @@ class SearchGridView @JvmOverloads constructor(
                 }
             )
             rowHeight = maxOf(rowHeight, child.measuredHeight)
-            if ((index + 1) % columns == 0 || index == childCount - 1) {
+            if ((position + 1) % columns == 0 || position == shown - 1) {
                 total += rowHeight
                 rowHeight = 0
             }
+            position++
         }
         setMeasuredDimension(width, total + paddingTop + paddingBottom)
     }
@@ -52,10 +57,11 @@ class SearchGridView @JvmOverloads constructor(
         val cell = ((r - l - paddingLeft - paddingRight) / columns).coerceAtLeast(1)
         var top = paddingTop
         var rowHeight = 0
+        var position = 0
         for (index in 0 until childCount) {
             val child = getChildAt(index)
             if (child.visibility == View.GONE) continue
-            val column = index % columns
+            val column = position++ % columns
             val left = paddingLeft + column * cell
             child.layout(left, top, left + child.measuredWidth, top + child.measuredHeight)
             rowHeight = maxOf(rowHeight, child.measuredHeight)

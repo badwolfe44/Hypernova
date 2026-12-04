@@ -116,7 +116,7 @@ class OnboardingActivity : AppCompatActivity() {
     // The backup brought its own home screen and settings: nothing is left
     // to set up but making it the home app, as the last page would.
     private val backup = com.supernova.launcher.ui.BackupTransfer(
-        this, { viewModel }, onImported = { askHomeRoleThen { finishOnboarding(askAnimations = false) } }
+        this, { viewModel }, onImported = { askHomeRoleThen(AWAIT_IMPORTED) { finishOnboarding(askAnimations = false) } }
     )
 
     // Contact search asks for contacts the moment it is picked; a refusal
@@ -133,8 +133,15 @@ class OnboardingActivity : AppCompatActivity() {
     // waits in OnboardingHomeHandover, which the home screen can answer too.
     private val requestHomeRole =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            awaitingHomeRole = AWAIT_NONE
             OnboardingHomeHandover.answered(this)?.invoke()
         }
+
+    // Which finish the home-role dialog's answer leads to, kept across a
+    // rotation or dark-mode switch under the dialog: the answer then came
+    // back to a new screen with nothing waiting, and Yes opened a second
+    // wizard over the home screen (B123).
+    private var awaitingHomeRole = AWAIT_NONE
 
     // A choice just tapped, as the settings will be once its write lands:
     // the tiles and the preview show it at once rather than a round trip
@@ -157,6 +164,11 @@ class OnboardingActivity : AppCompatActivity() {
         step = savedInstanceState?.getInt(KEY_STEP, STEP_WELCOME) ?: STEP_WELCOME
         shuffled = savedInstanceState?.getBoolean(KEY_SHUFFLED, false) ?: false
         plantedThisRun = savedInstanceState?.getBoolean(KEY_PLANTED, false) ?: false
+        awaitingHomeRole = savedInstanceState?.getInt(KEY_AWAITING_HOME, AWAIT_NONE) ?: AWAIT_NONE
+        when (awaitingHomeRole) {
+            AWAIT_DONE -> OnboardingHomeHandover.asked(this) { finishOnboarding() }
+            AWAIT_IMPORTED -> OnboardingHomeHandover.asked(this) { finishOnboarding(askAnimations = false) }
+        }
         setUpWindow()
         setUpPreview()
 
@@ -173,7 +185,7 @@ class OnboardingActivity : AppCompatActivity() {
             when {
                 step != STEP_DONE -> goTo(step + 1)
                 isRerun -> finishOnboarding()
-                else -> askHomeRoleThen { finishOnboarding() }
+                else -> askHomeRoleThen(AWAIT_DONE) { finishOnboarding() }
             }
         }
         onBackPressedDispatcher.addCallback(this) {
@@ -234,6 +246,7 @@ class OnboardingActivity : AppCompatActivity() {
         outState.putInt(KEY_STEP, step)
         outState.putBoolean(KEY_SHUFFLED, shuffled)
         outState.putBoolean(KEY_PLANTED, plantedThisRun)
+        outState.putInt(KEY_AWAITING_HOME, awaitingHomeRole)
     }
 
     // Edge to edge: light system bar icons on the dark page, the pages clear
@@ -827,14 +840,16 @@ class OnboardingActivity : AppCompatActivity() {
 
     // Asked once, on Set as my home screen, and carries on whatever the
     // answer.
-    private fun askHomeRoleThen(then: () -> Unit) {
+    private fun askHomeRoleThen(awaiting: Int, then: () -> Unit) {
         val request = if (HomeRole.isNeeded(this)) HomeRole.requestIntent(this) else null
         if (request == null) {
             then()
             return
         }
         OnboardingHomeHandover.asked(this, then)
+        awaitingHomeRole = awaiting
         runLogged("ask for home role") { requestHomeRole.launch(request) }.onFailure {
+            awaitingHomeRole = AWAIT_NONE
             OnboardingHomeHandover.answered(this)?.invoke()
         }
     }
@@ -888,6 +903,10 @@ class OnboardingActivity : AppCompatActivity() {
         private const val KEY_STEP = "step"
         private const val KEY_SHUFFLED = "shuffled"
         private const val KEY_PLANTED = "planted"
+        private const val KEY_AWAITING_HOME = "awaiting_home"
+        private const val AWAIT_NONE = 0
+        private const val AWAIT_DONE = 1
+        private const val AWAIT_IMPORTED = 2
 
         private const val STEP_WELCOME = 0
         private const val STEP_LOOK = 1

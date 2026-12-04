@@ -1036,7 +1036,9 @@ class LauncherRepository(private val context: Context) {
                 item.packageName?.let { !isInstalled(it, item.userSerial) } ?: false
         }.map { it.id }.toSet()
 
-        val kept = migrated.items.filterNot { it.id in missing }
+        // A backup can come from anyone: a direct call in it opens the
+        // dialler instead (StoredIntents).
+        val kept = StoredIntents.withoutDirectCalls(migrated.items.filterNot { it.id in missing })
         // A folder left empty goes, and one that held only that folder too.
         val validated = RestoredWidgets.withStaleCleared(
             migrated.copy(items = NestedFolders.withEmptyFoldersRemoved(kept)),

@@ -144,8 +144,8 @@ object Calculator {
 
     private fun evaluateExpression(text: String): Result? {
         val tokens = tokenize(text) ?: return null
-        // A bare number is a query, not a calculation.
-        if (tokens.none { it is Token.Op }) return null
+        // A bare number is a query, not a calculation: "-5" too.
+        if (tokens.none { it is Token.Op && it.symbol != NEGATE }) return null
         val value = evalRpn(toRpn(tokens) ?: return null) ?: return null
         if (!value.isFinite()) return null
         return Result("= ${formatNumber(value)}")
@@ -171,20 +171,14 @@ object Calculator {
                     i++
                 }
                 c == '-' -> {
-                    // Unary minus folds into the following number.
+                    // A unary minus is an operator of its own, weaker than a
+                    // power: "-2^2" is -4, and it can stand before a bracket
+                    // ("-(3+2)"). Folded into the number, it made "-2^2" 4
+                    // and dropped the row for "-(3+2)" (B67).
                     val prev = tokens.lastOrNull()
                     val unary = prev == null || prev is Token.Op || prev is Token.Open
-                    if (unary) {
-                        i++
-                        val start = i
-                        while (i < text.length && (text[i].isDigit() || text[i] == '.')) i++
-                        if (start == i) return null
-                        val value = text.substring(start, i).toDoubleOrNull() ?: return null
-                        tokens.add(Token.Num(-value))
-                    } else {
-                        tokens.add(Token.Op('-'))
-                        i++
-                    }
+                    tokens.add(Token.Op(if (unary) NEGATE else '-'))
+                    i++
                 }
                 else -> return null
             }
@@ -193,10 +187,14 @@ object Calculator {
     }
 
     private fun precedence(op: Char): Int = when (op) {
-        '^' -> 3
+        '^' -> 4
+        NEGATE -> 3
         '*', '/', '%' -> 2
         else -> 1
     }
+
+    // The unary minus, as an operator symbol of its own.
+    private const val NEGATE = 'n'
 
     private fun toRpn(tokens: List<Token>): List<Token>? {
         val output = mutableListOf<Token>()
@@ -204,7 +202,8 @@ object Calculator {
         for (token in tokens) {
             when (token) {
                 is Token.Num -> output.add(token)
-                is Token.Op -> {
+                // A prefix operator waits for its operand: it pops nothing.
+                is Token.Op -> if (token.symbol == NEGATE) stack.addLast(token) else {
                     while (stack.isNotEmpty()) {
                         val top = stack.last() as? Token.Op ?: break
                         val leftAssoc = token.symbol != '^'
@@ -238,7 +237,10 @@ object Calculator {
         for (token in rpn) {
             when (token) {
                 is Token.Num -> stack.addLast(token.value)
-                is Token.Op -> {
+                is Token.Op -> if (token.symbol == NEGATE) {
+                    if (stack.isEmpty()) return null
+                    stack.addLast(-stack.removeLast())
+                } else {
                     if (stack.size < 2) return null
                     val b = stack.removeLast()
                     val a = stack.removeLast()

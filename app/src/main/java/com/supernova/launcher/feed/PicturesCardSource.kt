@@ -31,7 +31,14 @@ class PicturesCardSource(
     sealed class PicturesState {
         object NeedsPermission : PicturesState()
         // `partial`: only the pictures picked at "Select photos" are readable.
-        data class Pictures(val pictures: List<Picture>, val partial: Boolean = false) : PicturesState()
+        // `anyChosen`: with partial access, whether any picture at all was
+        // picked, which this card's own (photos or screenshots) query can't
+        // tell when it comes back empty.
+        data class Pictures(
+            val pictures: List<Picture>,
+            val partial: Boolean = false,
+            val anyChosen: Boolean = true
+        ) : PicturesState()
     }
 
     data class Picture(val uri: Uri, val thumbnail: Bitmap?)
@@ -74,9 +81,18 @@ class PicturesCardSource(
         queryJob = scope.launch {
             val pictures = withContext(Dispatchers.IO) { queryLatest() }
             val partial = PicturesQuery.hasPartialAccessOnly(context)
-            if (shown) state.value = PicturesState.Pictures(pictures, partial)
+            val anyChosen = !partial || pictures.isNotEmpty() || withContext(Dispatchers.IO) { anyReadable() }
+            if (shown) state.value = PicturesState.Pictures(pictures, partial, anyChosen)
         }
     }
+
+    // Whether any picture at all can be read: one row asked for.
+    private fun anyReadable(): Boolean = runLogged("read any picture") {
+        val args = Bundle().apply { putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 1) }
+        context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID), args, null
+        )?.use { it.moveToFirst() } ?: false
+    }.getOrDefault(true)
 
     private fun queryLatest(): List<Picture> = runLogged("read latest pictures") {
         val args = Bundle().apply {

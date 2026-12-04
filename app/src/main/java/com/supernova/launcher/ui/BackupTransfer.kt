@@ -113,7 +113,11 @@ class BackupTransfer(
             val effect = activity.getString(
                 if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
             )
-            val message = displayName(uri)?.let { "$it\n\n$effect" } ?: effect
+            // Asked of the file's provider off the main thread: a cloud
+            // provider can take a while to answer (E8).
+            val name = withContext(Dispatchers.IO) { displayName(app, uri) }
+            if (activity.isFinishing || activity.isDestroyed) return@launch
+            val message = name?.let { "$it\n\n$effect" } ?: effect
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.restore_backup_q)
                 .setMessage(message)
@@ -123,8 +127,8 @@ class BackupTransfer(
         }
     }
 
-    private fun displayName(uri: Uri): String? = runCatching {
-        activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+    private fun displayName(app: android.content.Context, uri: Uri): String? = runCatching {
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
     }.getOrNull()?.takeIf { it.isNotBlank() }

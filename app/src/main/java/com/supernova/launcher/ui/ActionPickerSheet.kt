@@ -99,7 +99,10 @@ class ActionPickerSheet private constructor(
         val search = LayoutInflater.from(context).inflate(R.layout.sheet_picker_search, root, false) as EditText
         root.addView(search)
         if (appsOnly) {
-            showSearchable(root, search, list) { appRows() }
+            // Built once: each keystroke filters this list, where it used to
+            // build and sort every app again (E31).
+            val apps = appRows()
+            showSearchable(root, search, list) { apps }
             return
         }
         // The search sits over the tabs and narrows whichever one is showing;

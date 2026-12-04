@@ -760,9 +760,26 @@ class WidgetController(
     // among the personal ones.
     private fun installedProvider(provider: String?, userSerial: Long = 0L): AppWidgetProviderInfo? {
         val component = provider?.let(ComponentName::unflattenFromString) ?: return null
-        val user = viewModel.appCatalog().userForSerial(userSerial) ?: android.os.Process.myUserHandle()
-        return runCatching { appWidgetManager.getInstalledProvidersForProfile(user) }.getOrNull()
-            ?.firstOrNull { it.provider == component }
+        return providersFor(userSerial)?.firstOrNull { it.provider == component }
+    }
+
+    // Each profile's installed widget providers, asked for once per app
+    // list: every placeholder fetched the whole list over binder on the main
+    // thread (E12). An install or removal brings a new app list, and a new
+    // fetch with it.
+    private val providerLists = HashMap<Long, List<AppWidgetProviderInfo>?>()
+    private var providerListsToken: Any? = null
+
+    private fun providersFor(userSerial: Long): List<AppWidgetProviderInfo>? {
+        val token = viewModel.state.value.apps
+        if (token !== providerListsToken) {
+            providerLists.clear()
+            providerListsToken = token
+        }
+        return providerLists.getOrPut(userSerial) {
+            val user = viewModel.appCatalog().userForSerial(userSerial) ?: android.os.Process.myUserHandle()
+            runCatching { appWidgetManager.getInstalledProvidersForProfile(user) }.getOrNull()
+        }
     }
 
     private fun serialOf(user: android.os.UserHandle?): Long =

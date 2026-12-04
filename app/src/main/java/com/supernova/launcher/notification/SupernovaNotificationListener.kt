@@ -90,7 +90,25 @@ class SupernovaNotificationListener : NotificationListenerService() {
         super.onListenerDisconnected()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = scheduleRefresh()
+    // A notification that updates steadily (a download, a timer) forced a
+    // full read of every active notification per update (E26): one that
+    // isn't counted and comes back exactly as last seen changes nothing.
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null) {
+            val seenBefore = lastCandidates[sbn.key]
+            if (seenBefore != null && sbn.key !in lastCountedKeys) {
+                val now = runCatching {
+                    candidateOf(sbn, currentRanking, NotificationListenerService.Ranking())
+                }.getOrNull()
+                if (now == seenBefore) return
+            }
+        }
+        scheduleRefresh()
+    }
+
+    // Each notification's candidate at the last full read, and which counted.
+    @Volatile private var lastCandidates: Map<String, BadgeCounting.Candidate> = emptyMap()
+    @Volatile private var lastCountedKeys: Set<String> = emptySet()
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = scheduleRefresh()
 
@@ -120,6 +138,8 @@ class SupernovaNotificationListener : NotificationListenerService() {
         val candidates = active.map { candidateOf(it, ranking, scratch) }
         val counted = BadgeCounting.badged(candidates).toHashSet()
         val badged = active.filterIndexed { index, _ -> candidates[index] in counted }
+        lastCandidates = active.indices.associate { active[it].key to candidates[it] }
+        lastCountedKeys = badged.mapTo(HashSet()) { it.key }
         seen = active.mapIndexed { index, sbn ->
             val ranked = ranking?.getRanking(sbn.key, scratch) == true
             BadgeReport.Seen(

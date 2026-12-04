@@ -399,7 +399,14 @@ object StylePickerSheet {
         isSelected: (ColorSpec) -> Boolean,
         onPick: (ColorSpec) -> Unit
     ) {
+        // Each row's scroll, put back after the rebuild: a pick from the far
+        // end of a row snapped it back to its start, the new tick off screen
+        // (B111).
+        val scrolls = (0 until binding.swatchRows.childCount)
+            .mapNotNull { binding.swatchRows.getChildAt(it) as? HorizontalScrollView }
+            .map { it.scrollX }
         binding.swatchRows.removeAllViews()
+        var rowIndex = 0
         val swatchParams = LinearLayout.LayoutParams(context.dp(40), context.dp(40)).apply {
             marginEnd = context.dp(8)
         }
@@ -419,6 +426,7 @@ object StylePickerSheet {
                 isHorizontalScrollBarEnabled = false
                 addView(row)
             }
+            scrolls.getOrNull(rowIndex++)?.takeIf { it > 0 }?.let { x -> scroller.post { scroller.scrollTo(x, 0) } }
             binding.swatchRows.addView(
                 scroller,
                 LinearLayout.LayoutParams(

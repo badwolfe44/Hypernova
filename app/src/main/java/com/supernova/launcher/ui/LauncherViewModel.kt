@@ -1021,11 +1021,17 @@ class LauncherViewModel(
     // sees the stored override (values kept while switched off); an all-null
     // or switched-off one inherits the desktop labels.
     fun updateLabelOverride(context: LabelContext, transform: (LabelOverride) -> LabelOverride) {
-        val prefs = state.value.prefs
-        val config = LabelConfig.decode(prefs.labelConfig)
-        val updated = config.with(context, transform(config.stored(context)))
-        launchWrite { preferences.set(Pref.labelConfig, updated.encode()) }
+        launchWrite {
+            preferences.update(Pref.labelConfig) { stored ->
+                val config = LabelConfig.decode(stored.labelConfig)
+                config.with(context, transform(config.stored(context))).encode()
+            }
+        }
     }
+
+    // A setting changed from its stored value, in one edit (LauncherPreferences.update).
+    fun <T : Any> update(spec: com.supernova.launcher.data.PrefSpec<T>, transform: (LauncherPrefs) -> T) =
+        persist { preferences.update(spec, transform) }
 
     fun setFolderShowCount(value: Boolean) = persist { preferences.setFolderShowCount(value) }
 

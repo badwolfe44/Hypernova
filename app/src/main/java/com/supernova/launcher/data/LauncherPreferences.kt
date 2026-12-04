@@ -25,6 +25,14 @@ class LauncherPreferences(private val context: Context) {
         context.supernovaStore.edit { spec.write(it, value) }
     }
 
+    // A setting worked out from its stored value inside one edit: built from
+    // a view model's state instead, two quick changes (or one from another
+    // screen) could each start from the same old value and one was lost
+    // (B141).
+    suspend fun <T : Any> update(spec: PrefSpec<T>, transform: (LauncherPrefs) -> T) {
+        context.supernovaStore.edit { spec.write(it, transform(decode(it))) }
+    }
+
     // Several settings in one edit, as the first run's looks write them.
     suspend fun setAll(writes: List<PrefWrite<*>>) {
         if (writes.isEmpty()) return

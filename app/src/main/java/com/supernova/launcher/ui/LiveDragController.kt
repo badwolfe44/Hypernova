@@ -1197,8 +1197,13 @@ class LiveDragController(
         // Spent: the next page takes another swipe.
         flipStartX = Float.NaN
         cancelEdgeFlip()
-        flipPageForDrag(if (dx < 0) 1 else -1)
+        flipPageForDrag(pagesWay(if (dx < 0) 1 else -1))
     }
+
+    // A physical direction (1: towards the right edge) as pages: in a
+    // right-to-left layout the next page lies to the left (B146).
+    private fun pagesWay(physical: Int): Int =
+        if (binding.workspacePager.layoutDirection == View.LAYOUT_DIRECTION_RTL) -physical else physical
 
     private fun trackEdgeFlip(rawX: Float, rawY: Float) {
         val pagerRect = binding.workspacePager.screenRect()
@@ -1211,8 +1216,8 @@ class LiveDragController(
         val direction = when {
             overSideDock -> 0
             rawY < pagerRect.top || rawY > pagerRect.bottom -> 0
-            rawX <= pagerRect.left + edge -> -1
-            rawX >= pagerRect.right - edge -> 1
+            rawX <= pagerRect.left + edge -> pagesWay(-1)
+            rawX >= pagerRect.right - edge -> pagesWay(1)
             else -> 0
         }
         if (direction == edgeFlipDirection) return

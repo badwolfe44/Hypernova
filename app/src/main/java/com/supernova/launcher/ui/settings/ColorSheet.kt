@@ -62,16 +62,26 @@ class ColorSheet(
             pick(ColorSpec())
         }
         binding.opacitySeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            private var dragging = false
+
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 opacity = progress
                 opacityMoved = true
                 binding.opacityValue.text = context.getString(R.string.opacity_percent, progress)
                 renderStrip()
+                // Moved without a touch (TalkBack, keys): picked per step.
+                if (!dragging) onPick(value())
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar) = onPick(value())
+            override fun onStartTrackingTouch(seekBar: SeekBar) {
+                dragging = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                dragging = false
+                onPick(value())
+            }
         })
         StylePickerSheet.nameSteppers(context, binding.opacityDown, binding.opacityUp, R.string.style_opacity)
         val settle = { onPick(value()) }

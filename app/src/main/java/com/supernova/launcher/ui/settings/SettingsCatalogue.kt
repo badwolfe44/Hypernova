@@ -2446,8 +2446,9 @@ private fun feedBarButton(viewModel: LauncherViewModel, button: SearchBarChip) =
     SearchBarButtons.label(button),
     get = { button in SearchBarButtons.decode(it.feedBarButtons) },
     set = { on ->
-        val now = SearchBarButtons.decode(viewModel.state.value.prefs.feedBarButtons)
-        viewModel.set(Pref.feedBarButtons, SearchBarButtons.encode(SearchBarButtons.toggled(now, button, on)))
+        viewModel.update(Pref.feedBarButtons) { stored ->
+            SearchBarButtons.encode(SearchBarButtons.toggled(SearchBarButtons.decode(stored.feedBarButtons), button, on))
+        }
     },
     // Gone with the feed's bar; greyed with the feed.
 ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
@@ -2458,8 +2459,9 @@ private fun drawerButton(viewModel: LauncherViewModel, button: SearchBarChip) = 
     SearchBarButtons.label(button),
     get = { button in SearchBarButtons.decode(it.drawerActionButtons) },
     set = { on ->
-        val now = SearchBarButtons.decode(viewModel.state.value.prefs.drawerActionButtons)
-        viewModel.set(Pref.drawerActionButtons, SearchBarButtons.encode(SearchBarButtons.toggled(now, button, on)))
+        viewModel.update(Pref.drawerActionButtons) { stored ->
+            SearchBarButtons.encode(SearchBarButtons.toggled(SearchBarButtons.decode(stored.drawerActionButtons), button, on))
+        }
     }
 ).waitsOnDrawerField().foundByOldName(button)
 

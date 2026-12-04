@@ -171,6 +171,7 @@ object CustomCardEditorSheet {
                     com.google.android.material.snackbar.Snackbar.LENGTH_LONG
                 )
                 .setAction(R.string.undo) { viewModel.restoreFeedCard(removed, index.coerceAtLeast(0)) }
+                .addCallback(FeedCardRoutes.releaseWidgetUnlessUndone(viewModel, removed))
                 .apply { if (undoAnchor != null) anchorView = undoAnchor }
                 .show()
         }

@@ -177,6 +177,18 @@ class FeedCardRoutes(
         ) { which -> entries[which].second() }
     }
 
+    companion object {
+        // Once the Undo bar after a removal goes without an Undo, a widget
+        // card's host id is freed (B47).
+        fun releaseWidgetUnlessUndone(viewModel: LauncherViewModel, card: FeedCard) =
+            object : com.google.android.material.snackbar.BaseTransientBottomBar.BaseCallback<
+                com.google.android.material.snackbar.Snackbar>() {
+                override fun onDismissed(bar: com.google.android.material.snackbar.Snackbar?, event: Int) {
+                    if (event != DISMISS_EVENT_ACTION) viewModel.releaseRemovedCardWidget(card)
+                }
+            }
+    }
+
     // Undo puts the card back in the slot it had, not at the end.
     private fun remove(card: FeedCard, anchor: View) {
         val index = viewModel.feedCards().indexOfFirst { it.id == card.id }
@@ -187,6 +199,7 @@ class FeedCardRoutes(
                 com.google.android.material.snackbar.Snackbar.LENGTH_LONG
             )
             .setAction(R.string.undo) { viewModel.restoreFeedCard(card, index.coerceAtLeast(0)) }
+            .addCallback(releaseWidgetUnlessUndone(viewModel, card))
             .show()
     }
 }

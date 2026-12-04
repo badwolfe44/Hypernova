@@ -910,7 +910,12 @@ class LauncherRepository(private val context: Context) {
     // The per-start snapshot passes skipIfUnchanged: a copy equal to the
     // newest would only push the snapshot taken before a reset or an import
     // out of the newest five.
+    // Off the main thread whoever calls it: Reset to default called it there,
+    // encoding and writing the whole layout on the UI thread (E7).
     suspend fun writeAutoBackup(prefs: LauncherPrefs, skipIfUnchanged: Boolean = false): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeAutoBackupHere(prefs, skipIfUnchanged) }
+
+    private suspend fun writeAutoBackupHere(prefs: LauncherPrefs, skipIfUnchanged: Boolean): Boolean =
         runLogged("write automatic backup") {
         val payload = exportBackup(prefs)
         if (skipIfUnchanged) {

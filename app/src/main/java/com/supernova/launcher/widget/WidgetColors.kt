@@ -1,5 +1,6 @@
 package com.supernova.launcher.widget
 
+import android.annotation.SuppressLint
 import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.os.Build
@@ -16,6 +17,10 @@ import java.util.WeakHashMap
 // colour resources): Android 14 lets a host answer those resources with
 // colours of its own. A widget that draws its own fixed colours is not
 // touched, and below Android 14 nothing here does anything.
+// The android.R.color.system_* ids are Android 12 constants, inlined as plain
+// ints and only handed to the platform behind supported() (Android 14), so
+// lint's InlinedApi warnings here are false alarms.
+@SuppressLint("InlinedApi")
 object WidgetColors {
 
     // The palette's thirteen tones are parallel to the system shades, 1000

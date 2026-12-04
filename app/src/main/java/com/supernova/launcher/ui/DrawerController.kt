@@ -1,5 +1,7 @@
 package com.supernova.launcher.ui
 
+import androidx.core.view.isNotEmpty
+import androidx.core.view.isEmpty
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -2242,13 +2244,13 @@ class DrawerController(
         val searching = !binding.drawerSearch.text.isNullOrBlank()
         val cards = if (host == null || !cardsShown || selectedTab != null || searching) emptyList() else host.cards()
         if (cards.isEmpty()) {
-            if (cardsContainer.childCount > 0) cardsContainer.removeAllViews()
+            if (cardsContainer.isNotEmpty()) cardsContainer.removeAllViews()
             cardsKey = null
             cardsContainer.visibility = View.GONE
             return
         }
         val key = cards.joinToString("|") { it.key }
-        if (key != cardsKey || cardsContainer.childCount == 0) {
+        if (key != cardsKey || cardsContainer.isEmpty()) {
             cardsKey = key
             cardsContainer.removeAllViews()
             cards.forEach { card -> cardsContainer.addView(card.view(cardsContainer)) }

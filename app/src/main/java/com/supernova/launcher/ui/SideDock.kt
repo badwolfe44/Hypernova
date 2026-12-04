@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import android.annotation.SuppressLint
 import android.view.Gravity
 import android.view.Surface
 
@@ -13,6 +14,9 @@ internal object SideDock {
     // The screen edge the column stands on (Gravity.LEFT or Gravity.RIGHT),
     // or 0 for the usual row. Turned a quarter anticlockwise (90) the phone's
     // bottom is on the right; a quarter clockwise (270), on the left.
+    // Physical edges on purpose: the column stands where the phone's bottom
+    // went, which START/END would mirror in a right-to-left language.
+    @SuppressLint("RtlHardcoded")
     fun edge(landscape: Boolean, wide: Boolean, dockEnabled: Boolean, wanted: Boolean, rotation: Int): Int = when {
         !wanted || !landscape || wide || !dockEnabled -> 0
         rotation == Surface.ROTATION_90 -> Gravity.RIGHT

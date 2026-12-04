@@ -1391,10 +1391,10 @@ class LauncherActivity :
         if (::editMode.isInitialized && editMode.isOpen) return false
         val dock = binding.dockBar
         // A side dock is a column at one edge: the pull starts anywhere off it.
-        if (dock.visibility == View.VISIBLE && dock.orientation == android.widget.LinearLayout.VERTICAL) {
+        if (dock.isVisible && dock.orientation == android.widget.LinearLayout.VERTICAL) {
             return y >= binding.workspacePager.top && x >= 0f && (x < dock.left || x >= dock.right)
         }
-        val dockTop = if (dock.visibility == View.VISIBLE) dock.top else binding.root.height
+        val dockTop = if (dock.isVisible) dock.top else binding.root.height
         return y >= binding.workspacePager.top && y < dockTop && x >= 0f
     }
 
@@ -2607,6 +2607,9 @@ class LauncherActivity :
         applyDockChrome(viewModel.state.value.prefs)
     }
 
+    // The side dock's edge is physical (SideDock.edge), so its gravity and
+    // margins are left and right, not start and end.
+    @SuppressLint("RtlHardcoded")
     private fun applyDockChrome(prefs: LauncherPrefs) {
         val edge = sideDockEdge(prefs)
         val key = listOf(

@@ -38,8 +38,12 @@ class CalendarSearchProvider(private val context: Context) : SearchProvider {
                 arrayOf(pattern),
                 "${CalendarContract.Instances.BEGIN} ASC"
             )?.use { cursor ->
+                // The soonest occurrence of each event only: a daily one
+                // filled every slot with copies of itself (B68).
+                val seen = HashSet<Long>()
                 while (cursor.moveToNext() && found.size < MAX_RESULTS) {
                     val title = cursor.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    if (!seen.add(cursor.getLong(0))) continue
                     found += SearchResult.Event(
                         eventId = cursor.getLong(0), title = title, beginMs = cursor.getLong(2),
                         allDay = cursor.getInt(3) != 0

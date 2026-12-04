@@ -395,8 +395,7 @@ class LauncherActivity :
 
     // Save-APK flow: the SAF launcher is registered up front; the popup row
     // parks the source path here until the document is picked.
-    private data class PendingApk(val sourceDir: String, val split: Boolean)
-    private var pendingApk: PendingApk? = null
+
 
     private var appliedAccent: AccentColor = AccentColor.BLUE
     private var lastRenderedState: LauncherUiState? = null
@@ -618,21 +617,27 @@ class LauncherActivity :
     private val saveApkLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
     ) { uri ->
-        val pending = pendingApk
-        pendingApk = null
-        if (uri == null || pending == null) return@registerForActivityResult
+        val pending = viewModel.pendingApk
+        viewModel.pendingApk = null
+        if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runLogged("save APK") {
+                    // The picker made the file: with nothing to write in it
+                    // (the process was gone meanwhile), it goes, as one a
+                    // failed copy leaves does.
+                    val (sourceDir, _) = checkNotNull(pending) { "nothing waiting to be saved" }
                     contentResolver.openOutputStream(uri)?.use { output ->
-                        java.io.File(pending.sourceDir).inputStream().use { it.copyTo(output) }
+                        java.io.File(sourceDir).inputStream().use { it.copyTo(output) }
                     }
+                }.onFailure {
+                    runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
                 }
             }
             val message = when {
                 result.isFailure -> R.string.apk_save_failed
                 // Split apps: base.apk alone is partial - say so honestly.
-                pending.split -> R.string.apk_saved_base
+                pending?.second == true -> R.string.apk_saved_base
                 else -> R.string.apk_saved
             }
             Toast.makeText(this@LauncherActivity, message, Toast.LENGTH_SHORT).show()
@@ -4406,9 +4411,9 @@ class LauncherActivity :
             Toast.makeText(this, R.string.apk_save_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        pendingApk = PendingApk(info.sourceDir, !info.splitSourceDirs.isNullOrEmpty())
+        viewModel.pendingApk = info.sourceDir to !info.splitSourceDirs.isNullOrEmpty()
         runLogged("open APK save picker") { saveApkLauncher.launch("$packageName.apk") }
-            .onFailure { pendingApk = null }
+            .onFailure { viewModel.pendingApk = null }
     }
 
     // onPicked reports the committed label (null = cleared) so the Edit sheet

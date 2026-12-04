@@ -1060,6 +1060,11 @@ class LauncherViewModel(
     // file picker is open (LauncherActivity.exportPngLauncher).
     var pendingExportPng: android.graphics.Bitmap? = null
 
+    // Save APK's source while the save picker is up: kept here, not in the
+    // screen, so a recreate meanwhile still writes the file (B39). The APK
+    // path, and whether the app is split (only its base is saved).
+    var pendingApk: Pair<String, Boolean>? = null
+
     // A widget part way through being added (LauncherActivity's
     // PendingWidget), held across a recreate while the system's bind or the
     // widget's own setup screen is up.

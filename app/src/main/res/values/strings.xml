@@ -323,6 +323,7 @@
     <string name="badge_style_dynamic">Dynamic badges</string>
     <string name="badged_apps">Badged apps</string>
     <string name="badged_apps_all">All apps</string>
+    <string name="badged_apps_none">To show no badges at all, turn off Notification badges</string>
     <string name="badge_color">Badge color</string>
     <string name="badge_color_icon">Matches the app icon</string>
     <string name="badge_text_color">Number color</string>

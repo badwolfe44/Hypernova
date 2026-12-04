@@ -2272,6 +2272,12 @@ class SettingsActivity : AppCompatActivity() {
                     val key = "${app.userSerial}/${app.packageName}/${app.className}"
                     if (isChecked) selected.add(key) else selected.remove(key)
                 }
+                // An empty list means every app, so unticking them all
+                // would badge everything: that is the switch's job (B101).
+                if (selected.none { it in keys }) {
+                    Toast.makeText(this, R.string.badged_apps_none, Toast.LENGTH_LONG).show()
+                    return@showAppChecklist
+                }
                 viewModel.set(Pref.badgeApps, if (selected.containsAll(keys)) emptySet() else selected.toSet())
             }
         )

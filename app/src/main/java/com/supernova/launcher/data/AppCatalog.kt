@@ -725,9 +725,14 @@ class AppCatalog(
         return if (AppIconSource.isAppIcon(packPackage)) {
             renderPickedAppIcon(source)
         } else {
-            runLogged("render pack drawable") {
-                iconRenderer.renderPackArt(source, iconShape, customShapeSpec)
-            }.getOrNull()
+            // Under the render lock, as every other render: another thread's
+            // Large icon could otherwise change the renderer's resolution
+            // part way through (B86).
+            synchronized(renderLock) {
+                runLogged("render pack drawable") {
+                    iconRenderer.renderPackArt(source, iconShape, customShapeSpec)
+                }.getOrNull()
+            }
         }
     }
 

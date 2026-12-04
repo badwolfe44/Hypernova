@@ -41,6 +41,42 @@ class StoredIntentsTest {
     }
 
     @Test
+    fun `an escaped call action is caught as Android would read it`() {
+        val escaped = "tel:0900123#Intent;action=android.intent.action.CAL%4C;end"
+        assertTrue(StoredIntents.isDirectCall(escaped))
+        assertEquals(
+            "tel:0900123#Intent;action=android.intent.action.DIAL;end",
+            StoredIntents.dialInsteadOfCall(escaped)
+        )
+        val allEscaped = "#Intent;action=%61ndroid.intent.action.CALL;launchFlags=0x10000000;end"
+        assertTrue(StoredIntents.isDirectCall(allEscaped))
+        // Other actions, escaped or not, and broken escapes stay as written.
+        val other = "#Intent;action=android.intent.action.CALL%5FBUTTON;end"
+        assertFalse(StoredIntents.isDirectCall(other))
+        assertEquals(other, StoredIntents.dialInsteadOfCall(other))
+        assertEquals("a%zzb%4", StoredIntents.percentDecoded("a%zzb%4"))
+        // A second action straight after the first: Android keeps the last.
+        val twice = "#Intent;action=android.intent.action.DIAL;action=android.intent.action.CALL;end"
+        assertTrue(StoredIntents.isDirectCall(twice))
+        assertFalse(StoredIntents.isDirectCall(StoredIntents.dialInsteadOfCall(twice)))
+    }
+
+    @Test
+    fun `an escaped call in a gesture binding is caught through the binding's own escaping`() {
+        val escaped = "tel:0900123#Intent;action=android.intent.action.CAL%4C;end"
+        val binding = com.supernova.launcher.gesture.GestureBinding(
+            com.supernova.launcher.gesture.GestureAction.LAUNCH_INTENT, escaped, "Call"
+        )
+        val stored = com.supernova.launcher.gesture.GestureDefaults.encode(
+            com.supernova.launcher.gesture.Gesture.DOUBLE_TAP, binding
+        )
+        val fixed = StoredIntents.prefsWithoutDirectCalls(LauncherPrefs(gestureBindings = setOf(stored)))
+        val payload = com.supernova.launcher.gesture.GestureDefaults.decode(fixed.gestureBindings)
+            .getValue(com.supernova.launcher.gesture.Gesture.DOUBLE_TAP).payload!!
+        assertFalse(StoredIntents.isDirectCall(payload))
+    }
+
+    @Test
     fun `an icon's swipe actions are rewritten too`() {
         val swiped = LauncherItem(
             id = "a", itemType = ItemType.APP, packageName = "com.a",

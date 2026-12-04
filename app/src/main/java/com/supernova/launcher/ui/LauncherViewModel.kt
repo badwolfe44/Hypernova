@@ -150,6 +150,15 @@ class LauncherViewModel(
         viewModelScope.launch { com.supernova.launcher.runLogged("save to the settings store") { block() } }
     }
 
+    // A layout or drawer-group write started from the screen, guarded as
+    // persist is: a write that fails (a full disk) is noted, not a crash.
+    private fun launchWrite(
+        context: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
+        block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit
+    ): kotlinx.coroutines.Job = viewModelScope.launch(context) {
+        com.supernova.launcher.runLogged("save a layout change") { block() }
+    }
+
     // Any one setting: viewModel.set(Pref.gridRows, 7). The settings that
     // need more than their own key written keep a function of their own.
     fun <T : Any> set(spec: PrefSpec<T>, value: T) = persist { preferences.set(spec, value) }
@@ -325,7 +334,7 @@ class LauncherViewModel(
         // Smart folders are on by default, so the category folders are made
         // automatically; the toggle and the install hook regenerate them, so
         // this first pass only covers a store that has none yet.
-        viewModelScope.launch {
+        launchWrite {
             val ready = state.first { it.loaded && it.apps.isNotEmpty() }
             if (ready.prefs.smartFolders && drawerGroups().none { it.smart }) regenerateSmartFolders()
         }
@@ -349,13 +358,13 @@ class LauncherViewModel(
             when (change) {
                 is AppChange.Removed -> {
                     viewModelScope.launch(Dispatchers.Default) { catalog.invalidatePackages(listOf(change.packageName)) }
-                    viewModelScope.launch { repository.removeItemsForPackage(change.packageName, change.userSerial) }
+                    launchWrite { repository.removeItemsForPackage(change.packageName, change.userSerial) }
                 }
                 is AppChange.Added -> {
                     maybeAutoAddToHome(change.packageName, change.userSerial)
                     // New installs slot into their smart folder while enabled.
                     if (state.value.prefs.smartFolders) {
-                        viewModelScope.launch { regenerateSmartFolders() }
+                        launchWrite { regenerateSmartFolders() }
                     }
                 }
                 is AppChange.Updated -> {
@@ -379,7 +388,7 @@ class LauncherViewModel(
         // collectors have applied their first emission. This is the only
         // thing that moves the generation off 0, so it is also what lets the
         // workspace bind at all.
-        viewModelScope.launch {
+        launchWrite {
             configApplied.await()
             withContext(Dispatchers.Default) { runStartupScan() }
         }
@@ -491,17 +500,21 @@ class LauncherViewModel(
                 "$serial/$pkg" !in listed && "$serial/$pkg" !in pending && catalog.isUninstalled(pkg, serial)
             }
             .toList()
-            .forEach { (pkg, serial) -> repository.removeItemsForPackage(pkg, serial) }
+            .forEach { (pkg, serial) ->
+                com.supernova.launcher.runLogged("remove an uninstalled app's items") {
+                    repository.removeItemsForPackage(pkg, serial)
+                }
+            }
     }
 
     // Auto-add: a newly installed primary-profile app lands on the first page
     // with a free cell, or a new last page, when the pref is on.
     private fun maybeAutoAddToHome(packageName: String, userSerial: Long) {
         if (userSerial != 0L) return
-        viewModelScope.launch(Dispatchers.Default) {
+        launchWrite(Dispatchers.Default) {
             val prefs = preferences.flow.first()
-            if (!prefs.autoAddApps) return@launch
-            val app = catalog.mainActivityFor(packageName, userSerial) ?: return@launch
+            if (!prefs.autoAddApps) return@launchWrite
+            val app = catalog.mainActivityFor(packageName, userSerial) ?: return@launchWrite
             repository.autoAddApp(app, prefs.gridCols, prefs.gridRows)
         }
     }
@@ -765,7 +778,7 @@ class LauncherViewModel(
         mergeTargetId: String? = null
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addAppToWorkspace(
                 app, page, cellX, cellY, prefs.gridCols, prefs.gridRows,
                 workspaceX, workspaceY, displace, mergeFolders, mergeTargetId
@@ -788,7 +801,7 @@ class LauncherViewModel(
         mergeTargetId: String? = null
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addShortcutToWorkspace(
                 app, shortcutId, label, page, cellX, cellY, prefs.gridCols, prefs.gridRows,
                 workspaceX, workspaceY, iconBase64, displace, mergeFolders, mergeTargetId
@@ -805,7 +818,7 @@ class LauncherViewModel(
         preferredPage: Int = 0
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addShortcutToDock(
                 app, shortcutId, label, iconBase64, rank, prefs.gridCols, prefs.gridRows, preferredPage
             )
@@ -823,7 +836,7 @@ class LauncherViewModel(
         displace: List<WorkspaceGeometry.ReorderMove> = emptyList()
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addFolderToWorkspace(
                 group, apps, page, cellX, cellY, prefs.gridCols, prefs.gridRows, workspaceX, workspaceY, displace
             )
@@ -832,7 +845,7 @@ class LauncherViewModel(
 
     fun addFolderToDock(group: DrawerGroup, apps: List<LaunchableApp>, rank: Int, preferredPage: Int = 0) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addFolderToDock(group, apps, rank, prefs.gridCols, prefs.gridRows, preferredPage)
         }
     }
@@ -849,7 +862,7 @@ class LauncherViewModel(
         displace: List<WorkspaceGeometry.ReorderMove> = emptyList()
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addIntentItemToWorkspace(
                 intentUri, label, iconBase64, page, cellX, cellY,
                 prefs.gridCols, prefs.gridRows, workspaceX, workspaceY, displace
@@ -859,7 +872,7 @@ class LauncherViewModel(
 
     fun addAppToDock(app: LaunchableApp, rank: Int, preferredPage: Int = 0) {
         val prefs = state.value.prefs
-        viewModelScope.launch { repository.addAppToDock(app, rank, prefs.gridCols, prefs.gridRows, preferredPage) }
+        launchWrite { repository.addAppToDock(app, rank, prefs.gridCols, prefs.gridRows, preferredPage) }
     }
 
     // A placed widget onto `rect` (in cells, half ones included).
@@ -870,7 +883,7 @@ class LauncherViewModel(
         displace: List<WorkspaceGeometry.ReorderMove>
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch { repository.moveWidget(itemId, page, rect, prefs.gridCols, prefs.gridRows, displace) }
+        launchWrite { repository.moveWidget(itemId, page, rect, prefs.gridCols, prefs.gridRows, displace) }
     }
 
     fun moveItemToWorkspace(
@@ -885,7 +898,7 @@ class LauncherViewModel(
         mergeTargetId: String? = null
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.moveItemToWorkspace(
                 itemId, page, cellX, cellY, prefs.gridCols, prefs.gridRows,
                 workspaceX, workspaceY, displace, mergeFolders, mergeTargetId
@@ -924,7 +937,7 @@ class LauncherViewModel(
         userSerial: Long = 0L
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.addWidget(
                 page, cellX, cellY, prefs.gridCols, prefs.gridRows, appWidgetId, provider, label, spanX, spanY,
                 displace, userSerial
@@ -972,7 +985,7 @@ class LauncherViewModel(
         onSaved: () -> Unit = {}
     ) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             if (repository.resizeWidget(itemId, rect, prefs.gridCols, prefs.gridRows)) onSaved() else onRefused()
         }
     }
@@ -988,7 +1001,7 @@ class LauncherViewModel(
         val prefs = state.value.prefs
         val config = LabelConfig.decode(prefs.labelConfig)
         val updated = config.with(context, transform(config.stored(context)))
-        viewModelScope.launch { preferences.set(Pref.labelConfig, updated.encode()) }
+        launchWrite { preferences.set(Pref.labelConfig, updated.encode()) }
     }
 
     fun setFolderShowCount(value: Boolean) = persist { preferences.setFolderShowCount(value) }
@@ -1031,7 +1044,7 @@ class LauncherViewModel(
     // Undo-remove: puts the captured item (plus folder members) back.
     fun restoreItems(items: List<LauncherItem>) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             repository.restoreItems(items, prefs.gridCols, prefs.gridRows, prefs.dockCount * prefs.dockPages.coerceAtLeast(1))
         }
     }
@@ -1040,7 +1053,7 @@ class LauncherViewModel(
     // the app left behind gives way, and the folder comes back whole.
     fun restoreFolder(items: List<LauncherItem>) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             val dockSlots = prefs.dockCount * prefs.dockPages.coerceAtLeast(1)
             repository.replaceItems(items, prefs.gridCols, prefs.gridRows, dockSlots)
         }
@@ -1053,7 +1066,7 @@ class LauncherViewModel(
         val movable = FolderToDrawer.movable(members)
         if (movable.isEmpty()) return null
         val move = FolderMove(listOf(folder) + members, members.size - movable.size, DrawerGroup.newId())
-        viewModelScope.launch {
+        launchWrite {
             preferences.updateDrawerGroups { groups ->
                 FolderToDrawer.withGroupAdded(groups, folder, members, move.groupId, target)
             }
@@ -1066,7 +1079,7 @@ class LauncherViewModel(
     // folder comes back where it was.
     fun undoFolderMove(move: FolderMove) {
         val prefs = state.value.prefs
-        viewModelScope.launch {
+        launchWrite {
             val id = move.groupId
             preferences.updateDrawerGroups { groups -> TabFolders.forgotten(groups.filterNot { it.id == id }, id) }
             repository.replaceItems(
@@ -1089,7 +1102,7 @@ class LauncherViewModel(
     suspend fun restoredDockPage(): Int = preferences.restoredDockPage()
 
     fun setGestureBinding(gesture: Gesture, binding: GestureBinding) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.setGestureBinding(gesture.name, GestureDefaults.encode(gesture, binding))
         }
     }
@@ -1121,7 +1134,7 @@ class LauncherViewModel(
                 return
             }
         }
-        viewModelScope.launch {
+        launchWrite {
             if (rank != null) {
                 repository.addIntentItemToDock(
                     DrawerOpening.iconUri, iconLabel, rank,
@@ -1148,7 +1161,7 @@ class LauncherViewModel(
 
     // Applies the Nova-style preset: every gesture and the Home button, in one write.
     fun applyNovaGestures() {
-        viewModelScope.launch {
+        launchWrite {
             preferences.setGestures(
                 NovaGestures.bindings.map { (gesture, binding) -> gesture.name to GestureDefaults.encode(gesture, binding) }.toMap(),
                 GestureDefaults.encodeBinding(NovaGestures.homeButton),
@@ -1272,7 +1285,7 @@ class LauncherViewModel(
 
     fun setAppOverride(app: LaunchableApp, transform: (AppOverride) -> AppOverride) {
         val key = hiddenKey(app)
-        viewModelScope.launch {
+        launchWrite {
             // The drawer entry's edit. Placed copies keep their own names
             // and hidden labels; those with no icon of their own draw its icon.
             val after = transform(state.value.model.appOverrides[key] ?: AppOverride())
@@ -1456,7 +1469,7 @@ class LauncherViewModel(
     // One group changed against what is stored, not against the caller's
     // copy of it; see LauncherPreferences.updateDrawerGroups.
     private fun editGroup(id: String, change: (DrawerGroup) -> DrawerGroup) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.updateDrawerGroups { groups -> groups.map { if (it.id == id) change(it) else it } }
         }
     }
@@ -1474,7 +1487,7 @@ class LauncherViewModel(
         val keptNow = !leavesMainList(group)
         val keep = keepInMain?.takeIf { it != keptNow }
         if (name != group.name || keep != null) {
-            viewModelScope.launch {
+            launchWrite {
                 // One edit, so the group is never briefly missing (the
                 // drawer's tabs would rebuild without it).
                 preferences.updateDrawerGroups { groups -> DrawerGroupEdit.apply(groups, group.id, name, keep) }
@@ -1488,7 +1501,7 @@ class LauncherViewModel(
     // (the tab bar, the drawer's folders, the Drawer groups page), and a move
     // across one of the other type changed nothing anyone could see.
     fun moveGroup(id: String, delta: Int) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.updateDrawerGroups { stored ->
                 val groups = stored.sortedWith(compareBy<DrawerGroup> { it.order }.then(LabelOrder.by { it.name }))
                     .toMutableList()
@@ -1506,7 +1519,7 @@ class LauncherViewModel(
     // A drag on the Drawer groups page: one type's groups (their ids) in a
     // new order.
     fun setGroupOrder(type: DrawerGroupType, ids: List<String>) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.updateDrawerGroups { DrawerGroupOrder.reordered(it, type, ids) }
         }
     }
@@ -1516,7 +1529,7 @@ class LauncherViewModel(
     // retyped as the group page's Show as does. A tab turned folder is no
     // tab to open the drawer on.
     fun arrangeGroups(tabs: List<String>, folders: List<String>) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.updateDrawerGroups { DrawerGroupOrder.arranged(it, tabs, folders, ::retyped) }
         }
         if (state.value.prefs.drawerDefaultTab in folders) set(Pref.drawerDefaultTab, "")
@@ -1525,7 +1538,7 @@ class LauncherViewModel(
     // Undo of a delete on the Drawer groups page: the group back out of
     // before, the list as it stood when it was deleted.
     fun restoreGroup(before: List<DrawerGroup>, id: String) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.updateDrawerGroups { DrawerGroupOrder.restored(it, before, id) }
         }
     }
@@ -1590,13 +1603,13 @@ class LauncherViewModel(
         val clean = groupName(name)
         if (clean.isEmpty()) return null
         val group = DrawerGroup(clean, emptySet(), type = type, keepInMain = keepInMain, id = DrawerGroup.newId())
-        viewModelScope.launch { preferences.saveDrawerGroup(group) }
+        launchWrite { preferences.saveDrawerGroup(group) }
         return group
     }
 
     fun removeGroup(group: DrawerGroup) {
         val id = group.id
-        viewModelScope.launch {
+        launchWrite {
             // One edit: the group goes, and so does its place in any tab.
             preferences.updateDrawerGroups { groups -> TabFolders.forgotten(groups.filterNot { it.id == id }, id) }
             // A smart folder the user deleted stays deleted as apps install
@@ -1610,7 +1623,7 @@ class LauncherViewModel(
     // carrying the smart marker. Turning them on again brings back the ones
     // the user deleted, too.
     fun setSmartFolders(value: Boolean) {
-        viewModelScope.launch {
+        launchWrite {
             preferences.set(Pref.smartFolders, value)
             if (value) {
                 preferences.clearDismissedSmartGroups()
@@ -1676,12 +1689,12 @@ class LauncherViewModel(
     fun addPageFirst() = persist { repository.addPageFirst() }
 
     fun removePage(page: Int, onRemoved: (() -> Unit)? = null) {
-        viewModelScope.launch { if (repository.removePage(page)) onRemoved?.invoke() }
+        launchWrite { if (repository.removePage(page)) onRemoved?.invoke() }
     }
 
     // A page with its content (#215); onRemoved hears what went, for Undo.
     fun removePageWithItems(page: Int, onRemoved: (com.supernova.launcher.data.RemovedPage) -> Unit) {
-        viewModelScope.launch { repository.removePageWithItems(page)?.let(onRemoved) }
+        launchWrite { repository.removePageWithItems(page)?.let(onRemoved) }
     }
 
     fun restorePage(removed: com.supernova.launcher.data.RemovedPage) =
@@ -1689,7 +1702,7 @@ class LauncherViewModel(
 
     // onRemoved hears the pages that went (old numbers), when any did.
     fun removeEmptyPages(keep: Set<Int>, onRemoved: (List<Int>) -> Unit) {
-        viewModelScope.launch {
+        launchWrite {
             val removed = repository.removeEmptyPages(keep)
             if (removed.isNotEmpty()) onRemoved(removed)
         }

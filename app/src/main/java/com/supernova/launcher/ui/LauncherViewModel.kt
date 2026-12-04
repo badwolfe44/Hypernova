@@ -478,14 +478,18 @@ class LauncherViewModel(
     // Catching up on uninstalls the launcher missed (its process was gone
     // when the app went): an item whose app is no longer installed goes, as
     // it does on onPackageRemoved. Only apps the scan didn't list are asked
-    // about, and isUninstalled keeps anything that may come back.
+    // about, and isUninstalled keeps anything that may come back. An app
+    // still being installed (a new phone restoring its apps) stays too.
     private suspend fun pruneUninstalled(apps: List<LaunchableApp>) {
         val listed = apps.mapTo(HashSet()) { "${it.userSerial}/${it.packageName}" }
+        val pending by lazy { catalog.pendingInstalls() }
         repository.modelFlow.first().items.asSequence()
             .filter { it.itemType == ItemType.APP || it.itemType == ItemType.SHORTCUT }
             .mapNotNull { item -> item.packageName?.let { it to item.userSerial } }
             .distinct()
-            .filter { (pkg, serial) -> "$serial/$pkg" !in listed && catalog.isUninstalled(pkg, serial) }
+            .filter { (pkg, serial) ->
+                "$serial/$pkg" !in listed && "$serial/$pkg" !in pending && catalog.isUninstalled(pkg, serial)
+            }
             .toList()
             .forEach { (pkg, serial) -> repository.removeItemsForPackage(pkg, serial) }
     }

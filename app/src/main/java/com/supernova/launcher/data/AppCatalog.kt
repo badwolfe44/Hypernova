@@ -868,6 +868,23 @@ class AppCatalog(
     fun isUninstalled(packageName: String, userSerial: Long): Boolean =
         userForSerial(userSerial)?.let { InstalledApps.isGone(launcherApps, userManager, packageName, it) } == true
 
+    // Apps being installed right now, as "serial/package": a restore to a new
+    // phone has Play reinstall them one by one, and their icons must wait for
+    // them rather than go as uninstalled. Empty if Android won't say.
+    fun pendingInstalls(): Set<String> = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            launcherApps.allPackageInstallerSessions.mapNotNullTo(HashSet()) { session ->
+                val pkg = session.appPackageName ?: return@mapNotNullTo null
+                val user = session.user
+                "${serialFor(user)}/$pkg"
+            }
+        } else {
+            val own = serialFor(android.os.Process.myUserHandle())
+            context.packageManager.packageInstaller.allSessions
+                .mapNotNullTo(HashSet()) { session -> session.appPackageName?.let { "$own/$it" } }
+        }
+    }.getOrDefault(emptySet())
+
     // The private space and work profiles (ProfileState).
     fun privateSpaceUser(): UserHandle? = profiles.privateSpaceUser()
 

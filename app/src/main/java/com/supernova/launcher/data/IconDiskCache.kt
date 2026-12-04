@@ -52,11 +52,15 @@ class IconDiskCache(context: Context) {
     // Saves a rendered icon behind the caller, on a thread of its own. Only
     // the two kinds a render produces are kept; anything else isn't.
     fun write(signature: String, key: String, stamp: String, icon: Drawable) {
-        val (bitmap, margin) = when (icon) {
+        val (live, margin) = when (icon) {
             is ShadowedIconDrawable -> icon.bitmap to icon.margin
             is BitmapDrawable -> (icon.bitmap ?: return) to 0
             else -> return
         }
+        // A copy as it is now: the write runs later, and the profile badge
+        // drawn onto the same picture meanwhile was baked into the file, so
+        // the badge stayed after "Work profile badge" went off (B83).
+        val bitmap = runCatching { live.copy(live.config ?: Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
         val folder = folderFor(signature)
         writer.execute {
             runLogged("write cached icon") {

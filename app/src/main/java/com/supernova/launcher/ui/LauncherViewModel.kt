@@ -536,7 +536,7 @@ class LauncherViewModel(
     // Auto-add: a newly installed primary-profile app lands on the first page
     // with a free cell, or a new last page, when the pref is on.
     private fun maybeAutoAddToHome(packageName: String, userSerial: Long) {
-        if (userSerial != 0L) return
+        if (userSerial != catalog.ownUserSerial()) return
         launchWrite(Dispatchers.Default) {
             val prefs = preferences.flow.first()
             if (!prefs.autoAddApps) return@launchWrite

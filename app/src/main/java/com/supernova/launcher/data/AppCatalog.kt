@@ -966,6 +966,10 @@ class AppCatalog(
 
     fun privateSpaceInstall(): IntentSender? = profiles.privateSpaceInstall()
 
+    // The launcher's own user's serial: 0 on a phone's main user, not on a
+    // secondary user or a headless-system device (B142).
+    fun ownUserSerial(): Long = serialFor(android.os.Process.myUserHandle())
+
     fun userForSerial(serial: Long): UserHandle? {
         usersBySerial[serial]?.let { return it }
         val user = userManager.getUserForSerialNumber(serial) ?: return null

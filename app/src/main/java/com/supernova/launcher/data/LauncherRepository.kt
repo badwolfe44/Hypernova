@@ -720,6 +720,16 @@ class LauncherRepository(private val context: Context) {
 
     // Widgets are bound for the launcher's own user: the picker lists only
     // that profile's providers, and widget items don't record a user.
+    // A backup's main profile is serial 0 (another launcher's backups, and
+    // a phone's main user), which on a secondary user is not this user: its
+    // items move to the launcher's own serial, or they all read as missing
+    // apps and are dropped (B142). A no-op on a phone's main user.
+    private fun onOwnUser(model: LauncherModel): LauncherModel {
+        val own = ownUserSerial
+        if (own == 0L || model.items.none { it.userSerial == 0L }) return model
+        return model.copy(items = model.items.map { if (it.userSerial == 0L) it.copy(userSerial = own) else it })
+    }
+
     private val ownUserSerial: Long by lazy {
         context.getSystemService(android.os.UserManager::class.java)
             ?.getSerialNumberForUser(android.os.Process.myUserHandle()) ?: 0L
@@ -1033,7 +1043,7 @@ class LauncherRepository(private val context: Context) {
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
         snapshotFirst: Boolean = true
     ): ImportResult {
-        val migrated = ModelBounds.clamped(ModelMigrations.migrate(payload.model))
+        val migrated = ModelBounds.clamped(ModelMigrations.migrate(payload.model)).let(::onOwnUser)
 
         // Apps that vanished since the backup would render as dead icons.
         val missing = migrated.items.filter { item ->

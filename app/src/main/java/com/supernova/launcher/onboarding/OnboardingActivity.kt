@@ -362,7 +362,9 @@ class OnboardingActivity : AppCompatActivity() {
                     ?: return@mapNotNull null
                 // An icon edited in Settings is the launcher's to draw.
                 val edited = catalog.overrideFor(app.userSerial, app.packageName, app.className) != null
-                if (app.userSerial == 0L && !edited) components[item.id] = "${app.packageName}/${app.className}"
+                if (app.userSerial == viewModel.appCatalog().ownUserSerial() && !edited) {
+                    components[item.id] = "${app.packageName}/${app.className}"
+                }
                 val icon = catalog.iconFor(app) ?: return@mapNotNull null
                 item.id to (icon.constantState?.newDrawable(resources)?.mutate() ?: icon)
             }

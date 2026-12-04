@@ -1778,17 +1778,25 @@ class LauncherActivity :
                     )
                 }
 
-                override fun openCalendarEvent(eventId: Long) {
+                // The occurrence shown, not the series' first: the calendar
+                // app reads its times from the extras.
+                override fun openCalendarEvent(event: com.supernova.launcher.feed.CalendarCardSource.Event) {
                     runLogged("open calendar event") {
                         startActivity(
                             Intent(
                                 Intent.ACTION_VIEW,
                                 android.content.ContentUris.withAppendedId(
-                                    android.provider.CalendarContract.Events.CONTENT_URI, eventId
+                                    android.provider.CalendarContract.Events.CONTENT_URI, event.eventId
                                 )
-                            )
+                            ).apply {
+                                if (event.instanceEnd > 0L) {
+                                    putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.instanceBegin)
+                                    putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, event.instanceEnd)
+                                    putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, event.allDay)
+                                }
+                            }
                         )
-                    }
+                    }.onFailure { Toast.makeText(this@LauncherActivity, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
                 }
 
                 override fun openContact(

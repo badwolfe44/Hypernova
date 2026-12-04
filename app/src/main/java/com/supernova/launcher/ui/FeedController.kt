@@ -87,7 +87,7 @@ class FeedController(
         // The media card reads sessions through notification access.
         fun requestMediaAccess()
 
-        fun openCalendarEvent(eventId: Long)
+        fun openCalendarEvent(event: com.supernova.launcher.feed.CalendarCardSource.Event)
 
         fun openContact(contact: ContactsCardSource.Starred, anchor: View)
 
@@ -111,7 +111,7 @@ class FeedController(
         FeedAdapter.Callbacks(
             onGrantCalendar = { host.requestCalendarPermission() },
             onGrantContacts = { host.requestContactsPermission() },
-            onOpenEvent = { id -> host.openCalendarEvent(id) },
+            onOpenEvent = { event -> host.openCalendarEvent(event) },
             onOpenContact = { contact, view -> host.openContact(contact, view) },
             onGrantPictures = { host.requestPicturesPermission() },
             onOpenPicture = { uri -> host.openPicture(uri) },

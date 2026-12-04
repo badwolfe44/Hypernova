@@ -30,11 +30,17 @@ class CalendarCardSource(
         data class Events(val events: List<Event>) : CalendarState()
     }
 
+    // beginMs is for showing (an all-day event's date as a local day);
+    // instanceBegin and instanceEnd are the occurrence as the calendar
+    // stores it, which opening it asks for, so a repeating event opens on
+    // the day shown rather than its first.
     data class Event(
         val eventId: Long,
         val title: String,
         val beginMs: Long,
-        val allDay: Boolean
+        val allDay: Boolean,
+        val instanceBegin: Long = 0L,
+        val instanceEnd: Long = 0L
     )
 
     override val state = MutableStateFlow<CalendarState?>(null)
@@ -137,7 +143,9 @@ class CalendarCardSource(
                                 eventId = cursor.getLong(0),
                                 title = cursor.getString(1).orEmpty(),
                                 beginMs = localBegin,
-                                allDay = allDay
+                                allDay = allDay,
+                                instanceBegin = begin,
+                                instanceEnd = finish
                             )
                         )
                     }

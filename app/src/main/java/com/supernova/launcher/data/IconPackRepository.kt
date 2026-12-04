@@ -207,7 +207,17 @@ class IconPackRepository(private val context: Context) {
                             normalizeComponent(component)?.let { calendars[it] = prefix }
                         }
                     }
-                    "iconback" -> parser.getAttributeValue(null, "img1")?.let { backs.add(it) }
+                    // Every plate the pack lists (img1, img2, ...), in order:
+                    // only img1 was read, so packs meant to vary their plates
+                    // gave every app the same one (B87).
+                    "iconback" -> (0 until parser.attributeCount)
+                        .mapNotNull { i ->
+                            val name = parser.getAttributeName(i)
+                            name.removePrefix("img").toIntOrNull()?.takeIf { name.startsWith("img") }
+                                ?.let { it to parser.getAttributeValue(i) }
+                        }
+                        .sortedBy { it.first }
+                        .forEach { (_, value) -> if (value.isNotBlank()) backs.add(value) }
                     "iconmask" -> mask = parser.getAttributeValue(null, "img1")
                     "iconupon" -> upon = parser.getAttributeValue(null, "img1")
                     "scale" -> iconScale = parser.getAttributeValue(null, "factor")?.toFloatOrNull() ?: 1f

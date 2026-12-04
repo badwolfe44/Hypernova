@@ -152,6 +152,8 @@ class ColorSheet(
         private const val ALPHA_SHIFT = 24
         private const val STRIP_RADIUS_DP = 14
 
-        fun percent(color: Int): Int = (color ushr ALPHA_SHIFT) * FULL / MAX_ALPHA
+        // Rounded, as the write rounds: floored, about half the values read
+        // back one lower than set (B112).
+        fun percent(color: Int): Int = Math.round((color ushr ALPHA_SHIFT) * FULL / MAX_ALPHA.toFloat())
     }
 }

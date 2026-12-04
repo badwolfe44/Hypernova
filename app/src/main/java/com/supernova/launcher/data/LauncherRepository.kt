@@ -905,9 +905,19 @@ class LauncherRepository(private val context: Context) {
     // user having exported anything. Kept out of the export path's way.
     private val autoBackupDir: File get() = File(context.filesDir, "auto_backups")
 
-    // Whether the snapshot was written.
-    suspend fun writeAutoBackup(prefs: LauncherPrefs): Boolean = runLogged("write automatic backup") {
+    // Whether the snapshot was written (or, with skipIfUnchanged, not needed).
+    // The per-start snapshot passes skipIfUnchanged: a copy equal to the
+    // newest would only push the snapshot taken before a reset or an import
+    // out of the newest five.
+    suspend fun writeAutoBackup(prefs: LauncherPrefs, skipIfUnchanged: Boolean = false): Boolean =
+        runLogged("write automatic backup") {
         val payload = exportBackup(prefs)
+        if (skipIfUnchanged) {
+            val newest = autoBackups().firstOrNull()?.let { file ->
+                runCatching { json.decodeFromString<BackupPayload>(file.readText()) }.getOrNull()
+            }
+            if (newest != null && sameSnapshot(json.decodeFromString(payload), newest)) return@runLogged
+        }
         autoBackupDir.mkdirs()
         val written = File(autoBackupDir, "layout-${System.currentTimeMillis()}.json")
         written.writeText(payload)
@@ -1630,3 +1640,7 @@ class LauncherRepository(private val context: Context) {
         const val MAX_WIDGET_PADDING_DP = 24
     }
 }
+
+// Two snapshots of the same layout and settings, whenever each was taken.
+internal fun sameSnapshot(a: BackupPayload, b: BackupPayload): Boolean =
+    a.model == b.model && a.prefs == b.prefs

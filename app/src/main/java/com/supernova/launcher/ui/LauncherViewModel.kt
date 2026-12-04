@@ -1769,7 +1769,7 @@ class LauncherViewModel(
         autoBackupWritten = true
         viewModelScope.launch {
             val prefs = state.value.prefs
-            withContext(Dispatchers.Default) { repository.writeAutoBackup(prefs) }
+            withContext(Dispatchers.Default) { repository.writeAutoBackup(prefs, skipIfUnchanged = true) }
         }
     }
 

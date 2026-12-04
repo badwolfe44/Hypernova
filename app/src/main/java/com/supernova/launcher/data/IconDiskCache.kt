@@ -82,8 +82,14 @@ class IconDiskCache(context: Context) {
         writer.execute { runLogged("clear cached icons") { root.deleteRecursively() } }
     }
 
+    // The signature's folder, kept while the signature is the same string:
+    // every icon read and write hashed it again (E23).
+    @Volatile
+    private var lastSignature: Pair<String, File>? = null
+
     private fun folderFor(signature: String): File {
-        val folder = File(root, hash(signature))
+        val folder = lastSignature?.takeIf { it.first == signature }?.second
+            ?: File(root, hash(signature)).also { lastSignature = signature to it }
         if (current != folder) {
             current = folder
             // Icons drawn for a configuration no longer in use go, all but
@@ -103,11 +109,22 @@ class IconDiskCache(context: Context) {
 
     private fun name(key: String): String = hash(key)
 
-    private fun hash(text: String): String =
-        MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+    // Hex by hand: 20 String.format calls a hash added up over thousands of
+    // icons (E23).
+    private fun hash(text: String): String {
+        val digest = MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
+        val out = CharArray(digest.size * 2)
+        digest.forEachIndexed { i, byte ->
+            val v = byte.toInt() and 0xFF
+            out[i * 2] = HEX[v ushr 4]
+            out[i * 2 + 1] = HEX[v and 0x0F]
+        }
+        return String(out)
+    }
 
     private companion object {
+        val HEX = "0123456789abcdef".toCharArray()
+
         // PNG is lossless whatever the quality.
         const val PNG_QUALITY = 100
     }

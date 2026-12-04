@@ -203,6 +203,8 @@ class OnboardingActivity : AppCompatActivity() {
             binding.onboardingProgress.addView(View(this), params)
         }
         showStep(animate = false)
+        // A backup pick or restore that a recreate cut across (B27).
+        backup.watch()
 
         if (!isRerun) {
             seedJob = lifecycleScope.launch {
@@ -239,6 +241,13 @@ class OnboardingActivity : AppCompatActivity() {
                     }
             }
         }
+    }
+
+    // A confirm still up goes with this screen rather than leak; it is no
+    // answer, so the next screen asks again (BackupTransfer.watch).
+    override fun onDestroy() {
+        com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

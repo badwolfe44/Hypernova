@@ -1060,6 +1060,15 @@ class LauncherViewModel(
     // file picker is open (LauncherActivity.exportPngLauncher).
     var pendingExportPng: android.graphics.Bitmap? = null
 
+    // A picked backup waiting for its Restore confirmation, with the file's
+    // name; and an import that finished while no screen was there to hear
+    // it. Here, not in the screen, so a recreate (a rotation, a dark-mode
+    // switch while a cloud file downloads) neither drops the pick nor
+    // leaves the first run on its welcome page after a restore (B27).
+    internal val pendingImport =
+        MutableStateFlow<Pair<com.supernova.launcher.data.imports.PickedBackup, String?>?>(null)
+    val importDone = MutableStateFlow(false)
+
     // Save APK's source while the save picker is up: kept here, not in the
     // screen, so a recreate meanwhile still writes the file (B39). The APK
     // path, and whether the app is split (only its base is saved).

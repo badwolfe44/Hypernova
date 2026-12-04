@@ -1764,14 +1764,21 @@ class LauncherViewModel(
         preferences.set(Pref.searchBarConfig, config.copy(desktop = DesktopSearchBarConfig.FRESH).encode())
     }
 
-    // Back to what a fresh install on this screen starts with: its grid and
-    // the default search bar, over an empty home screen.
-    suspend fun resetToDefaults() = repository.resetToDefaults(
-        preferences.snapshot(),
-        DeviceProfile.forDevice(getApplication()).applyTo(LauncherPrefs()).copy(
+    // Back to what a fresh install on this screen starts with: its grid, the
+    // default search bar and, with Smart folders on, the smart folders a
+    // fresh install makes, over an empty home screen. Without them the
+    // drawer had none until the next start, which then made the full set.
+    suspend fun resetToDefaults() {
+        val fresh = DeviceProfile.forDevice(getApplication()).applyTo(LauncherPrefs()).copy(
             searchBarConfig = SearchBarConfig(desktop = DesktopSearchBarConfig.FRESH).encode()
         )
-    )
+        repository.resetToDefaults(preferences.snapshot(), fresh)
+        if (!fresh.smartFolders) return
+        // regenerateSmartFolders reads the groups and hidden apps from the
+        // state, which follows the store a moment later.
+        withTimeoutOrNull(RESET_SETTLE_MS) { state.first { it.prefs == fresh } }
+        regenerateSmartFolders(freshInstall = true)
+    }
 
     suspend fun exportBackup(): String = repository.exportBackup(state.value.prefs)
 
@@ -1913,6 +1920,8 @@ class LauncherViewModel(
         // How long the first frame may wait for the startup warm before the
         // workspace is allowed to draw regardless.
         const val STARTUP_VALVE_MS = 1500L
+        // How long a reset waits for the state to show the fresh settings.
+        const val RESET_SETTLE_MS = 2_000L
         // ...and how much longer it then waits for the icon configuration
         // itself, before drawing with whatever the catalog has.
         const val STARTUP_VALVE_GIVE_UP_MS = 3500L

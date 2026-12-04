@@ -342,6 +342,13 @@ class LauncherPreferences(private val context: Context) {
     suspend fun defaultLayoutSeeded(): Boolean =
         context.supernovaStore.data.first()[StoreKeys.defaultLayoutSeeded] == true
 
+    suspend fun smartFoldersFirstPassDone(): Boolean =
+        context.supernovaStore.data.first()[StoreKeys.smartFoldersFirstPass] == true
+
+    suspend fun markSmartFoldersFirstPassDone() {
+        context.supernovaStore.edit { it[StoreKeys.smartFoldersFirstPass] = true }
+    }
+
     // One-shot claim on the fresh-install layout, true only for the call that
     // took it. A single DataStore edit does the check and the write, so two
     // racing callers (the wizard opening and the wizard finishing, say) can

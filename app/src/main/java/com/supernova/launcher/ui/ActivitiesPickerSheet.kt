@@ -76,7 +76,7 @@ class ActivitiesPickerSheet private constructor(
         sheet.show()
 
         activity.lifecycleScope.launch {
-            val apps = withContext(Dispatchers.IO) { ActivityCatalog.load(pm) }
+            val apps = withContext(Dispatchers.IO) { ActivityCatalog.load(pm, activity.packageName) }
             if (!sheet.isShowing) return@launch
             binding.activitiesProgress.visibility = View.GONE
             adapter.submit(apps)

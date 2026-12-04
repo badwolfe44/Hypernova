@@ -496,7 +496,12 @@ object IconPickerSheet {
             val ready = decoded.get(cell.name)
             view.setImageDrawable(ready?.constantState?.newDrawable() ?: ready)
             if (ready == null) decode(view, cell.name)
+            // Each cell its own name: a pack drawable's, read from its name
+            // ("ic_calendar_2" as "calendar 2"), where every cell was "App
+            // icon" (B129).
             val label = grid.labels?.getOrNull(cell.index)
+                ?: cell.name.substringAfterLast('/').removePrefix("ic_").replace('_', ' ').trim()
+                    .takeIf { it.isNotEmpty() }
             view.contentDescription = label ?: view.context.getString(R.string.app_icon)
             view.tooltipText = label
             view.setOnClickListener { onPick(cell.name) }

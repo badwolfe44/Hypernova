@@ -222,7 +222,13 @@ object ChoiceMenu {
         // The touch is the card's leading edge until that would hang it off
         // the screen, at which point it slides back in rather than being
         // clipped - so a tap on the value at the far end still opens beside it.
-        val cardLeft = if (alignToAnchorEnd) location[0] + anchor.width - cardWidth else touchX.toInt()
+        // Aligned to the anchor's end, which is its left edge in a
+        // right-to-left layout (B74).
+        val cardLeft = when {
+            !alignToAnchorEnd -> touchX.toInt()
+            anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL -> location[0]
+            else -> location[0] + anchor.width - cardWidth
+        }
         val clampedLeft = cardLeft.coerceIn(edge, maxOf(edge, window.width - cardWidth - edge))
         val cardTop = slot.top(cardHeight)
         popup.showAtLocation(anchor, Gravity.NO_GRAVITY, clampedLeft - pad, cardTop - pad)
@@ -302,7 +308,7 @@ object ChoiceMenu {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(ROW_HEIGHT_DP)
-            setPadding(dp(16), dp(4), dp(4), dp(4))
+            setPaddingRelative(dp(16), dp(4), dp(4), dp(4))
             isClickable = true
             // TalkBack reads the current option as selected; the tick and
             // tint alone said nothing (B69).

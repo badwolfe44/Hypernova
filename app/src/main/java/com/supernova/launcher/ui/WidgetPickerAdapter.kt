@@ -42,7 +42,17 @@ class WidgetPickerAdapter(
     private var startExpanded = false
 
     private val flat = mutableListOf<WidgetPickerEntry>()
-    private val previewCache = LruCache<String, Drawable>(40)
+    // Previews by size in bytes, each already shrunk to its cell's box: a
+    // provider's preview is often far larger than the cell shows, and forty
+    // of them at full size held tens of megabytes for as long as the
+    // launcher ran. Emptied when edit mode closes (clearPreviews).
+    private val previewCache = object : LruCache<String, Drawable>(PREVIEW_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Drawable): Int =
+            (value as? android.graphics.drawable.BitmapDrawable)?.bitmap?.allocationByteCount
+                ?: (value.intrinsicWidth.coerceAtLeast(1) * value.intrinsicHeight.coerceAtLeast(1) * 4)
+    }
+
+    fun clearPreviews() = previewCache.evictAll()
 
     // Each app's widgets and shortcuts, worked out the first time the app is
     // opened (or searched), by group key; and the keys being worked out now.
@@ -283,6 +293,8 @@ class WidgetPickerAdapter(
             )
 
             val cacheKey = widget.info.provider.flattenToString()
+            val boxWidth = preview.maxWidth
+            val boxHeight = preview.maxHeight
             preview.tag = cacheKey
             val cached = previewCache.get(cacheKey)
             if (cached != null) {
@@ -315,6 +327,7 @@ class WidgetPickerAdapter(
                                 iconPictureWithRoom(icon, inner, inner).first.toDrawable(appContext.resources)
                             }.getOrNull()
                         }
+                    ?.let { shrunkInto(it, boxWidth, boxHeight, appContext) }
                     mainHandler.post {
                         if (loaded != null) previewCache.put(cacheKey, loaded)
                         // The cell may show another widget by now.
@@ -325,6 +338,27 @@ class WidgetPickerAdapter(
             cell.setOnClickListener { onPickWidget(widget.info) }
             cell.setOnLongClickListener { onDragWidget?.invoke(widget.info, preview) ?: false }
         }
+    }
+
+    // A preview larger than the box its cell gives it, drawn once at the box's
+    // size (keeping its shape); one that fits is kept as it is.
+    private fun shrunkInto(drawable: Drawable, boxWidth: Int, boxHeight: Int, context: android.content.Context): Drawable {
+        val width = drawable.intrinsicWidth
+        val height = drawable.intrinsicHeight
+        if (width <= 0 || height <= 0 || boxWidth <= 0 || boxHeight <= 0) return drawable
+        val scale = minOf(boxWidth.toFloat() / width, boxHeight.toFloat() / height)
+        if (scale >= 1f) return drawable
+        return runCatching {
+            val w = (width * scale).toInt().coerceAtLeast(1)
+            val h = (height * scale).toInt().coerceAtLeast(1)
+            val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bitmap)
+            val bounds = drawable.copyBounds()
+            drawable.setBounds(0, 0, w, h)
+            drawable.draw(canvas)
+            drawable.bounds = bounds
+            android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+        }.getOrDefault(drawable)
     }
 
     inner class ShortcutViewHolder(private val binding: ItemWidgetPickerShortcutBinding) :
@@ -349,6 +383,9 @@ class WidgetPickerAdapter(
     }
 
     companion object {
+        // About 8 MB of previews.
+        const val PREVIEW_CACHE_BYTES = 8 * 1024 * 1024
+
         private const val TYPE_HEADER = 0
         private const val TYPE_WIDGET_ROW = 1
         private const val TYPE_SHORTCUT = 2

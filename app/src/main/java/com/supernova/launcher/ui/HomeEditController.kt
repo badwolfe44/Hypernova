@@ -295,6 +295,8 @@ class HomeEditController(
     fun exit() {
         if (!isOpen) return
         isOpen = false
+        // The widget previews are only wanted while the picker can show.
+        adapter.clearPreviews()
         host.cancelPageDrag()
         // The search field would keep the window's focus on the home screen,
         // and the keyboard would come back with it on every return home.

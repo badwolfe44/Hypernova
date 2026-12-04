@@ -728,6 +728,12 @@ class SettingsActivity : AppCompatActivity() {
         // A backup pick waiting for its Restore answer, or a restore that
         // finished, across a recreate (B27).
         backup.watch()
+        // An app checklist the recreate closed, with its unsaved ticks (B126).
+        if (savedInstanceState != null) {
+            binding.root.post { if (!isFinishing && !isDestroyed) reopenChecklist() }
+        } else {
+            viewModel.openChecklist = null
+        }
 
         binding.settingsRecycler.layoutManager = LinearLayoutManager(this)
         binding.settingsRecycler.adapter = adapter
@@ -2331,6 +2337,7 @@ class SettingsActivity : AppCompatActivity() {
         val stored = viewModel.state.value.prefs.badgeApps
         val selected = (if (stored.isEmpty()) keys else stored).toMutableSet()
         showAppChecklist(
+            kind = CHECKLIST_BADGED,
             title = getString(R.string.badged_apps),
             apps = apps,
             checked = { "${it.userSerial}/${it.packageName}/${it.className}" in selected },
@@ -2376,24 +2383,56 @@ class SettingsActivity : AppCompatActivity() {
 
     // The app pickers: search, ticked apps first, and nothing applied until
     // Save, which hands over only the ticks that changed.
+    // kind: which checklist, so a recreate can open it again with the ticks
+    // it had (B126); the checklist ticks into the array kept for that.
     private fun showAppChecklist(
+        kind: String,
         title: CharSequence,
         apps: List<LaunchableApp>,
         checked: (LaunchableApp) -> Boolean,
         onSave: (Map<LaunchableApp, Boolean>) -> Unit
     ) {
         val states = apps.map(checked).toBooleanArray()
+        val keys = apps.map(::checklistKey)
+        val ticks = states.copyOf()
+        viewModel.openChecklist?.takeIf { it.kind == kind }?.let { kept ->
+            val byKey = kept.keys.indices.associate { kept.keys[it] to kept.ticks[it] }
+            keys.forEachIndexed { index, key -> byKey[key]?.let { ticks[index] = it } }
+        }
+        val open = LauncherViewModel.OpenChecklist(kind, keys, ticks)
+        viewModel.openChecklist = open
         val checklist = com.supernova.launcher.ui.AppChecklist(
-            this, apps, states.copyOf(), viewModel.appCatalog()::iconFor, LaunchableApp::label
+            this, apps, ticks, viewModel.appCatalog()::iconFor, LaunchableApp::label
         )
-        checklist.show(title) { ticks ->
-            val changes = apps.indices.filter { ticks[it] != states[it] }.associate { apps[it] to ticks[it] }
+        val dialog = checklist.show(title) { saved ->
+            val changes = apps.indices.filter { saved[it] != states[it] }.associate { apps[it] to saved[it] }
             if (changes.isNotEmpty()) onSave(changes)
+        }
+        if (dialog == null) {
+            viewModel.openChecklist = null
+            return
+        }
+        // Closed by Save, Cancel or Back, or with the screen for good: the
+        // ticks go. Closed by a recreate, they wait for the next screen.
+        dialog.setOnDismissListener {
+            if (!isChangingConfigurations && viewModel.openChecklist === open) viewModel.openChecklist = null
+        }
+    }
+
+    private fun checklistKey(app: LaunchableApp) = "${app.userSerial}/${app.packageName}/${app.className}"
+
+    // The checklist a recreate closed, open again over the new screen.
+    private fun reopenChecklist() {
+        when (viewModel.openChecklist?.kind) {
+            CHECKLIST_HIDDEN -> showHiddenAppsPicker()
+            CHECKLIST_BADGED -> showBadgedAppsPicker()
+            else -> viewModel.openChecklist = null
         }
     }
 
     private fun showHiddenAppsPicker() {
         showAppChecklist(
+            kind = CHECKLIST_HIDDEN,
             title = getString(R.string.hidden_apps),
             apps = viewModel.state.value.apps,
             checked = { viewModel.isAppHidden(it) },
@@ -2727,6 +2766,8 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_SEARCH_ACTIVE = "settings_search_active"
         private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
         private const val HOME_BUTTON_TARGET = "home_button"
+        private const val CHECKLIST_HIDDEN = "hidden_apps"
+        private const val CHECKLIST_BADGED = "badged_apps"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"

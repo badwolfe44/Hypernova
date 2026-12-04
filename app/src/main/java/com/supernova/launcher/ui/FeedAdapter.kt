@@ -218,10 +218,9 @@ class FeedAdapter(
         // Today / Tomorrow / weekday, like the spec's event labels.
         private fun dayLabel(timeMs: Long): String {
             val context = binding.root.context
-            return when {
-                DateUtils.isToday(timeMs) -> context.getString(R.string.today)
-                DateUtils.isToday(timeMs - DateUtils.DAY_IN_MILLIS) ->
-                    context.getString(R.string.tomorrow)
+            return when (com.supernova.launcher.feed.CalendarDays.dayOf(timeMs)) {
+                com.supernova.launcher.feed.CalendarDays.Day.TODAY -> context.getString(R.string.today)
+                com.supernova.launcher.feed.CalendarDays.Day.TOMORROW -> context.getString(R.string.tomorrow)
                 else -> DateUtils.formatDateTime(
                     context, timeMs,
                     DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY

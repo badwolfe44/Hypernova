@@ -641,7 +641,7 @@ class SearchController(
         onContactCall = { number ->
             runLogged("dial contact") {
                 binding.root.context.startActivity(
-                    Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number"))
+                    Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))
                 )
             }
             surface.dismiss()
@@ -649,7 +649,7 @@ class SearchController(
         onContactMessage = { number ->
             runLogged("message contact") {
                 binding.root.context.startActivity(
-                    Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$number"))
+                    Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null))
                 )
             }
             surface.dismiss()

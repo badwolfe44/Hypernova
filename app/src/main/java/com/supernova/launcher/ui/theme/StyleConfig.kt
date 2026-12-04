@@ -73,8 +73,17 @@ data class StyleConfig(
         val EMPTY = StyleConfig()
         private val EMPTY_SURFACE = SurfaceStyle()
 
-        fun decode(raw: String): StyleConfig =
-            if (raw.isBlank()) EMPTY
+        // The last text decoded, kept: previews, binds and slider ticks ask
+        // for the same settings over and over, and each parsed the JSON (E29).
+        @Volatile
+        private var last: Pair<String, StyleConfig>? = null
+
+        fun decode(raw: String): StyleConfig {
+            last?.takeIf { it.first == raw }?.let { return it.second }
+            val decoded = if (raw.isBlank()) EMPTY
             else runLogged("read style settings") { json.decodeFromString(serializer(), raw) }.getOrDefault(EMPTY)
+            last = raw to decoded
+            return decoded
+        }
     }
 }

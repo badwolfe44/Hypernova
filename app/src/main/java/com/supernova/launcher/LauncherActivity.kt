@@ -3529,7 +3529,7 @@ class LauncherActivity :
         }
         if (PopupExtraRow.SAVE_APK in extras) {
             menu.addRow(getString(R.string.popup_row_save_apk), R.drawable.ic_menu_save) {
-                saveApk(app.packageName)
+                saveApk(app)
             }
         }
     }
@@ -4350,8 +4350,15 @@ class LauncherActivity :
         launchApp(app)
     }
 
-    private fun saveApk(packageName: String) {
-        val info = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
+    // Read in the app's own profile: an app only in the work profile isn't
+    // installed for the launcher's user, so Save APK always failed for it
+    // (B44).
+    private fun saveApk(app: LaunchableApp) {
+        val packageName = app.packageName
+        val user = viewModel.appCatalog().userForSerial(app.userSerial) ?: android.os.Process.myUserHandle()
+        val info = runCatching {
+            getSystemService(LauncherApps::class.java).getApplicationInfo(packageName, 0, user)
+        }.getOrNull()
         if (info == null) {
             Toast.makeText(this, R.string.apk_save_failed, Toast.LENGTH_SHORT).show()
             return

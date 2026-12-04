@@ -46,8 +46,7 @@ class PicturesCardSource(
     private var kept: Map<Long, Pair<Long, Picture>> = emptyMap()
 
     private fun granted(): Boolean =
-        context.checkSelfPermission(PicturesQuery.permissionFor(Build.VERSION.SDK_INT)) ==
-            PackageManager.PERMISSION_GRANTED
+        PicturesQuery.hasAccess(context)
 
     override fun onShown() {
         if (shown) return

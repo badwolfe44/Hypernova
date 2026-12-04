@@ -322,8 +322,8 @@ class SettingsActivity : AppCompatActivity() {
     // The photo and screenshot cards: a refusal turns both back off, as the
     // other cards' toggles do, so each shows what is real.
     private val requestFeedPicturesPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted) {
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (!com.supernova.launcher.feed.PicturesQuery.hasAccess(this)) {
                 viewModel.set(Pref.feedShowPhotos, false)
                 viewModel.set(Pref.feedShowScreenshots, false)
                 Toast.makeText(this, R.string.pictures_permission_needed, Toast.LENGTH_LONG).show()
@@ -969,9 +969,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun requestFeedPicturesIfNeeded() {
-        val permission = com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
-        if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestFeedPicturesPermission.launch(permission)
+        if (!com.supernova.launcher.feed.PicturesQuery.hasAccess(this)) {
+            requestFeedPicturesPermission.launch(
+                com.supernova.launcher.feed.PicturesQuery.requestFor(android.os.Build.VERSION.SDK_INT)
+            )
         }
     }
 

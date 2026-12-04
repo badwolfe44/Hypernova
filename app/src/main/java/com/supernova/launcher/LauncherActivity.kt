@@ -177,7 +177,7 @@ class LauncherActivity :
             requestContacts = { requestFeedContactsPermission.launch(android.Manifest.permission.READ_CONTACTS) },
             requestPictures = {
                 requestFeedPicturesPermission.launch(
-                    com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
+                    com.supernova.launcher.feed.PicturesQuery.requestFor(android.os.Build.VERSION.SDK_INT)
                 )
             }
         )
@@ -1777,8 +1777,8 @@ class LauncherActivity :
 
     // The photo and screenshot cards' grant button, and the add sheet's.
     private val requestFeedPicturesPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted && ::feed.isInitialized) feed.refreshSources()
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (com.supernova.launcher.feed.PicturesQuery.hasAccess(this) && ::feed.isInitialized) feed.refreshSources()
         }
 
     private fun setupFeed() {
@@ -1863,7 +1863,9 @@ class LauncherActivity :
                     val permission =
                         com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
                     com.supernova.launcher.ui.PermissionPrompts.askRuntime(this@LauncherActivity, permission) {
-                        requestFeedPicturesPermission.launch(permission)
+                        requestFeedPicturesPermission.launch(
+                            com.supernova.launcher.feed.PicturesQuery.requestFor(android.os.Build.VERSION.SDK_INT)
+                        )
                     }
                 }
 

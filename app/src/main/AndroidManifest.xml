@@ -42,6 +42,9 @@
          is turned on. Android 13 split the storage permission by kind of
          file, so the older one is declared for earlier versions alone. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Android 14's partial access ("Select photos"): declared, the
+         choice is kept rather than asked again at every open. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

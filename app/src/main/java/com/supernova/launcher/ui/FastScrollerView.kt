@@ -121,7 +121,9 @@ class FastScrollerView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         val offset = heldOffset ?: listOffset ?: return
         if (span() <= 0f) return
-        val centre = width - edgeInset
+        // The track sits at the strip's outer edge: the left one in a
+        // right-to-left layout, where the strip is on the left (B147).
+        val centre = if (layoutDirection == LAYOUT_DIRECTION_RTL) edgeInset else width - edgeInset
         val half = trackWidth / 2f
         canvas.drawRoundRect(centre - half, trackTop(), centre + half, trackBottom(), half, half, trackPaint)
         val thumbHalf = half + thumbPadding

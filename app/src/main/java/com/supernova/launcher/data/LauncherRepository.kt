@@ -1052,17 +1052,22 @@ class LauncherRepository(private val context: Context) {
         }.map { it.id }.toSet()
 
         // A backup can come from anyone: a direct call in it opens the
-        // dialler instead (StoredIntents).
+        // dialler instead (StoredIntents), on items, feed cards and the
+        // gesture and Home button bindings alike (B134).
         val kept = StoredIntents.withoutDirectCalls(migrated.items.filterNot { it.id in missing })
         // A folder left empty goes, and one that held only that folder too.
         val validated = RestoredWidgets.withStaleCleared(
-            migrated.copy(items = NestedFolders.withEmptyFoldersRemoved(kept)),
+            migrated.copy(
+                items = NestedFolders.withEmptyFoldersRemoved(kept),
+                feedCards = StoredIntents.cardsWithoutDirectCalls(migrated.feedCards)
+            ),
             widgetBound
         )
-        val restoredPrefs = if (widgetBound(payload.prefs.searchBarWidgetId, payload.prefs.searchBarWidgetProvider)) {
-            payload.prefs
+        val backupPrefs = StoredIntents.prefsWithoutDirectCalls(payload.prefs)
+        val restoredPrefs = if (widgetBound(backupPrefs.searchBarWidgetId, backupPrefs.searchBarWidgetProvider)) {
+            backupPrefs
         } else {
-            payload.prefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
+            backupPrefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
         }
 
         // What is being replaced stays recoverable from Automatic backups, as

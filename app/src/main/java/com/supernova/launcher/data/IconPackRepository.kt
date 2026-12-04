@@ -231,7 +231,7 @@ class IconPackRepository(private val context: Context) {
         backNames = backs
         maskName = mask
         uponName = upon
-        loadedIds = PackDrawableIds.read(resources, packageName, map.values.firstOrNull())
+        loadedIds = PackDrawableIds.read(resources, packageName, map.values)
         decodeDensity = bitmapDensity(map.values, resources, packageName)
         loadDecoration()
         followsNight = declaresNight(packageName) ||
@@ -414,7 +414,7 @@ class IconPackRepository(private val context: Context) {
 
         // Only names the pack has a drawable for: checked against its ids,
         // read once, rather than asked for one by one.
-        val ids = PackDrawableIds.read(resources, packageName, names.firstOrNull())
+        val ids = PackDrawableIds.read(resources, packageName, names)
         pack.ids = ids
         val kept = if (ids != null) names.filter { it in ids } else {
             names.filter { resources.getIdentifier(it, "drawable", packageName) != 0 }

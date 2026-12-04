@@ -72,6 +72,7 @@ class LauncherRepository(private val context: Context) {
             }
             .getOrNull()
             ?.let(ModelMigrations::migrate)
+            ?.let(ModelBounds::clamped)
     }
 
     // The retired folder A-Z setting (StoreKeys.retiredFolderSortAz): left
@@ -1027,7 +1028,7 @@ class LauncherRepository(private val context: Context) {
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
         snapshotFirst: Boolean = true
     ): ImportResult {
-        val migrated = ModelMigrations.migrate(payload.model)
+        val migrated = ModelBounds.clamped(ModelMigrations.migrate(payload.model))
 
         // Apps that vanished since the backup would render as dead icons.
         val missing = migrated.items.filter { item ->

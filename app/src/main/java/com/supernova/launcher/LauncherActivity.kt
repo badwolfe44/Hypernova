@@ -3027,9 +3027,15 @@ class LauncherActivity :
         // comes up over it (only the launcher can bind one).
         if (intent.getBooleanExtra(EXTRA_ADD_FEED_WIDGET, false)) {
             intent.removeExtra(EXTRA_ADD_FEED_WIDGET)
-            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
-            if (viewModel.state.value.prefs.feedEnabled) feed.open()
-            cards.addWidget()
+            // Only Settings' own hand-off, never another app's intent: the
+            // extra alone could open the feed and its widget picker (B40).
+            val fromSettings = addFeedWidgetRequested
+            addFeedWidgetRequested = false
+            if (fromSettings && viewModel.state.value.prefs.feedEnabled) {
+                com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+                feed.open()
+                cards.addWidget()
+            }
             return
         }
         // Home press re-delivers MAIN/HOME to the singleTask instance: drawer
@@ -5727,6 +5733,11 @@ class LauncherActivity :
 
         // Settings' Add card → Widget: pick and bind one onto a new feed card.
         const val EXTRA_ADD_FEED_WIDGET = "extra_add_feed_widget"
+
+        // Set by Settings, in this process, just before it sends
+        // EXTRA_ADD_FEED_WIDGET: what tells its hand-off from another app's.
+        @Volatile
+        var addFeedWidgetRequested = false
 
         // Same vertical bias the gesture detector uses for swipe-up/down.
         private const val DRAWER_PULL_BIAS = 1.2f

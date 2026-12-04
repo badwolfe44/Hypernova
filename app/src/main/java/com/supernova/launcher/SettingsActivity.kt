@@ -652,6 +652,7 @@ class SettingsActivity : AppCompatActivity() {
                 com.supernova.launcher.ui.FeedAddSheet.show(
                     this, viewModel,
                     onWidget = {
+                        LauncherActivity.addFeedWidgetRequested = true
                         startActivity(
                             Intent(this, LauncherActivity::class.java)
                                 .putExtra(LauncherActivity.EXTRA_ADD_FEED_WIDGET, true)

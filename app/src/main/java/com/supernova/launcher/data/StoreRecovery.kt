@@ -46,20 +46,28 @@ object StoreRecovery {
         preferences: LauncherPreferences,
         catalog: AppCatalog
     ): Boolean {
-        val newest = repository.autoBackups().firstOrNull()?.takeIf { corrupted } ?: return false
+        if (!corrupted) return false
         corrupted = false
-        return runLogged("restore settings after an unreadable store") {
-            val manager = AppWidgetManager.getInstance(context)
-            val bound = SupernovaWidgetHost(context, SupernovaWidgetHost.HOST_ID).appWidgetIds.toSet()
-            repository.importBackup(
-                newest.readText(), preferences.snapshot(), catalog::isInstalled,
-                widgetBound = { id, provider ->
-                    id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
-                },
-                snapshotFirst = false
-            )
-            preferences.markOnboardingComplete()
-            Diagnostics.note("settings store unreadable", "Restored ${newest.name}")
-        }.isSuccess
+        // Newest first, on to an older one when a snapshot can't be read (a
+        // write cut short, say): only trying the newest left the launcher
+        // empty with good backups beside it (B25).
+        val manager = AppWidgetManager.getInstance(context)
+        val bound = runCatching { SupernovaWidgetHost(context, SupernovaWidgetHost.HOST_ID).appWidgetIds.toSet() }
+            .getOrDefault(emptySet())
+        for (backup in repository.autoBackups()) {
+            val restored = runLogged("restore settings after an unreadable store") {
+                repository.importBackup(
+                    backup.readText(), preferences.snapshot(), catalog::isInstalled,
+                    widgetBound = { id, provider ->
+                        id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
+                    },
+                    snapshotFirst = false
+                )
+                preferences.markOnboardingComplete()
+                Diagnostics.note("settings store unreadable", "Restored ${backup.name}")
+            }.isSuccess
+            if (restored) return true
+        }
+        return false
     }
 }

@@ -1021,6 +1021,10 @@ class LauncherActivity :
 
     private fun redrawForNewDay() {
         iconsDrawnFor = java.time.LocalDate.now()
+        // The date buttons first: they show the date whether or not any
+        // icon does, and no window change comes while home stays in view.
+        binding.desktopSearchBar.refreshDate()
+        if (::drawer.isInitialized) drawer.refreshDate()
         // Only date icons change with the day. Without any, there is
         // nothing to redraw: this rebound every page on the morning's first
         // return home.

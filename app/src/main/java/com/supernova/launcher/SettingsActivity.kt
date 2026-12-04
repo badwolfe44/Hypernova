@@ -696,6 +696,16 @@ class SettingsActivity : AppCompatActivity() {
             // That scroll is a row position, so the accordions open then are
             // opened again before the first render lays the rows out.
             state.getIntArray(STATE_OPEN_ACCORDIONS)?.let { adapter.openAccordions = it }
+            styleFromList = state.getBoolean(STATE_STYLE_FROM_LIST, false)
+            cameFromDrawer = state.getBoolean(STATE_CAME_FROM_DRAWER, false)
+            drawerLanding = state.getString(STATE_DRAWER_LANDING)
+            searchActive = state.getBoolean(STATE_SEARCH_ACTIVE, false)
+            // A section's search field shows again with its text, which
+            // Android puts back.
+            if (searchActive && currentSection != null) {
+                binding.settingsTitle.visibility = View.GONE
+                binding.settingsSearchInput.visibility = View.VISIBLE
+            }
         }
         // A fresh open brings back the sections left open last time (#254).
         if (savedInstanceState == null) adapter.openAccordions = loadOpenAccordions()
@@ -896,6 +906,12 @@ class SettingsActivity : AppCompatActivity() {
         currentSection?.let { outState.putInt(STATE_SECTION, it.title) }
         groupsPane?.editing?.let { outState.putString(STATE_GROUP, it) }
         outState.putIntArray(STATE_OPEN_ACCORDIONS, adapter.openAccordions)
+        // The search and the way Back goes, which a rotation used to lose
+        // (B103).
+        outState.putBoolean(STATE_SEARCH_ACTIVE, searchActive)
+        outState.putBoolean(STATE_STYLE_FROM_LIST, styleFromList)
+        outState.putBoolean(STATE_CAME_FROM_DRAWER, cameFromDrawer)
+        drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
     }
 
     override fun onDestroy() {
@@ -2675,6 +2691,10 @@ class SettingsActivity : AppCompatActivity() {
         )
 
         private const val STATE_TAB = "settings_tab"
+        private const val STATE_SEARCH_ACTIVE = "settings_search_active"
+        private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
+        private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
+        private const val STATE_DRAWER_LANDING = "settings_drawer_landing"
 
         // Grouped pages' cards on a styled Settings surface: how far toward
         // white they are lifted from it, light or dark.

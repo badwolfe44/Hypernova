@@ -2793,8 +2793,19 @@ class DrawerController(
 
         applyInsetPadding()
 
+        val sameStyle = currentStyle == prefs.drawerStyle
         currentStyle = prefs.drawerStyle
         val recycler = binding.drawerRecycler
+        // Where the list stood, put back on the new layout manager below: a
+        // rotation, an insets change or new wallpaper colours restyle the
+        // drawer and used to throw an open list back to the top (B56).
+        val kept = (recycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)
+            ?.takeIf { sameStyle }
+            ?.let { lm ->
+                val first = lm.findFirstVisibleItemPosition()
+                val offset = lm.findViewByPosition(first)?.top?.minus(recycler.paddingTop) ?: 0
+                (first to offset).takeIf { first != RecyclerView.NO_POSITION }
+            }
 
         when (currentStyle) {
             DrawerStyle.VERTICAL_GRID -> {
@@ -2828,6 +2839,10 @@ class DrawerController(
                 // page: the empty state or the search rows, all full-width.
                 recycler.layoutManager = DrawerLayoutManager(context, 1)
             }
+        }
+        kept?.let { (first, offset) ->
+            (recycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)
+                ?.scrollToPositionWithOffset(first, offset)
         }
         val paged = currentStyle == DrawerStyle.PAGED_GRID
         applyListVisibility()

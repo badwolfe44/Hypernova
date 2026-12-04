@@ -3388,7 +3388,7 @@ class LauncherActivity :
             .setTitle(R.string.work_apps_paused_title)
             .setPositiveButton(R.string.work_apps_turn_on) { _, _ -> viewModel.setWorkPaused(false) }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .showTracked()
     }
 
     // Fires an arbitrary intent stored on an item (an activity chosen from the
@@ -4134,10 +4134,11 @@ class LauncherActivity :
             view.moveTabSection.isVisible = id == R.id.moveAsFolder
             view.moveTabHint.isVisible = id == R.id.moveAsTab
         }
+        // Tracked, so a Home press closes it as it does the launcher's others.
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.move_to_drawer)
             .setView(view.root)
-            .show()
+            .showTracked()
         view.moveCancel.setOnClickListener { dialog.dismiss() }
         view.moveConfirm.setOnClickListener {
             dialog.dismiss()

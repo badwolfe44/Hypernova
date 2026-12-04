@@ -683,11 +683,13 @@ class LauncherActivity :
     }
 
     // Page ops round-trip through DataStore; rebuild once the model lands.
+    // The previews follow the model once the change lands (observeState),
+    // not a fixed 200 ms later, which a slow write missed and a fast one
+    // waited out (B36). Asked for here; done when the new pages arrive.
+    private var previewsStale = false
+
     private fun refreshPreviewsSoon() {
-        lifecycleScope.launch {
-            delay(200)
-            if (desktopPreviews.isShowing) desktopPreviews.rebuild()
-        }
+        previewsStale = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -2101,6 +2103,10 @@ class LauncherActivity :
                     val shownPage = workspaceAdapter.realPage(binding.workspacePager.currentItem)
                     if (workspaceAdapter.refresh()) {
                         showPageAfterRemoval(shownPage.coerceIn(0, workspaceAdapter.realPageCount - 1))
+                    }
+                    if (previewsStale && last != null && last.model !== state.model) {
+                        previewsStale = false
+                        if (desktopPreviews.isShowing) desktopPreviews.rebuild()
                     }
                     workspaceAdapter.recenterIfNeeded(binding.workspacePager)
                     drag.carryOverToNewPage()

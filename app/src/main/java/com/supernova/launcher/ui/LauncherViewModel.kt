@@ -1074,6 +1074,13 @@ class LauncherViewModel(
     // path, and whether the app is split (only its base is saved).
     var pendingApk: Pair<String, Boolean>? = null
 
+    // The same for the phone permission's Direct dial (the call to place
+    // once it is answered) and for an icon swipe set from an app's shortcut
+    // screen (the item, and whether it is the swipe down): in the screen,
+    // a recreate under the other screen dropped them (B39).
+    var pendingCall: android.content.Intent? = null
+    var pendingSwipeShortcut: Pair<String, Boolean>? = null
+
     // A widget part way through being added (LauncherActivity's
     // PendingWidget), held across a recreate while the system's bind or the
     // widget's own setup screen is up.

@@ -585,13 +585,14 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.dropTargets, it) },
                     subtitle = R.string.drop_targets_summary
                 ),
+                // hiddenWhen, not visibleIf: search still finds it, and names
+                // the setting it needs (B150).
                 SettingItem.Toggle(
                     R.string.drop_targets_zoom,
                     get = { it.dropTargetsZoom },
                     set = { viewModel.set(Pref.dropTargetsZoom, it) },
-                    visibleIf = { it.dropTargets },
                     subtitle = R.string.drop_targets_zoom_summary
-                ),
+                ).hiddenWhen { needsOn(R.string.drop_targets, !it.dropTargets) },
                 SettingItem.Toggle(
                     R.string.drag_wiggle,
                     get = { it.dragWiggle },
@@ -1152,9 +1153,8 @@ object SettingsCatalogue {
                 SettingItem.Row(
                     R.string.search_web_custom_url,
                     subtitle = { it.searchWebCustomUrl },
-                    onClick = { actions.editSearchUrl(false) },
-                    visibleIf = { it.searchWebProvider == WebProvider.CUSTOM }
-                ),
+                    onClick = { actions.editSearchUrl(false) }
+                ).hiddenWhen { dependsOn(R.string.search_web_provider, it.searchWebProvider != WebProvider.CUSTOM) },
                 SettingItem.Toggle(
                     R.string.search_contacts,
                     get = { it.searchContacts },

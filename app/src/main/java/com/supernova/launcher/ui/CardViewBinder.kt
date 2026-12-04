@@ -239,7 +239,7 @@ class CardViewBinder(
                         textSizeOf(R.dimen.text_title)
                         typeface = MEDIUM
                         maxLines = 1
-                        setPadding(context.dp(16), 0, 0, 0)
+                        setPaddingRelative(context.dp(16), 0, 0, 0)
                     }
                     tile.addView(
                         label,
@@ -339,7 +339,7 @@ class CardViewBinder(
                     ?.apply { setColor((0x26 shl 24) or (textColor and 0xFFFFFF)) }
                 foreground = context.getDrawable(R.drawable.ripple_icon)
                 val pad = context.dp(if (tall) 8 else 6)
-                setPadding(if (icon != null) context.dp(8) else context.dp(14), pad, context.dp(14), pad)
+                setPaddingRelative(if (icon != null) context.dp(8) else context.dp(14), pad, context.dp(14), pad)
                 if (tall) minimumHeight = context.dp(44)
                 // An app icon's shadow falls outside it, into the padding.
                 clipChildren = false

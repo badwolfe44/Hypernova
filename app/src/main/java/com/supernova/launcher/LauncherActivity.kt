@@ -2053,7 +2053,14 @@ class LauncherActivity :
                         // restores their icons in the results.
                         search.refresh()
                     }
-                    workspaceAdapter.refresh()
+                    // A new page count or looping gives the pager's position
+                    // another meaning: back to the page that was showing,
+                    // with the indicator and wallpaper (B75). A drag's carry
+                    // over and a page removal below still choose their own.
+                    val shownPage = workspaceAdapter.realPage(binding.workspacePager.currentItem)
+                    if (workspaceAdapter.refresh()) {
+                        showPageAfterRemoval(shownPage.coerceIn(0, workspaceAdapter.realPageCount - 1))
+                    }
                     workspaceAdapter.recenterIfNeeded(binding.workspacePager)
                     drag.carryOverToNewPage()
                     pendingPageAfterRemoval?.let { pending ->

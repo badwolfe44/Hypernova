@@ -203,7 +203,10 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         pager.setCurrentItem(centerPosition(realPage), false)
     }
 
-    fun refresh() {
+    // True when the pages were rebuilt for a new page count or looping: the
+    // pager's position then means another page, and the caller puts it back
+    // on the one it showed (B75).
+    fun refresh(): Boolean {
         val state = host.state()
         val model = state.model
         val itemMax = model.items
@@ -226,12 +229,13 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             }
             renderedPages.clear()
             notifyDataSetChanged()
-            return
+            return !becameBindable
         }
 
         (0 until pageCount).forEach { page ->
             if (renderedPages[page] != pageSignature(state, page)) notifyRealPageChanged(page)
         }
+        return false
     }
 
     // A real page renders at up to three positions while looping, a copy

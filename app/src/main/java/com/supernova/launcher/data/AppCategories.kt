@@ -130,8 +130,11 @@ object AppCategories {
         "com.ebay" to SmartCategory.SHOPPING,
         "com.etsy" to SmartCategory.SHOPPING,
         "com.walmart" to SmartCategory.SHOPPING,
-        "com.target" to SmartCategory.SHOPPING,
-        "com.alibaba" to SmartCategory.SHOPPING,
+        // Specific ids, not vendor roots: "com.alibaba" also took DingTalk,
+        // and "com.target" any vendor whose name starts that way (B15).
+        "com.target.ui" to SmartCategory.SHOPPING,
+        "com.alibaba.aliexpresshd" to SmartCategory.SHOPPING,
+        "com.alibaba.intl.android" to SmartCategory.SHOPPING,
         "com.aliexpress" to SmartCategory.SHOPPING,
         "com.shopee" to SmartCategory.SHOPPING,
         "com.zalando" to SmartCategory.SHOPPING,
@@ -151,8 +154,8 @@ object AppCategories {
         "com.agoda" to SmartCategory.TRAVEL,
         "com.hopper" to SmartCategory.TRAVEL,
         "com.ryanair" to SmartCategory.TRAVEL,
-        "com.delta" to SmartCategory.TRAVEL,
-        "com.united" to SmartCategory.TRAVEL,
+        "com.delta.mobile.android" to SmartCategory.TRAVEL,
+        "com.united.mobile.android" to SmartCategory.TRAVEL,
         "com.aa.android" to SmartCategory.TRAVEL,
         "com.lufthansa" to SmartCategory.TRAVEL
     )

@@ -43,4 +43,16 @@ class AppCategoriesTest {
     fun anUnknownAppFitsNowhere() {
         assertNull(of("org.example.notes"))
     }
+
+    // B15: a vendor root no longer takes unrelated apps of that vendor.
+    @Test
+    fun nearMissesKeepTheirOwnCategory() {
+        val undefined = android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED
+        kotlin.test.assertNull(AppCategories.categoryOf("com.alibaba.android.rimet", undefined))
+        kotlin.test.assertNull(AppCategories.categoryOf("com.unitedhealth.app", undefined))
+        kotlin.test.assertNull(AppCategories.categoryOf("com.deltadental.mobile", undefined))
+        kotlin.test.assertNull(AppCategories.categoryOf("com.targetprocess.app", undefined))
+        kotlin.test.assertEquals(SmartCategory.SHOPPING, AppCategories.categoryOf("com.alibaba.aliexpresshd", undefined))
+        kotlin.test.assertEquals(SmartCategory.TRAVEL, AppCategories.categoryOf("com.delta.mobile.android", undefined))
+    }
 }

@@ -1074,7 +1074,9 @@ class DrawerController(
                 selectedTab = tab.tag
                 // Another tab's list replaces this one outright, from its top.
                 submit(replace = true)
-                binding.drawerRecycler.scrollToPosition(0)
+                // From its first page too, when the drawer is paged: the
+                // pager kept the last tab's position.
+                scrollToStart()
                 // submit() has cut the pages; only a query filters again.
                 val query = binding.drawerSearch.text?.toString().orEmpty()
                 if (query.isNotEmpty()) {
@@ -3123,6 +3125,15 @@ class DrawerController(
         val perPage = (rows * columns).coerceAtLeast(1)
         val pages = adapter.items().chunked(perPage)
         val wasEmpty = pagerAdapter.pages.isEmpty()
+        // The page in view before the re-cut: with infinite scroll a new page
+        // count gives the kept position another page (an install crossing a
+        // page boundary, say), so the pager goes back to this one.
+        val oldSize = pagerAdapter.pages.size
+        val oldPage = when {
+            oldSize == 0 -> 0
+            pagerAdapter.infinite && oldSize > 1 -> pager.currentItem % oldSize
+            else -> pager.currentItem
+        }
         pagerAdapter.columns = columns
         pagerAdapter.infinite = prefs.drawerInfiniteScroll
         pagerAdapter.pages = pages
@@ -3133,6 +3144,8 @@ class DrawerController(
         }
         if (pagerAdapter.infinite && pages.size > 1 && (wasEmpty || pager.currentItem == 0)) {
             pager.setCurrentItem(pagerAdapter.firstPosition(), false)
+        } else if (pagerAdapter.infinite && pages.size > 1 && oldSize != pages.size) {
+            pager.setCurrentItem(pagerAdapter.firstPosition() + oldPage.coerceAtMost(pages.size - 1), false)
         }
         if (pages.size > 1) stockSparePages(perPage)
     }

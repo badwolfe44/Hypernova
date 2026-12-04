@@ -87,6 +87,13 @@ class PageEffectPreviewView(
         clock.restart()
     }
 
+    // Paused while not on screen (Settings left behind, a page scrolled
+    // away under a sheet), where it used to keep drawing every frame.
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible && isAttachedToWindow) clock.restart() else clock.stop()
+    }
+
     override fun onDetachedFromWindow() {
         clock.stop()
         super.onDetachedFromWindow()

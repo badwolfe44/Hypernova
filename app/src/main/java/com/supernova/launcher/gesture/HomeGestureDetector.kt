@@ -190,6 +190,8 @@ class HomeGestureDetector(
                 // A second finger: whatever this becomes, it is not a
                 // single-finger swipe.
                 swipeTracking = false
+                // A third finger: not a two-finger swipe any more (B120).
+                if (event.pointerCount > 2) twoFingerTracking = false
                 if (event.pointerCount == 2) {
                     twoFingerStartY = midpointY(event)
                     twoFingerTracking = true
@@ -224,7 +226,10 @@ class HomeGestureDetector(
                 // The scale detector has already ended the pinch on this very
                 // lift, so isInProgress alone can't tell a pinch from a swipe:
                 // pinchHandled does.
-                if (twoFingerTracking && event.pointerCount >= 2 &&
+                // Decided on the first of the two fingers lifting, never on a
+                // cancelled stream (B120).
+                if (twoFingerTracking && event.actionMasked == MotionEvent.ACTION_POINTER_UP &&
+                    event.pointerCount == 2 &&
                     !scaleDetector.isInProgress && !rotateHandled && !pinchHandled
                 ) {
                     val dy = midpointY(event) - twoFingerStartY

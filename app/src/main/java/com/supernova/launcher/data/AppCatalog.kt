@@ -55,8 +55,26 @@ class AppCatalog(
     // "Work profile badge" off drops only the work briefcase: a clone or
     // private space app keeps its own badge, which tells it from the main
     // app's icon (B11). Whether a user is a work one is asked once each.
-    private fun badged(icon: Drawable, user: UserHandle): Drawable =
-        if (workBadge || !isWorkUserCached(user)) pm.getUserBadgedIcon(icon, user) else icon
+    private fun badged(icon: Drawable, user: UserHandle): Drawable {
+        if (!workBadge && isWorkUserCached(user)) return icon
+        // A shadowed icon draws its shadow past its own size, which the
+        // system's badging cut off, so profile icons lost their shadow (B85):
+        // the badge alone is drawn onto a copy of the shadowed picture.
+        if (icon is ShadowedIconDrawable && user != android.os.Process.myUserHandle()) {
+            return runCatching {
+                val size = icon.intrinsicWidth
+                val blank = androidx.core.graphics.createBitmap(size, size)
+                    .let { android.graphics.drawable.BitmapDrawable(context.resources, it) }
+                val badge = pm.getUserBadgedIcon(blank, user)
+                if (badge === blank) return@runCatching icon
+                val copy = icon.bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                badge.setBounds(icon.margin, icon.margin, icon.margin + size, icon.margin + size)
+                badge.draw(android.graphics.Canvas(copy))
+                ShadowedIconDrawable(copy, icon.margin)
+            }.getOrDefault(icon)
+        }
+        return pm.getUserBadgedIcon(icon, user)
+    }
 
     private val workUsers = java.util.concurrent.ConcurrentHashMap<UserHandle, Boolean>()
 

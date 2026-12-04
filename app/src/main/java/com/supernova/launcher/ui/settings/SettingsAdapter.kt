@@ -449,7 +449,8 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             val current = item.get(prefs)
             max = maxOf(item.maxFor(prefs), current)
             binding.settingSeek.max = max - item.min
-            if (!binding.settingSeek.isPressed) {
+            // Not under a held bar or stepper: the hold moves it itself.
+            if (!binding.settingSeek.isPressed && !binding.stepDown.isPressed && !binding.stepUp.isPressed) {
                 binding.settingSeek.progress = current - item.min
             }
             binding.settingValue.text = item.display(current)
@@ -755,7 +756,9 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             val seek = binding.labelSizeSeek
             seek.max = item.sizeMax - item.sizeMin
             val size = item.size(prefs)
-            if (!seek.isPressed) seek.progress = size - item.sizeMin
+            if (!seek.isPressed && !binding.labelSizeDown.isPressed && !binding.labelSizeUp.isPressed) {
+                seek.progress = size - item.sizeMin
+            }
             binding.labelSizeValue.text = item.sizeDisplay(size)
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {

@@ -30,6 +30,14 @@ object Steppers {
     // step() moves the value and says whether it could: false (the end of its
     // range) stops the stepping.
     fun hold(button: View, step: () -> Boolean, settle: () -> Unit = {}) {
+        // A rebind while the button is held (each step saves, and the row is
+        // bound again) keeps the hold going with the new step and settle,
+        // where it used to cancel it and drop the value (B108).
+        (button.getTag(R.id.tag_stepper_repeat) as? Repeat)?.takeIf { it.isRunning }?.let { running ->
+            running.step = step
+            running.settle = settle
+            return
+        }
         val repeat = Repeat(button, step, settle)
         swapRepeat(button, repeat)
         button.setOnClickListener { if (step()) settle() }
@@ -67,10 +75,12 @@ object Steppers {
 
     private class Repeat(
         private val button: View,
-        private val step: () -> Boolean,
-        private val settle: () -> Unit
+        var step: () -> Boolean,
+        var settle: () -> Unit
     ) : Runnable {
         private var running = false
+
+        val isRunning: Boolean get() = running
 
         // A held step moved the value, so the release has something to save.
         private var moved = false

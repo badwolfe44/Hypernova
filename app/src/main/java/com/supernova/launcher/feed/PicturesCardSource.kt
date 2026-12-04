@@ -20,7 +20,8 @@ import kotlinx.coroutines.withContext
 // Latest-pictures card, for photos or for screenshots: a row of thumbnails,
 // the newest first. Behind the images permission, with the same in-card grant
 // state the contacts card has. One query on show, no observer: the feed asks
-// again every time it opens. Nothing is stored, and nothing leaves the phone.
+// again every time it opens, and thumbnails of pictures that haven't changed
+// are kept from the last time (in memory only). Nothing leaves the phone.
 class PicturesCardSource(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -39,6 +40,11 @@ class PicturesCardSource(
     private var shown = false
     private var queryJob: Job? = null
 
+    // The last thumbnails by picture id, with the picture's modified time:
+    // a feed open only decodes pictures that are new or edited.
+    @Volatile
+    private var kept: Map<Long, Pair<Long, Picture>> = emptyMap()
+
     private fun granted(): Boolean =
         context.checkSelfPermission(PicturesQuery.permissionFor(Build.VERSION.SDK_INT)) ==
             PackageManager.PERMISSION_GRANTED
@@ -54,7 +60,8 @@ class PicturesCardSource(
         shown = false
         queryJob?.cancel()
         queryJob = null
-        state.value = null
+        // The last row stays, so the card doesn't vanish and pop back in on
+        // the next open; refresh() replaces it.
     }
 
     fun refresh() {
@@ -77,26 +84,50 @@ class PicturesCardSource(
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${MediaStore.Images.Media.DATE_ADDED} DESC")
             putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, PicturesQuery.MAX_PICTURES)
         }
+        @Suppress("DEPRECATION")
+        val projection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.ImageColumns.ORIENTATION,
+            MediaStore.Images.Media.DATE_MODIFIED
+        )
         context.contentResolver.query(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID), args, null
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, args, null
         )?.use { cursor ->
-            val pictures = ArrayList<Picture>()
-            while (cursor.moveToNext() && pictures.size < PicturesQuery.MAX_PICTURES) {
-                val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0))
-                pictures.add(Picture(uri, thumbnail(uri)))
+            val before = kept
+            val now = LinkedHashMap<Long, Pair<Long, Picture>>()
+            while (cursor.moveToNext() && now.size < PicturesQuery.MAX_PICTURES) {
+                val id = cursor.getLong(0)
+                val modified = cursor.getLong(2)
+                val picture = before[id]?.takeIf { it.first == modified }?.second
+                    ?: Picture(
+                        ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id),
+                        null
+                    ).let { it.copy(thumbnail = thumbnail(it.uri, cursor.getInt(1))) }
+                now[id] = modified to picture
             }
-            pictures
+            // A picture whose thumbnail failed is tried again next time.
+            kept = now.filterValues { it.second.thumbnail != null }
+            now.values.map { it.second }
         }
     }.getOrNull().orEmpty()
 
-    // Decoded small, off the main thread: held at about tile size.
-    private fun thumbnail(uri: Uri): Bitmap? = runCatching {
+    // Small and upright, off the main thread. From Android 10 MediaStore's
+    // own thumbnail, already turned the way the photo was taken; before
+    // that a sampled decode of the file, turned by its orientation (a
+    // portrait photo is often stored as landscape pixels plus a tag).
+    private fun thumbnail(uri: Uri, orientation: Int): Bitmap? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return@runCatching context.contentResolver.loadThumbnail(uri, android.util.Size(TILE_PX, TILE_PX), null)
+        }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         val options = BitmapFactory.Options().apply {
             inSampleSize = PicturesQuery.sampleSize(bounds.outWidth, bounds.outHeight, TILE_PX)
         }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        if (decoded == null || orientation % 360 == 0) return@runCatching decoded
+        val turn = android.graphics.Matrix().apply { postRotate(orientation.toFloat()) }
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, turn, true)
     }.getOrNull()
 
     private companion object {

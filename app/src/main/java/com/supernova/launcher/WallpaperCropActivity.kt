@@ -122,9 +122,12 @@ class WallpaperCropActivity : AppCompatActivity() {
         val home = if (which and WallpaperManager.FLAG_SYSTEM != 0 && !homeOffset.isNaN()) {
             WallpaperCrop.widenForScrolling(framed, homeOffset)
         } else framed
+        // The home screen's piece first: it is the larger, the likelier to
+        // fail, and a failure then leaves both screens as they were rather
+        // than the lock screen changed under a "couldn't set" (B156).
         val pieces = if (home == framed) listOf(which to framed) else buildList {
-            if (which and WallpaperManager.FLAG_LOCK != 0) add(WallpaperManager.FLAG_LOCK to framed)
             add(WallpaperManager.FLAG_SYSTEM to home)
+            if (which and WallpaperManager.FLAG_LOCK != 0) add(WallpaperManager.FLAG_LOCK to framed)
         }
         val frameHeight = binding.cropView.height
         val landscape = landscape

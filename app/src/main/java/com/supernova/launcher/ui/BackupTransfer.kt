@@ -5,7 +5,9 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.imports.PickedBackup
@@ -101,30 +103,82 @@ class BackupTransfer(
     // for Supernova's own, every setting).
     private fun import(uri: Uri) {
         val app = activity.applicationContext
+        val model = viewModel()
         activity.lifecycleScope.launch {
-            val read = withContext(NonCancellable) { runCatching { viewModel().readBackupFile(uri) } }
+            // Read, named and kept in one step that a recreate can't cut: the
+            // pick then waits in the view model, and whichever screen is
+            // alive asks about it (watch).
+            val read = withContext(NonCancellable) {
+                runCatching { model.readBackupFile(uri) }.onSuccess { picked ->
+                    // Asked of the file's provider off the main thread: a
+                    // cloud provider can take a while to answer (E8).
+                    val name = withContext(Dispatchers.IO) { displayName(app, uri) }
+                    model.pendingImport.value = picked to name
+                }
+            }
             read.onFailure {
                 Toast.makeText(
                     app, app.getString(R.string.backup_import_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
                 ).show()
             }
-            val picked = read.getOrNull() ?: return@launch
-            if (activity.isFinishing || activity.isDestroyed) return@launch
-            val effect = activity.getString(
-                if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
-            )
-            // Asked of the file's provider off the main thread: a cloud
-            // provider can take a while to answer (E8).
-            val name = withContext(Dispatchers.IO) { displayName(app, uri) }
-            if (activity.isFinishing || activity.isDestroyed) return@launch
-            val message = name?.let { "$it\n\n$effect" } ?: effect
-            MaterialAlertDialogBuilder(activity)
-                .setTitle(R.string.restore_backup_q)
-                .setMessage(message)
-                .setPositiveButton(R.string.restore) { _, _ -> restore(picked) }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
         }
+    }
+
+    // Called from the owning screen's onCreate. While it is started it asks
+    // about a pick waiting for its answer and hears a restore that has
+    // finished, whichever screen started them: a recreate (a rotation, a
+    // dark-mode switch while a cloud file downloads) dropped the pick, and
+    // left the first run on its welcome page after a restore (B27).
+    fun watch() {
+        val model = viewModel()
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    model.importDone.collect { done ->
+                        if (!done) return@collect
+                        model.importDone.value = false
+                        onImported()
+                    }
+                }
+                model.pendingImport.collect { pending ->
+                    if (pending != null && confirmDialog?.isShowing != true) confirm(pending)
+                }
+            }
+        }
+    }
+
+    private var confirmDialog: androidx.appcompat.app.AlertDialog? = null
+
+    private fun confirm(pending: Pair<PickedBackup, String?>) {
+        val (picked, name) = pending
+        val effect = activity.getString(
+            if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
+        )
+        val message = name?.let { "$it\n\n$effect" } ?: effect
+        // A dismissal that comes with the screen going is no answer: only
+        // Restore, Cancel or a cancel by Back clear the pick.
+        confirmDialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.restore_backup_q)
+            .setMessage(message)
+            // Each answer clears only the pick this dialog showed: a second
+            // pick read while it was up waits, and is asked about as it
+            // closes, rather than being cleared with the first.
+            .setPositiveButton(R.string.restore) { _, _ ->
+                viewModel().pendingImport.compareAndSet(pending, null)
+                restore(picked)
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> viewModel().pendingImport.compareAndSet(pending, null) }
+            .setOnCancelListener { viewModel().pendingImport.compareAndSet(pending, null) }
+            .setOnDismissListener {
+                confirmDialog = null
+                val next = viewModel().pendingImport.value
+                if (next != null && next !== pending &&
+                    activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                ) {
+                    confirm(next)
+                }
+            }
+            .showTracked()
     }
 
     private fun displayName(app: android.content.Context, uri: Uri): String? = runCatching {
@@ -135,15 +189,18 @@ class BackupTransfer(
 
     private fun restore(picked: PickedBackup) {
         val app = activity.applicationContext
+        val model = viewModel()
         activity.lifecycleScope.launch {
             val outcome = withContext(NonCancellable) {
                 runCatching {
-                    viewModel().importPicked(picked)
+                    model.importPicked(picked)
                 }
             }
             outcome.onSuccess { result ->
                 Toast.makeText(app, result.summary(app.resources), Toast.LENGTH_LONG).show()
-                if (!activity.isDestroyed) onImported()
+                // Heard by the screen alive now, this one or the one a
+                // recreate put in its place (watch).
+                model.importDone.value = true
             }.onFailure {
                 Toast.makeText(
                     app, app.getString(R.string.backup_import_failed, it.message ?: "unknown"), Toast.LENGTH_LONG

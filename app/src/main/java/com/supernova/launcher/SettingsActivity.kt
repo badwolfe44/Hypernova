@@ -725,6 +725,9 @@ class SettingsActivity : AppCompatActivity() {
         }
         // A fresh open brings back the sections left open last time (#254).
         if (savedInstanceState == null) adapter.openAccordions = loadOpenAccordions()
+        // A backup pick waiting for its Restore answer, or a restore that
+        // finished, across a recreate (B27).
+        backup.watch()
 
         binding.settingsRecycler.layoutManager = LinearLayoutManager(this)
         binding.settingsRecycler.adapter = adapter

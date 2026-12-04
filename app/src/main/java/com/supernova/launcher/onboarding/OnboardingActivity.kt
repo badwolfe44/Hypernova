@@ -168,7 +168,13 @@ class OnboardingActivity : AppCompatActivity() {
         binding.onboardingBack.setOnClickListener { goTo(step - 1) }
         binding.onboardingSkip.setOnClickListener { goTo(STEP_DONE) }
         binding.onboardingNext.setOnClickListener {
-            if (step == STEP_DONE) askHomeRoleThen { finishOnboarding() } else goTo(step + 1)
+            // A Quick start re-run is over a launcher already in use: it
+            // doesn't ask for the home role again on every Done (B125).
+            when {
+                step != STEP_DONE -> goTo(step + 1)
+                isRerun -> finishOnboarding()
+                else -> askHomeRoleThen { finishOnboarding() }
+            }
         }
         onBackPressedDispatcher.addCallback(this) {
             when {

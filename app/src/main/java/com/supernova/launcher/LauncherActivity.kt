@@ -1969,7 +1969,18 @@ class LauncherActivity :
         // scale change or a font-size change, whatever caused it. The margins
         // can't be rewritten from inside a layout pass, so dockChromeWatch
         // applies them after it, before the pass draws.
-        binding.dockBar.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+        binding.dockBar.addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
+            // A portrait row's slots are sized from its laid-out width, and
+            // a padding or margin change only shows in the next layout: the
+            // icons kept the old box until some other change came (B42).
+            val content = right - left - view.paddingLeft - view.paddingRight
+            if (!isLandscape && binding.dockBar.orientation == android.widget.LinearLayout.HORIZONTAL &&
+                content > 0 && content != dockContentWidthSeen
+            ) {
+                val first = dockContentWidthSeen < 0
+                dockContentWidthSeen = content
+                if (!first) view.post { renderDock(viewModel.state.value, force = true) }
+            }
             val height = bottom - top
             if (height > 0 && height != dockHeightPx) {
                 dockHeightPx = height
@@ -2245,6 +2256,9 @@ class LauncherActivity :
     // The feed page asks for the status bar while a full-page card has the
     // screen; it is ORed with the user's own "Hide status bar".
     private var feedHidesStatusBar = false
+
+    // The dock row's content width at its last layout (B42); -1 before one.
+    private var dockContentWidthSeen = -1
 
     // The opaque band behind the status bar goes with the bar: a full-page
     // feed card that hides the bar used to leave the band standing over it

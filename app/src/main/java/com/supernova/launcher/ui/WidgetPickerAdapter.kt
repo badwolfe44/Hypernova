@@ -351,13 +351,13 @@ class WidgetPickerAdapter(
         return runCatching {
             val w = (width * scale).toInt().coerceAtLeast(1)
             val h = (height * scale).toInt().coerceAtLeast(1)
-            val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val bitmap = androidx.core.graphics.createBitmap(w, h)
             val canvas = android.graphics.Canvas(bitmap)
             val bounds = drawable.copyBounds()
             drawable.setBounds(0, 0, w, h)
             drawable.draw(canvas)
             drawable.bounds = bounds
-            android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+            bitmap.toDrawable(context.resources)
         }.getOrDefault(drawable)
     }
 

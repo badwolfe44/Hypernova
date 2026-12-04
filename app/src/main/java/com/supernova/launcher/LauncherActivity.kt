@@ -3582,7 +3582,10 @@ class LauncherActivity :
                 openPlayStore(app.packageName)
             }
         }
-        if (PopupExtraRow.CLOSE_APP in extras) {
+        // Only for an app in the launcher's own profile: Android ends only
+        // that profile's processes for a launcher, so for a work or clone
+        // app the row ended the personal copy instead, if there was one (B44).
+        if (PopupExtraRow.CLOSE_APP in extras && inOwnProfile(app)) {
             menu.addRow(getString(R.string.popup_row_close_app), R.drawable.ic_menu_close_app) {
                 closeApp(app.packageName, app.label)
             }
@@ -4410,10 +4413,15 @@ class LauncherActivity :
         if (toast) Toast.makeText(this, getString(R.string.app_closed, label), Toast.LENGTH_SHORT).show()
     }
 
+    // An app in another profile can't be ended from here (closeApp would
+    // end the personal copy): it is just opened again.
     private fun relaunchApp(app: LaunchableApp) {
-        closeApp(app.packageName, app.label, toast = false)
+        if (inOwnProfile(app)) closeApp(app.packageName, app.label, toast = false)
         launchApp(app)
     }
+
+    private fun inOwnProfile(app: LaunchableApp): Boolean =
+        app.userSerial == 0L || app.userSerial == viewModel.appCatalog().ownUserSerial()
 
     // Read in the app's own profile: an app only in the work profile isn't
     // installed for the launcher's user, so Save APK always failed for it

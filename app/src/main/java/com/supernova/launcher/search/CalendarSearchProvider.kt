@@ -31,7 +31,11 @@ class CalendarSearchProvider(private val context: Context) : SearchProvider {
         val found = ArrayList<SearchResult>()
         runLogged("search calendar") {
             context.contentResolver.query(
-                uri, projection, "${CalendarContract.Instances.TITLE} LIKE ?", arrayOf(pattern),
+                // Only calendars shown in the calendar app: a hidden one's
+                // events stayed out of the feed card but came up here (B17).
+                uri, projection,
+                "${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.TITLE} LIKE ?",
+                arrayOf(pattern),
                 "${CalendarContract.Instances.BEGIN} ASC"
             )?.use { cursor ->
                 while (cursor.moveToNext() && found.size < MAX_RESULTS) {

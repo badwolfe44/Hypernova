@@ -132,6 +132,9 @@ class SupernovaNotificationListener : NotificationListenerService() {
                     (scratch.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_BADGE) != 0
             )
         }
+        // Disconnected while this ran: the cleared state stands, rather than
+        // the counts read just before going stale for good (B140).
+        if (!connected) return
         refreshedAt = android.os.SystemClock.elapsedRealtime()
         // Counts and faces land together, so one redraw sees both.
         state.value = BadgeState(

@@ -88,9 +88,13 @@ object PermissionPrompts {
         val granted = activity.checkSelfPermission(permission) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         val asked = activity.getSharedPreferences(ASKED_PREFS, Context.MODE_PRIVATE)
-        if (!granted && asked.getBoolean(permission, false) &&
-            !activity.shouldShowRequestPermissionRationale(permission)
-        ) {
+        // Android has stopped asking only when the last ask came after a
+        // denial (it offered a rationale then) and now it offers none.
+        // "Asked before, no rationale now" also matched a dialog dismissed
+        // with Back, which Android still shows next time (B122).
+        val rationaleNow = activity.shouldShowRequestPermissionRationale(permission)
+        val rationaleKey = "rationale:$permission"
+        if (!granted && asked.getBoolean(rationaleKey, false) && !rationaleNow) {
             android.widget.Toast.makeText(activity, R.string.permission_in_app_info, android.widget.Toast.LENGTH_LONG)
                 .show()
             runLogged("open app info") {
@@ -101,7 +105,7 @@ object PermissionPrompts {
             }
             return
         }
-        asked.edit { putBoolean(permission, true) }
+        asked.edit { putBoolean(rationaleKey, rationaleNow) }
         ask()
     }
 

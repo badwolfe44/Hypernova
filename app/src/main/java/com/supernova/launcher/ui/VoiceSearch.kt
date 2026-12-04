@@ -21,9 +21,16 @@ object VoiceSearch {
         host(context)?.startVoiceSearch() ?: webSearch(context)
     }
 
-    // The voice web search of whichever app offers one.
-    fun webSearch(context: Context) = runLogged("start voice search") {
-        context.startActivity(Intent(RecognizerIntent.ACTION_WEB_SEARCH))
+    // The voice web search of whichever app offers one; with none, a toast
+    // says so rather than the mic doing nothing (B62).
+    fun webSearch(context: Context) {
+        runLogged("start voice search") {
+            context.startActivity(Intent(RecognizerIntent.ACTION_WEB_SEARCH))
+        }.onFailure {
+            android.widget.Toast.makeText(
+                context, com.supernova.launcher.R.string.voice_search_unavailable, android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     // What the launcher asks the recognizer for: free speech.

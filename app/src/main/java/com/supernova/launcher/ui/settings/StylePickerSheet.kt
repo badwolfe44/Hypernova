@@ -10,6 +10,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import com.supernova.launcher.R
 import com.supernova.launcher.data.Pref
@@ -399,9 +400,27 @@ object StylePickerSheet {
         isSelected: (ColorSpec) -> Boolean,
         onPick: (ColorSpec) -> Unit
     ) {
-        // Each row's scroll, put back after the rebuild: a pick from the far
-        // end of a row snapped it back to its start, the new tick off screen
-        // (B111).
+        // The same palette as the rows were built from: only the ticks move,
+        // in place, so the rows keep their scroll and nothing is rebuilt for
+        // a pick (B111).
+        if (binding.swatchRows.tag === palette && binding.swatchRows.isNotEmpty()) {
+            for (i in 0 until binding.swatchRows.childCount) {
+                val row = (binding.swatchRows.getChildAt(i) as? HorizontalScrollView)?.getChildAt(0) as? LinearLayout
+                    ?: continue
+                for (j in 0 until row.childCount) {
+                    val view = row.getChildAt(j) as? ImageView ?: continue
+                    val (spec, color) = view.tag as? Pair<*, *> ?: continue
+                    if (spec !is ColorSpec || color !is Int) continue
+                    markSwatch(view, color, isSelected(spec))
+                    view.setOnClickListener { onPick(spec) }
+                }
+            }
+            return
+        }
+        binding.swatchRows.tag = palette
+        // Each row's scroll, put back after a rebuild for a new palette: a
+        // pick from the far end of a row snapped it back to its start, the
+        // new tick off screen (B111).
         val scrolls = (0 until binding.swatchRows.childCount)
             .mapNotNull { binding.swatchRows.getChildAt(it) as? HorizontalScrollView }
             .map { it.scrollX }
@@ -444,11 +463,12 @@ object StylePickerSheet {
             addRow(labelRes) { row ->
                 ToneRamp.TONES.forEach { tone ->
                     val spec = ColorSpec(role = role, tone = tone)
+                    val color = palette.tone(role, tone)
                     row.addView(
                         swatch(
-                            context, palette.tone(role, tone), isSelected(spec),
+                            context, color, isSelected(spec),
                             context.getString(R.string.a11y_swatch_tone, context.getString(labelRes), tone)
-                        ) { onPick(spec) },
+                        ) { onPick(spec) }.apply { tag = spec to color },
                         swatchParams
                     )
                 }
@@ -457,8 +477,9 @@ object StylePickerSheet {
         addRow(R.string.style_fixed_colors) { row ->
             FIXED.forEach { hex ->
                 val spec = ColorSpec(fixed = hex)
+                val color = Color.parseColor(hex)
                 row.addView(
-                    swatch(context, Color.parseColor(hex), isSelected(spec), hex) { onPick(spec) },
+                    swatch(context, color, isSelected(spec), hex) { onPick(spec) }.apply { tag = spec to color },
                     swatchParams
                 )
             }
@@ -475,21 +496,30 @@ object StylePickerSheet {
         val view = ImageView(context)
         // Its colour by name for a screen reader, and whether it's the pick.
         view.contentDescription = name
-        view.isSelected = selected
         view.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(color)
         }
+        view.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        view.setPadding(context.dp(10), context.dp(10), context.dp(10), context.dp(10))
+        markSwatch(view, color, selected)
+        view.setOnClickListener { onClick() }
+        return view
+    }
+
+    // The tick on the picked swatch, or none.
+    private fun markSwatch(view: ImageView, color: Int, selected: Boolean) {
+        if (view.isSelected == selected && (view.drawable != null) == selected) return
+        view.isSelected = selected
         if (selected) {
             view.setImageResource(R.drawable.ic_check)
             // Check contrast follows the swatch, not the theme.
             val bright = Color.red(color) * 299 + Color.green(color) * 587 + Color.blue(color) * 114 > 160_000
             view.setColorFilter(if (bright) Color.BLACK else Color.WHITE)
-            view.scaleType = ImageView.ScaleType.CENTER_INSIDE
-            view.setPadding(context.dp(10), context.dp(10), context.dp(10), context.dp(10))
+        } else {
+            view.setImageDrawable(null)
+            view.clearColorFilter()
         }
-        view.setOnClickListener { onClick() }
-        return view
     }
 
     private fun rowLabel(context: Context, textRes: Int): TextView = TextView(context).apply {

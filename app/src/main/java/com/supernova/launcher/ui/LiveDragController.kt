@@ -1679,6 +1679,7 @@ class LiveDragController(
     // nowhere to land and has settled back over its source.
     private fun onDragEnded(accepted: Boolean, flewBack: Boolean) {
         val source = currentDragSource(activeDragPayload)
+        val itemId = (activeDragPayload as? DragPayload.ExistingItem)?.itemId
         activeDragPayload = null
         dragPointerId = -1
         flipPointerId = -1
@@ -1713,15 +1714,24 @@ class LiveDragController(
             }
         }
         source ?: return
+        // The item's other copies too: with infinite scroll a page is drawn
+        // more than once, and a copy hidden with the source stayed invisible
+        // when the drag ended with nothing changed (B33).
+        fun restoreAll() {
+            restore(source)
+            itemId?.let { id ->
+                viewsOfItem(id).filter { it !== source && it.alpha < 1f }.forEach(::restore)
+            }
+        }
         if (accepted) {
             // An accepted drop's model write lands a beat after the settle, so
             // restoring now would flash the icon at its old cell first. The
             // rebind re-adds views at full alpha; this delayed restore only
             // matters for drops the repository ends up bouncing.
             // Not under a drag that has picked the same view up again since.
-            source.postDelayed({ if (dragSourceView !== source) restore(source) }, 250)
+            source.postDelayed({ if (dragSourceView !== source) restoreAll() }, 250)
         } else {
-            restore(source)
+            restoreAll()
         }
     }
 

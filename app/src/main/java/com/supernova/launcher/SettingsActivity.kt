@@ -917,6 +917,9 @@ class SettingsActivity : AppCompatActivity() {
     override fun onDestroy() {
         // Its static reference would otherwise hold this screen (B70).
         com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
+        // Checklists and pickers open over this screen go with it, rather
+        // than leak as windows of a screen that is gone (B126).
+        com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
         super.onDestroy()
     }
 

@@ -1012,6 +1012,8 @@ class LauncherActivity :
     override fun onDestroy() {
         // Its static reference would otherwise hold this activity (B70).
         com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
+        // Sheets open over this screen go with it, not leak (B126).
+        com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
         liveLaunchers.removeAll { it.get() == null || it.get() === this }
         // A recreate (a theme flip, an accent change) can come with the feed
         // showing; its media and calendar listeners are registered with the

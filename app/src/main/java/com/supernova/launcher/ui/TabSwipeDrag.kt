@@ -129,9 +129,13 @@ internal class TabSwipeDrag(
         val dx = x - startX
         // Past the first or last tab (Loop tabs off) the list gives a little
         // and comes back, like the edge of a page.
-        val delta = if (dx < 0) 1 else -1
+        val delta = (if (dx < 0) 1 else -1) * tabsWay
         moveTo(if (dx != 0f && !host.hasTab(delta)) dx * EDGE_RESISTANCE else dx)
     }
+
+    // 1, or -1 when the tabs run right to left.
+    private val tabsWay: Int
+        get() = if (list.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
 
     private fun moveTo(offset: Float) {
         list.translationX = offset
@@ -147,10 +151,13 @@ internal class TabSwipeDrag(
         // Measured from the press, as the pager does; the list itself only
         // moved from where the swipe was claimed.
         val dx = x - downX
-        val delta = if (cancelled || width <= 0f) 0 else target(dx, velocity, width)
+        // target() answers on screen (1: the tab from the right); the tab
+        // order runs the other way in a right-to-left bar (B146).
+        val physical = if (cancelled || width <= 0f) 0 else target(dx, velocity, width)
+        val delta = physical * tabsWay
         if (delta != 0 && host.hasTab(delta)) {
             // On a whole width over, where the next tab sits.
-            settleTo(-delta * width, abs(velocity)) { host.onLanded(delta) }
+            settleTo(-physical * width, abs(velocity)) { host.onLanded(delta) }
         } else {
             // Back in place.
             settleTo(0f, abs(velocity)) { host.onMoving(false) }

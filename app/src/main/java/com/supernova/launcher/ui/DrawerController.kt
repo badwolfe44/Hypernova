@@ -282,14 +282,17 @@ class DrawerController(
 
     private fun followTabSwipe(offset: Float) {
         val container = binding.drawerListContainer
-        val delta = if (offset < 0) 1 else -1
+        // The peek comes in from the side the list leaves; which tab that is
+        // follows the bar's direction (B146).
+        val side = if (offset < 0) 1 else -1
+        val delta = if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) -side else side
         val next = if (offset == 0f) null else adjacentTab(delta)
         if (next == null) {
             hideTabPeek()
             return
         }
         val peek = showTabPeek(next)
-        peek.translationX = delta * container.width.toFloat()
+        peek.translationX = side * container.width.toFloat()
         moveTabIndicator(next, abs(offset) / container.width.coerceAtLeast(1))
     }
 

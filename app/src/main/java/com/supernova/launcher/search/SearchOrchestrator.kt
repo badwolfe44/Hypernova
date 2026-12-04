@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -26,6 +27,11 @@ class SearchOrchestrator(
     // backs this with the search prefs.
     private val isEnabled: (String) -> Boolean = { true }
 ) {
+
+    private companion object {
+        // How long the slower providers wait for the typing to pause.
+        const val ASYNC_DEBOUNCE_MS = 100L
+    }
 
     private var asyncJob: Job? = null
     private var generation = 0
@@ -49,8 +55,14 @@ class SearchOrchestrator(
         val active = asyncProviders.filter { isEnabled(it.id) }
         if (active.isEmpty()) return
         asyncJob = scope.launch(backgroundDispatcher) {
-            val async = active.flatMap { provider ->
-                runLogged("search provider") { provider.search(trimmed) }.getOrDefault(emptyList())
+            // A short wait first, and a check between providers: typing fast
+            // started (and finished) a full contacts, shortcuts and calendar
+            // pass for every letter (E18). The app results above don't wait.
+            delay(ASYNC_DEBOUNCE_MS)
+            val async = ArrayList<SearchResult>()
+            for (provider in active) {
+                ensureActive()
+                async += runLogged("search provider") { provider.search(trimmed) }.getOrDefault(emptyList())
             }
             ensureActive()
             if (async.isEmpty()) return@launch

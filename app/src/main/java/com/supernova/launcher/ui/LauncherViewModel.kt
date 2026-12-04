@@ -382,10 +382,10 @@ class LauncherViewModel(
                 }
                 is AppChange.Added -> {
                     maybeAutoAddToHome(change.packageName, change.userSerial)
-                    // New installs slot into their smart folder while enabled.
-                    if (state.value.prefs.smartFolders) {
-                        launchWrite { regenerateSmartFolders() }
-                    }
+                    // New installs slot into their smart folder while enabled,
+                    // from the coalesced rescan's list: each install used to
+                    // run its own enumeration of every profile (E35).
+                    if (state.value.prefs.smartFolders) smartFoldersDirty = true
                 }
                 is AppChange.Updated -> {
                     // The screens draw an updated app's new icon once the
@@ -626,6 +626,12 @@ class LauncherViewModel(
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
+        if (smartFoldersDirty) {
+            smartFoldersDirty = false
+            if (state.value.prefs.smartFolders) {
+                com.supernova.launcher.runLogged("regenerate smart folders") { regenerateSmartFolders(listed = apps) }
+            }
+        }
         // Pre-warm off the main thread so binds become cache hits; the
         // render lock keeps this safe alongside main-thread misses. The home
         // screen's icons first, after a redraw (#288); all hits otherwise.
@@ -635,6 +641,9 @@ class LauncherViewModel(
 
     // An app was updated since the last scan: its icon may have changed.
     @Volatile private var iconsStale = false
+
+    // An app was installed since the last scan: the smart folders take it in.
+    @Volatile private var smartFoldersDirty = false
 
     fun workspaceItems(page: Int): List<LauncherItem> {
         return state.value.model.items.filter { it.container == ContainerType.WORKSPACE && it.page == page }
@@ -1700,11 +1709,12 @@ class LauncherViewModel(
     // no later pass brings them back. After that the folders are the user's:
     // they grow as apps install, and turning Smart Folders on again brings
     // the big ones back too.
-    private suspend fun regenerateSmartFolders(freshInstall: Boolean = false) {
+    // listed: the apps as just enumerated, when the caller has them.
+    private suspend fun regenerateSmartFolders(freshInstall: Boolean = false, listed: List<LaunchableApp>? = null) {
         val generated = withContext(Dispatchers.Default) {
             val hidden = state.value.prefs.hiddenApps
             // Fresh enumeration: the install hook fires before appsFlow updates.
-            val apps = catalog.listLaunchableApps().filterNot { it.privateSpace || hiddenKey(it) in hidden }
+            val apps = (listed ?: catalog.listLaunchableApps()).filterNot { it.privateSpace || hiddenKey(it) in hidden }
                 // With the Work tab on, work apps live there and stay out of
                 // the folders on the personal list.
                 .filter { !state.value.prefs.drawerWorkTab || !it.work }

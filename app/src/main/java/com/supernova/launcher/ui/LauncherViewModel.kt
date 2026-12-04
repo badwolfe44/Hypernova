@@ -1357,14 +1357,31 @@ class LauncherViewModel(
 
     // The games on the phone for the feed's Games card, the most played first.
     // Work apps are left out: the card is the personal side of the phone.
-    fun gameApps(limit: Int): List<LaunchableApp> = com.supernova.launcher.feed.FeedGames.pick(
-        personalApps().filter {
+    fun gameApps(limit: Int): List<LaunchableApp> {
+        val games = gameKeys()
+        return com.supernova.launcher.feed.FeedGames.pick(
+            personalApps().filter { hiddenKey(it) in games },
+            { launchCounts()[hiddenKey(it)] ?: 0 },
+            limit
+        )
+    }
+
+    // Which installed apps are games, worked out once per app list: asking
+    // each app's category is a binder call, and the feed asks for its games
+    // on every rebuild (each card source update, each card edit).
+    private fun gameKeys(): Set<String> {
+        val apps = state.value.apps
+        val inputs = listOf<Any?>(apps)
+        gameKeysMemo?.takeIf { it.matches(inputs) }?.let { return it.value }
+        val keys = apps.filter {
             com.supernova.launcher.data.AppCategories.categoryOf(it.packageName, catalog.appCategory(it.packageName)) ==
                 com.supernova.launcher.data.SmartCategory.GAMES
-        },
-        { launchCounts()[hiddenKey(it)] ?: 0 },
-        limit
-    )
+        }.mapTo(HashSet()) { hiddenKey(it) }
+        gameKeysMemo = Memo(inputs, keys)
+        return keys
+    }
+
+    @Volatile private var gameKeysMemo: Memo<Set<String>>? = null
 
     fun noteLaunch(app: LaunchableApp) = persist { preferences.recordLaunch(hiddenKey(app)) }
 

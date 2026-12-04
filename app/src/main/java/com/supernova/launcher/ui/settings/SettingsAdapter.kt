@@ -469,6 +469,9 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                     binding.settingValue.text = item.display(value)
                     androidx.core.view.ViewCompat.setStateDescription(seekBar, item.display(value))
                     if (fromUser) previews.onTick(item, value)
+                    // TalkBack, Switch Access and arrow keys move the bar with
+                    // no touch to end: each such step is saved as it comes.
+                    if (fromUser && !previews.isTracking) item.set(value)
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) {
@@ -759,6 +762,8 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                     val value = item.sizeMin + progress
                     binding.labelSizeValue.text = item.sizeDisplay(value)
                     if (fromUser) previews.onTick(item.previewSize, value)
+                    // Moved without a touch (TalkBack, keys): saved per step.
+                    if (fromUser && !previews.isTracking) item.setSize(value)
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) {

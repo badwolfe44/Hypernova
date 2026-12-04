@@ -128,7 +128,10 @@ class ShortcutPlacer(
             pin.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT
         ) {
             val shortcut = pin.shortcutInfo
-            if (shortcut != null && pin.accept()) {
+            // Room first: accepting pins the shortcut to the launcher, which
+            // then had nowhere to put it on a full home screen (B52).
+            val at = if (shortcut != null) landing(cell) ?: return else null
+            if (shortcut != null && at != null && pin.accept()) {
                 val label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.`package`).toString()
                 val icon = runCatching {
                     launcherApps.getShortcutIconDrawable(shortcut, activity.resources.displayMetrics.densityDpi)
@@ -137,7 +140,7 @@ class ShortcutPlacer(
                 val serial = activity.getSystemService(UserManager::class.java)
                     ?.getSerialNumberForUser(shortcut.userHandle) ?: 0L
                 val owner = LaunchableApp(shortcut.`package`, shortcut.activity?.className.orEmpty(), label, serial)
-                addPinnedShortcut(owner, shortcut.id, label, icon64, cell)
+                addPinnedShortcut(owner, shortcut.id, label, icon64, at)
             } else {
                 unusable()
             }
@@ -171,9 +174,8 @@ class ShortcutPlacer(
         shortcutId: String,
         label: String,
         iconBase64: String?,
-        cell: DropCell?
+        at: DropCell
     ) {
-        val at = landing(cell) ?: return
         viewModel().addShortcutToWorkspace(
             owner, shortcutId, label, at.page, at.cellX, at.cellY, at.workspaceX, at.workspaceY,
             iconBase64 = iconBase64, displace = at.displace, mergeFolders = false

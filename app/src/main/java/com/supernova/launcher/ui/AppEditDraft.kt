@@ -47,12 +47,22 @@ internal class AppEditDraft(
     private var savedEdit: AppOverride? = null
     private var previewJob: Job? = null
 
+    // The name field holds at most label_max_length characters, so a longer
+    // default shows cut: that cut name is still the default, not a rename.
+    private val shownDefault = defaultLabel.take(context.resources.getInteger(R.integer.label_max_length)).trim()
+
+    fun isDefaultName(typed: String): Boolean = typed == defaultLabel || typed == shownDefault
+
+    // The name Save stores for an item whose name lives on the item (a
+    // shortcut): the default in full, unless another was typed.
+    fun nameToSave(): String = typedLabel.takeUnless { it.isEmpty() || isDefaultName(it) } ?: defaultLabel
+
     // The edit the sheet would save now. The name is the one typed, kept
     // only when it differs from the default.
     fun edit(): AppOverride {
         val typed = typedLabel
         return AppOverride(
-            customLabel = typed.takeIf { it.isNotEmpty() && it != defaultLabel },
+            customLabel = typed.takeIf { it.isNotEmpty() && !isDefaultName(it) },
             hideLabel = binding.hideLabelSwitch.isChecked,
             iconShape = shape,
             iconPackPackage = if (icon != null) pack else null,
@@ -130,7 +140,7 @@ internal class AppEditDraft(
     private fun renderChips() {
         val changes = buildList {
             val typed = typedLabel
-            if (typed.isNotEmpty() && typed != defaultLabel) add(context.getString(R.string.edit_change_renamed))
+            if (typed.isNotEmpty() && !isDefaultName(typed)) add(context.getString(R.string.edit_change_renamed))
             if (binding.hideLabelSwitch.isChecked) add(context.getString(R.string.edit_change_hidden))
             binding.iconValue.text.takeIf { photo != null || icon != null }
                 ?.let { add(context.getString(R.string.edit_change_icon, it)) }

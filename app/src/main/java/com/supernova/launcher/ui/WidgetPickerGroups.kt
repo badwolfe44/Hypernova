@@ -107,6 +107,21 @@ object WidgetPickerGroups {
             AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(packageName, null)
         }.getOrDefault(emptyList())
         if (widgets.any(WidgetFeatures::listable)) return true
+        // An app only in a work profile has its widgets there: the personal
+        // lookup found none and the menu had no Widgets row for it (B48).
+        val userManager = context.getSystemService(android.os.UserManager::class.java)
+        val me = Process.myUserHandle()
+        val others = runCatching { userManager?.userProfiles.orEmpty() }.getOrDefault(emptyList()).filter { user ->
+            user != me && !runCatching { userManager.isQuietModeEnabled(user) }.getOrDefault(true)
+        }
+        if (others.any { user ->
+                runCatching {
+                    AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(packageName, user)
+                }.getOrDefault(emptyList()).any(WidgetFeatures::listable)
+            }
+        ) {
+            return true
+        }
         return runCatching {
             context.packageManager.queryIntentActivities(
                 Intent(Intent.ACTION_CREATE_SHORTCUT).setPackage(packageName), 0

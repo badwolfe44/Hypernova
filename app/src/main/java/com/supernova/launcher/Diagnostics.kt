@@ -37,7 +37,32 @@ object Diagnostics {
     }
 
     fun install(context: Context) {
-        log = SupernovaApp.crashLog(context)
+        log = SupernovaApp.crashLog(context).also { file ->
+            // The crash handler appends with no limit: bounded at each start.
+            writer.execute { runCatching { trimIfFull(file) } }
+        }
+    }
+
+    // A full log keeps its newest half rather than going silent for good,
+    // when the failures worth reading are the recent ones (B32).
+    private fun append(file: java.io.File, entry: String) {
+        trimIfFull(file)
+        file.appendText(entry)
+    }
+
+    private fun trimIfFull(file: java.io.File) {
+        if (file.length() < MAX_LOG_BYTES) return
+        file.writeText(newestHalf(file.readText()))
+    }
+
+    // The second half of the log, from the first entry that starts in it.
+    internal fun newestHalf(text: String): String {
+        val half = text.length / 2
+        val starts = listOf("\n$CAUGHT_ENTRY", "\n${SupernovaApp.CRASH_ENTRY}")
+            .map { text.indexOf(it, half) }
+            .filter { it >= 0 }
+        val from = starts.minOrNull() ?: half
+        return text.substring(from)
     }
 
     fun caught(what: String, failure: Throwable) {
@@ -48,7 +73,7 @@ object Diagnostics {
         if (times != 1) return
         val entry = entry(what, failure, Instant.now())
         writer.execute {
-            runCatching { if (file.length() < MAX_LOG_BYTES) file.appendText(entry) }
+            runCatching { append(file, entry) }
         }
     }
 
@@ -62,7 +87,7 @@ object Diagnostics {
         if (times > NOTE_REPEATS) return
         val entry = noteEntry(what, detail, Instant.now())
         writer.execute {
-            runCatching { if (file.length() < MAX_LOG_BYTES) file.appendText(entry) }
+            runCatching { append(file, entry) }
         }
     }
 

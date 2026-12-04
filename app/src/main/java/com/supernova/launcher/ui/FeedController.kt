@@ -160,7 +160,10 @@ class FeedController(
 
     // ---- Open / close ----------------------------------------------------
 
-    fun open() {
+    // arriving: the user came to the feed, so "Show keyboard when opened"
+    // applies; false when it opens for another task (adding a widget card
+    // from Settings), where the keyboard would only be in the way (B9).
+    fun open(arriving: Boolean = true) {
         if (isOpen || dragging) return
         val pane = ensureInflated().root
         isOpen = true
@@ -181,7 +184,7 @@ class FeedController(
                 pane.translationX = 0f
                 applyHomeFade(1f)
             }
-            openSearchIfWanted()
+            if (arriving) openSearchIfWanted()
         }
     }
 

@@ -172,7 +172,20 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             if (addSlot || pageCount >= LauncherRepository.MAX_PAGES) return
             val current = realPage(pager.currentItem)
             addSlot = true
-            if (looping) rebuildAround(pager, current) else notifyItemInserted(pageCount)
+            if (looping) {
+                // Each of the three copies gains the slot at its end; the pages
+                // already bound keep their content and place, where a full
+                // rebuild re-made every icon of the three attached pages as
+                // edit mode's zoom began (E19). Inserted lowest first: n, then
+                // 2n+1 and 3n+2 in the new numbering.
+                val n = pageCount
+                notifyItemInserted(n)
+                notifyItemInserted(2 * n + 1)
+                notifyItemInserted(3 * n + 2)
+                pager.setCurrentItem(centerPosition(current), false)
+            } else {
+                notifyItemInserted(pageCount)
+            }
         } else {
             if (!addSlot || slotRemovalPending) return
             if (isAddPage(pager.currentItem)) {
@@ -186,10 +199,17 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
 
     private fun removeSlot(pager: ViewPager2) {
         val current = realPage(pager.currentItem).coerceAtMost(pageCount - 1)
-        addSlot = false
         if (looping) {
-            rebuildAround(pager, current)
+            // The three slots go, highest first so the earlier positions hold
+            // (E19); addSlot only drops after, as the positions count it.
+            val n = pageCount
+            addSlot = false
+            notifyItemRemoved(3 * n + 2)
+            notifyItemRemoved(2 * n + 1)
+            notifyItemRemoved(n)
+            pager.setCurrentItem(centerPosition(current), false)
         } else {
+            addSlot = false
             notifyItemRemoved(pageCount)
             if (pager.currentItem >= pageCount) pager.setCurrentItem(current, false)
         }

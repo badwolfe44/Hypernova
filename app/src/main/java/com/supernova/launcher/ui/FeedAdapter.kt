@@ -188,11 +188,17 @@ class FeedAdapter(
                     binding.calendarPermissionText.visibility = View.GONE
                     binding.calendarGrantButton.visibility = View.GONE
                     val context = binding.root.context
+                    // An event that began before today and is still running
+                    // reads as today's, with no start time: its own start day
+                    // as a weekday read like a coming one (B94).
+                    val startOfToday = java.time.LocalDate.now()
+                        .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
                     state.events.forEach { event ->
+                        val running = event.beginMs < startOfToday
                         val row = FadingTextView(context).apply {
                             text = buildString {
-                                append(dayLabel(event.beginMs))
-                                if (!event.allDay) {
+                                append(dayLabel(maxOf(event.beginMs, startOfToday)))
+                                if (!event.allDay && !running) {
                                     append("  ")
                                     append(
                                         DateUtils.formatDateTime(

@@ -1671,6 +1671,7 @@ class LauncherActivity :
             // A widget card it showed took the feed card's widget view.
             onHidden = {
                 drawer.holdHomeForSearch(false)
+                setHomeAccessible(true)
                 if (::feed.isInitialized) {
                     feed.setBehindSearch(false)
                     if (feed.isOpen) feed.rebindCards()
@@ -4858,6 +4859,20 @@ class LauncherActivity :
     // drawer does; the feed hides it already when search opens there.
     private fun holdHomeUnderSearch(fullScreen: Boolean) {
         if (fullScreen && !(::feed.isInitialized && feed.isOpen)) drawer.holdHomeForSearch(true)
+        // The window style leaves home in view under its dim: out of
+        // TalkBack's reach until search closes, so its icons can't be
+        // reached, or opened, from the search window (B149).
+        if (!fullScreen) setHomeAccessible(false)
+    }
+
+    private fun setHomeAccessible(accessible: Boolean) {
+        val mode = if (accessible) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        listOf(binding.workspacePager, binding.dockBar, binding.desktopSearchBar, binding.pageIndicator)
+            .forEach { it.importantForAccessibility = mode }
     }
 
     // A drawer tab held, or tapped while it shows. A group tab: Edit tab (its

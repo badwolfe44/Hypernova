@@ -38,15 +38,28 @@ class DynamicAppIcons(private val pm: PackageManager, private val iconDensity: I
 
     private fun arrayId(info: LauncherActivityInfo): Int {
         val component = info.componentName
-        return arrays.getOrPut(component.flattenToString()) {
+        // Per user: an app installed only in another profile isn't visible to
+        // getActivityInfo, which answered for the first profile asked (B88).
+        return arrays.getOrPut("${component.flattenToString()}@${info.user.hashCode()}") {
             val key = component.packageName + META_SUFFIX
             runCatching {
                 pm.getActivityInfo(component, PackageManager.GET_META_DATA).metaData?.getInt(key, 0)
             }.getOrNull()?.takeIf { it != 0 }
-                ?: info.applicationInfo.metaData?.getInt(key, 0)
+                ?: info.applicationInfo.metaData?.getInt(key, 0)?.takeIf { it != 0 }
+                ?: archiveMetaData(info, key)
                 ?: 0
         }
     }
+
+    // The activity's meta-data read from the app's own package file, which
+    // any profile's copy shares: the way to it for an app this user doesn't
+    // have, where it showed its fixed "31" icon.
+    private fun archiveMetaData(info: LauncherActivityInfo, key: String): Int? = runCatching {
+        val source = info.applicationInfo.sourceDir ?: return@runCatching null
+        @Suppress("DEPRECATION")
+        val archive = pm.getPackageArchiveInfo(source, PackageManager.GET_ACTIVITIES or PackageManager.GET_META_DATA)
+        archive?.activities?.firstOrNull { it.name == info.componentName.className }?.metaData?.getInt(key, 0)
+    }.getOrNull()?.takeIf { it != 0 }
 
     private companion object {
         const val META_SUFFIX = ".dynamic_icons"

@@ -57,6 +57,16 @@ object PicturesQuery {
             (sdk >= 34 && granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))
     }
 
+    // Only the pictures picked at Android 14's "Select photos": the card
+    // then offers to choose again, since the picks are all it can see.
+    @SuppressLint("InlinedApi")
+    fun hasPartialAccessOnly(context: android.content.Context, sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean {
+        fun granted(permission: String) =
+            context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return sdk >= 34 && !granted(permissionFor(sdk)) &&
+            granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    }
+
     // The power of two to sample a picture of this size down by, so its
     // shorter side stays at least `target` pixels: a tile is small and a
     // full photo is not.

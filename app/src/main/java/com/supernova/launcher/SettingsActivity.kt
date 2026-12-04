@@ -1944,7 +1944,11 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage(labels[which])
                 .setPositiveButton(R.string.restore) { _, _ ->
                     lifecycleScope.launch {
-                        runLogged("restore automatic backup") { viewModel.restoreAutoBackup(backups[which]) }
+                        // Seen through if the screen is recreated part way (a
+                        // rotation), as an import from a file is (B100).
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            runLogged("restore automatic backup") { viewModel.restoreAutoBackup(backups[which]) }
+                        }
                             .onSuccess {
                                 Toast.makeText(
                                     this@SettingsActivity,
@@ -2171,7 +2175,10 @@ class SettingsActivity : AppCompatActivity() {
                     val widgetIds = runLogged("read widget ids before reset") {
                         viewModel.persistedWidgetIds()
                     }.getOrNull().orEmpty()
-                    runLogged("reset to defaults") { viewModel.resetToDefaults() }
+                    // Seen through across a recreate, widget ids included (B100).
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        runLogged("reset to defaults") { viewModel.resetToDefaults() }
+                    }
                         .onSuccess {
                             // Free the host ids now instead of waiting for the
                             // next launcher create's orphan sweep; the host is

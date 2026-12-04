@@ -43,7 +43,7 @@ class ContactSearchProvider(
                 contactId = contact.contactId,
                 lookupKey = contact.lookupKey,
                 name = contact.name,
-                photo = circularPhoto(contact.photoUri) ?: LetterTileDrawable(contact.name.first()),
+                photo = circularPhoto(contact.photoUri) ?: LetterTileDrawable(contact.name),
                 phoneNumber = if (withNumbers) firstPhoneNumber(contact.contactId) else null
             )
         }
@@ -123,12 +123,14 @@ class ContactSearchProvider(
 }
 
 // Fallback contact avatar: a tinted circle with the contact's initial. The
-// hue is derived from the letter so a given contact keeps a stable color.
-class LetterTileDrawable(letter: Char) : Drawable() {
+// hue is derived from the initial so a given contact keeps a stable color.
+// The initial is the name's first whole character as read (an emoji, an
+// accented letter), not its first UTF-16 unit, which cut an emoji in half.
+class LetterTileDrawable(name: String) : Drawable() {
 
-    private val letterText = letter.uppercaseChar().toString()
+    private val letterText = com.supernova.launcher.ui.TabIcons.initialOf(name)
     private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = TILE_COLORS[letter.uppercaseChar().code % TILE_COLORS.size]
+        color = TILE_COLORS[(letterText.codePointAt(0) and Int.MAX_VALUE) % TILE_COLORS.size]
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE

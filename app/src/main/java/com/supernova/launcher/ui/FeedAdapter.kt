@@ -264,7 +264,7 @@ class FeedAdapter(
                             }
                         } else {
                             TextView(context).apply {
-                                text = contact.displayName.take(1).uppercase()
+                                text = TabIcons.initialOf(contact.displayName)
                                 gravity = Gravity.CENTER
                                 textSizeOf(R.dimen.text_title)
                                 setTextColor(textColor)

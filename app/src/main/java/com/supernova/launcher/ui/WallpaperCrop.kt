@@ -15,8 +15,11 @@ object WallpaperCrop {
     // wallpaper run for parallax.
     const val PARALLAX_SPAN = 2f
 
-    // Most pixels decoded at once to set a wallpaper: a 48 MB bitmap.
-    const val MAX_DECODE_PIXELS = 12_000_000L
+    // Most pixels decoded at once to set a wallpaper: a 64 MB bitmap. Above
+    // the usual 12 to 12.6 MP camera photo (4032x3024, 4080x3072), which a
+    // 12,000,000 cap halved, leaving a portrait shot soft once stretched to
+    // the screen's height.
+    const val MAX_DECODE_PIXELS = 16_000_000L
 
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
         val width get() = right - left

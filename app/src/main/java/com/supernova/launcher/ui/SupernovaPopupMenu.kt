@@ -420,7 +420,9 @@ class SupernovaPopupMenu(
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
             setColor((0x14 shl 24) or (textColor and 0xFFFFFF))
-            cornerRadius = context.dp(12).toFloat()
+            // Concentric with the menu's corners, as the tile groups are, so
+            // the corner radius slider reaches it too (B20).
+            cornerRadius = context.dp((outerRadiusDp - GROUP_INSET_DP).coerceAtLeast(0f))
         }
         clipToOutline = true
         layoutParams = LinearLayout.LayoutParams(

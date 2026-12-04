@@ -384,6 +384,10 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             val ownTaps = (open != null || nest != null) && waitsFor == null
             binding.settingSwitch.isClickable = ownTaps
             binding.settingSwitch.isFocusable = ownTaps
+            // A switch of its own is named after its row for TalkBack; it was
+            // read as an unnamed switch (B109). On the rest the row speaks.
+            binding.settingSwitch.contentDescription =
+                if (ownTaps) binding.root.context.getString(item.title).takeIf { item.title != 0 } ?: item.titleText else null
             bindGreyed(blocked != null, waitsFor != null)
         }
 

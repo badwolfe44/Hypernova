@@ -77,6 +77,13 @@ class BackupTransfer(
                         val stream = checkNotNull(app.contentResolver.openOutputStream(uri)) { "can't open the file" }
                         stream.bufferedWriter().use { it.write(payload) }
                     }
+                }.onFailure {
+                    // The picker made the file before anything was written:
+                    // an empty or cut-off one would look like a backup that
+                    // can't be restored, so it goes (B28).
+                    withContext(Dispatchers.IO) {
+                        runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                    }
                 }
             }
             outcome.onSuccess {

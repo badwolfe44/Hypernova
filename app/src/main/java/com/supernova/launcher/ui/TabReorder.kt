@@ -147,29 +147,27 @@ class TabReorder(
     }
 
     // The held tab under the finger, kept within the group tabs' span, and
-    // the tabs between its old and new place moved over by its width.
+    // the tabs between its old and new place moved over by its width. In a
+    // right-to-left bar the group tabs run from right to left: the first is
+    // the rightmost.
     private fun follow(rawX: Float) {
         val view = dragging ?: return
-        val first = groupViews.first()
-        val last = groupViews.last()
+        val rtl = tabs.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val dx = (rawX - downRawX + (tabs.scrollX - startScrollX))
-            .coerceIn((first.left - view.left).toFloat(), (last.right - view.right).toFloat())
+            .coerceIn(
+                (groupViews.minOf { it.left } - view.left).toFloat(),
+                (groupViews.maxOf { it.right } - view.right).toFloat()
+            )
         view.translationX = dx
-        // Past a tab's middle with its leading edge, the held tab takes
-        // that tab's place: a wide tab passes a narrow one, too.
         val centres = groupViews.map { it.left + it.width / 2f }
-        target = from
-        for (i in from + 1 until groupViews.size) {
-            if (view.right + dx > centres[i]) target = i
-        }
-        for (i in from - 1 downTo 0) {
-            if (view.left + dx < centres[i]) target = i
-        }
+        target = targetFor(from, view.left + dx, view.right + dx, centres, rtl)
+        // The tabs passed step aside, against the way the held tab went.
+        val step = if (rtl) view.width.toFloat() else -view.width.toFloat()
         groupViews.forEachIndexed { i, other ->
             if (other === view) return@forEachIndexed
             val shift = when {
-                i in (from + 1)..target -> -view.width.toFloat()
-                i in target until from -> view.width.toFloat()
+                i in (from + 1)..target -> step
+                i in target until from -> -step
                 else -> 0f
             }
             if (other.translationX != shift) other.animate().translationX(shift).setDuration(SHIFT_MS).start()
@@ -203,7 +201,23 @@ class TabReorder(
         dragging = null
     }
 
-    private companion object {
+    internal companion object {
+        // Where the held tab, now spanning left..right on screen, would land
+        // among tabs whose centres are given in their order. Past a tab's
+        // middle with its leading edge, the held tab takes that tab's place:
+        // a wide tab passes a narrow one, too. Later tabs lie to the right,
+        // or to the left in a right-to-left bar.
+        fun targetFor(from: Int, left: Float, right: Float, centres: List<Float>, rtl: Boolean): Int {
+            var target = from
+            for (i in from + 1 until centres.size) {
+                if (if (rtl) left < centres[i] else right > centres[i]) target = i
+            }
+            for (i in from - 1 downTo 0) {
+                if (if (rtl) right > centres[i] else left < centres[i]) target = i
+            }
+            return target
+        }
+
         const val LIFT_DP = 6
         const val HIDDEN_INDICATOR = 0x00000001
         const val SHIFT_MS = 150L

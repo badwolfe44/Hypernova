@@ -28,10 +28,15 @@ object WallpaperOffsets {
     // `step` is the offset step for the page count, or null when unchanged.
     fun send(context: Context, token: IBinder, x: Float, step: Float?) {
         if (manager == null) manager = WallpaperManager.getInstance(context.applicationContext)
-        val wanted = Offset(token, x, step ?: pending?.step)
-        val queued = pending != null
-        pending = wanted
-        if (!queued) handler.post(::flush)
+        // Checked and set together, and taken and cleared together in flush:
+        // a flush clearing it between the two used to leave the new offset
+        // unsent and every later one queued behind it, for good (B139).
+        val post = synchronized(this) {
+            val queued = pending != null
+            pending = Offset(token, x, step ?: pending?.step)
+            !queued
+        }
+        if (post) handler.post(::flush)
     }
 
     // A wallpaper command - a tap on the home screen (#379), say. A live
@@ -65,14 +70,16 @@ object WallpaperOffsets {
     // thread when the wallpaper service refuses it.
     fun zoom(context: Context, token: IBinder, method: java.lang.reflect.Method, value: Float, onFail: () -> Unit) {
         if (manager == null) manager = WallpaperManager.getInstance(context.applicationContext)
-        val queued = pendingZoom != null
-        pendingZoom = Zoom(token, method, value, onFail)
-        if (!queued) handler.post(::flushZoom)
+        val post = synchronized(this) {
+            val queued = pendingZoom != null
+            pendingZoom = Zoom(token, method, value, onFail)
+            !queued
+        }
+        if (post) handler.post(::flushZoom)
     }
 
     private fun flushZoom() {
-        val zoom = pendingZoom ?: return
-        pendingZoom = null
+        val zoom = synchronized(this) { pendingZoom.also { pendingZoom = null } } ?: return
         val wallpaper = manager ?: return
         @Suppress("TooGenericExceptionCaught")
         try {
@@ -84,8 +91,7 @@ object WallpaperOffsets {
     }
 
     private fun flush() {
-        val offset = pending ?: return
-        pending = null
+        val offset = synchronized(this) { pending.also { pending = null } } ?: return
         val wallpaper = manager ?: return
         runLogged("set wallpaper offset") {
             offset.step?.takeIf { it != sentStep }?.let {

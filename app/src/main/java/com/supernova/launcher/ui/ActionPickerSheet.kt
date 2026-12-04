@@ -67,10 +67,13 @@ class ActionPickerSheet private constructor(
 
     // keys: what a search matches - the label, plus the app's name for a
     // shortcut screen.
+    // pinned: kept whatever is typed (the Activities tab's one row, which
+    // opens a browser of its own rather than being an answer to match).
     private class Row(
         val icon: Drawable?,
         val label: CharSequence,
         val keys: List<String> = listOf(label.toString()),
+        val pinned: Boolean = false,
         val onClick: () -> Unit
     )
 
@@ -175,7 +178,12 @@ class ActionPickerSheet private constructor(
         val refilter = {
             val query = search.text?.toString()?.trim().orEmpty()
             val all = rows()
-            adapter.rows = if (query.isEmpty()) all else AppMatcher.filterAny(all, query) { it.keys }
+            adapter.rows = if (query.isEmpty()) {
+                all
+            } else {
+                val matched = AppMatcher.filterAny(all.filterNot { it.pinned }, query) { it.keys }
+                all.filter { it.pinned } + matched
+            }
             list.scrollToPosition(0)
             empty.text = context.getString(R.string.widget_search_no_matches, query)
             empty.visibility = if (adapter.rows.isEmpty()) View.VISIBLE else View.GONE
@@ -216,7 +224,8 @@ class ActionPickerSheet private constructor(
     private fun activityRows(): List<Row> {
         val host = context as? androidx.activity.ComponentActivity ?: return emptyList()
         return listOf(
-            Row(null, context.getString(R.string.picker_choose_activity)) {
+            // Pinned: a query typed in another tab used to empty this one (B14).
+            Row(null, context.getString(R.string.picker_choose_activity), pinned = true) {
                 ActivitiesPickerSheet.show(host, WidgetPickerIcons.of(viewModel.appCatalog())) { pick ->
                     picked(ActionPick.Activity(pick.component, pick.label))
                 }

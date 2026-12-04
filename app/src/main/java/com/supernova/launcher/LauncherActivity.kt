@@ -1903,6 +1903,7 @@ class LauncherActivity :
             if (feedHidesStatusBar != hidden) {
                 feedHidesStatusBar = hidden
                 applyStatusBarVisibility(hidden || viewModel.state.value.prefs.hideStatusBar)
+                applyStatusBarBand(viewModel.state.value.prefs)
             }
         }
         // Edge swipes flip pages rather than run system Back, while nothing
@@ -2216,7 +2217,7 @@ class LauncherActivity :
         }
         // From targetSdk 35 the window colours above are ignored (the bars
         // are always transparent), so the opaque choice is drawn by hand.
-        binding.statusBarBand.isVisible = !prefs.transparentStatus && !prefs.hideStatusBar
+        applyStatusBarBand(prefs)
         binding.navBarBand.isVisible = !prefs.transparentNav
 
         requestedOrientation = homeOrientationRequest(prefs)
@@ -2244,6 +2245,14 @@ class LauncherActivity :
     // The feed page asks for the status bar while a full-page card has the
     // screen; it is ORed with the user's own "Hide status bar".
     private var feedHidesStatusBar = false
+
+    // The opaque band behind the status bar goes with the bar: a full-page
+    // feed card that hides the bar used to leave the band standing over it
+    // (B41).
+    private fun applyStatusBarBand(prefs: LauncherPrefs) {
+        binding.statusBarBand.isVisible =
+            !prefs.transparentStatus && !(prefs.hideStatusBar || feedHidesStatusBar)
+    }
 
     private fun applyStatusBarVisibility(hide: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

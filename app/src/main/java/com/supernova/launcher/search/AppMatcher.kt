@@ -38,9 +38,9 @@ object AppMatcher {
     }
 
     fun match(label: String, query: String): Match? {
-        val q = query.trim().lowercase()
+        val q = fold(query.trim())
         if (q.isEmpty()) return null
-        val l = label.lowercase()
+        val l = fold(label)
         if (l.startsWith(q)) return Match(TIER_PREFIX, listOf(0 until q.length))
         val starts = wordStarts(l)
         for (s in starts) {
@@ -51,6 +51,27 @@ object AppMatcher {
         runsFrom(l, starts, 0, q, 0)?.let { return Match(TIER_LOOSE, it) }
         if (q.length >= TYPO_MIN_CHARS) oneTypo(l, starts, q)?.let { return Match(TIER_TYPO, listOf(it)) }
         return null
+    }
+
+    // Lower case without accents, one character for one, so "cafe" finds
+    // Café and the ranges still point at the label's own letters. A letter
+    // loses only combining marks: a Hangul syllable, which decomposes into
+    // letters, stays whole.
+    internal fun fold(text: String): String {
+        val out = StringBuilder(text.length)
+        for (c in text) out.append(foldChar(c))
+        return out.toString()
+    }
+
+    private fun foldChar(c: Char): Char {
+        val lower = c.lowercaseChar()
+        if (lower.code < 0x80) return lower
+        val parts = java.text.Normalizer.normalize(lower.toString(), java.text.Normalizer.Form.NFD)
+        if (parts.length < 2) return lower
+        for (i in 1 until parts.length) {
+            if (Character.getType(parts[i]) != Character.NON_SPACING_MARK.toInt()) return lower
+        }
+        return parts[0]
     }
 
     private fun isSeparator(c: Char): Boolean = c == ' ' || c == '-' || c == '_' || c == '.' || c == '&' || c == '+' || c == '/'

@@ -79,6 +79,9 @@ class PageIndicatorView @JvmOverloads constructor(
     private var dragging = false
     private val hide = Runnable { fadeTo(0f, FADE_OUT_MS) }
 
+    // The page count the dot was last placed for.
+    private var dotCount = -1
+
     fun configure(style: IndicatorStyle, pageCount: Int, autoHide: Boolean, color: Int, motion: Float) {
         val count = pageCount.coerceAtLeast(1)
         val restyled = configured && style != this.style
@@ -86,6 +89,12 @@ class PageIndicatorView @JvmOverloads constructor(
             // A page went away under the position: jump to where it now is.
             this.pageCount = count
             scroll = scroll.coerceAtMost((count - 1).toFloat())
+        }
+        // A new count, or a switch to another style (to Dots, say, whose
+        // dot last moved under another style): the dot jumps to the page in
+        // view rather than showing a stale one until the next swipe (B81).
+        if (count != dotCount || restyled) {
+            dotCount = count
             dotWalk?.cancel()
             dotTarget = PageIndicatorMath.dotTarget(scroll, count)
             dotPosition = dotTarget

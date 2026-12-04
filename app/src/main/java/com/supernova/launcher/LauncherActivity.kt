@@ -986,6 +986,7 @@ class LauncherActivity :
         WallpaperManager.OnColorsChangedListener { _, which ->
             if (which and WallpaperManager.FLAG_SYSTEM != 0) {
                 com.supernova.launcher.ui.theme.Styles.onWallpaperChanged()
+                com.supernova.launcher.widget.WidgetColors.invalidate()
                 // Based-on-wallpaper status icons; the guard skips it when
                 // their colour stays.
                 applySystemChrome(viewModel.state.value.prefs)

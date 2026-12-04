@@ -313,6 +313,8 @@ class SearchController(
     // their own menus: a surface showing results runs its query again. Left
     // as they were, a renamed folder's row opened nothing (it goes by name).
     fun refresh() {
+        // Apps or settings changed: a top hit's shortcuts may have too.
+        topHitShortcuts.clear()
         overlaySurface?.let { surface ->
             if (isOpen) onQueryChanged(surface, surface.input.text?.toString().orEmpty())
         }
@@ -463,6 +465,9 @@ class SearchController(
     private fun onQueryChanged(surface: Surface, query: String) {
         if (query.isBlank()) {
             surface.orchestrator.cancel()
+            // A new search asks for the top hit's shortcuts afresh: the drawer's
+            // search box is never hidden, so hide() alone left them stale.
+            topHitShortcuts.clear()
             surface.lastResults = emptyList()
             surface.ghost.text = null
             surface.onEmptyQuery(surface)

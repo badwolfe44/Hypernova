@@ -106,4 +106,13 @@ class WorkspaceFitTest {
         assertEquals(11, onSecond.size)
         assertEquals(onSecond.size, onSecond.map { it.cellX to it.cellY }.toSet().size)
     }
+
+    // B30: doubling the columns put a first-column icon between two cells.
+    @Test
+    fun aDoubledGridPutsTheFirstColumnOnItsCell() {
+        val m = model(icon("a", 0, 0, 4, 5))
+        val fitted = WorkspaceGeometry.fitted(m, 8, 10, subgrid = false)
+        assertEquals(0 to 0, cellOf(fitted, "a"))
+        assertEquals(0.5f / 8, fitted.items.first().workspaceX!!, 0.0001f)
+    }
 }

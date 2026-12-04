@@ -238,6 +238,7 @@ class LauncherViewModel(
         viewModelScope.launch {
             preferences.flow.collect { prefs ->
                 WorkspaceGeometry.allowWidgetOverlap = prefs.widgetOverlap
+                WorkspaceGeometry.subgridPositions = prefs.subgrid
                 WorkspaceGeometry.allowPlacementOverlap = prefs.overlapWhenPlacing
                 val packChanged = prefs.iconPack != appliedIconPack
                 val shapeChanged = prefs.iconShape != appliedIconShape ||

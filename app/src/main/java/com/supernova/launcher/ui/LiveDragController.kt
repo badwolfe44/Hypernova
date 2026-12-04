@@ -1760,9 +1760,14 @@ class LiveDragController(
         is DragPayload.NewWidget, is DragPayload.NewShortcut -> null
     }
 
-    private fun isUninstallable(packageName: String): Boolean =
+    // Asked in the app's own profile: an app only in a work, clone or
+    // private profile isn't installed for the launcher's own user, so the
+    // plain lookup threw and Uninstall never showed for it (B34).
+    private fun isUninstallable(app: LaunchableApp): Boolean =
         runCatching {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            val user = viewModel.appCatalog().userForSerial(app.userSerial) ?: android.os.Process.myUserHandle()
+            val info = context.getSystemService(android.content.pm.LauncherApps::class.java)
+                .getApplicationInfo(app.packageName, 0, user)
             info.flags and ApplicationInfo.FLAG_SYSTEM == 0 ||
                 info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
         }.getOrDefault(false)
@@ -1781,7 +1786,7 @@ class LiveDragController(
         )
         binding.dropAppInfo.visibility = if (app != null) View.VISIBLE else View.GONE
         binding.dropUninstall.visibility =
-            if (app != null && isUninstallable(app.packageName)) View.VISIBLE else View.GONE
+            if (app != null && isUninstallable(app)) View.VISIBLE else View.GONE
         binding.dropTargetBar.animate().cancel()
         if (Animations.enabled(prefs)) {
             binding.dropTargetBar.animate().alpha(1f).setDuration(150).start()

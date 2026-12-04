@@ -334,7 +334,7 @@
     <string name="badge_on_corner_summary">Half outside the icon, so it covers less of it</string>
     <string name="badge_size">Badge size</string>
     <string name="badge_test">Test notification badge</string>
-    <string name="badge_test_summary">Post a notification to badge the Settings icon</string>
+    <string name="badge_test_summary">Post a notification to badge the Settings icon. The crash log then notes which apps have notifications</string>
     <string name="badge_test_channel">Test notifications</string>
     <string name="badge_test_title">Test notification</string>
     <string name="badge_test_text">Supernova Settings has a badge now. Tap to clear it.</string>

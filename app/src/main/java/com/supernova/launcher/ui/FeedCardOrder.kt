@@ -151,6 +151,12 @@ class FeedCardDrag(
     ): Boolean {
         adapter.moveRow(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
         reordered = true
+        // The first row's gap belongs to whichever card is first now (B92).
+        if (recyclerView.isComputingLayout) {
+            recyclerView.post { recyclerView.invalidateItemDecorations() }
+        } else {
+            recyclerView.invalidateItemDecorations()
+        }
         return true
     }
 

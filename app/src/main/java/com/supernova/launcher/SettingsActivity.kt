@@ -261,10 +261,25 @@ class SettingsActivity : AppCompatActivity() {
     // picker's Shortcuts tab): a gesture's, or the Home button's.
     private var pendingShortcutPick: ((GestureBinding) -> Unit)? = null
 
+    // What that pick saves to, by name: the lambda above doesn't survive a
+    // recreate under the other app's screen, and the shortcut made there was
+    // dropped (B102). Saved, and the save rebuilt from it.
+    private var pendingShortcutTarget: String? = null
+
+    private fun shortcutSaveFor(target: String): ((GestureBinding) -> Unit)? =
+        if (target == HOME_BUTTON_TARGET) {
+            ::saveHomeButton
+        } else {
+            runCatching { com.supernova.launcher.gesture.Gesture.valueOf(target) }.getOrNull()
+                ?.let { gesture -> { binding: GestureBinding -> viewModel.setGestureBinding(gesture, binding) } }
+        }
+
     private val createGestureShortcut =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val save = pendingShortcutPick ?: return@registerForActivityResult
+            val save = pendingShortcutPick ?: pendingShortcutTarget?.let(::shortcutSaveFor)
             pendingShortcutPick = null
+            pendingShortcutTarget = null
+            if (save == null) return@registerForActivityResult
             if (result.resultCode != RESULT_OK) return@registerForActivityResult
             val created = result.data?.let { com.supernova.launcher.ui.CreatedShortcuts.read(this, it) }
             val binding = when (created) {
@@ -596,12 +611,12 @@ class SettingsActivity : AppCompatActivity() {
             },
             showAutoBackups = ::showAutoBackups,
             editGesture = { gesture ->
-                showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions) {
+                showActionPicker(getString(EnumLabels.of(gesture)), GestureDefaults.pickerActions, gesture.name) {
                     viewModel.setGestureBinding(gesture, it)
                 }
             },
             editHomeButton = {
-                showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, ::saveHomeButton)
+                showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, HOME_BUTTON_TARGET, ::saveHomeButton)
             },
             pickLockMethod = ::showLockMethodPicker,
             applyNovaGestures = ::confirmNovaGestures,
@@ -700,6 +715,7 @@ class SettingsActivity : AppCompatActivity() {
             cameFromDrawer = state.getBoolean(STATE_CAME_FROM_DRAWER, false)
             drawerLanding = state.getString(STATE_DRAWER_LANDING)
             searchActive = state.getBoolean(STATE_SEARCH_ACTIVE, false)
+            pendingShortcutTarget = state.getString(STATE_SHORTCUT_TARGET)
             // A section's search field shows again with its text, which
             // Android puts back.
             if (searchActive && currentSection != null) {
@@ -908,6 +924,7 @@ class SettingsActivity : AppCompatActivity() {
         outState.putIntArray(STATE_OPEN_ACCORDIONS, adapter.openAccordions)
         // The search and the way Back goes, which a rotation used to lose
         // (B103).
+        pendingShortcutTarget?.let { outState.putString(STATE_SHORTCUT_TARGET, it) }
         outState.putBoolean(STATE_SEARCH_ACTIVE, searchActive)
         outState.putBoolean(STATE_STYLE_FROM_LIST, styleFromList)
         outState.putBoolean(STATE_CAME_FROM_DRAWER, cameFromDrawer)
@@ -1537,7 +1554,14 @@ class SettingsActivity : AppCompatActivity() {
 
     // The action picker: the launcher's actions, any app (hidden ones
     // too) or one of its shortcuts, or an app's shortcut screen.
-    private fun showActionPicker(title: String, actions: List<GestureAction>, save: (GestureBinding) -> Unit) {
+    // target: what the pick is for (a gesture's name, or the Home button),
+    // kept across a recreate while an app's shortcut screen is up.
+    private fun showActionPicker(
+        title: String,
+        actions: List<GestureAction>,
+        target: String,
+        save: (GestureBinding) -> Unit
+    ) {
         com.supernova.launcher.ui.ActionPickerSheet.show(this, viewModel, title, actions) { pick ->
             val binding = when (pick) {
                 com.supernova.launcher.ui.ActionPick.None -> GestureBinding(GestureAction.NONE)
@@ -1559,10 +1583,12 @@ class SettingsActivity : AppCompatActivity() {
                 )
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
                     pendingShortcutPick = save
+                    pendingShortcutTarget = target
                     runLogged("open shortcut creator") {
                         createGestureShortcut.launch(Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component))
                     }.onFailure {
                         pendingShortcutPick = null
+                        pendingShortcutTarget = null
                         Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
                     }
                     return@show
@@ -2696,6 +2722,8 @@ class SettingsActivity : AppCompatActivity() {
 
         private const val STATE_TAB = "settings_tab"
         private const val STATE_SEARCH_ACTIVE = "settings_search_active"
+        private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
+        private const val HOME_BUTTON_TARGET = "home_button"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"

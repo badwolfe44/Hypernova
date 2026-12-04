@@ -63,8 +63,7 @@ class AppCatalog(
         if (icon is ShadowedIconDrawable && user != android.os.Process.myUserHandle()) {
             return runCatching {
                 val size = icon.intrinsicWidth
-                val blank = androidx.core.graphics.createBitmap(size, size)
-                    .let { android.graphics.drawable.BitmapDrawable(context.resources, it) }
+                val blank = androidx.core.graphics.createBitmap(size, size).toDrawable(context.resources)
                 val badge = pm.getUserBadgedIcon(blank, user)
                 if (badge === blank) return@runCatching icon
                 val copy = icon.bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)

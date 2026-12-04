@@ -75,4 +75,35 @@ class WorkspaceFitTest {
         // Shown at the top right cell of a 5x6 grid, so that cell is taken.
         assertFalse(WorkspaceGeometry.isAreaFree(m, 0, WorkspaceGeometry.cellRect(4, 0, 1, 1), 5, 6))
     }
+
+    // B23: a page too full for the smaller grid sends what doesn't fit to
+    // the next page with room, adding one at the end if needed.
+    @Test
+    fun aFullPageOverflowsToANewPage() {
+        val items = (0 until 30).map { i -> icon("i$i", i % 5, i / 5, 5, 6) }
+        val m = LauncherModel(version = CURRENT_MODEL_VERSION, items = items, pageCount = 1)
+        val fitted = WorkspaceGeometry.fitted(m, 4, 5)
+        assertEquals(2, fitted.pageCount)
+        val onFirst = fitted.items.filter { it.page == 0 }
+        val onSecond = fitted.items.filter { it.page == 1 }
+        assertEquals(20, onFirst.size)
+        assertEquals(10, onSecond.size)
+        // Every icon on its own cell, inside the grid.
+        fitted.items.groupBy { it.page }.forEach { (_, onPage) ->
+            assertEquals(onPage.size, onPage.map { it.cellX to it.cellY }.toSet().size)
+            onPage.forEach { assertFalse(it.cellX !in 0 until 4 || it.cellY !in 0 until 5) }
+        }
+    }
+
+    @Test
+    fun anOverflowUsesRoomOnAnExistingNextPage() {
+        val full = (0 until 30).map { i -> icon("i$i", i % 5, i / 5, 5, 6) }
+        val second = icon("s", 0, 0, 4, 5).copy(page = 1)
+        val m = LauncherModel(version = CURRENT_MODEL_VERSION, items = full + second, pageCount = 2)
+        val fitted = WorkspaceGeometry.fitted(m, 4, 5)
+        assertEquals(2, fitted.pageCount)
+        val onSecond = fitted.items.filter { it.page == 1 }
+        assertEquals(11, onSecond.size)
+        assertEquals(onSecond.size, onSecond.map { it.cellX to it.cellY }.toSet().size)
+    }
 }

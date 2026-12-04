@@ -15,11 +15,12 @@ internal object PackageRemoval {
             when (item.itemType) {
                 ItemType.APP,
                 ItemType.SHORTCUT -> item.packageName == packageName && item.userSerial == userSerial
-                // So only the launcher's own user losing the app takes
-                // its widgets: the work copy of an app going leaves the
-                // personal widget alone.
-                ItemType.WIDGET -> userSerial == ownUserSerial &&
-                    item.widgetProvider?.substringBefore('/') == packageName
+                // A widget goes with its own profile's copy of the app: the
+                // work copy going takes the work widgets and leaves the
+                // personal ones (B26). Widgets saved before their profile
+                // was kept say 0, which is the launcher's own user.
+                ItemType.WIDGET -> item.widgetProvider?.substringBefore('/') == packageName &&
+                    (item.userSerial == userSerial || (item.userSerial == 0L && userSerial == ownUserSerial))
                 ItemType.FOLDER -> false
             }
         }

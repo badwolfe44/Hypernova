@@ -3039,7 +3039,7 @@ class LauncherActivity :
             addFeedWidgetRequested = false
             if (fromSettings && viewModel.state.value.prefs.feedEnabled) {
                 com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
-                feed.open()
+                feed.open(arriving = false)
                 cards.addWidget()
             }
             return

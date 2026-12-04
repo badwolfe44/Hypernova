@@ -62,10 +62,12 @@ sealed class SearchResult {
 
     companion object {
         // What Enter opens: the first row the results list shows that one tap
-        // opens, in the list's own order. A calculation only copies, and a
-        // card's actions are its own.
+        // opens, in the list's own order. A typed address's Open row sorts
+        // first, so Enter opens it. A calculation only copies, and a card's
+        // actions are its own.
         fun firstOpenable(results: List<SearchResult>): SearchResult? =
-            results.firstOrNull { it is App }
+            results.firstOrNull { it is Link }
+                ?: results.firstOrNull { it is App }
                 ?: results.firstOrNull { it is Folder }
                 ?: results.firstOrNull { it is Shortcut }
                 ?: results.firstOrNull { it is Contact }

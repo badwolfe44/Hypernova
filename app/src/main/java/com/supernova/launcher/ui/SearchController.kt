@@ -573,6 +573,7 @@ class SearchController(
         val query = surface.input.text?.toString().orEmpty().trim()
         if (query.isEmpty()) return
         when (val first = SearchResult.firstOpenable(surface.lastResults)) {
+            is SearchResult.Link -> if (onOpenUri(first.url, null)) surface.dismiss()
             is SearchResult.App -> {
                 onLaunchApp(null, first.app)
                 surface.afterLaunch()

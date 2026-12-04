@@ -48,6 +48,10 @@ class PageDragController(
     private var left = 0f
     private var top = 0f
     private var step = 0f
+
+    // +1, or -1 when the pager runs right to left: later pages lie to the
+    // left, and the strip of pages is laid out that way too (B50).
+    private var sign = 1
     private var scroll = 0f
     private var startX = Float.NaN
     private var startY = 0f
@@ -63,8 +67,8 @@ class PageDragController(
             if (!isActive || settling) return
             val direction = edgeDirection
             if (direction == 0) return
-            val min = -from * step
-            val max = (count - 1 - from) * step
+            val min = if (sign > 0) -from * step else -(count - 1 - from) * step
+            val max = if (sign > 0) (count - 1 - from) * step else from * step
             scroll = (scroll + direction * context.dp(EDGE_SPEED_DP)).coerceIn(min, max)
             row?.translationX = -scroll
             updateTarget()
@@ -89,6 +93,7 @@ class PageDragController(
         left = pager.left + (pager.width - width) / 2f
         top = pager.top + pager.translationY
         step = width + context.dp(GAP_DP).toFloat()
+        sign = if (pager.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
 
         val strip = FrameLayout(context).apply { clipChildren = false }
         val cover = FrameLayout(context).apply { clipChildren = false }
@@ -166,7 +171,7 @@ class PageDragController(
 
     private fun updateTarget() {
         val offset = (held?.translationX ?: left) - left + scroll
-        val next = (from + (offset / step).roundToInt()).coerceIn(0, count - 1)
+        val next = (from + (sign * offset / step).roundToInt()).coerceIn(0, count - 1)
         if (next == target) return
         target = next
         parent.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -224,7 +229,7 @@ class PageDragController(
         pager.alpha = 1f
     }
 
-    private fun slotX(slot: Int): Float = left + (slot - from) * step
+    private fun slotX(slot: Int): Float = left + (slot - from) * step * sign
 
     private fun picture(page: Int, width: Int, height: Int, scale: Float): View {
         val plate = GradientDrawable().apply {

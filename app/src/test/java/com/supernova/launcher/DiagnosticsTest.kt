@@ -60,4 +60,14 @@ class DiagnosticsTest {
         )
         assertFalse(entry.lines().any { it.startsWith(SupernovaApp.CRASH_ENTRY) })
     }
+
+    // B32: a full log keeps its newest half, cut at an entry's start.
+    @Test
+    fun aFullLogKeepsItsNewestEntries() {
+        val text = (1..10).joinToString("") { "\n--- entry $it\nline\n" }
+        val kept = Diagnostics.newestHalf(text)
+        assertTrue(kept.startsWith("\n--- entry "))
+        assertTrue(kept.endsWith("entry 10\nline\n"))
+        assertTrue(kept.length <= text.length / 2 + 20)
+    }
 }

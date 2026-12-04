@@ -684,6 +684,7 @@ class FeedController(
 
         pane.feedRecycler.adapter = adapter
         pane.feedRecycler.itemAnimator = null
+        cardOrder.attachMoveActions(pane.feedRecycler)
         fillPages = FeedFillPages(
             adapter,
             cardBinder,

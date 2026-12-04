@@ -33,6 +33,40 @@ class FeedCardOrder(
         }
     }
 
+    // Move up and Move down on each card, for TalkBack, Switch Access and
+    // keyboards: the drag is a long-press, out of their reach (B148). The
+    // card is read at the moment of the action, as rows rebind in place.
+    fun attachMoveActions(list: RecyclerView) {
+        list.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(view: android.view.View) {
+                if (view.getTag(R.id.tag_feed_move_actions) != null) return
+                view.setTag(R.id.tag_feed_move_actions, true)
+                listOf(R.string.move_up to -1, R.string.move_down to 1).forEach { (label, delta) ->
+                    androidx.core.view.ViewCompat.addAccessibilityAction(view, view.resources.getString(label)) { v, _ ->
+                        val key = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(v))?.key
+                        key != null && step(key, delta, v)
+                    }
+                }
+            }
+
+            override fun onChildViewDetachedFromWindow(view: android.view.View) = Unit
+        })
+    }
+
+    // One place up or down among the cards shown; a full-page card stays
+    // where it is, last.
+    private fun step(key: String, delta: Int, view: android.view.View): Boolean {
+        val rows = adapter.rowsShown
+        val at = rows.indexOfFirst { it.key == key }
+        if (at < 0 || (rows[at] as? FeedAdapter.Row.Custom)?.card?.fillPage == true) return false
+        val neighbour = rows.getOrNull(at + delta) ?: return false
+        val target = neighbour.key ?: return false
+        if ((neighbour as? FeedAdapter.Row.Custom)?.card?.fillPage == true) return false
+        placeNextTo(key, target, after = delta > 0)
+        view.announceForAccessibility(view.resources.getString(if (delta < 0) R.string.move_up else R.string.move_down))
+        return true
+    }
+
     // Stores `key` right before or after `target` in the full order (hidden
     // built-ins and disabled cards keep their places around them).
     private fun placeNextTo(key: String, target: String, after: Boolean) {

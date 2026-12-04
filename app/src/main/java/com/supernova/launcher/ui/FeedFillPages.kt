@@ -46,6 +46,10 @@ class FeedFillPages(
     // whole screen or pill, and never flings past it.
     private var revealing = false
 
+    // The row whose reveal the drag began on: a fling ends on it. Row 0 was
+    // assumed, which is wrong when the full-page card isn't first (B95).
+    private var revealedPosition = RecyclerView.NO_POSITION
+
     // A full-page card has the whole screen right now: the status bar is
     // away only while that holds, so scrolling off the card brings it
     // back and snapping onto the card takes it away again.
@@ -103,8 +107,16 @@ class FeedFillPages(
 
             override fun onScrollStateChanged(recyclerView: RecyclerView, state: Int) {
                 when (state) {
-                    RecyclerView.SCROLL_STATE_DRAGGING -> revealing = revealOf(recyclerView) != null
-                    RecyclerView.SCROLL_STATE_IDLE -> revealing = false
+                    RecyclerView.SCROLL_STATE_DRAGGING -> {
+                        val revealed = revealOf(recyclerView)
+                        revealing = revealed != null
+                        revealedPosition = revealed?.let(recyclerView::getChildAdapterPosition)
+                            ?: RecyclerView.NO_POSITION
+                    }
+                    RecyclerView.SCROLL_STATE_IDLE -> {
+                        revealing = false
+                        revealedPosition = RecyclerView.NO_POSITION
+                    }
                     else -> Unit
                 }
             }
@@ -326,7 +338,7 @@ class FeedFillPages(
             // on the full-page card it came from, never past it.
             return when {
                 cardHeld() -> RecyclerView.NO_POSITION
-                revealing -> 0
+                revealing -> revealedPosition.takeIf { it != RecyclerView.NO_POSITION } ?: 0
                 rows.isEmpty() || adapter.rowsShown.indices.none(::isFill) -> RecyclerView.NO_POSITION
                 else -> flingTarget(lm, rows, calculateScrollDistance(velocityX, velocityY)[1])
             }

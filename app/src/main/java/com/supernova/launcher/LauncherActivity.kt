@@ -700,6 +700,11 @@ class LauncherActivity :
         ThemeEngine.applyAccent(this, appliedAccent)
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        lifecycleScope.launch {
+            viewModel.saveFailed.collect {
+                Toast.makeText(this@LauncherActivity, R.string.save_failed, Toast.LENGTH_LONG).show()
+            }
+        }
         rememberConfiguration(resources.configuration)
         setUpEdgeToEdge()
         // A theme flip recreates this activity with no pref changing.

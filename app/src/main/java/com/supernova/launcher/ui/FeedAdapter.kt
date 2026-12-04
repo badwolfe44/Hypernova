@@ -273,7 +273,7 @@ class FeedAdapter(
                         tile.setOnClickListener { callbacks.onOpenContact(contact, it) }
                         binding.contactsRow.addView(
                             tile,
-                            LinearLayout.LayoutParams(size, size).apply { rightMargin = dp(10) }
+                            LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(10) }
                         )
                     }
                 }

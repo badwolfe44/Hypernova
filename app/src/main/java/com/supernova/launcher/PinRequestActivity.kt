@@ -42,7 +42,7 @@ class PinRequestActivity : AppCompatActivity() {
         val widgetId = pendingWidgetId
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
         val request = pinRequest()
-        val info = request?.getAppWidgetProviderInfo(this)
+        val info = request?.let { runCatching { it.getAppWidgetProviderInfo(this) }.getOrNull() }
         if (result.resultCode == RESULT_OK && request != null && info != null &&
             widgetId != AppWidgetManager.INVALID_APPWIDGET_ID
         ) {
@@ -53,8 +53,10 @@ class PinRequestActivity : AppCompatActivity() {
         }
     }
 
+    // The request travels in another app's intent: anything about it may
+    // throw (a malformed parcel), which is read as no request at all.
     private fun pinRequest(): PinItemRequest? =
-        getSystemService(LauncherApps::class.java)?.getPinItemRequest(intent)
+        runCatching { getSystemService(LauncherApps::class.java)?.getPinItemRequest(intent) }.getOrNull()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,12 +74,12 @@ class PinRequestActivity : AppCompatActivity() {
         }
 
         val request = pinRequest()
-        if (request == null || !request.isValid) {
+        if (request == null || !runCatching { request.isValid }.getOrDefault(false)) {
             finish()
             return
         }
 
-        when (request.requestType) {
+        when (runCatching { request.requestType }.getOrNull()) {
             PinItemRequest.REQUEST_TYPE_SHORTCUT -> confirmShortcut(request)
             PinItemRequest.REQUEST_TYPE_APPWIDGET -> confirmWidget(request)
             else -> finish()
@@ -85,7 +87,7 @@ class PinRequestActivity : AppCompatActivity() {
     }
 
     private fun confirmShortcut(request: PinItemRequest) {
-        val shortcut = request.shortcutInfo
+        val shortcut = runCatching { request.shortcutInfo }.getOrNull()
         if (shortcut == null) {
             finish()
             return
@@ -95,7 +97,7 @@ class PinRequestActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.pin_shortcut_title, label))
             .setPositiveButton(R.string.add_to_home) { _, _ ->
-                if (request.accept()) {
+                if (runCatching { request.accept() }.getOrDefault(false)) {
                     // The shortcut's own picture (a contact's photo, say), as
                     // the create-shortcut path keeps it; without it the icon
                     // fell back to the app's.
@@ -143,7 +145,7 @@ class PinRequestActivity : AppCompatActivity() {
     }
 
     private fun confirmWidget(request: PinItemRequest) {
-        val info = request.getAppWidgetProviderInfo(this)
+        val info = runCatching { request.getAppWidgetProviderInfo(this) }.getOrNull()
         if (info == null) {
             finish()
             return
@@ -198,7 +200,7 @@ class PinRequestActivity : AppCompatActivity() {
 
     private fun acceptWidget(request: PinItemRequest, info: AppWidgetProviderInfo, widgetId: Int, spanX: Int, spanY: Int) {
         val extras = Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId) }
-        if (!request.isValid || !runLogged("accept pin request") { request.accept(extras) }.getOrDefault(false)) {
+        if (!runCatching { request.isValid }.getOrDefault(false) || !runLogged("accept pin request") { request.accept(extras) }.getOrDefault(false)) {
             widgetHost.deleteAppWidgetId(widgetId)
             say(getString(R.string.widget_bind_failed))
             finish()

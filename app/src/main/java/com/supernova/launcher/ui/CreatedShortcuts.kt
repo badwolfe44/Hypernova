@@ -42,8 +42,11 @@ object CreatedShortcuts {
 
     private fun legacy(data: Intent): CreatedShortcut? {
         @Suppress("DEPRECATION")
-        val intent = data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT) ?: return null
-        val label = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME).orEmpty()
+        // Another app's parcel: a malformed one is an unusable shortcut, not a
+        // crash.
+        val intent = runCatching { data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT) }.getOrNull()
+            ?: return null
+        val label = runCatching { data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME) }.getOrNull().orEmpty()
         return CreatedShortcut.Legacy(intent.toUri(Intent.URI_INTENT_SCHEME), label)
     }
 

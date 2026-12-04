@@ -2278,7 +2278,11 @@ class LauncherActivity :
         val pages = workspaceAdapter.realPageCount
         if (viewModel.state.value.prefs.infiniteScroll && pages > 1) return true
         val page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
-        return if (direction > 0) page < pages - 1 else page > 0
+        // The direction is physical (a finger to the right is positive); in
+        // a right-to-left layout the later pages lie to the left (B119).
+        val rtl = binding.workspacePager.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val logical = if (rtl) -direction else direction
+        return if (logical > 0) page < pages - 1 else page > 0
     }
 
     // force: the dock's content changed without anything in its signature

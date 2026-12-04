@@ -408,10 +408,16 @@ class SearchResultsAdapter(
             // The tiles already there are bound again rather than replaced
             // (see rowIds): one taken out from under a finger took its
             // long-press with it.
+            // Tiles past what this list needs are hidden, not removed: typing
+            // shrinks the list to a few and clearing the field brings back
+            // every app, which used to inflate each tile again.
             val count = folders.size + apps.size
-            if (grid.childCount > count) grid.removeViews(count, grid.childCount - count)
             val inflater = LayoutInflater.from(grid.context)
             while (grid.childCount < count) grid.addView(ItemDrawerAppBinding.inflate(inflater, grid, false).root)
+            for (index in 0 until grid.childCount) {
+                val visibility = if (index < count) View.VISIBLE else View.GONE
+                grid.getChildAt(index).let { if (it.visibility != visibility) it.visibility = visibility }
+            }
             folders.forEachIndexed { index, folder ->
                 val tile = ItemDrawerAppBinding.bind(grid.getChildAt(index))
                 tile.root.alpha = 1f

@@ -49,9 +49,18 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         }
 
     private val controllerCallback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(playbackState: PlaybackState?) = publish()
+        // What the callbacks bring is kept and used: publish() asked the
+        // session for its metadata, album art included, over binder on every
+        // playback tick (E27).
+        override fun onPlaybackStateChanged(playbackState: PlaybackState?) {
+            lastPlayback = playbackState
+            publish()
+        }
 
-        override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            lastMetadata = metadata
+            publish()
+        }
 
         override fun onSessionDestroyed() {
             // The manager will usually follow up with a sessions-changed call;
@@ -115,6 +124,8 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         if (next?.sessionToken != controller?.sessionToken) {
             detachController()
             controller = next?.also { it.registerCallback(controllerCallback, handler) }
+            lastMetadata = next?.let { runCatching { it.metadata }.getOrNull() }
+            lastPlayback = next?.let { runCatching { it.playbackState }.getOrNull() }
         }
         publish()
     }
@@ -122,7 +133,12 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
     private fun detachController() {
         controller?.let { runCatching { it.unregisterCallback(controllerCallback) } }
         controller = null
+        lastMetadata = null
+        lastPlayback = null
     }
+
+    private var lastMetadata: MediaMetadata? = null
+    private var lastPlayback: PlaybackState? = null
 
     private fun publish() {
         val active = controller
@@ -130,7 +146,7 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
             state.value = null
             return
         }
-        val metadata = runCatching { active.metadata }.getOrNull()
+        val metadata = lastMetadata
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
@@ -145,7 +161,7 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
             title = title,
             artist = artist,
             artwork = art?.let(::artworkFor),
-            isPlaying = active.playbackState?.state == PlaybackState.STATE_PLAYING,
+            isPlaying = lastPlayback?.state == PlaybackState.STATE_PLAYING,
             controller = active
         )
     }

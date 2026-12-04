@@ -304,6 +304,9 @@ object ChoiceMenu {
             minimumHeight = dp(ROW_HEIGHT_DP)
             setPadding(dp(16), dp(4), dp(4), dp(4))
             isClickable = true
+            // TalkBack reads the current option as selected; the tick and
+            // tint alone said nothing (B69).
+            isSelected = checked
             if (checked) {
                 setBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
                     surface.accent, if (dark) CHECKED_ALPHA_DARK else CHECKED_ALPHA_LIGHT

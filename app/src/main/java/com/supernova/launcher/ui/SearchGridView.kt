@@ -62,7 +62,12 @@ class SearchGridView @JvmOverloads constructor(
             val child = getChildAt(index)
             if (child.visibility == View.GONE) continue
             val column = position++ % columns
-            val left = paddingLeft + column * cell
+            // Right to left, the first column is the rightmost (B61).
+            val left = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                r - l - paddingRight - (column + 1) * cell
+            } else {
+                paddingLeft + column * cell
+            }
             child.layout(left, top, left + child.measuredWidth, top + child.measuredHeight)
             rowHeight = maxOf(rowHeight, child.measuredHeight)
             if (column == columns - 1) {

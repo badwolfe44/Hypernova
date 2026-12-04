@@ -1420,6 +1420,12 @@ class LauncherActivity :
     private fun trackDockSwipe(ev: MotionEvent) {
         val prefs = viewModel.state.value.prefs
         if (!prefs.dockEnabled || prefs.dockPages <= 1) return
+        // A dock hidden for now (the Toggle dock action, auto-close) has no
+        // pages to turn: a flick over where it was is a home gesture.
+        if (binding.dockBar.visibility != View.VISIBLE) {
+            dockTouchDownX = Float.NaN
+            return
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> onDockTouchDown(ev)
             MotionEvent.ACTION_UP -> {

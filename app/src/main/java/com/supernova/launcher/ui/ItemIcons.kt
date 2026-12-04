@@ -353,7 +353,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
 
     fun shortcutLook(item: LauncherItem, onLate: () -> Unit): ShortcutLook? {
         val key = listOf(
-            item.id, viewModel.state.value.iconGeneration, item.iconBase64?.hashCode(), item.shortcutEdit,
+            item.id, viewModel.state.value.iconGeneration, item.iconBase64?.hashCode(), item.shortcutEdit?.hashCode(),
             item.customIconPack, item.customIconName, item.iconRaw, item.intentUri
         ).joinToString("|")
         shortcutLooks.get(key)?.let { return it }

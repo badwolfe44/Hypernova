@@ -8,6 +8,9 @@ import android.os.UserManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.supernova.launcher.R
 import com.supernova.launcher.data.GalleryIconCodec
 import com.supernova.launcher.data.LaunchableApp
@@ -45,7 +48,19 @@ class ShortcutPlacer(
             viewModel().pendingShortcutCell = null
             viewModel().pendingShortcutCreator = null
             if (result.resultCode == Activity.RESULT_OK) {
-                result.data?.let { handleCreateShortcutResult(it, cell, creator) }
+                val data = result.data ?: return@registerForActivityResult
+                // After a process death under the other app's screen, the
+                // layout isn't loaded yet: placed now, a free cell was looked
+                // for in an empty layout and the shortcut went to page 0,
+                // cell 0,0, or was dropped (B137). Placed once it's in.
+                if (viewModel().state.value.loaded) {
+                    handleCreateShortcutResult(data, cell, creator)
+                } else {
+                    activity.lifecycleScope.launch {
+                        viewModel().state.first { it.loaded }
+                        handleCreateShortcutResult(data, cell, creator)
+                    }
+                }
             }
         }
 

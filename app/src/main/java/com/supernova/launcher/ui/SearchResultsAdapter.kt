@@ -571,6 +571,9 @@ class SearchResultsAdapter(
             binding.resultApp.visibility = View.GONE
             binding.root.setOnLongClickListener(null)
             binding.root.isLongClickable = false
+            // A recycled row read the previous row's description (B65): a
+            // row without its own falls back to its label.
+            binding.root.contentDescription = null
             // Contact-card action buttons from a previous bind (D4).
             val root = binding.root as ViewGroup
             (root.childCount - 1 downTo 0).forEach { index ->

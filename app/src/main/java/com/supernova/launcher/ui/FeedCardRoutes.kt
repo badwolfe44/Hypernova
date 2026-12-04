@@ -98,14 +98,32 @@ class FeedCardRoutes(
         } ?: LaunchableApp(pkg, cls, "", serial)
     }
 
+    // A card's shortcut, its icon with it, looked up once: every bind of a
+    // card (each feed rebuild, each letter typed in the card editor) asked
+    // the shortcut service and decoded the icon again for each item. Kept
+    // while the app list and the icons stay the same.
+    private class CachedShortcut(val info: android.content.pm.ShortcutInfo?, val icon: Drawable?)
+    private val shortcutCache = HashMap<String, CachedShortcut>()
+    private var shortcutCacheToken: Pair<Any?, Int>? = null
+
+    private fun cachedShortcut(app: LaunchableApp, id: String): CachedShortcut {
+        val state = viewModel.state.value
+        val token = state.apps to state.iconGeneration
+        if (token != shortcutCacheToken) {
+            shortcutCache.clear()
+            shortcutCacheToken = token
+        }
+        return shortcutCache.getOrPut("${app.userSerial}/${app.packageName}|$id") {
+            val info = viewModel.shortcutsFor(app.packageName, app.userSerial).firstOrNull { it.id == id }
+            CachedShortcut(info, info?.let { viewModel.appCatalog().shortcutIcon(it) })
+        }
+    }
+
     private fun iconForCardTarget(target: String): Drawable? {
         val app = appForCardTarget(target) ?: return null
         val body = LaunchTarget.split(target).first
         if (body.contains('|')) {
-            val id = body.substringAfter('|')
-            viewModel.shortcutsFor(app.packageName, app.userSerial)
-                .firstOrNull { it.id == id }
-                ?.let { shortcut -> viewModel.appCatalog().shortcutIcon(shortcut)?.let { return it } }
+            cachedShortcut(app, body.substringAfter('|')).icon?.let { return it }
         }
         return viewModel.appCatalog().iconFor(app)
     }
@@ -120,8 +138,7 @@ class FeedCardRoutes(
             }?.label
         val body = LaunchTarget.split(target).first
         if (!body.contains('|')) return appLabel
-        val id = body.substringAfter('|')
-        val shortcut = viewModel.shortcutsFor(app.packageName, app.userSerial).firstOrNull { it.id == id }
+        val shortcut = cachedShortcut(app, body.substringAfter('|')).info
         val shortcutLabel = (shortcut?.shortLabel ?: shortcut?.longLabel)?.toString()
         return when {
             shortcutLabel != null && appLabel != null -> "$appLabel: $shortcutLabel"

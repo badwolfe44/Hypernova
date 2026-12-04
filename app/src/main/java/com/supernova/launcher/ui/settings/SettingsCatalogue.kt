@@ -1157,7 +1157,9 @@ object SettingsCatalogue {
                 ).hiddenWhen { dependsOn(R.string.search_web_provider, it.searchWebProvider != WebProvider.CUSTOM) },
                 SettingItem.Toggle(
                     R.string.search_contacts,
-                    get = { it.searchContacts },
+                    // Off while the permission is missing (revoked, or never
+                    // given after a restore), so a tap asks for it (B18).
+                    get = { it.searchContacts && granted(context, android.Manifest.permission.READ_CONTACTS) },
                     set = { enabled ->
                         viewModel.set(Pref.searchContacts, enabled)
                         if (enabled) actions.onSearchContactsEnabled()
@@ -1165,7 +1167,7 @@ object SettingsCatalogue {
                 ),
                 SettingItem.Toggle(
                     R.string.search_calendar,
-                    get = { it.searchCalendar },
+                    get = { it.searchCalendar && granted(context, android.Manifest.permission.READ_CALENDAR) },
                     set = { enabled ->
                         viewModel.set(Pref.searchCalendar, enabled)
                         if (enabled) actions.onSearchCalendarEnabled()
@@ -2384,6 +2386,9 @@ object SettingsCatalogue {
         }
         return label ?: context.getString(R.string.card_untitled)
     }
+
+    private fun granted(context: Context, permission: String): Boolean =
+        context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
 }
 
 // What brings back a row its page hides, for the settings search's hint

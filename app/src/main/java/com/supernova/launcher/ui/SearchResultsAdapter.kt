@@ -557,6 +557,10 @@ class SearchResultsAdapter(
             // Hidden while it was dragged.
             binding.root.alpha = 1f
             ImageViewCompat.setImageTintList(binding.resultIcon, null)
+            // Every row kind in the label style (size, font, lines), not only
+            // shortcuts and events: a row looked different by kind, and by
+            // what its recycled holder showed before.
+            prefs?.let { LabelStyler.apply(binding.resultLabel, it, onWallpaper = false) }
             binding.resultLabel.setTextColor(textColor)
             binding.resultApp.visibility = View.GONE
             binding.root.setOnLongClickListener(null)
@@ -572,8 +576,6 @@ class SearchResultsAdapter(
             reset()
             binding.resultIcon.setImageDrawable(shortcut.icon)
             binding.resultLabel.text = shortcut.label
-            prefs?.let { LabelStyler.apply(binding.resultLabel, it, onWallpaper = false) }
-            binding.resultLabel.setTextColor(textColor)
             // Its app under the label: the same chat often comes from
             // several apps under the same name (#361).
             val appName = shortcut.appName?.takeIf { it.isNotBlank() }
@@ -597,8 +599,6 @@ class SearchResultsAdapter(
             binding.resultIcon.setImageResource(R.drawable.ic_search_event)
             tintIcon()
             binding.resultLabel.text = event.title
-            prefs?.let { LabelStyler.apply(binding.resultLabel, it, onWallpaper = false) }
-            binding.resultLabel.setTextColor(textColor)
             // An all-day event's date is in UTC, with no time of day.
             val flags = android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_ALL or
                 if (event.allDay) android.text.format.DateUtils.FORMAT_UTC else android.text.format.DateUtils.FORMAT_SHOW_TIME

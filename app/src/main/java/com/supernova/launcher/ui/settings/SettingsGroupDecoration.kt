@@ -117,9 +117,12 @@ class SettingsGroupDecoration(context: Context, private val adapter: SettingsAda
 
     private fun drawDivider(canvas: Canvas, child: View, start: Int) {
         val bottom = child.bottom + child.translationY
-        canvas.drawRect(
-            child.left.toFloat() + start, bottom - dividerHeight, child.right.toFloat(), bottom, dividerPaint
-        )
+        // Inset from the start edge, which is the right one in a
+        // right-to-left layout (B114).
+        val rtl = child.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val left = if (rtl) child.left.toFloat() else child.left.toFloat() + start
+        val right = if (rtl) child.right.toFloat() - start else child.right.toFloat()
+        canvas.drawRect(left, bottom - dividerHeight, right, bottom, dividerPaint)
     }
 
     private companion object {

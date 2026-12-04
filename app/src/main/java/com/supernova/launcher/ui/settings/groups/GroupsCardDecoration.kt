@@ -88,9 +88,11 @@ class GroupsCardDecoration(context: Context, private val adapter: GroupListAdapt
             // The place a lifted row left.
             if (child.isActivated) canvas.drawRect(child.left.toFloat(), top, child.right.toFloat(), bottom, bandPaint)
             if (!last) {
+                // From the start edge: the right one in a right-to-left list.
+                val rtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
                 canvas.drawRect(
-                    child.left.toFloat() + dividerStart, bottom - dividerHeight,
-                    child.right.toFloat(), bottom, dividerPaint
+                    if (rtl) child.left.toFloat() else child.left.toFloat() + dividerStart, bottom - dividerHeight,
+                    if (rtl) child.right.toFloat() - dividerStart else child.right.toFloat(), bottom, dividerPaint
                 )
             }
         }

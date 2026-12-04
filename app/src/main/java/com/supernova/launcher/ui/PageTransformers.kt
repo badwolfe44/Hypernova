@@ -79,7 +79,14 @@ object PageTransformers {
                 page.alpha = 0f
             } else {
                 page.alpha = 1f
-                transform(page, position)
+                // Each effect is written for pages laid out left to right.
+                // ViewPager2 hands a logical position, and in a right-to-left
+                // layout the next page lies on the left: the effects pushed
+                // pages two widths away and hinged them on the outer edge
+                // (B79). Given the page's side on screen instead, each plays
+                // as the mirror image of its left-to-right self.
+                val onScreen = if (page.layoutDirection == View.LAYOUT_DIRECTION_RTL) -position else position
+                transform(page, onScreen)
             }
         }
     }

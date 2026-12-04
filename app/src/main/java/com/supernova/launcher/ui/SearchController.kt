@@ -31,6 +31,8 @@ import com.supernova.launcher.search.WebSearchProvider
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 // Owns the global search overlay: ViewStub-lazy inflation, the orchestrator
@@ -260,6 +262,8 @@ class SearchController(
 
     // The top hit's shortcuts by app, for as long as the window is open.
     private val topHitShortcuts = HashMap<String, List<SearchResult.Shortcut>>()
+    // Apps whose top-hit shortcuts are being read.
+    private val topHitLoading = HashSet<String>()
 
     fun hide() {
         if (!isOpen) return
@@ -476,7 +480,7 @@ class SearchController(
             surface.orchestrator.search(query) { results ->
                 surface.lastResults = results
                 surface.adapter.submitResults(
-                    results, query.trim(), topHit(results, query.trim()),
+                    results, query.trim(), topHit(surface, results, query.trim()),
                     viewModel.state.value.prefs.searchAppsOneRow
                 )
                 showCompletion(surface, query, results)
@@ -538,28 +542,47 @@ class SearchController(
 
     // Top hit: once the query is a few letters and the best match
     // starts with it, that app becomes a card carrying its own shortcuts.
-    private fun topHit(results: List<SearchResult>, query: String): SearchResultsAdapter.TopHit? {
+    private fun topHit(surface: Surface, results: List<SearchResult>, query: String): SearchResultsAdapter.TopHit? {
         if (query.length < TOP_HIT_MIN_CHARS) return null
         val app = (results.firstOrNull { it is SearchResult.App } as? SearchResult.App)?.app ?: return null
         if (!app.label.startsWith(query, ignoreCase = true)) return null
-        val catalog = viewModel.appCatalog()
-        // Asked once per app while the window is open: each keystroke used
-        // to read the app's shortcuts and their icons again, on the main
-        // thread, for the same app.
-        val shortcuts = topHitShortcuts.getOrPut("${app.userSerial}/${app.packageName}") {
-            catalog.appShortcuts(app.packageName, app.userSerial)
-                .take(TOP_HIT_MAX_SHORTCUTS)
-                .map { shortcut ->
-                    SearchResult.Shortcut(
-                        packageName = app.packageName,
-                        shortcutId = shortcut.id,
-                        label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id).toString(),
-                        userSerial = app.userSerial,
-                        icon = catalog.shortcutIcon(shortcut)
+        // Asked once per app per search, off the main thread: reading an
+        // app's shortcuts and their icons is a binder call each, and used to
+        // land on the keystroke that made the app the top hit. The card shows
+        // at once and its shortcuts join it when they arrive.
+        val key = "${app.userSerial}/${app.packageName}"
+        val shortcuts = topHitShortcuts[key]
+        if (shortcuts == null && topHitLoading.add(key)) {
+            val catalog = viewModel.appCatalog()
+            scope.launch {
+                val loaded = withContext(Dispatchers.Default) {
+                    runCatching {
+                        catalog.appShortcuts(app.packageName, app.userSerial)
+                            .take(TOP_HIT_MAX_SHORTCUTS)
+                            .map { shortcut ->
+                                SearchResult.Shortcut(
+                                    packageName = app.packageName,
+                                    shortcutId = shortcut.id,
+                                    label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id).toString(),
+                                    userSerial = app.userSerial,
+                                    icon = catalog.shortcutIcon(shortcut)
+                                )
+                            }
+                    }.getOrDefault(emptyList())
+                }
+                topHitLoading.remove(key)
+                topHitShortcuts[key] = loaded
+                // Still the same search: the card again, with them.
+                val now = surface.input.text?.toString().orEmpty().trim()
+                if (loaded.isNotEmpty() && now == query) {
+                    surface.adapter.submitResults(
+                        surface.lastResults, now, topHit(surface, surface.lastResults, now),
+                        viewModel.state.value.prefs.searchAppsOneRow
                     )
                 }
+            }
         }
-        return SearchResultsAdapter.TopHit(app, shortcuts)
+        return SearchResultsAdapter.TopHit(app, shortcuts.orEmpty())
     }
 
     // The app tiles follow the drawer's column setting; automatic means as

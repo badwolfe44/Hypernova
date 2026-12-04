@@ -73,7 +73,8 @@ class LayoutConverterTest {
         assertEquals(2.5f, rect.top, 0.001f)
         // Already on the grid in use, so nothing moves it.
         val model = LauncherModel(items = result.items)
-        assertEquals(model, WorkspaceGeometry.fitted(model, 12, 12))
+        // With the subgrid the import turns on, nothing moves.
+        assertEquals(model, WorkspaceGeometry.fitted(model, 12, 12, subgrid = result.prefs.subgrid))
     }
 
     @Test

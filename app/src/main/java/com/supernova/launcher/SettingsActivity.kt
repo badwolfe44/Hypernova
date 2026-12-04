@@ -2470,7 +2470,12 @@ class SettingsActivity : AppCompatActivity() {
                 val child = parent.getChildAt(i)
                 if (parent.getChildAdapterPosition(child) == 0) continue
                 val top = child.top + child.translationY
-                canvas.drawRect(start, top, child.right.toFloat(), top + 1f, paint)
+                // From the start edge: the right one in a right-to-left list.
+                if (parent.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                    canvas.drawRect(child.left.toFloat(), top, child.right - start, top + 1f, paint)
+                } else {
+                    canvas.drawRect(start, top, child.right.toFloat(), top + 1f, paint)
+                }
             }
         }
     }

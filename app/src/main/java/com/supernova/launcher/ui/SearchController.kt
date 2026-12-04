@@ -691,9 +691,26 @@ class SearchController(
     // The empty search window: recent searches, suggested shortcuts, the
     // recently opened apps, then - under a hairline - the drawer's folders
     // and every app that isn't in one.
+    // The suggested shortcuts, looked up again only when the launch counts
+    // or the app list move, as the drawer's row does: each lookup asks
+    // several apps for their shortcuts and icons, on the main thread.
+    private var pillsKey: Pair<Int, Int>? = null
+    private var pillsCache: List<SuggestedShortcuts.Pill> = emptyList()
+
+    private fun zeroStatePills(): List<SuggestedShortcuts.Pill> {
+        val apps = viewModel.state.value.apps.size
+        // The app list is empty at start-up: a lookup made then must not stand.
+        val key = viewModel.launchCounts().hashCode() to apps
+        if (key != pillsKey || apps == 0) {
+            pillsCache = SuggestedShortcuts.pills(viewModel)
+            pillsKey = key
+        }
+        return pillsCache
+    }
+
     private fun showZeroState() {
         val frequent = viewModel.recentApps(gridColumns())
-        val shortcuts = SuggestedShortcuts.pills(viewModel)
+        val shortcuts = zeroStatePills()
         // Folder members live inside their folder, as in the drawer.
         // A folder inside another (#229) lives inside it too.
         val groups = viewModel.drawerFolderGroups().filter { viewModel.drawerFolderHasContent(it) }

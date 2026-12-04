@@ -123,7 +123,13 @@ class FeedCardDrag(
     // Cards move, up and down; the Add card button doesn't.
     override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
         val row = adapter.rowsShown.getOrNull(viewHolder.bindingAdapterPosition)
-        return if (row?.key == null) 0 else makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+        // The full-page card stays last: dragged out, its drop snapped back
+        // and then stuck where it was dropped (B93). Its menu still opens.
+        return if (row?.key == null || heldIsFullscreen(viewHolder)) {
+            0
+        } else {
+            makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+        }
     }
 
     override fun canDropOver(
@@ -134,7 +140,8 @@ class FeedCardDrag(
         val rows = adapter.rowsShown
         val held = rows.getOrNull(current.bindingAdapterPosition)
         val over = rows.getOrNull(target.bindingAdapterPosition)
-        return held?.key != null && over?.key != null
+        val overFullscreen = (over as? FeedAdapter.Row.Custom)?.card?.fillPage == true
+        return held?.key != null && over?.key != null && !overFullscreen
     }
 
     override fun onMove(

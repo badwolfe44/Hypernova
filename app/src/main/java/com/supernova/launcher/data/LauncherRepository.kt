@@ -1274,9 +1274,14 @@ class LauncherRepository(private val context: Context) {
                 val current = decode(context.supernovaStore.data.first()[StoreKeys.model]) ?: return@withLock
                 val next = AppItemEdits.stampNew(current, LargeIcons.withSmallIconsOffDesktop(block(current)))
                 if (next == current) return@withLock
+                val raw = json.encodeToString(next)
                 context.supernovaStore.edit { prefs ->
-                    prefs[StoreKeys.model] = json.encodeToString(next)
+                    prefs[StoreKeys.model] = raw
                 }
+                // The document it just wrote, already decoded: the store's
+                // emission of it is a cache hit, where every edit used to be
+                // decoded again (E9).
+                lastDecoded = raw to next
             }
         }
     }

@@ -232,11 +232,28 @@ class IconPackRepository(private val context: Context) {
         maskName = mask
         uponName = upon
         loadedIds = PackDrawableIds.read(resources, packageName, map.values)
-        decodeDensity = bitmapDensity(map.values, resources, packageName)
+        // The density probes and the night check (up to a dozen full icon
+        // decodes) give the same answers until the pack updates: worked out
+        // once per pack version and remembered, rather than at every cold
+        // start under the render lock, before any cached icon could show
+        // (E20). A device-local cache, not a setting, never in a backup.
+        val version = runCatching { context.packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrNull()
+        val probes = context.getSharedPreferences(PROBE_CACHE, Context.MODE_PRIVATE)
+        val remembered = version?.let { probes.getString(packageName, null) }
+            ?.split('|')?.takeIf { it.size == 3 && it[0] == version.toString() }
+        // The density first: the back plates, mask and overlay decode at it.
+        decodeDensity = remembered?.get(1)?.toIntOrNull() ?: bitmapDensity(map.values, resources, packageName)
         loadDecoration()
-        followsNight = declaresNight(packageName) ||
-            (backDrawables + listOfNotNull(maskDrawable, uponDrawable)).any(::changesByNight) ||
-            sampleChangesByNight(map.values, resources)
+        if (remembered != null) {
+            followsNight = remembered[2] == "1"
+        } else {
+            followsNight = declaresNight(packageName) ||
+                (backDrawables + listOfNotNull(maskDrawable, uponDrawable)).any(::changesByNight) ||
+                sampleChangesByNight(map.values, resources)
+            if (version != null) {
+                probes.edit().putString(packageName, "$version|$decodeDensity|${if (followsNight) 1 else 0}").apply()
+            }
+        }
     }
 
     // Nothing loaded: what load starts from.
@@ -504,6 +521,9 @@ class IconPackRepository(private val context: Context) {
     }
 
     companion object {
+        // What load() remembers per pack: "version|density|followsNight".
+        const val PROBE_CACHE = "icon_pack_probes"
+
         // How icon packs advertise themselves: the ADW and GO theme actions,
         // a third launcher's THEME action, and Apex's category on a MAIN
         // activity. Most packs declare several; some only one of these.

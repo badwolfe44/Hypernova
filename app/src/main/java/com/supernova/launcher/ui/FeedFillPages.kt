@@ -90,6 +90,10 @@ class FeedFillPages(
                 list.post(::rebindFilled)
             }
             resizeFilled(list)
+            // Every relayout, not only a scroll: a full-page card that was
+            // the feed's only row and stops being one (or goes) sends no
+            // scroll, and the search bar stayed pushed off the top (B77).
+            list.post(::syncHeader)
         }
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {

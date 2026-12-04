@@ -1024,6 +1024,9 @@ class SettingsActivity : AppCompatActivity() {
         if (searchActive) {
             // Results span every section, so a section's pinned preview goes.
             bindPreviewPane(section)
+            // Every keystroke makes new result rows: without the animator
+            // they would all fade out and back in, as a page change would.
+            showPageWhole()
             adapter.submit(searchResultItems(), viewModel.state.value.prefs)
             binding.settingsRecycler.scrollToPosition(0)
             return

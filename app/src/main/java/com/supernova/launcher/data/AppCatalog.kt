@@ -868,8 +868,19 @@ class AppCatalog(
     }
 
     // Whether the app is surely gone for that user (see InstalledApps).
-    fun isUninstalled(packageName: String, userSerial: Long): Boolean =
-        userForSerial(userSerial)?.let { InstalledApps.isGone(launcherApps, userManager, packageName, it) } == true
+    // A removed profile (a deleted work profile) takes its apps with it: its
+    // serial no longer resolves, and serials are never reused. Asked of
+    // Android afresh, not the cache, which still holds the old user. A
+    // paused profile or a hidden private space still resolves, and stays.
+    fun isUninstalled(packageName: String, userSerial: Long): Boolean {
+        if (userSerial != serialFor(android.os.Process.myUserHandle()) &&
+            runCatching { userManager.getUserForSerialNumber(userSerial) }.getOrNull() == null
+        ) {
+            usersBySerial.remove(userSerial)
+            return true
+        }
+        return userForSerial(userSerial)?.let { InstalledApps.isGone(launcherApps, userManager, packageName, it) } == true
+    }
 
     // Apps being installed right now, as "serial/package": a restore to a new
     // phone has Play reinstall them one by one, and their icons must wait for

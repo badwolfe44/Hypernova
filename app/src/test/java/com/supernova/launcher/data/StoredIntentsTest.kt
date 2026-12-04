@@ -39,4 +39,50 @@ class StoredIntentsTest {
         assertEquals(app, fixed[0])
         assertFalse(StoredIntents.isDirectCall(fixed[1].intentUri!!))
     }
+
+    @Test
+    fun `an icon's swipe actions are rewritten too`() {
+        val swiped = LauncherItem(
+            id = "a", itemType = ItemType.APP, packageName = "com.a",
+            swipeAction = call, swipeActionDown = "com.b/.Main@0"
+        )
+        val fixed = StoredIntents.withoutDirectCalls(listOf(swiped)).single()
+        assertFalse(StoredIntents.isDirectCall(fixed.swipeAction!!))
+        assertEquals("com.b/.Main@0", fixed.swipeActionDown)
+    }
+
+    @Test
+    fun `feed card targets and actions are rewritten`() {
+        val card = com.supernova.launcher.feed.FeedCard(
+            id = "c", featuredTarget = callLast,
+            actions = listOf(com.supernova.launcher.feed.CardAction(type = "intent", target = call))
+        )
+        val fixed = StoredIntents.cardsWithoutDirectCalls(listOf(card)).single()
+        assertFalse(StoredIntents.isDirectCall(fixed.featuredTarget!!))
+        assertFalse(StoredIntents.isDirectCall(fixed.actions.single().target))
+        val clean = listOf(com.supernova.launcher.feed.FeedCard(id = "d"))
+        assertSame(clean, StoredIntents.cardsWithoutDirectCalls(clean))
+    }
+
+    @Test
+    fun `gesture and Home button bindings from a backup dial instead of calling`() {
+        val binding = com.supernova.launcher.gesture.GestureBinding(
+            com.supernova.launcher.gesture.GestureAction.LAUNCH_INTENT, call, "Call"
+        )
+        val gesture = com.supernova.launcher.gesture.GestureDefaults.encode(
+            com.supernova.launcher.gesture.Gesture.DOUBLE_TAP, binding
+        )
+        val home = com.supernova.launcher.gesture.GestureDefaults.encodeBinding(binding)
+        val prefs = LauncherPrefs(gestureBindings = setOf(gesture, "SWIPE_UP:OPEN_DRAWER"), homeButtonAction = home)
+        val fixed = StoredIntents.prefsWithoutDirectCalls(prefs)
+        val decoded = com.supernova.launcher.gesture.GestureDefaults.decode(fixed.gestureBindings)
+        val payload = decoded.getValue(com.supernova.launcher.gesture.Gesture.DOUBLE_TAP).payload!!
+        assertFalse(StoredIntents.isDirectCall(payload))
+        assertTrue(payload.contains(";action=android.intent.action.DIAL;"))
+        assertTrue("SWIPE_UP:OPEN_DRAWER" in fixed.gestureBindings)
+        val homeBinding = com.supernova.launcher.gesture.GestureDefaults.decodeBinding(fixed.homeButtonAction)
+        assertFalse(StoredIntents.isDirectCall(homeBinding.payload!!))
+        val clean = LauncherPrefs()
+        assertSame(clean, StoredIntents.prefsWithoutDirectCalls(clean))
+    }
 }

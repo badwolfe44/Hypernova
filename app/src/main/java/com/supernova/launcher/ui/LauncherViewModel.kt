@@ -541,6 +541,9 @@ class LauncherViewModel(
             addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)
             addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
+            // A new phone language renames the apps: the list is read again,
+            // where their old names stayed until an install or a restart.
+            addAction(Intent.ACTION_LOCALE_CHANGED)
             // There is no private space before Android 15.
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 addAction(Intent.ACTION_PROFILE_AVAILABLE)

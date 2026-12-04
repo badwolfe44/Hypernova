@@ -136,6 +136,10 @@ class ActivitiesPickerSheet private constructor(
         // them.
         view.setImageDrawable(null)
         iconLoader.execute {
+            // A row scrolled past before its turn needs nothing: a fling
+            // queued every row it passed, and the rows on screen waited
+            // behind them (E33).
+            if (view.tag != key) return@execute
             val icon = loadIcon(app, choice)
             mainHandler.post {
                 if (icon != null) iconCache.put(key, icon)

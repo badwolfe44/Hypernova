@@ -748,6 +748,13 @@ class LauncherActivity :
         setupEditMode()
         observeState()
         maybeShowOnboarding()
+        // Settings' Add card > Widget can start the launcher, when it isn't
+        // running (not the home app yet): the hand-off was then lost (B136).
+        // Once the layout is in, as a re-delivered intent would find it.
+        lifecycleScope.launch {
+            viewModel.state.first { it.loaded }
+            handleAddFeedWidget(intent)
+        }
         widgets.adoptRestoredIdsAndSweep()
         observeBadges()
         restoreDockPage()
@@ -3047,23 +3054,28 @@ class LauncherActivity :
         return workspaceAdapter.centerPosition(model.defaultPage.coerceIn(0, model.pageCount - 1))
     }
 
+    // Settings' Add card chose a widget: the feed opens and the picker comes
+    // up over it (only the launcher can bind one). True when the intent was
+    // that hand-off. Only Settings' own, never another app's intent: the
+    // extra alone could open the feed and its widget picker (B40).
+    private fun handleAddFeedWidget(intent: Intent): Boolean {
+        if (!intent.getBooleanExtra(EXTRA_ADD_FEED_WIDGET, false)) return false
+        intent.removeExtra(EXTRA_ADD_FEED_WIDGET)
+        val fromSettings = addFeedWidgetRequested
+        addFeedWidgetRequested = false
+        if (fromSettings && viewModel.state.value.prefs.feedEnabled) {
+            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            feed.open(arriving = false)
+            cards.addWidget()
+        }
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Settings' Add card chose a widget: the feed opens and the picker
         // comes up over it (only the launcher can bind one).
-        if (intent.getBooleanExtra(EXTRA_ADD_FEED_WIDGET, false)) {
-            intent.removeExtra(EXTRA_ADD_FEED_WIDGET)
-            // Only Settings' own hand-off, never another app's intent: the
-            // extra alone could open the feed and its widget picker (B40).
-            val fromSettings = addFeedWidgetRequested
-            addFeedWidgetRequested = false
-            if (fromSettings && viewModel.state.value.prefs.feedEnabled) {
-                com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
-                feed.open(arriving = false)
-                cards.addWidget()
-            }
-            return
-        }
+        if (handleAddFeedWidget(intent)) return
         // Home press re-delivers MAIN/HOME to the singleTask instance: drawer
         // and menus close. cameFromBackground separates the two presses that
         // land here: one made on the home screen itself, and one made in another

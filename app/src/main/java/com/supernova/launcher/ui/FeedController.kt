@@ -581,10 +581,23 @@ class FeedController(
         if (prefs.feedShowFrequentShortcuts) {
             // Asking the apps for their shortcuts is not free: looked up again
             // only when the launch counts or the apps change.
-            val key = viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size
-            if (key != shortcutsKey) {
-                shortcutsKey = key
-                shortcutsCache = SuggestedShortcuts.pills(viewModel, FeedAdapter.SHORTCUT_SLOTS)
+            // And off the main thread, as the drawer's row does: the opening
+            // frame used to wait on a home-app query, up to 8 shortcut
+            // lookups and their icons (E4). The row shows what it has until
+            // the new pills arrive; the icon generation is in the key too.
+            val key = (viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size) * 31 +
+                viewModel.state.value.iconGeneration
+            if (key != shortcutsKey && key != shortcutsLoading) {
+                shortcutsLoading = key
+                com.supernova.launcher.data.IconThread.compute({
+                    SuggestedShortcuts.pills(viewModel, FeedAdapter.SHORTCUT_SLOTS)
+                }) { pills ->
+                    if (shortcutsLoading != key) return@compute
+                    shortcutsLoading = null
+                    shortcutsKey = key
+                    shortcutsCache = pills
+                    rebuild()
+                }
             }
             if (shortcutsCache.isNotEmpty()) builtIns[FeedOrder.SHORTCUTS] = FeedAdapter.Row.Shortcuts(shortcutsCache)
         }
@@ -612,6 +625,7 @@ class FeedController(
     }
 
     private var shortcutsKey: Int? = null
+    private var shortcutsLoading: Int? = null
     private var shortcutsCache: List<SuggestedShortcuts.Pill> = emptyList()
 
     private fun readyMadeOff(prefs: LauncherPrefs): List<String> = listOfNotNull(

@@ -641,6 +641,11 @@ class AppCatalog(
         launcherApps.getShortcutIconDrawable(shortcut, context.resources.displayMetrics.densityDpi)
     }.getOrNull()
 
+    // The same with its profile's badge, as app icons get it: the Work
+    // profile badge switch applies (B12).
+    fun badgedShortcutIcon(shortcut: android.content.pm.ShortcutInfo): Drawable? =
+        shortcutIcon(shortcut)?.let { icon -> runCatching { badged(icon, shortcut.userHandle) }.getOrDefault(icon) }
+
     // Packages that can be the home app: Supernova, One UI Home and
     // the rest. Settings' FallbackHome (the direct-boot placeholder) also
     // answers HOME, but at a negative priority, so it isn't counted.

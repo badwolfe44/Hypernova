@@ -25,7 +25,10 @@ class ShortcutSearchProvider(
     private val searchableApps: () -> List<LaunchableApp> = { emptyList() },
     // SMS apps other than the phone's SMS app (SmsApps.others): their chats
     // are left out (#361).
-    private val otherSmsApps: () -> Set<String> = { emptySet() }
+    private val otherSmsApps: () -> Set<String> = { emptySet() },
+    // A shortcut's icon as the launcher draws it, profile badge included or
+    // not by the Work profile badge switch; null keeps the system's badge.
+    private val shortcutIcon: ((android.content.pm.ShortcutInfo) -> android.graphics.drawable.Drawable?)? = null
 ) : SearchProvider {
 
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -127,7 +130,8 @@ class ShortcutSearchProvider(
             shortcutId = shortcut.id,
             label = label,
             userSerial = serial,
-            icon = runCatching { launcherApps?.getShortcutBadgedIconDrawable(shortcut, densityDpi) }.getOrNull(),
+            icon = shortcutIcon?.invoke(shortcut)
+                ?: runCatching { launcherApps?.getShortcutBadgedIconDrawable(shortcut, densityDpi) }.getOrNull(),
             appName = appName
         )
 

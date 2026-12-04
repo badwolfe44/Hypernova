@@ -34,8 +34,15 @@ internal object Pixels {
         SHIFTS.all { kotlin.math.abs(channel(a, it) - channel(b, it)) <= limit }
 
     // On the picture's edge, or beside a pixel below gapAlpha.
-    fun reachable(pixels: IntArray, size: Int, index: Int, gapAlpha: Int): Boolean =
-        neighbours(index, size).any { it < 0 || alpha(pixels[it]) < gapAlpha }
+    // The four sides tested in place: asked for every pixel of every icon,
+    // an array per pixel added up (E22).
+    fun reachable(pixels: IntArray, size: Int, index: Int, gapAlpha: Int): Boolean {
+        val x = index % size
+        val y = index / size
+        return x == 0 || y == 0 || x == size - 1 || y == size - 1 ||
+            alpha(pixels[index - 1]) < gapAlpha || alpha(pixels[index + 1]) < gapAlpha ||
+            alpha(pixels[index - size]) < gapAlpha || alpha(pixels[index + size]) < gapAlpha
+    }
 
     // The four neighbours, -1 for each that falls off the picture.
     fun neighbours(index: Int, size: Int): IntArray {

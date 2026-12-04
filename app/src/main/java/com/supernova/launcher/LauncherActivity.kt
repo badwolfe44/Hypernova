@@ -3029,7 +3029,10 @@ class LauncherActivity :
         // Read before the reset moves the pager off it.
         // The dock counts too: a press on home with the dock on a side page
         // brings it back to its main page rather than running the action.
-        val wasOnDefaultPage = binding.workspacePager.currentItem == defaultPagePosition() && dockPage == 0
+        // A dock page only counts while the dock is on: one left over from
+        // before it was switched off swallowed the first Home press.
+        val wasOnDefaultPage = binding.workspacePager.currentItem == defaultPagePosition() &&
+            (dockPage == 0 || !viewModel.state.value.prefs.dockEnabled)
         // Whether this press had a job of its own. Anything dismissed by the
         // reset is what the press was for, so the home-button action stays out
         // of it.

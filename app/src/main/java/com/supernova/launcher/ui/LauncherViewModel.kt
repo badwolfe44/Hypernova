@@ -1133,6 +1133,12 @@ class LauncherViewModel(
     ) {
         val current = state.value
         val prefs = current.prefs
+        // With the dock off, a drawer icon in it opens nothing: Icon can't
+        // rely on one already placed there (B7).
+        if (mode == DrawerOpenMode.ICON && !prefs.dockEnabled) {
+            onNote(DrawerOpenNote.DOCK_OFF)
+            return
+        }
         val needsIcon = mode == DrawerOpenMode.ICON &&
             !DrawerOpening.hasDockIcon(current.model.items)
         var rank: Int? = null
@@ -1157,7 +1163,7 @@ class LauncherViewModel(
             DrawerOpening.swipeUpFor(mode, prefs.gestureBindings)?.let {
                 preferences.setGestureBinding(Gesture.SWIPE_UP.name, GestureDefaults.encode(Gesture.SWIPE_UP, it))
             }
-            if (mode == DrawerOpenMode.OTHER && DrawerOpening.hasDockIcon(current.model.items)) {
+            if (mode == DrawerOpenMode.OTHER && prefs.dockEnabled && DrawerOpening.hasDockIcon(current.model.items)) {
                 onNote(DrawerOpenNote.ICON_KEPT)
             }
         }

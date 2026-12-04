@@ -104,8 +104,11 @@ class SearchController(
     ) {
         // A query that led somewhere is kept for the empty window's
         // Recent searches.
-        fun afterLaunch() {
-            rememberQuery(input.text?.toString().orEmpty())
+        // private: what was opened lives in the private space, so the query
+        // that found it isn't kept in recent searches, which stay readable
+        // while the space is locked (B60).
+        fun afterLaunch(private: Boolean = false) {
+            if (!private) rememberQuery(input.text?.toString().orEmpty())
             onLaunched()
         }
 
@@ -604,7 +607,7 @@ class SearchController(
             is SearchResult.Link -> if (onOpenUri(first.url, null)) surface.dismiss()
             is SearchResult.App -> {
                 onLaunchApp(null, first.app)
-                surface.afterLaunch()
+                surface.afterLaunch(first.app.privateSpace)
             }
             is SearchResult.Folder -> {
                 onOpenFolder(first)
@@ -612,7 +615,7 @@ class SearchController(
             }
             is SearchResult.Shortcut -> {
                 onLaunchShortcut(null, first)
-                surface.afterLaunch()
+                surface.afterLaunch(viewModel.isPrivateSerial(first.userSerial))
             }
             is SearchResult.Contact -> {
                 openContact(first)
@@ -628,11 +631,11 @@ class SearchController(
     private fun adapterCallbacks(surface: Surface) = SearchResultsAdapter.Callbacks(
         onApp = { view, app ->
             onLaunchApp(view, app)
-            surface.afterLaunch()
+            surface.afterLaunch(app.privateSpace)
         },
         onShortcut = { view, shortcut ->
             onLaunchShortcut(view, shortcut)
-            surface.afterLaunch()
+            surface.afterLaunch(viewModel.isPrivateSerial(shortcut.userSerial))
         },
         onContact = { contact ->
             openContact(contact)
@@ -677,7 +680,7 @@ class SearchController(
         },
         onFrequentApp = { view, app ->
             onLaunchApp(view, app)
-            surface.afterLaunch()
+            surface.afterLaunch(app.privateSpace)
         },
         onFolder = { folder ->
             onOpenFolder(folder)

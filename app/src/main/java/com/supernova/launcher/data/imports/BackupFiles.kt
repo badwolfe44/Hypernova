@@ -46,6 +46,11 @@ internal object BackupFiles {
     // read: a wallpaper or a screenshot is passed over, and nothing is
     // written under a name the archive chose.
     private fun archive(context: Context, stream: InputStream): BackupContents {
+        // What an import cut short by a process death left behind (B29).
+        runCatching {
+            context.cacheDir.listFiles { file -> file.name.startsWith("backup-import-") }
+                ?.forEach { it.deleteRecursively() }
+        }
         val dir = File(context.cacheDir, "backup-import-${System.nanoTime()}")
         try {
             check(dir.mkdirs()) { "can't make room to read the file" }

@@ -461,7 +461,12 @@ class SupernovaPopupMenu(
         // screen bottom pushes rows under the nav bar - and its offsets mirror
         // themselves under a right-to-left layout, where one measured from a
         // touch must not.
-        val window = anchor.rootView
+        // Measured and placed in the app window's own space, where the menu
+        // is shown: an anchor inside a folder card (a window of its own,
+        // fitted inside the system bars) gave its own window's position, and
+        // the menu landed a status bar's height off (B71).
+        val appWindow = (context as? android.app.Activity)?.window?.decorView ?: anchor
+        val window = if (appWindow.isAttachedToWindow) appWindow else anchor.rootView
         val pad = context.dp(SHADOW_PAD_DP)
         val root = popup.contentView
         root.measure(
@@ -474,7 +479,10 @@ class SupernovaPopupMenu(
         val cardHeight = root.measuredHeight - pad * 2
 
         val location = IntArray(2)
-        anchor.getLocationInWindow(location)
+        anchor.getLocationOnScreen(location)
+        val origin = IntArray(2).also(window::getLocationOnScreen)
+        location[0] -= origin[0]
+        location[1] -= origin[1]
         // Positions are the popup window's, and the window is the menu plus
         // its shadow gutter on every side - so what is clamped to the screen is
         // the menu, and the offsets handed to the window are the menu's minus
@@ -501,7 +509,6 @@ class SupernovaPopupMenu(
         // panel whose parent is another panel (BadTokenException on a member
         // long-press). The card fills the window, so its coordinates are the
         // window's too.
-        val appWindow = (context as? android.app.Activity)?.window?.decorView ?: anchor
         popup.showAtLocation(
             appWindow, Gravity.NO_GRAVITY, cardLeft - pad,
             cardTop.coerceAtLeast(edge) - pad

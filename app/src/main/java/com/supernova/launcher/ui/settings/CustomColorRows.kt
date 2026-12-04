@@ -78,6 +78,9 @@ class CustomColorRows(
     // Shows a color picked elsewhere (a swatch, Default, the stored value).
     fun show(rgb: Int) {
         ColorUtils.colorToHSL(rgb or OPAQUE, hsl)
+        // A focused hex field keeps what was typed rather than taking the
+        // new colour: let it go, as the sliders do (B113).
+        hex.clearFocus()
         render()
     }
 

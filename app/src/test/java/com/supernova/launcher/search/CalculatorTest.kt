@@ -103,4 +103,14 @@ class CalculatorTest {
         assertEquals("= 0.0000004", Calculator.evaluate("4/10000000")?.display)
         assertEquals("= 0.000123457", Calculator.evaluate("0.000123456789*1")?.display)
     }
+
+    // B67: unary minus binds looser than a power and works before brackets.
+    @Test
+    fun unaryMinusAsAnOperator() {
+        assertEquals("= -4", Calculator.evaluate("-2^2")?.display)
+        assertEquals("= 0.25", Calculator.evaluate("2^-2")?.display)
+        assertEquals("= -5", Calculator.evaluate("-(3+2)")?.display)
+        assertEquals("= -8", Calculator.evaluate("2*-(3+1)")?.display)
+        assertNull(Calculator.evaluate("-5"))
+    }
 }

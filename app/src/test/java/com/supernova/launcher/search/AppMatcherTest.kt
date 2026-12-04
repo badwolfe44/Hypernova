@@ -94,4 +94,22 @@ class AppMatcherTest {
         )
         assertEquals(listOf(0 until 1, 4 until 6), results.last().highlight)
     }
+
+    // B145: an accented label is found without the accent, and the other way
+    // round, even when an unaccented label matches too.
+    @Test
+    fun accentsDoNotMatter() {
+        assertTrue(AppMatcher.matches("Café Bazaar", "cafe"))
+        assertTrue(AppMatcher.matches("Cafeteria", "café"))
+        assertEquals(listOf("Café Bazaar", "Cafeteria"), AppMatcher.filter(listOf("Café Bazaar", "Cafeteria"), "cafe") { it })
+        assertEquals(listOf(5 until 10), AppMatcher.match("Moje Pošta", "posta")?.ranges)
+    }
+
+    @Test
+    fun foldKeepsOneCharacterPerCharacter() {
+        assertEquals("istanbul", AppMatcher.fold("İstanbul"))
+        assertEquals(4, AppMatcher.fold("Ñaño").length)
+        // A Hangul syllable decomposes into letters, not marks: it stays.
+        assertEquals("한글", AppMatcher.fold("한글"))
+    }
 }

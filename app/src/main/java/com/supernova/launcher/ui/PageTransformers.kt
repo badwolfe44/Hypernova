@@ -36,6 +36,10 @@ enum class ScrollEffect {
 
 object PageTransformers {
 
+    // View's own camera distance per dpi, which a page starts with.
+    private const val DEFAULT_CAMERA_DISTANCE = 8f
+
+
     fun forEffect(effect: ScrollEffect): ViewPager2.PageTransformer? {
         val transform: (View, Float) -> Unit = when (effect) {
             ScrollEffect.NONE -> return null
@@ -92,6 +96,9 @@ object PageTransformers {
         page.rotation = 0f
         page.rotationX = 0f
         page.rotationY = 0f
+        // The View default camera, so Cube doesn't inherit the far camera
+        // Flip or Tablet set (B80).
+        page.cameraDistance = DEFAULT_CAMERA_DISTANCE * page.resources.displayMetrics.densityDpi
         page.alpha = 1f
         // Back to the automatic centre, which follows the page's size. Set
         // by hand, a page bound before its first layout (width 0) kept its

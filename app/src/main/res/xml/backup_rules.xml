@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <include domain="file" path="." />
+    <!-- Kept out of Android's backup, which stops silently past 25 MB: the
+         five automatic layout snapshots (each a full copy of the layout,
+         photo icons included), the crash log and the copies of an
+         unreadable layout. The live layout and settings still go (B151).
+         These rules serve Android 11 and older. -->
+    <exclude domain="file" path="auto_backups/" />
+    <exclude domain="file" path="supernova_crash.log" />
+    <exclude domain="file" path="unreadable_model.json" />
+    <exclude domain="file" path="datastore/supernova_store.unreadable" />
 </full-backup-content>

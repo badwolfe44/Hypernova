@@ -2264,6 +2264,23 @@ class LauncherActivity :
     // screen; it is ORed with the user's own "Hide status bar".
     private var feedHidesStatusBar = false
 
+    // Whether an app offers widgets, for its menu's Widgets row: asked of
+    // the system once per app while the app list stays the same, where
+    // every long-press asked again on the main thread (E10).
+    private val widgetOffers = HashMap<String, Boolean>()
+    private var widgetOffersToken: Any? = null
+
+    private fun offersWidgets(packageName: String): Boolean {
+        val token = viewModel.state.value.apps
+        if (token !== widgetOffersToken) {
+            widgetOffers.clear()
+            widgetOffersToken = token
+        }
+        return widgetOffers.getOrPut(packageName) {
+            com.supernova.launcher.ui.WidgetPickerGroups.offersAny(this, packageName)
+        }
+    }
+
     // The dock row's content width at its last layout (B42); -1 before one.
     private var dockContentWidthSeen = -1
 
@@ -3967,7 +3984,7 @@ class LauncherActivity :
                     }
                 }
                 if (item.itemType == ItemType.APP && !locked &&
-                    item.packageName?.let { com.supernova.launcher.ui.WidgetPickerGroups.offersAny(this, it) } == true
+                    item.packageName?.let { offersWidgets(it) } == true
                 ) {
                     menu.addRow(getString(R.string.widgets_row), R.drawable.ic_menu_widgets) {
                         widgets.showPickerFor(item.packageName)
@@ -4497,7 +4514,7 @@ class LauncherActivity :
         }
         member.packageName?.let { pkg ->
             if (member.itemType == ItemType.APP && !locked &&
-                com.supernova.launcher.ui.WidgetPickerGroups.offersAny(this, pkg)
+                offersWidgets(pkg)
             ) {
                 menu.addRow(getString(R.string.widgets_row), R.drawable.ic_menu_widgets) {
                     closeFolder()

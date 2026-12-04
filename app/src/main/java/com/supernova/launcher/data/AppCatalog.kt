@@ -299,7 +299,22 @@ class AppCatalog(
         val sourceDir = job.info?.applicationInfo?.sourceDir ?: return null
         val themed = themedIcons || override?.iconVariant == "THEMED"
         return "$sourceDir|${java.io.File(sourceDir).lastModified()}|${override?.hashCode()}|" +
-            "${iconRenderer.resolutionScale}|" + (if (themed) "$themedIconBg/$themedIconFg" else "")
+            "${iconRenderer.resolutionScale}|" + (if (themed) "$themedIconBg/$themedIconFg" else "") +
+            pickedSourceStamp(override)
+    }
+
+    // A picked icon's source: another app's icon, or a pack's drawable. Its
+    // own install time is in the stamp, so updating that source draws the
+    // icon afresh rather than reading the old one back (B84).
+    private fun pickedSourceStamp(override: AppOverride?): String {
+        val pack = override?.iconPackPackage ?: return ""
+        val source = if (AppIconSource.isAppIcon(pack)) {
+            override.iconDrawableName?.split('/')?.getOrNull(1)
+        } else {
+            pack
+        } ?: return ""
+        val updated = runCatching { pm.getPackageInfo(source, 0).lastUpdateTime }.getOrNull() ?: return ""
+        return "|src=$source@$updated"
     }
 
     // Every setting the icons share; a change starts a new disk folder.

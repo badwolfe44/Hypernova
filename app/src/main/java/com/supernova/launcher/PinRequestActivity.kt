@@ -106,7 +106,10 @@ class PinRequestActivity : AppCompatActivity() {
                             ?.getShortcutIconDrawable(shortcut, resources.displayMetrics.densityDpi)
                     }.getOrNull()
                     val icon64 = icon?.let { com.supernova.launcher.data.GalleryIconCodec.encode(it) }
-                    lifecycleScope.launch {
+                    // The request is accepted already: the item is written
+                    // even if this screen goes meanwhile, or the shortcut is
+                    // pinned to the launcher with no icon (B138).
+                    lifecycleScope.launch(kotlinx.coroutines.NonCancellable) {
                         val placement = findPlacement(spanX = 1, spanY = 1)
                         repository.addShortcutToWorkspace(
                             app = com.supernova.launcher.data.LaunchableApp(
@@ -209,7 +212,8 @@ class PinRequestActivity : AppCompatActivity() {
         val label = info.loadLabel(packageManager).orEmpty().ifBlank { getString(R.string.widget) }
         val userManager = getSystemService(android.os.UserManager::class.java)
         val serial = info.profile?.let { userManager?.getSerialNumberForUser(it) } ?: 0L
-        lifecycleScope.launch {
+        // Accepted: written even if this screen goes meanwhile (B138).
+        lifecycleScope.launch(kotlinx.coroutines.NonCancellable) {
             val placement = findPlacement(spanX, spanY)
             repository.addWidget(
                 page = placement.page,

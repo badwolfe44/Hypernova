@@ -116,7 +116,7 @@ object AppEditSheet {
             binding.resetButton.setOnClickListener { draft.reset(AppOverride()) }
             binding.saveButton.setOnClickListener {
                 // A shortcut's name is saved on the item, not in the edit.
-                shortcut.onSave(draft.typedLabel.ifEmpty { defaultLabel }, draft.edit().copy(customLabel = null))
+                shortcut.onSave(draft.nameToSave(), draft.edit().copy(customLabel = null))
                 dialog.dismiss()
             }
             dialog.show()

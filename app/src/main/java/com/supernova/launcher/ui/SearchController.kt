@@ -664,6 +664,9 @@ class SearchController(
             if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()
         },
         onCopyCalculation = ::copyToClipboard,
+        // The answer typed into the field, as a recent search is, with the
+        // caret after it to carry on: "= 92" becomes "92".
+        onReuseCalculation = ::runRecentQuery,
         onOpenLink = { url ->
             if (onOpenUri(url, null)) surface.dismiss()
         },

@@ -13,7 +13,12 @@ interface SearchProvider {
 // the producing provider already resolved them off the main thread (shortcut
 // and contact icons), so binds stay allocation-free.
 sealed class SearchResult {
-    data class Calculation(val expression: String, val display: String) : SearchResult()
+    // value: the plain answer that a long press types back into the field.
+    data class Calculation(
+        val expression: String,
+        val display: String,
+        val value: String = display
+    ) : SearchResult()
     // A web or IP address typed in full (LinkParser); a tap opens it in the browser.
     data class Link(val url: String) : SearchResult()
     // highlight: the label ranges the query matched (AppMatcher), which
@@ -95,7 +100,7 @@ class MathSearchProvider : SearchProvider {
 
     override fun search(query: String): List<SearchResult> {
         val result = Calculator.evaluate(query) ?: return emptyList()
-        return listOf(SearchResult.Calculation(query, result.display))
+        return listOf(SearchResult.Calculation(query, result.display, result.value))
     }
 
     companion object {

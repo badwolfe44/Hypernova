@@ -26,7 +26,10 @@ class ItemMoveActions(private val host: Host) {
         fun moveToDock(itemId: String, rank: Int)
         // A widget's new cells; done says whether there was room for them.
         fun placeWidget(itemId: String, rect: WorkspaceGeometry.CellRect, done: (Boolean) -> Unit)
+        // A widget to the same cells on another page, found free already.
+        fun moveWidgetToPage(itemId: String, page: Int, rect: WorkspaceGeometry.CellRect)
         fun announce(message: Int)
+        fun announce(message: String)
     }
 
     fun attach(view: View, itemId: String) {
@@ -50,7 +53,8 @@ class ItemMoveActions(private val host: Host) {
     // A widget is moved and resized by dragging its frame. As actions: a
     // cell over in each direction, and a cell wider, narrower, taller or
     // shorter (from its right and bottom edges), each only where the grid
-    // has room for it.
+    // has room for it; and to the page before or after, at its size, the
+    // way an icon goes there.
     fun attachWidget(view: View, itemId: String) {
         ViewCompat.setAccessibilityDelegate(view, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
@@ -58,9 +62,18 @@ class ItemMoveActions(private val host: Host) {
                 widgetChanges(itemId).forEach { change ->
                     info.addAction(AccessibilityActionCompat(change.action, host.context.getString(change.label)))
                 }
+                widgetPageMoves(itemId).forEach { move ->
+                    val (id, label) = ACTIONS.getValue(move)
+                    info.addAction(AccessibilityActionCompat(id, host.context.getString(label)))
+                }
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                val pageMove = MOVES_BY_ACTION[action]?.takeIf { it in widgetPageMoves(itemId) }
+                if (pageMove != null) {
+                    performWidgetPageMove(host, itemId, pageMove)
+                    return true
+                }
                 val change = widgetChanges(itemId).firstOrNull { it.action == action }
                     ?: return super.performAccessibilityAction(host, action, args)
                 this@ItemMoveActions.host.placeWidget(itemId, change.rect) { placed ->
@@ -110,6 +123,24 @@ class ItemMoveActions(private val host: Host) {
             WidgetChange(R.id.a11y_shorter, R.string.a11y_shorter, r.copy(bottom = r.bottom - 1f), true)
                 .takeIf { height >= 2f }
         )
+    }
+
+    private fun widgetPageMoves(itemId: String): List<Move> {
+        val state = host.state()
+        return movable(state, itemId)?.let { AccessibleMoves.widgetPageMoves(state.model, it) }.orEmpty()
+    }
+
+    // Says the page it went to, as the widget leaves the one in view.
+    private fun performWidgetPageMove(view: View, itemId: String, move: Move) {
+        val state = host.state()
+        val widget = movable(state, itemId) ?: return
+        val spot = AccessibleMoves.widgetTarget(state.model, widget, move, grid(state))
+        if (spot == null) {
+            host.announce(R.string.a11y_no_room)
+            return
+        }
+        host.moveWidgetToPage(itemId, spot.page, spot.rect)
+        host.announce(view.context.getString(R.string.a11y_moved_to_page, spot.page + 1))
     }
 
     // Nothing while the desktop is locked: it refuses a drag, and so these.

@@ -1499,6 +1499,8 @@
     <string name="a11y_move_to_dock">Move to dock</string>
     <string name="a11y_move_to_home">Move to home screen</string>
     <string name="a11y_moved">Moved</string>
+    <!-- Said when a screen reader's action has moved a widget to another home screen page. %1$d is that page's number, counted from 1. -->
+    <string name="a11y_moved_to_page">Moved to page %1$d</string>
     <!-- Screen reader actions on an icon with a swipe bound: running the swipe without a flick. %1$s is what the swipe runs. -->
     <string name="a11y_swipe_up_action">Swipe up action: %1$s</string>
     <string name="a11y_swipe_down_action">Swipe down action: %1$s</string>

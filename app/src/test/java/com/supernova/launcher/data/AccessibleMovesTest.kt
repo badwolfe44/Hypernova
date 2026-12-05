@@ -80,4 +80,60 @@ class AccessibleMovesTest {
         val model = LauncherModel(items = listOf(widget))
         assertEquals(emptyList<Move>(), AccessibleMoves.offered(model, widget, grid))
     }
+
+    private fun widget(id: String, page: Int, x: Int, y: Int, spanX: Int = 2, spanY: Int = 2, half: Boolean = false) =
+        LauncherItem(
+            id = id, itemType = ItemType.WIDGET, container = ContainerType.WORKSPACE,
+            page = page, cellX = x, cellY = y, spanX = spanX, spanY = spanY, halfCells = half
+        )
+
+    @Test
+    fun `a widget offers the pages either side of it, and none past the first or last`() {
+        val first = widget("w", 0, 0, 0)
+        val middle = widget("m", 1, 0, 0)
+        val model = LauncherModel(pageCount = 3, items = listOf(first, middle))
+        assertEquals(listOf(Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, first))
+        assertEquals(listOf(Move.PREVIOUS_PAGE, Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, middle))
+        assertEquals(emptyList<Move>(), AccessibleMoves.widgetPageMoves(LauncherModel(items = listOf(first)), first))
+    }
+
+    @Test
+    fun `an icon's page moves aren't a widget's`() {
+        val icon = app("a", 0, 0, 0)
+        val model = LauncherModel(pageCount = 2, items = listOf(icon))
+        assertEquals(emptyList<Move>(), AccessibleMoves.widgetPageMoves(model, icon))
+        assertNull(AccessibleMoves.widgetTarget(model, icon, Move.NEXT_PAGE, grid))
+    }
+
+    @Test
+    fun `a widget moves to the first spot on the next page with room for its size`() {
+        val moving = widget("w", 0, 1, 1)
+        val model = LauncherModel(
+            pageCount = 2,
+            items = listOf(moving, app("a", 1, 0, 0), app("b", 1, 2, 0))
+        )
+        // Row 0 is broken up by the two icons, so the first 2x2 room starts on row 1.
+        assertEquals(
+            AccessibleMoves.WidgetSpot(1, WorkspaceGeometry.CellRect(0f, 1f, 2f, 3f)),
+            AccessibleMoves.widgetTarget(model, moving, Move.NEXT_PAGE, grid)
+        )
+    }
+
+    @Test
+    fun `a widget on half cells keeps its size on the other page`() {
+        // 3 half cells wide and 2 tall: 1.5 by 1 cells.
+        val moving = widget("w", 1, 2, 2, spanX = 3, spanY = 2, half = true)
+        val model = LauncherModel(pageCount = 2, items = listOf(moving))
+        assertEquals(
+            AccessibleMoves.WidgetSpot(0, WorkspaceGeometry.CellRect(0f, 0f, 1.5f, 1f)),
+            AccessibleMoves.widgetTarget(model, moving, Move.PREVIOUS_PAGE, grid)
+        )
+    }
+
+    @Test
+    fun `a widget doesn't move to a page with no room for it`() {
+        val moving = widget("w", 0, 0, 0, spanX = 4, spanY = 5)
+        val model = LauncherModel(pageCount = 2, items = listOf(moving, app("a", 1, 3, 4)))
+        assertNull(AccessibleMoves.widgetTarget(model, moving, Move.NEXT_PAGE, grid))
+    }
 }

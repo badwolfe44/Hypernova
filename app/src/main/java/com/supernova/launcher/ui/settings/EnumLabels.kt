@@ -21,6 +21,7 @@ import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.HomeOrientation
 import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.FeedTheme
+import com.supernova.launcher.ui.FeedTransition
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.AnimationSpeed
 import com.supernova.launcher.ui.LaunchAnimation
@@ -419,6 +420,12 @@ object EnumLabels {
         FeedTheme.FOLLOW -> R.string.feed_theme_follow
         FeedTheme.LIGHT -> R.string.feed_theme_light
         FeedTheme.DARK -> R.string.feed_theme_dark
+    }
+
+    @StringRes
+    fun of(transition: FeedTransition): Int = when (transition) {
+        FeedTransition.OVERLAY -> R.string.feed_transition_overlay
+        FeedTransition.PAGE -> R.string.feed_transition_page
     }
 
     @StringRes

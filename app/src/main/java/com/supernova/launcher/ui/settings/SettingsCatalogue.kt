@@ -1443,6 +1443,14 @@ object SettingsCatalogue {
                         set = { viewModel.set(Pref.feedEdgeSwipe, it) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // Over the desktop (Overlay, as it always was) or pushing it
+                // aside like a page.
+                add(
+                    rows.choice(
+                        R.string.feed_transition, com.supernova.launcher.ui.FeedTransition.entries,
+                        { it.feedTransition }, { EnumLabels.of(it) }
+                    ) { viewModel.set(Pref.feedTransition, it) }.waitsOn(R.string.feed_enabled, feedOff)
+                )
                 // Light or dark for the feed alone; Follow is the launcher's.
                 add(
                     rows.choice(

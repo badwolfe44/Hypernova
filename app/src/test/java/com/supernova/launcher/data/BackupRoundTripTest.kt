@@ -140,6 +140,7 @@ class BackupRoundTripTest {
         drawerMediaCard = true,
         feedAutoKeyboard = true,
         feedTheme = com.supernova.launcher.ui.FeedTheme.DARK,
+        feedTransition = com.supernova.launcher.ui.FeedTransition.PAGE,
         undoRemove = false,
         disableAnimations = true,
         animationSpeed = AnimationSpeed.FAST,
@@ -305,6 +306,7 @@ class BackupRoundTripTest {
         assertEquals("NONE", decoded.prefs.backButtonAction)
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerColumnsLandscape)
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerRowsLandscape)
+        assertEquals(com.supernova.launcher.ui.FeedTransition.OVERLAY, decoded.prefs.feedTransition)
     }
 
     // The drawer's landscape grid came later: a store or backup without it

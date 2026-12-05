@@ -24,6 +24,7 @@ import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.FolderScroll
 import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.FeedTheme
+import com.supernova.launcher.ui.FeedTransition
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupMenuStyle
@@ -367,6 +368,7 @@ object Pref {
     val feedShowSearch = bool("feed_show_search")
     val feedAutoKeyboard = bool("feed_auto_keyboard")
     val feedTheme = choice("feed_theme", FeedTheme.entries)
+    val feedTransition = choice("feed_transition", FeedTransition.entries)
     val feedBarButtons = text("feed_bar_buttons")
     val feedShowFrequent = bool("feed_show_frequent")
     val feedShowShortcuts = bool("feed_show_shortcuts")

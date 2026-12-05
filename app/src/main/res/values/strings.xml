@@ -1147,6 +1147,9 @@
     <string name="feed_theme_follow">Follow launcher</string>
     <string name="feed_theme_light">Light</string>
     <string name="feed_theme_dark">Dark</string>
+    <string name="feed_transition">Transition animation</string>
+    <string name="feed_transition_overlay">Overlay</string>
+    <string name="feed_transition_page">Page</string>
     <string name="feed_show_search">Search bar</string>
     <string name="feed_auto_keyboard">Show keyboard when opened</string>
     <string name="feed_auto_keyboard_summary">Open search with the keyboard as soon as the feed opens</string>

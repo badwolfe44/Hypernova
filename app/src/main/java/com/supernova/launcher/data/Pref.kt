@@ -134,8 +134,8 @@ object Pref {
     private const val LABEL_SIZE_MAX = 18
     private const val DAY_LAST_MINUTE = 1439
 
-    // The feed's rows of shortcuts.
-    private const val FEED_SHORTCUT_ROWS_MAX = 3
+    // The feed's rows of shortcuts; the settings slider and the feed read it too.
+    const val FEED_SHORTCUT_ROWS_MAX = 3
 
     // Dock pages; the settings slider reads it too.
     const val DOCK_PAGES_MAX = 5

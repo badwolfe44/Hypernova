@@ -49,5 +49,16 @@ object SuggestedShortcuts {
         }
     }
 
+    // The feed's Suggested shortcuts strip: its lines of pills
+    // (feedShortcutRows, 1..3), each asking for up to PILLS_PER_LINE; the
+    // strip hides whatever does not fit on its lines.
+    fun stripPills(rows: Int): Int = rows.coerceIn(1, com.supernova.launcher.data.Pref.FEED_SHORTCUT_ROWS_MAX) * PILLS_PER_LINE
+
+    // One lookup serves the feed's strip and its Frequent shortcuts card: as
+    // many pills as the larger of the two asks for, none when both are off.
+    fun feedLookupSize(strip: Boolean, rows: Int, card: Boolean, cardSlots: Int): Int =
+        maxOf(if (strip) stripPills(rows) else 0, if (card) cardSlots else 0)
+
     private const val MAX_PILLS = 12
+    private const val PILLS_PER_LINE = 4
 }

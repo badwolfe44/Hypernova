@@ -487,10 +487,12 @@ class FeedController(
             }
             launch {
                 // A launch from the pane leaves it open behind the app: the
-                // Frequently used apps row catches up. The first value is
-                // where the counts stood as it opened.
+                // Frequently used apps row and the Suggested shortcuts strip
+                // catch up. The first value is where the counts stood as it
+                // opened.
                 viewModel.launchGeneration.drop(1).collect {
-                    if (viewModel.state.value.prefs.feedShowFrequent) rebuild()
+                    val prefs = viewModel.state.value.prefs
+                    if (prefs.feedShowFrequent || prefs.feedShowShortcuts) rebuild()
                 }
             }
         }
@@ -595,19 +597,26 @@ class FeedController(
             val games = viewModel.gameApps(FeedGames.MAX_GAMES)
             if (games.isNotEmpty()) builtIns[FeedOrder.GAMES] = FeedAdapter.Row.Games(games)
         }
-        if (prefs.feedShowFrequentShortcuts) {
+        // The Frequent shortcuts card and the Suggested shortcuts strip share
+        // one lookup, as many pills as the larger of them asks for.
+        val pillCount = SuggestedShortcuts.feedLookupSize(
+            prefs.feedShowShortcuts, prefs.feedShortcutRows,
+            prefs.feedShowFrequentShortcuts, FeedAdapter.SHORTCUT_SLOTS
+        )
+        if (pillCount > 0) {
             // Asking the apps for their shortcuts is not free: looked up again
             // only when the launch counts or the apps change.
             // And off the main thread, as the drawer's row does: the opening
             // frame used to wait on a home-app query, up to 8 shortcut
             // lookups and their icons (E4). The row shows what it has until
-            // the new pills arrive; the icon generation is in the key too.
-            val key = (viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size) * 31 +
-                viewModel.state.value.iconGeneration
+            // the new pills arrive; the icon generation and the count asked
+            // for are in the key too.
+            val key = ((viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size) * 31 +
+                viewModel.state.value.iconGeneration) * 31 + pillCount
             if (key != shortcutsKey && key != shortcutsLoading) {
                 shortcutsLoading = key
                 com.supernova.launcher.data.IconThread.compute({
-                    SuggestedShortcuts.pills(viewModel, FeedAdapter.SHORTCUT_SLOTS)
+                    SuggestedShortcuts.pills(viewModel, pillCount)
                 }) { pills ->
                     if (shortcutsLoading != key) return@compute
                     shortcutsLoading = null
@@ -616,7 +625,9 @@ class FeedController(
                     rebuild()
                 }
             }
-            if (shortcutsCache.isNotEmpty()) builtIns[FeedOrder.SHORTCUTS] = FeedAdapter.Row.Shortcuts(shortcutsCache)
+        }
+        if (prefs.feedShowFrequentShortcuts && shortcutsCache.isNotEmpty()) {
+            builtIns[FeedOrder.SHORTCUTS] = FeedAdapter.Row.Shortcuts(shortcutsCache.take(FeedAdapter.SHORTCUT_SLOTS))
         }
         val rows = ArrayList<FeedAdapter.Row>()
         FeedOrder.layout(viewModel.feedOrder(), viewModel.feedCards(), builtIns.keys).forEach { entry ->
@@ -628,6 +639,11 @@ class FeedController(
         // alone - Add card and Feed settings live on the Feed page, which
         // the search pill's own button opens.
         if (rows.isEmpty()) rows.add(FeedAdapter.Row.Empty(readyMadeOff(prefs)))
+        // Suggested shortcuts: pills on feedShortcutRows lines, above every
+        // card and under the Frequently used apps row. No pills, no strip.
+        if (prefs.feedShowShortcuts && shortcutsCache.isNotEmpty()) {
+            rows.add(0, FeedAdapter.Row.SuggestedPills(shortcutsCache, prefs.feedShortcutRows.coerceAtLeast(1)))
+        }
         // Frequently used apps: the most launched apps, a row above every
         // card. None launched yet, no row.
         if (prefs.feedShowFrequent) {
@@ -789,6 +805,7 @@ class FeedController(
         val rows = listOf(
             prefs.feedShowFrequent, prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts,
             prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames, prefs.feedShowFrequentShortcuts,
+            prefs.feedShowShortcuts, prefs.feedShortcutRows,
             // Widgets in cards wear the widget colours too.
             com.supernova.launcher.widget.WidgetColors.key(prefs)
         )

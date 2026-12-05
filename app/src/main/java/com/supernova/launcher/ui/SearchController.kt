@@ -237,11 +237,12 @@ class SearchController(
             shortcuts = { packageName, serial ->
                 val home = launcherApps != null &&
                     runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
-                if (home) catalog.appShortcuts(packageName, serial) else null
+                if (home) catalog.publishedShortcuts(packageName, serial) else null
             },
             shortcutIcon = { catalog.badgedShortcutIcon(it) },
             searchableApps = { viewModel.searchableApps() },
-            installed = { packageName, serial -> catalog.isInstalled(packageName, serial) },
+            // Disabled, archived, mid-update or out of reach is not gone.
+            uninstalled = { packageName, serial -> catalog.isUninstalled(packageName, serial) },
             profileHidden = { serial ->
                 viewModel.isPrivateSerial(serial) || serial in viewModel.state.value.pausedWorkProfiles
             }

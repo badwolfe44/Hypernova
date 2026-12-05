@@ -70,9 +70,11 @@ class ContactSearchProvider(
         } else {
             Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_LOOKUP_URI, lookupKey)
         }
-        val uri = ContactsContract.Contacts.lookupContact(resolver, lookupUri) ?: return@runCatching null
-        // No cursor is the provider not answering, not the contact gone.
-        val cursor = resolver.query(uri, PROJECTION, null, null, null) ?: error("contacts provider gave no cursor")
+        // The lookup URI asked directly (as lookupContact does, which turns
+        // no cursor into null too): no cursor is the provider not answering,
+        // not the contact gone; no row is the contact gone.
+        val cursor = resolver.query(lookupUri, PROJECTION, null, null, null)
+            ?: error("contacts provider gave no cursor")
         val found = cursor.use {
             if (!cursor.moveToFirst()) return@use null
             val name = cursor.getString(COLUMN_NAME)

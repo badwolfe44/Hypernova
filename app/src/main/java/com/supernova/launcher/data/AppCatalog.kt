@@ -825,16 +825,23 @@ class AppCatalog(
     // and the app's own dynamic entry (#324: removed contact shortcuts kept
     // showing in search and could not be found), so pins are home items, not
     // the app's shortcuts. shortcutsFor still finds a pinned one by id.
-    fun appShortcuts(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo> {
-        val user = userForSerial(userSerial) ?: return emptyList()
+    fun appShortcuts(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo> =
+        publishedShortcuts(packageName, userSerial).orEmpty()
+
+    // The same, but null when they can't be read now (the user gone from
+    // reach, a locked profile, a failed binder call), so a caller
+    // can tell "none" from "can't say" (#119: pinned shortcuts).
+    fun publishedShortcuts(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo>? {
+        val user = userForSerial(userSerial) ?: return null
+        if (!runCatching { userManager.isUserUnlocked(user) }.getOrDefault(false)) return null
         val query = LauncherApps.ShortcutQuery()
             .setPackage(packageName)
             .setQueryFlags(
                 LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
                     LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
             )
-        return runCatching { launcherApps.getShortcuts(query, user) ?: emptyList() }
-            .getOrElse { emptyList() }
+        val shortcuts = runCatching { launcherApps.getShortcuts(query, user) }.getOrNull() ?: return null
+        return shortcuts
             // Only the shortcuts of an activity in the app list: apps that
             // change their icon through activity-aliases declare the same set
             // on every alias (YouTube listed four "Search"), and launchers ask

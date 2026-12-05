@@ -392,10 +392,17 @@ class AppDrawerAdapter(
     // The fast scrollbar's letters: where each one starts in the name-sorted
     // run. Folders shown first sit outside the name order, so they don't
     // count - a folder called Travel at the top would otherwise open T there.
-    // None for a list not sorted by name.
-    internal fun fastScrollSections(): List<FastScrollMath.Section> {
-        if (order == Order.UNSORTED) return emptyList()
+    // A list not sorted by name has them from `labelOf` (DrawerSections),
+    // its apps only: folders have no install date or launches. None without.
+    internal fun fastScrollSections(labelOf: ((LaunchableApp) -> String)? = null): List<FastScrollMath.Section> {
         val privateStart = privateSectionPosition().takeIf { it >= 0 } ?: displayItems.size
+        if (order == Order.UNSORTED) {
+            if (labelOf == null) return emptyList()
+            val labels = displayItems.withIndex()
+                .filter { (index, item) -> index < privateStart && item is Entry }
+                .map { (index, item) -> index to labelOf((item as Entry).app) }
+            return FastScrollMath.sections(labels)
+        }
         val initials = displayItems.withIndex()
             .filter { (index, _) -> index < privateStart }
             .filter { (_, item) -> item is Entry || (item is FolderEntry && !foldersFirst) }

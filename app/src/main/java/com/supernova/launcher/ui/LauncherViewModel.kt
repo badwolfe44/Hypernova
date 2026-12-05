@@ -1529,6 +1529,10 @@ class LauncherViewModel(
 
     private fun usage(): AppUsage = AppUsage(launchCounts, recentLaunches, ::hiddenKey)
 
+    // What the usage orders were sorted by, for the drawer's fast scroll
+    // sections (DrawerSections).
+    fun appUsage(): AppUsage = usage()
+
     // The apps opened most recently (search's row of them, and the drawer's
     // top row). Until there is any recency to go on, the most-launched stand
     // in.

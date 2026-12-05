@@ -1164,7 +1164,7 @@ class DrawerController(
         binding.drawerWorkTurnOff.setOnClickListener { viewModel.setWorkPaused(true) }
         binding.drawerWorkTurnOn.setOnClickListener { viewModel.setWorkPaused(false) }
         binding.drawerFastScroller.attach(binding.drawerRecycler, binding.drawerFastScrollBubble)
-        binding.drawerFastScroller.sections = { adapter.fastScrollSections() }
+        binding.drawerFastScroller.sections = { adapter.fastScrollSections(sectionLabeler()) }
         // The thumb drags the list as a finger would, and drops the keyboard too.
         binding.drawerFastScroller.onDragStart = { if (binding.drawerSearch.hasFocus()) hideKeyboard() }
     }
@@ -2277,10 +2277,28 @@ class DrawerController(
         when (prefs.drawerSort) {
             DrawerSort.ALPHA -> AppDrawerAdapter.Order.A_Z
             DrawerSort.ALPHA_REVERSE -> AppDrawerAdapter.Order.Z_A
-            // Already in order, and no letters to scroll by.
+            // Already in order; their sections come from sectionLabeler.
             DrawerSort.INSTALL_DATE, DrawerSort.MOST_USED,
             DrawerSort.RECENTLY_USED -> AppDrawerAdapter.Order.UNSORTED
         }
+
+    // The fast scrollbar's sections for an order not by name, asked for as
+    // a thumb drag starts: install months in the device language ("Dec
+    // 2026"), launch bands ("20+"). Null for the name orders.
+    private fun sectionLabeler(): ((LaunchableApp) -> String)? {
+        val context = binding.root.context
+        val locale = java.util.Locale.getDefault()
+        val monthFormat = java.text.SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMyyyy"), locale
+        )
+        val labels = DrawerSections.Labels(
+            month = { time -> monthFormat.format(java.util.Date(time)) },
+            launches = { count -> context.getString(R.string.drawer_section_launches, count) },
+            recent = context.getString(R.string.drawer_section_recent),
+            letter = LabelSections::of
+        )
+        return DrawerSections.labeler(viewModel.state.value.prefs.drawerSort, viewModel.appUsage(), labels)
+    }
 
     // The top row above the list: All tab only, hidden while a query
     // filters, rebound only when its membership or the icons change.
@@ -2993,8 +3011,8 @@ class DrawerController(
     }
 
     // The fast scrollbar rides the list: none over search results, or over
-    // the paged style's pages. A list not sorted by name keeps it, moving
-    // item by item without a letter.
+    // the paged style's pages. A list not sorted by name keeps it, with
+    // its own sections (sectionLabeler).
     private fun updateFastScrollerVisibility() {
         val prefs = viewModel.state.value.prefs
         val searchEmpty = binding.drawerSearch.text.isNullOrBlank()

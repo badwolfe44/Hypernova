@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -27,8 +28,9 @@ class FastScrollerView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    // The list's letter sections, asked for as a drag starts; empty for a
-    // list not sorted by name, which the thumb then moves item by item.
+    // The list's sections (letters, or a drawer order's months and bands),
+    // asked for as a drag starts; empty for a list without any, which the
+    // thumb then moves item by item.
     internal var sections: () -> List<FastScrollMath.Section> = { emptyList() }
 
     // A thumb drag begins: the list moves without a touch drag of its own,
@@ -58,6 +60,10 @@ class FastScrollerView @JvmOverloads constructor(
 
     private var list: RecyclerView? = null
     private var bubble: TextView? = null
+    // The bubble's letter size, and the smaller one a longer section (a
+    // month, a launch band) takes so its wider bubble stays by the track.
+    private var letterTextSize = 0f
+    private val wordTextSize = resources.getDimension(com.supernova.launcher.R.dimen.text_title)
 
     // The thumb's top, measured down the track from its top: where the list
     // is (null when it doesn't scroll), and where a drag holds it instead.
@@ -75,6 +81,7 @@ class FastScrollerView @JvmOverloads constructor(
     fun attach(recycler: RecyclerView, letterBubble: TextView) {
         list = recycler
         bubble = letterBubble
+        letterTextSize = letterBubble.textSize
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateThumb()
         })
@@ -241,7 +248,11 @@ class FastScrollerView @JvmOverloads constructor(
             hideBubble()
             return
         }
-        if (view.text != label) view.text = label
+        if (view.text != label) {
+            view.text = label
+            val size = if (label.length > LETTER_MAX) wordTextSize else letterTextSize
+            if (size > 0f && view.textSize != size) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        }
         val finger = trackTop() + offset + grabOffset
         val top = (finger - BUBBLE_RISE * view.height)
             .coerceIn(trackTop(), (trackBottom() - view.height).coerceAtLeast(trackTop()))
@@ -290,5 +301,8 @@ class FastScrollerView @JvmOverloads constructor(
         const val FADE_MS = 150L
         const val SETTLE_MS = 150L
         const val BUBBLE_RISE = 1.5f
+        // The longest label shown at the letter size: a letter, "#", or a
+        // two-letter one some alphabets have.
+        const val LETTER_MAX = 2
     }
 }

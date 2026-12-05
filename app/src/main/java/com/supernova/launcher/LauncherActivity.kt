@@ -415,7 +415,9 @@ class LauncherActivity :
     private var renderedBadges: com.supernova.launcher.notification.BadgeState? = null
     // Every icon the home screen and the drawer draw beyond an app's own:
     // folder previews, shortcut pictures, and the badges on all of them.
-    private val itemIcons by lazy { com.supernova.launcher.ui.ItemIcons(this, viewModel) }
+    private val itemIcons by lazy {
+        com.supernova.launcher.ui.ItemIcons(this, viewModel).also { it.sideDockColumn = ::sideDockColumnPx }
+    }
     private var reportedFullyDrawn = false
     private var lastWallpaperPages = -1
 
@@ -805,6 +807,8 @@ class LauncherActivity :
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     override fun landscape(): Boolean = isLandscape
+
+    override fun sideDockColumn(prefs: LauncherPrefs): Int = sideDockColumnPx(prefs)
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -4936,6 +4940,7 @@ class LauncherActivity :
             speed = Animations.factor(prefs),
             keepAboveScreenY = dockTopOnScreen(),
             keepBesideScreenX = sideDockOnScreen(),
+            dockColumnWidth = sideDockColumnPx(prefs),
             onRename = { viewModel.renameFolder(folder.id, it) },
             // The title row's overflow: Select apps and Sort, as the folder's
             // long-press has them. Opened by a tap, so modal at once, and the
@@ -5307,6 +5312,26 @@ class LauncherActivity :
         if (!dock.isShown || dock.height == 0 || drawerExpanded) return null
         if (dock.orientation == android.widget.LinearLayout.VERTICAL) return null
         return IntArray(2).also(dock::getLocationOnScreen)[1]
+    }
+
+    // How wide a side dock's column stands, with the search pill beside it
+    // when it has one: what a home folder's window leaves out of its
+    // landscape columns, and its icon's preview with it. Worked out from the
+    // settings, not the laid-out column, so a preview drawn before a
+    // rotation's layout picks the same members the window opens with. 0
+    // without a side dock.
+    private fun sideDockColumnPx(prefs: LauncherPrefs): Int {
+        val edge = sideDockEdge(prefs)
+        if (edge == 0) return 0
+        val slot = BottomChrome.slotFor(
+            SearchBarPlacement.fromName(SearchBarConfig.decode(prefs.searchBarConfig).desktop.placement),
+            prefs.dockEnabled, sideDock = true
+        )
+        val pill = com.supernova.launcher.ui.SideDock.pillShown(
+            prefs.dockSideSearchPill, edge, slot, prefs.searchBarWidgetId != 0
+        )
+        val pillWidth = if (pill) dp(BottomChrome.SEARCH_BAR_HEIGHT_DP) + dp(SIDE_DOCK_MARGIN_DP) else 0
+        return sideDockWidthPx(prefs) + pillWidth
     }
 
     // The screen x span of a side dock's column, which a folder card opened

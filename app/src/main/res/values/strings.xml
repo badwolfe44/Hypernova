@@ -871,6 +871,8 @@
     <string name="search_contacts">Search contacts</string>
     <string name="search_shortcuts">Search app shortcuts</string>
     <string name="search_calculator">Calculator</string>
+    <string name="search_addresses">Web and IP addresses</string>
+    <string name="search_addresses_summary">A typed address like example.org or 192.168.1.1 can be opened from search; Enter opens it</string>
     <string name="search_hidden_apps">Search hidden apps</string>
     <string name="search_hidden_apps_summary">Hidden apps will appear in search results</string>
     <string name="search_private_keyboard">Private keyboard mode</string>

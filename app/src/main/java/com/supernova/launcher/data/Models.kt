@@ -479,6 +479,9 @@ data class LauncherPrefs(
     // Custom cards match by name and render as full cards in the results.
     val searchCards: Boolean = true,
     val searchCalculator: Boolean = true,
+    // A web or IP address typed in full becomes an Open row, and Enter opens
+    // it (LinkSearchProvider). On by default, as it always was.
+    val searchAddresses: Boolean = true,
     // Apps hidden from the drawer still turn up in search. Off by default.
     val searchHiddenApps: Boolean = false,
     val searchHistory: Boolean = true,

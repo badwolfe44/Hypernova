@@ -1212,6 +1212,12 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.searchCalculator, it) }
                 ),
                 SettingItem.Toggle(
+                    R.string.search_addresses,
+                    get = { it.searchAddresses },
+                    set = { viewModel.set(Pref.searchAddresses, it) },
+                    subtitle = R.string.search_addresses_summary
+                ),
+                SettingItem.Toggle(
                     R.string.search_hidden_apps,
                     get = { it.searchHiddenApps },
                     set = { viewModel.set(Pref.searchHiddenApps, it) },

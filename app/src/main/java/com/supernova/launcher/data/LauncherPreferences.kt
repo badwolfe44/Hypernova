@@ -339,6 +339,22 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // Pinned search results (#119), in pin order. A store without them reads
+    // as none.
+    suspend fun searchPins(): List<SearchPin> =
+        SearchPins.decode(context.supernovaUsageStore.data.first()[UsageKeys.searchPins])
+
+    // The list worked out from what the store holds, inside one edit; none
+    // left removes the key.
+    suspend fun updateSearchPins(transform: (List<SearchPin>) -> List<SearchPin>): List<SearchPin> {
+        var result = emptyList<SearchPin>()
+        context.supernovaUsageStore.edit { prefs ->
+            result = transform(SearchPins.decode(prefs[UsageKeys.searchPins]))
+            if (result.isEmpty()) prefs.remove(UsageKeys.searchPins) else prefs[UsageKeys.searchPins] = SearchPins.encode(result)
+        }
+        return result
+    }
+
     // Settings > Data and privacy: how much of each usage kind is kept, and
     // clearing one. Only the usage store is touched.
     suspend fun usageAmounts(): Map<LocalData, LocalDataAmount> {

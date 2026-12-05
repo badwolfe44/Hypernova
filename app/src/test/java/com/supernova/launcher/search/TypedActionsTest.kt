@@ -112,13 +112,17 @@ class TypedActionsTest {
         val number = Match.Phone("555-123-4567")
         assertEquals(
             listOf(
-                SearchResult.Action(Kind.CALL, number),
-                SearchResult.Action(Kind.MESSAGE, number),
-                SearchResult.Action(Kind.SAVE_CONTACT, number)
+                SearchResult.Action(Kind.CALL, number, "555-123-4567"),
+                SearchResult.Action(Kind.MESSAGE, number, "555-123-4567"),
+                SearchResult.Action(Kind.SAVE_CONTACT, number, "555-123-4567")
             ),
             provider.search("555-123-4567")
         )
-        assertEquals(listOf(SearchResult.Action(Kind.TIMER, Match.Timer(600))), provider.search("timer 10 min"))
+        // Each row keeps the text typed, trimmed, for a pin (#119).
+        assertEquals(
+            listOf(SearchResult.Action(Kind.TIMER, Match.Timer(600), "timer 10 min")),
+            provider.search(" timer 10 min ")
+        )
         assertTrue(provider.search("maps").isEmpty())
     }
 

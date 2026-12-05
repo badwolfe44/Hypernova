@@ -2147,12 +2147,14 @@ class LauncherActivity :
             // Search's apps, shortcuts and drawer folders are drawer icons
             // too, in the drawer's field or the search window alike.
             onAppLongPress = ::longPressNewApp,
+            // A shortcut's menu there also pins it to search, or unpins it (#119).
             onShortcutLongPress = { view, shortcut ->
                 longPressNewShortcut(
                     view,
                     DragPayload.DrawerShortcut(
                         shortcut.packageName, shortcut.shortcutId, shortcut.userSerial, shortcut.label, shortcut.icon
-                    )
+                    ),
+                    searchPin = search.pinRow(shortcut)
                 )
             },
             onFolderLongPress = { view, folder ->
@@ -2161,7 +2163,17 @@ class LauncherActivity :
                 }
             },
             privateSpaceLabel = ::privateSpaceSearchLabel,
-            privateSpaceIcon = ::privateSpaceSearchIcon
+            privateSpaceIcon = ::privateSpaceSearchIcon,
+            // A held contact, calculation, address or typed text's row: its
+            // small menu (#119), as the search bar's.
+            showMenu = { anchor, rows ->
+                drag.activeItemPopup?.dismiss()
+                val menu = newItemPopup()
+                rows(menu)
+                drag.activeItemPopup = menu
+                menu.show(anchor, menuTouchX)
+                menu.makeModal()
+            }
         )
         // The drawer search is the search window: the drawer's field feeds
         // the same results (top hit, bold tiles, "Search with") and completes
@@ -4518,7 +4530,9 @@ class LauncherActivity :
         shortcut: DragPayload.DrawerShortcut,
         // A suggested shortcut's key (SuggestedShortcuts.key): the menu
         // offers Don't suggest for it.
-        suggestionKey: String? = null
+        suggestionKey: String? = null,
+        // Held in search: Pin to search or Unpin from search (#119).
+        searchPin: SearchController.PinRow? = null
     ): SupernovaPopupMenu {
         val menu = newItemPopup()
         if (!desktopLocked && !viewModel.isPrivateSerial(shortcut.userSerial)) {
@@ -4543,6 +4557,7 @@ class LauncherActivity :
                 dontSuggestShortcut(suggestionKey, shortcut.label)
             }
         }
+        searchPin?.let { pin -> menu.addRow(getString(pin.label), R.drawable.ic_menu_pin) { pin.run() } }
         menu.show(anchor, menuTouchX)
         return menu
     }
@@ -4623,10 +4638,14 @@ class LauncherActivity :
         drag.arm(view, DragPayload.DrawerApp(app), draggable = !app.privateSpace) { showDrawerItemMenu(view, app) }
     }
 
-    private fun longPressNewShortcut(view: View, shortcut: DragPayload.DrawerShortcut) {
+    private fun longPressNewShortcut(
+        view: View,
+        shortcut: DragPayload.DrawerShortcut,
+        searchPin: SearchController.PinRow? = null
+    ) {
         drawer.hideKeyboardIfShowing()
         drag.arm(view, shortcut, draggable = !viewModel.isPrivateSerial(shortcut.userSerial)) {
-            showShortcutItemMenu(view, shortcut)
+            showShortcutItemMenu(view, shortcut, searchPin = searchPin)
         }
     }
 

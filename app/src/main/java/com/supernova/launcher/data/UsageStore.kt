@@ -80,6 +80,11 @@ object UsageKeys {
     // never in the main store, so not in `all`.
     val hiddenAppsLock: Preferences.Key<Boolean> = booleanPreferencesKey(HiddenAppsLock.KEY_REQUIRE_UNLOCK)
 
+    // Pinned search results (#119), as SearchPins encodes them. The user's
+    // own choice, not history: not a usage kind, so no Clear takes it; never
+    // in the main store, so not in `all`.
+    val searchPins: Preferences.Key<String> = stringPreferencesKey("search_pins")
+
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
 }
 

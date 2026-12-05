@@ -19,9 +19,16 @@ data class BackupUsage(
     // App key to when it was last opened, in epoch milliseconds.
     val recentApps: Map<String, Long> = emptyMap(),
     // Search queries, newest first.
-    val recentSearches: List<String> = emptyList()
+    val recentSearches: List<String> = emptyList(),
+    // Pinned search results (#119), carried beside the recent searches. Left
+    // out of the file when there are none; a block from before them decodes
+    // with none.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val pinnedSearches: List<SearchPin> = emptyList()
 ) {
-    val isEmpty: Boolean get() = launchCounts.isEmpty() && recentApps.isEmpty() && recentSearches.isEmpty()
+    val isEmpty: Boolean
+        get() = launchCounts.isEmpty() && recentApps.isEmpty() && recentSearches.isEmpty() && pinnedSearches.isEmpty()
 }
 
 internal object UsageBackup {
@@ -36,7 +43,8 @@ internal object UsageBackup {
             val at = entry.substringAfterLast('=', "").toLongOrNull() ?: return@mapNotNull null
             entry.substringBeforeLast('=') to at
         }.toMap(),
-        recentSearches = values[UsageKeys.searchRecents].orEmpty().split('\n').filter { it.isNotBlank() }
+        recentSearches = values[UsageKeys.searchRecents].orEmpty().split('\n').filter { it.isNotBlank() },
+        pinnedSearches = SearchPins.decode(values[UsageKeys.searchPins])
     )
 
     // What of a restored file's usage comes back: it goes with the settings,
@@ -54,7 +62,8 @@ internal object UsageBackup {
             launchCounts = usage.launchCounts.entries.groupBy({ moved(it.key) }, { it.value })
                 .mapValues { (_, counts) -> counts.max() },
             recentApps = usage.recentApps.entries.groupBy({ moved(it.key) }, { it.value })
-                .mapValues { (_, times) -> times.max() }
+                .mapValues { (_, times) -> times.max() },
+            pinnedSearches = SearchPins.onOwnUser(usage.pinnedSearches, ownSerial)
         )
     }
 
@@ -99,6 +108,18 @@ internal object UsageBackup {
                 .take(LauncherPreferences.MAX_RECENT_SEARCHES)
             if (merged.isNotEmpty()) values[UsageKeys.searchRecents] = merged.joinToString("\n")
         }
+
+        // Pinned results (#119) are the user's own choice, not history: they
+        // come back whatever Search history says, after this phone's own. A
+        // shortcut pin in a profile `drop` leaves out (the private space's)
+        // stays out, as such a row is never pinned there either.
+        val pins = SearchPins.merged(
+            held.pinnedSearches,
+            usage.pinnedSearches.filterNot {
+                it.type == SearchPin.Kind.SHORTCUT && drop("${it.userSerial}/${it.packageName}/")
+            }
+        )
+        if (pins != held.pinnedSearches) values[UsageKeys.searchPins] = SearchPins.encode(pins)
     }
 }
 

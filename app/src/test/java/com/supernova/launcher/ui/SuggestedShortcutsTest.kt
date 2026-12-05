@@ -44,4 +44,29 @@ class SuggestedShortcutsTest {
     fun noLookupWhenStripAndCardAreOff() {
         assertEquals(0, SuggestedShortcuts.feedLookupSize(strip = false, rows = 3, widthDp = tablet, card = false, cardSlots = 5))
     }
+
+    @Test
+    fun `a shortcut told Don't suggest gives its place to the app's next one`() {
+        val ids = listOf("compose", "inbox", "search")
+        val hidden = setOf(SuggestedShortcuts.key("com.mail", "compose", 0L))
+        assertEquals(listOf("inbox", "search"), SuggestedShortcuts.suggestable(ids, "com.mail", 0L, hidden) { it })
+        // Nothing hidden: the first two, as before.
+        assertEquals(listOf("compose", "inbox"), SuggestedShortcuts.suggestable(ids, "com.mail", 0L, emptySet()) { it })
+    }
+
+    @Test
+    fun `Don't suggest is per app and per user`() {
+        val ids = listOf("compose", "inbox")
+        val hidden = setOf(SuggestedShortcuts.key("com.mail", "compose", 10L))
+        assertEquals(ids, SuggestedShortcuts.suggestable(ids, "com.mail", 0L, hidden) { it })
+        assertEquals(ids, SuggestedShortcuts.suggestable(ids, "com.other", 10L, hidden) { it })
+        assertEquals(listOf("inbox"), SuggestedShortcuts.suggestable(ids, "com.mail", 10L, hidden) { it })
+    }
+
+    @Test
+    fun `the hidden key is the pill's launch target`() {
+        val pill = SuggestedShortcuts.Pill("Compose", null, "com.mail", "compose", 10L)
+        assertEquals(SuggestedShortcuts.key("com.mail", "compose", 10L), pill.target)
+        assertEquals("com.mail|compose@10", pill.target)
+    }
 }

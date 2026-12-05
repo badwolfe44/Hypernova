@@ -702,7 +702,9 @@ class SearchController(
     private fun zeroStatePills(): List<SuggestedShortcuts.Pill> {
         val apps = viewModel.state.value.apps.size
         // The app list is empty at start-up: a lookup made then must not stand.
-        val key = viewModel.launchCounts().hashCode() to apps
+        // And the shortcuts told Don't suggest.
+        val key = (viewModel.launchCounts().hashCode() * 31 +
+            viewModel.state.value.prefs.frequentShortcutsHidden.hashCode()) to apps
         if (key != pillsKey || apps == 0) {
             pillsCache = SuggestedShortcuts.pills(viewModel)
             pillsKey = key

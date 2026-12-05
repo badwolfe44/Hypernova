@@ -963,6 +963,19 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.drawerFrequentShortcuts, it) },
                     subtitle = R.string.drawer_frequent_shortcuts_summary
                 ),
+                // The shortcuts told Don't suggest (in the drawer's row or
+                // the feed's): shown while there are any, and a tap lets
+                // them all be suggested again.
+                SettingItem.Row(
+                    R.string.frequent_shortcuts_hidden,
+                    subtitle = {
+                        val count = it.frequentShortcutsHidden.size
+                        context.resources.getQuantityString(R.plurals.frequent_shortcuts_hidden_count, count, count)
+                    },
+                    onClick = { viewModel.set(Pref.frequentShortcutsHidden, emptySet()) },
+                    visibleIf = { it.frequentShortcutsHidden.isNotEmpty() },
+                    look = SettingItem.RowLook(end = R.drawable.glyph_clear, clickLabel = R.string.data_clear)
+                ),
                 SettingItem.Toggle(
                     R.string.drawer_media_card,
                     get = { it.drawerMediaCard },

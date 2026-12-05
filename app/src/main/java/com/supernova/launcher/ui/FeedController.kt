@@ -85,6 +85,10 @@ class FeedController(
 
         fun launchShortcut(pill: SuggestedShortcuts.Pill, anchor: View)
 
+        // A Frequent shortcuts entry held: its menu, and a drag to the home
+        // screen.
+        fun longPressShortcut(pill: SuggestedShortcuts.Pill, anchor: View)
+
         // The media card reads sessions through notification access.
         fun requestMediaAccess()
 
@@ -118,6 +122,7 @@ class FeedController(
             onOpenPicture = { uri -> host.openPicture(uri) },
             onLaunchGame = { app, view -> host.launchApp(app, view) },
             onLaunchShortcut = { pill, view -> host.launchShortcut(pill, view) },
+            onShortcutLongPress = { pill, view -> host.longPressShortcut(pill, view) },
             // A bind only reads the cache: rebuild renders the misses on the
             // icon thread and builds the rows again once they land (#277).
             gameIcon = { app -> viewModel.appCatalog().cachedIcon(app) },
@@ -527,9 +532,11 @@ class FeedController(
                 // renamed or uninstalled, work apps paused, or the icons
                 // redrawn while the pane is open (from Settings on top, the
                 // shade) reach the Frequently used apps row, the Games card
-                // and the shortcut pills without closing it.
+                // and the shortcut pills without closing it; a shortcut told
+                // Don't suggest leaves the pills at once.
                 viewModel.state.distinctUntilChanged { old, new ->
                     old.apps === new.apps && old.prefs.hiddenApps == new.prefs.hiddenApps &&
+                        old.prefs.frequentShortcutsHidden == new.prefs.frequentShortcutsHidden &&
                         old.model.appOverrides == new.model.appOverrides &&
                         old.pausedWorkProfiles == new.pausedWorkProfiles &&
                         old.iconGeneration == new.iconGeneration
@@ -661,8 +668,10 @@ class FeedController(
             // lookups and their icons (E4). The row shows what it has until
             // the new pills arrive; the icon generation and the count asked
             // for are in the key too.
-            val key = ((viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size) * 31 +
-                viewModel.state.value.iconGeneration) * 31 + pillCount
+            // The shortcuts told Don't suggest too: one goes at once.
+            val key = (((viewModel.launchCounts().hashCode() * 31 + viewModel.visibleApps().size) * 31 +
+                viewModel.state.value.iconGeneration) * 31 + pillCount) * 31 +
+                prefs.frequentShortcutsHidden.hashCode()
             if (key != shortcutsKey && key != shortcutsLoading) {
                 shortcutsLoading = key
                 com.supernova.launcher.data.IconThread.compute({

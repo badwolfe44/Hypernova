@@ -195,6 +195,13 @@
     <string name="card_drawer_hint">The card also sits at the top of the app drawer on these days and times. Same start and end: all day.</string>
     <string name="drawer_frequent_shortcuts">Frequent shortcuts</string>
     <string name="drawer_frequent_shortcuts_summary">A row of the most used apps\' shortcuts above the app list</string>
+    <string name="dont_suggest">Don\'t suggest</string>
+    <string name="shortcut_not_suggested">%1$s won\'t be suggested</string>
+    <string name="frequent_shortcuts_hidden">Shortcuts not suggested</string>
+    <plurals name="frequent_shortcuts_hidden_count">
+        <item quantity="one">%d shortcut. Tap to suggest it again</item>
+        <item quantity="other">%d shortcuts. Tap to suggest them again</item>
+    </plurals>
     <string name="drawer_sort_buttons">Sort buttons</string>
     <string name="drawer_sort_buttons_summary">Change the order from the top of the app list</string>
     <string name="drawer_sort_apps_desc">App order: %1$s</string>

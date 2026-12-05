@@ -137,6 +137,7 @@ class BackupRoundTripTest {
         widgetColorAccent = com.supernova.launcher.ui.theme.AccentColor.TEAL,
         folderRows = 3,
         drawerFrequentShortcuts = true,
+        frequentShortcutsHidden = setOf("com.a|compose@0"),
         drawerMediaCard = true,
         feedAutoKeyboard = true,
         feedTheme = com.supernova.launcher.ui.FeedTheme.DARK,
@@ -307,6 +308,21 @@ class BackupRoundTripTest {
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerColumnsLandscape)
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerRowsLandscape)
         assertEquals(com.supernova.launcher.ui.FeedTransition.OVERLAY, decoded.prefs.feedTransition)
+        assertEquals(emptySet<String>(), decoded.prefs.frequentShortcutsHidden)
+    }
+
+    // Don't suggest came later: a store without its key suggests every
+    // shortcut, and the shortcuts told it come back from a write.
+    @Test
+    fun frequentShortcutsHiddenMissingHidesNothing() {
+        val store = mutablePreferencesOf(Pref.drawerFrequentShortcuts.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.drawerFrequentShortcuts)
+        assertEquals(emptySet<String>(), prefs.frequentShortcutsHidden)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(frequentShortcutsHidden = setOf("com.a|compose@0")))
+        assertEquals(setOf("com.a|compose@0"), LauncherPreferences.decode(target).frequentShortcutsHidden)
     }
 
     // The drawer's landscape grid came later: a store or backup without it

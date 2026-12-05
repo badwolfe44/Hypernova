@@ -68,6 +68,8 @@
     <string name="widget_configure_failed">Couldn\'t open widget settings</string>
     <string name="widget_provider_missing">Widget is no longer available</string>
     <string name="widget_finish_setup">%1$s\nTap to finish setup</string>
+    <string name="widget_tap_to_replace">%1$s\nNot available. Tap to replace</string>
+    <string name="widget_replace">Replace widget</string>
     <string name="export_backup">Export backup</string>
     <string name="import_backup">Import backup</string>
     <string name="import_backup_subtitle">A Supernova backup, or a backup file from another launcher</string>

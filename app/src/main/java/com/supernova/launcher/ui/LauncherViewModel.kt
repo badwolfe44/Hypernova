@@ -1082,6 +1082,29 @@ class LauncherViewModel(
         }
     }
 
+    // A dead widget's replacement: onDone(true) once the new widget holds
+    // the old item's place, onDone(false) when the old item had gone.
+    fun replaceWidget(
+        oldItemId: String,
+        appWidgetId: Int,
+        provider: String,
+        label: String,
+        minSpanX: Int,
+        minSpanY: Int,
+        userSerial: Long,
+        onDone: (Boolean) -> Unit
+    ) {
+        val prefs = state.value.prefs
+        launchWrite {
+            onDone(
+                repository.replaceWidget(
+                    oldItemId, prefs.gridCols, prefs.gridRows, appWidgetId, provider, label, minSpanX, minSpanY,
+                    userSerial
+                )
+            )
+        }
+    }
+
     fun setDesktopPadding(horizontal: Int, vertical: Int) = persist { preferences.setDesktopPadding(horizontal, vertical) }
 
     fun setSearchBarWidget(id: Int, provider: String) = persist { preferences.setSearchBarWidget(id, provider) }

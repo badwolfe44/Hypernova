@@ -4196,6 +4196,13 @@ class LauncherActivity :
                 addExportPngRow(menu, anchor, item.label)
             }
             ItemType.WIDGET -> {
+                // A widget whose provider is gone: a picked widget takes its
+                // place and size, and it goes.
+                if (!locked && widgets.isDead(item)) {
+                    menu.addRow(getString(R.string.widget_replace), R.drawable.ic_menu_widgets) {
+                        widgets.showReplacePicker(item)
+                    }
+                }
                 if (!locked) {
                     menu.addRow(getString(R.string.widget_resize), R.drawable.ic_menu_resize) {
                         widgets.showResizeFrame(item, anchor)

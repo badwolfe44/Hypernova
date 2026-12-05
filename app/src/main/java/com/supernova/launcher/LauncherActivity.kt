@@ -1925,6 +1925,25 @@ class LauncherActivity :
                     }.onFailure { Toast.makeText(this@LauncherActivity, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
                 }
 
+                // No intent names an album for every gallery: the media
+                // store's picture list with the folder's id is the one the
+                // galleries that take an album understand. One that doesn't
+                // take it, or none at all, opens the gallery app itself.
+                override fun openGallery(album: Long?) {
+                    val atAlbum = album?.let { bucket ->
+                        Intent(Intent.ACTION_VIEW).setDataAndType(
+                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI.buildUpon()
+                                .appendQueryParameter("bucketId", bucket.toString()).build(),
+                            "vnd.android.cursor.dir/image"
+                        )
+                    }
+                    val opened = atAlbum != null && runLogged("open album") { startActivity(atAlbum) }.isSuccess
+                    if (opened) return
+                    runLogged("open gallery") {
+                        startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
+                    }.onFailure { Toast.makeText(this@LauncherActivity, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
+                }
+
                 override fun launchShortcut(pill: com.supernova.launcher.ui.SuggestedShortcuts.Pill, anchor: View) {
                     this@LauncherActivity.launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, anchor)
                 }

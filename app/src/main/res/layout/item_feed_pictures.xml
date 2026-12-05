@@ -7,10 +7,12 @@
     android:orientation="vertical"
     android:padding="@dimen/space_ms">
 
+    <!-- Tapped, opens the album in the gallery (FeedAdapter). -->
     <TextView
         android:id="@+id/picturesHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
         android:textSize="@dimen/text_secondary"
         android:textStyle="bold" />
 

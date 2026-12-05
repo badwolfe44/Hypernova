@@ -20,6 +20,16 @@ object PicturesQuery {
 
     private const val FOLDER_COLUMN = "bucket_display_name"
 
+    // The folder's id, which a gallery opens an album by.
+    const val BUCKET_COLUMN = "bucket_id"
+
+    // The album a card's header opens in the gallery, by the folder of the
+    // newest picture the card shows: the Screenshots card's, or the one
+    // album the Photos card is limited to. Null opens the gallery app
+    // itself: Photos over every album or several, or nothing shown yet.
+    fun albumToOpen(kind: Kind, albums: Collection<String>, newestBucket: Long?): Long? =
+        if (kind == Kind.SCREENSHOTS || albums.size == 1) newestBucket else null
+
     // `albums`: the folders the Photos card is limited to, empty for every
     // one (the Screenshots card ignores them).
     fun selection(kind: Kind, albums: Collection<String> = emptyList()): String = when {

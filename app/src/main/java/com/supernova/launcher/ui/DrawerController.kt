@@ -2447,7 +2447,7 @@ class DrawerController(
         frequentShortcutsKey = key
         val entries = pills.map { pill ->
             FrequentAppsRowView.Entry(
-                pill.label, pill.icon,
+                pill.label, GreyIcons.of(pill.icon),
                 onLongPress = { view -> onShortcutLongPress(view, pill) }
             ) { view -> onShortcutClick(view, pill) }
         }

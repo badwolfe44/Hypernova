@@ -806,6 +806,13 @@
     <string name="pure_black">Pure black</string>
     <string name="pure_black_summary">True black instead of dark grey while the theme is dark, for OLED screens. Colors you picked stay.</string>
     <string name="themed_icons_autogen">Generate missing themed icons</string>
+    <string name="grey_icons">Greyscale icons</string>
+    <string name="grey_icons_summary">Every icon in shades of grey, for a calmer screen. The wallpaper and widgets keep their colours</string>
+    <string name="grey_icons_keywords">grayscale greyscale gray grey monochrome black and white minimal calm bedtime colorless colourless desaturate</string>
+    <string name="grey_icons_timed">Only during set hours</string>
+    <string name="grey_icons_hours">Greyscale hours</string>
+    <string name="grey_icons_from">Grey from</string>
+    <string name="grey_icons_until">Grey until</string>
     <string name="search_window_mode">Search window style</string>
     <string name="search_window_immersive">Immersive</string>
     <string name="search_window_window">Window</string>

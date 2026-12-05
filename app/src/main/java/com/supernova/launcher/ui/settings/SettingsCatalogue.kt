@@ -22,6 +22,7 @@ import com.supernova.launcher.ui.BadgeStyle
 import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.DockShadow
 import com.supernova.launcher.ui.FolderPreviewStyle
+import com.supernova.launcher.ui.GreyIcons
 import androidx.annotation.StringRes
 import com.supernova.launcher.gesture.DrawerOpenMode
 import com.supernova.launcher.gesture.DrawerOpenNote
@@ -101,6 +102,8 @@ object SettingsCatalogue {
         val managePermission: (LabsPermission) -> Unit = {},
         val pickDesktopGrid: () -> Unit = {},
         val editThemeSchedule: () -> Unit = {},
+        // Icons > Greyscale icons' hours (#121): two time pickers.
+        val editGreyIconHours: () -> Unit = {},
         val editThemeLocation: () -> Unit = {},
         val showLicense: () -> Unit = {},
         val showWhatsNew: () -> Unit = {},
@@ -2269,6 +2272,40 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.themedIconsAutogen, it) },
                     visibleIf = { android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU }
                 ).hiddenWhen { needsOn(R.string.themed_icons, !it.themedIcons) }.nested(),
+                // Every icon drawn grey (#121), all day or during set hours.
+                // Kept in the style settings, as LauncherPrefs has no room
+                // left (GreyIcons).
+                SettingItem.Toggle(
+                    R.string.grey_icons,
+                    get = { GreyIcons.setting(it).on },
+                    set = {
+                        viewModel.set(Pref.styleConfig, GreyIcons.into(viewModel.state.value.prefs.styleConfig, it))
+                    },
+                    subtitle = R.string.grey_icons_summary
+                ).searchableBy(R.string.grey_icons_keywords),
+                SettingItem.Toggle(
+                    R.string.grey_icons_timed,
+                    get = { GreyIcons.setting(it).timed },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig, GreyIcons.timedInto(viewModel.state.value.prefs.styleConfig, it)
+                        )
+                    }
+                ).hiddenWhen { needsOn(R.string.grey_icons, !GreyIcons.setting(it).on) }.nested(),
+                SettingItem.Row(
+                    R.string.grey_icons_hours,
+                    subtitle = {
+                        val setting = GreyIcons.setting(it)
+                        context.getString(
+                            R.string.theme_schedule_range,
+                            formatMinute(context, setting.start), formatMinute(context, setting.end)
+                        )
+                    },
+                    onClick = actions.editGreyIconHours
+                ).hiddenWhen {
+                    val setting = GreyIcons.setting(it)
+                    needsOn(R.string.grey_icons, !setting.on) ?: needsOn(R.string.grey_icons_timed, !setting.timed)
+                }.nested(2),
                 SettingItem.Row(
                     R.string.icon_pack,
                     // The pack's own label, not the package name the pref

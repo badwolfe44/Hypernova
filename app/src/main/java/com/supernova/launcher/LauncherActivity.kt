@@ -1435,6 +1435,9 @@ class LauncherActivity :
         // open is one they came back to, not one parked behind an app.
         drawerKeptBehindLaunch = false
         reopenDockIfAutoClosed()
+        // Greyscale icons' hours (#121): one may have passed while the phone
+        // slept, when nothing runs to notice.
+        viewModel.recheckGreyIcons()
         // Back from granting an access (notification access, say) with the
         // feed still open: its cards look again.
         if (::feed.isInitialized) feed.refreshSources()
@@ -5483,8 +5486,7 @@ class LauncherActivity :
     private fun drawFolderTiles(adapter: FolderMemberAdapter) {
         adapter.decorateIcon = { icon, member ->
             if (member.itemType == ItemType.FOLDER) {
-                val count = if (icon != null) itemIcons.folderBadgeCount(member) else 0
-                if (icon != null && count > 0) itemIcons.badgeDrawable(icon, count) else icon
+                itemIcons.folderWithBadge(icon, member)
             } else {
                 itemIcons.withBadge(icon, member)
             }
@@ -6272,8 +6274,7 @@ class LauncherActivity :
         icon: android.graphics.drawable.Drawable?
     ): android.graphics.drawable.Drawable? =
         if (item.itemType == ItemType.FOLDER) {
-            val count = itemIcons.folderBadgeCount(item)
-            if (count > 0 && icon != null) itemIcons.badgeDrawable(icon, count) else icon
+            itemIcons.folderWithBadge(icon, item)
         } else {
             itemIcons.withBadge(icon, item)
         }

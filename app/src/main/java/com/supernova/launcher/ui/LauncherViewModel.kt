@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -114,6 +115,13 @@ class LauncherViewModel(
 
     // Bumped when the icon pack changes so the workspace redraws cached icons.
     private val iconGeneration = MutableStateFlow(0)
+
+    // Bumped on each return to the home screen, for Greyscale icons' hours
+    // to be looked at again (#121).
+    private val greyChecks = MutableStateFlow(0)
+
+    // Whether this view model's screens last drew icons grey.
+    private var greyDrawn = false
 
     // Bumped when names in another script get their Latin forms (LatinNames),
     // so a query typed before they were ready runs again and finds them.
@@ -255,6 +263,24 @@ class LauncherViewModel(
                 val ticket = scans.begin()
                 doRefresh()
                 scans.end(ticket)
+            }
+        }
+        // Greyscale icons (#121): grey or in colour as the setting and the
+        // hour say, looked at again as either changes, at each of its hours'
+        // boundaries while the process runs, and on each return to the home
+        // screen (recheckGreyIcons), which catches a boundary passed while
+        // the phone slept.
+        viewModelScope.launch {
+            combine(
+                preferences.flow.map { GreyIcons.setting(it) }.distinctUntilChanged(),
+                greyChecks
+            ) { setting, _ -> setting }.collectLatest { setting ->
+                while (true) {
+                    val now = java.util.Calendar.getInstance()
+                    val minute = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+                    showGreyIcons(setting.activeAt(minute))
+                    delay(setting.untilChangeMs(minute, now.get(java.util.Calendar.SECOND)) ?: break)
+                }
             }
         }
         // Labs' Reload app list, asked for in any activity: every view
@@ -914,6 +940,20 @@ class LauncherViewModel(
                 iconGeneration.value += 1
             }
         }
+    }
+
+    fun recheckGreyIcons() {
+        greyChecks.value += 1
+    }
+
+    // The icons are drawn grey or in colour from now on, and those already
+    // bound bind again: the cached renders stay as they are (GreyIcons).
+    // Before the first icons are ready, nothing is bound to redo.
+    private fun showGreyIcons(on: Boolean) {
+        GreyIcons.shown = on
+        if (on == greyDrawn) return
+        greyDrawn = on
+        if (iconGeneration.value > 0) iconGeneration.value += 1
     }
 
     // Signature over everything themed-icon colors depend on, so a palette or

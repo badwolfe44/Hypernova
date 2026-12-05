@@ -145,6 +145,18 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Icons' Greyscale icons (#121): the switch and its hours, the rest of
+    // the style settings kept.
+    private val greyIcons = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(
+            greyIcons = theirs.greyIcons, greyIconsTimed = theirs.greyIconsTimed,
+            greyIconsStart = theirs.greyIconsStart, greyIconsEnd = theirs.greyIconsEnd
+        )
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -281,7 +293,7 @@ object PageDefaults {
                 Pref.popupItemsDrawer, Pref.popupActionIcons, Pref.popupNotifications, Pref.popupStyle,
                 Pref.popupGroupShortcuts, Pref.popupCardBg
             ),
-            listOf(iconsGlass, style(SurfaceId.POPUP, radius)),
+            listOf(iconsGlass, style(SurfaceId.POPUP, radius), greyIcons),
             customGlass + Pref.styleConfig
         ),
         R.string.gestures to Page(

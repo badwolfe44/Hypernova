@@ -72,7 +72,17 @@ data class StyleConfig(
     // Home screen's Load all home pages at start (#115, ui/HomePreload);
     // kept here, and so in backups, for the same lack of room. Missing =
     // off: only the default page and the dock are made ready at start.
-    val loadAllPages: Boolean = false
+    val loadAllPages: Boolean = false,
+    // Icons' Greyscale icons (#121, ui/GreyIcons): the switch, whether it
+    // holds only during set hours, and those hours in minutes since
+    // midnight (an end before the start wraps past midnight, as the theme
+    // schedule's does). Kept here, and so in backups, for the same lack of
+    // room. Missing = off, all day, 21:00 to 07:00: icons in colour, as
+    // they always were.
+    val greyIcons: Boolean = false,
+    val greyIconsTimed: Boolean = false,
+    val greyIconsStart: Int = GREY_START,
+    val greyIconsEnd: Int = GREY_END
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -81,10 +91,9 @@ data class StyleConfig(
     fun with(id: SurfaceId, style: SurfaceStyle): StyleConfig =
         if (style.isEmpty()) copy(surfaces = surfaces - id) else copy(surfaces = surfaces + (id to style))
 
+    // Nothing set is written as nothing at all.
     fun encode(): String =
-        if (surfaces.isEmpty() && pinnedColors.isEmpty() && nightLocation.isEmpty() &&
-            !followSystemAnimations && !loadAllPages
-        ) {
+        if (this == EMPTY) {
             ""
         } else {
             json.encodeToString(serializer(), this)
@@ -95,6 +104,9 @@ data class StyleConfig(
             ignoreUnknownKeys = true
             encodeDefaults = false
         }
+
+        const val GREY_START = 21 * 60
+        const val GREY_END = 7 * 60
 
         val EMPTY = StyleConfig()
         private val EMPTY_SURFACE = SurfaceStyle()
@@ -116,19 +128,16 @@ data class StyleConfig(
         // signature: the picker's pins, the night location, the animation
         // switch and Load all home pages draw nothing, and pinning a colour
         // rebound every home page, which put back a widget's saved colours
-        // under its open picker.
+        // under its open picker. Greyscale icons (#121) redraws the icons on
+        // its own (GreyIcons), at its hours' boundaries too.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
-            return if (config.pinnedColors.isEmpty() && config.nightLocation.isEmpty() &&
-                !config.followSystemAnimations && !config.loadAllPages
-            ) {
-                raw
-            } else {
-                config.copy(
-                    pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false,
-                    loadAllPages = false
-                ).encode()
-            }
+            val drawn = config.copy(
+                pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false,
+                loadAllPages = false, greyIcons = false, greyIconsTimed = false,
+                greyIconsStart = GREY_START, greyIconsEnd = GREY_END
+            )
+            return if (drawn == config) raw else drawn.encode()
         }
     }
 }

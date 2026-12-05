@@ -84,6 +84,12 @@ internal object PageIndicatorMath {
     fun folderPageCount(range: Int, extent: Int): Int =
         if (extent <= 0) 1 else ((range + extent / 2) / extent).coerceAtLeast(1)
 
+    // The same count before the grid has laid out, from the rows its apps
+    // fill and the rows a page shows: the folder decides on its dots before
+    // its card is first measured, so the card is placed at its full height.
+    fun folderPagesFor(rowsNeeded: Int, visibleRows: Int): Int =
+        if (visibleRows <= 0) 1 else ((rowsNeeded + visibleRows - 1) / visibleRows).coerceAtLeast(1)
+
     // Where a paged folder is, in pages from its first, for the scroll offset
     // the grid hands out. That offset is on screen: right to left the first
     // page is the rightmost, at the far end of the range, so it is counted

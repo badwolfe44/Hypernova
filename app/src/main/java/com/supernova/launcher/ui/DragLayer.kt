@@ -175,6 +175,9 @@ class DragLayer @JvmOverloads constructor(
         settling = true
         onSettled = onEnd
         view.animate().cancel()
+        // Seen as it lands: a picture hidden while a sprung folder carried
+        // the drag (showPicture) is back now, its fade-in cut short above.
+        view.alpha = 1f
         // Re-pivot at the corner so the target is a plain position + scale.
         val current = visualRect() ?: RectF()
         view.pivotX = 0f

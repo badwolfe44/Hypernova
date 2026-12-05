@@ -201,6 +201,9 @@ class LiveDragController(
         // to take over from; then handOff, which drops it.
         fun pictureRect(): RectF?
         fun handOff()
+
+        // Where the window's own area is on screen (null: not known).
+        fun areaRect(): Rect? = null
     }
 
     private val context: Context get() = binding.root.context
@@ -582,11 +585,12 @@ class LiveDragController(
                 val inCard = state.drag.move(rawX, rawY)
                 if (inCard) state.entered = true
                 // A sprung folder's card can open away from its icon (full
-                // screen, or above the dock): a finger still on the icon it
-                // rested on hasn't left the folder until it has been in.
-                val onIcon = state.springFolderId != null && !state.entered &&
-                    state.anchor.screenRect().contains(rawX.toInt(), rawY.toInt())
-                if (inCard || onIcon) {
+                // screen, or above the dock): a finger on its way from the
+                // icon it rested on to the card hasn't left the folder until
+                // it has been in.
+                val onWay = state.springFolderId != null && !state.entered &&
+                    springWay(state).contains(rawX.toInt(), rawY.toInt())
+                if (inCard || onWay) {
                     edgeFlipHandler.removeCallbacks(windowExit)
                     windowExitPending = false
                 } else if (!windowExitPending) {
@@ -642,6 +646,14 @@ class LiveDragController(
             state.drag.cancel()
         }
         if (ev == null) event.recycle()
+    }
+
+    // The way from a sprung folder's icon to its card: the span from one to
+    // the other, both included.
+    private fun springWay(state: WindowDragState): Rect {
+        val way = state.anchor.screenRect()
+        state.drag.areaRect()?.let(way::union)
+        return way
     }
 
     private fun callOffWindowDrag(state: WindowDragState) {

@@ -993,7 +993,7 @@ class LiveDragController(
         val payload = activeDragPayload
         val visual = dragLayer.visualRect()
         val icon = dockIconRect(target.slot, viewModel.state.value.prefs)
-        val zone = target.slot.width * DOCK_MERGE_ZONE
+        val zone = dockMergeZone(target.slot.width, icon.width(), DOCK_MERGE_ZONE)
         return payload != null && visual != null && host.canMergeIntoDock(payload, target.rank) &&
             abs(visual.centerX() - icon.centerX()) <= zone && abs(visual.centerY() - icon.centerY()) <= zone
     }
@@ -1867,3 +1867,13 @@ class LiveDragController(
 internal fun clampAnchor(cell: Int, span: Int, count: Int): Int =
         cell.coerceIn(0, (count - span).coerceAtLeast(0))
 
+// Half-width of a dock icon's merge zone: a share of its slot's width, but
+// the slot measured no wider than WIDEST_MERGE_SLOT icon boxes. A dock of one
+// or two icons hands each a slot half the screen wide or more, and a share
+// of that would turn nearly every drop on an icon's slot into a folder.
+internal fun dockMergeZone(slotWidth: Int, iconBox: Float, share: Float): Float {
+    val across = if (iconBox > 0f) minOf(slotWidth.toFloat(), iconBox * WIDEST_MERGE_SLOT) else slotWidth.toFloat()
+    return across * share
+}
+
+private const val WIDEST_MERGE_SLOT = 4f

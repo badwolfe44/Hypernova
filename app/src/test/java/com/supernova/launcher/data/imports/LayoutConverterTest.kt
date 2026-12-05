@@ -158,6 +158,14 @@ class LayoutConverterTest {
         assertEquals(1, result.skipped)
     }
 
+    // A two-icon dock comes over as two slots, no longer widened to three.
+    @Test
+    fun aTwoSlotDockStaysTwoSlots() {
+        val result = convert(listOf(docked(1, "com.a/.A", x = 1f)), ForeignGrid(dockSlots = 2))
+        assertEquals(2, result.prefs.dockCount)
+        assertEquals(1, result.items.single().rank)
+    }
+
     @Test
     fun dockGrowsForASlotPastItsStatedCount() {
         val result = convert(listOf(docked(1, "com.a/.A", x = 6f)), ForeignGrid(dockSlots = 5))

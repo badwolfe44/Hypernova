@@ -638,19 +638,27 @@ class LauncherActivity :
 
     private val saveApkLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
-    ) { uri ->
+    ) { uri -> writePendingApk(uri) }
+
+    // A split app's .apks archive. Octet-stream, not zip: a folder provider
+    // keeps the .apks name for it, where for zip it adds ".zip".
+    private val saveApksLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri -> writePendingApk(uri) }
+
+    private fun writePendingApk(uri: android.net.Uri?) {
         val pending = viewModel.pendingApk
         viewModel.pendingApk = null
-        if (uri == null) return@registerForActivityResult
+        if (uri == null) return
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runLogged("save APK") {
                     // The picker made the file: with nothing to write in it
                     // (the process was gone meanwhile), it goes, as one a
                     // failed copy leaves does.
-                    val (sourceDir, _) = checkNotNull(pending) { "nothing waiting to be saved" }
+                    val files = checkNotNull(pending) { "nothing waiting to be saved" }
                     contentResolver.openOutputStream(uri)?.use { output ->
-                        java.io.File(sourceDir).inputStream().use { it.copyTo(output) }
+                        com.supernova.launcher.data.ApkArchive.write(files, output)
                     }
                 }.onFailure {
                     runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
@@ -658,8 +666,8 @@ class LauncherActivity :
             }
             val message = when {
                 result.isFailure -> R.string.apk_save_failed
-                // Split apps: base.apk alone is partial - say so honestly.
-                pending?.second == true -> R.string.apk_saved_base
+                // Split apps: the base and every split, in one archive.
+                pending != null && com.supernova.launcher.data.ApkArchive.isArchive(pending) -> R.string.apks_saved
                 else -> R.string.apk_saved
             }
             Toast.makeText(this@LauncherActivity, message, Toast.LENGTH_SHORT).show()
@@ -4693,9 +4701,15 @@ class LauncherActivity :
             Toast.makeText(this, R.string.apk_save_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        viewModel.pendingApk = info.sourceDir to !info.splitSourceDirs.isNullOrEmpty()
-        runLogged("open APK save picker") { saveApkLauncher.launch("$packageName.apk") }
-            .onFailure { viewModel.pendingApk = null }
+        // A split app saves as one .apks archive: base.apk alone doesn't
+        // install.
+        val files = com.supernova.launcher.data.ApkArchive.files(info.sourceDir, info.splitSourceDirs)
+        val name = com.supernova.launcher.data.ApkArchive.fileName(packageName, files)
+        viewModel.pendingApk = files
+        runLogged("open APK save picker") {
+            if (com.supernova.launcher.data.ApkArchive.isArchive(files)) saveApksLauncher.launch(name)
+            else saveApkLauncher.launch(name)
+        }.onFailure { viewModel.pendingApk = null }
     }
 
     // onPicked reports the committed label (null = cleared) so the Edit sheet

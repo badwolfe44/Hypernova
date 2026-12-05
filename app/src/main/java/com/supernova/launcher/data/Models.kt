@@ -561,8 +561,7 @@ data class LauncherPrefs(
     // joined). "" = defaults; "NONE" = explicitly none.
     val popupItemsHome: String = "",
     val popupItemsDrawer: String = "",
-    // Top drop-target bar (Remove / App info / Uninstall) during item drags.
-    // Top drop-target bar (Remove / App info / Uninstall) during item drags.
+    // Top drop-target bar (Remove / Edit / App info / Uninstall) during item drags.
     // Off by default: it was removed once by choice, so it returns opt-in.
     val dropTargets: Boolean = false,
     // With the drop targets showing, the home page shrinks under them while

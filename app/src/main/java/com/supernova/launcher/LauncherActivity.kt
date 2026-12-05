@@ -4232,6 +4232,9 @@ class LauncherActivity :
     // same widget back; it is deleted once the bar goes without an Undo.
     override fun removeItemWithUndo(item: LauncherItem) = removeItemWithUndo(item, null, null)
 
+    // The drop bar's Edit zone: the same sheet as the menu's Edit row.
+    override fun editItem(item: LauncherItem) = showItemEditSheet(item, allowSwipe = !desktopLocked)
+
     // `window` is a view in the window the bar shows in (null: the
     // activity's), as an open folder covers the activity's; `onUndo` is
     // handed the model from before the Undo, to redraw that folder.

@@ -98,4 +98,16 @@ class PinnedColorsTest {
         assertEquals(listOf(blue), PinnedColors.recentWithout(listOf(red, blue), listOf(red)))
         assertEquals(listOf(red, blue), PinnedColors.recentWithout(listOf(red, blue), emptyList()))
     }
+
+    // A pin changes nothing drawn, so a bind's signature doesn't see it;
+    // a surface's style still does.
+    @Test
+    fun aPinLeavesTheDrawnKeyAlone() {
+        val styled = StyleConfig().with(SurfaceId.FOLDER, folder)
+        val pinned = PinnedColors.into(styled, listOf(red))
+        assertEquals(StyleConfig.drawnKey(styled.encode()), StyleConfig.drawnKey(pinned.encode()))
+        assertEquals("", StyleConfig.drawnKey(PinnedColors.into(StyleConfig(), listOf(blue)).encode()))
+        val restyled = pinned.with(SurfaceId.FOLDER, SurfaceStyle(surface = ColorSpec(fixed = "#FF1E88E5")))
+        kotlin.test.assertNotEquals(StyleConfig.drawnKey(pinned.encode()), StyleConfig.drawnKey(restyled.encode()))
+    }
 }

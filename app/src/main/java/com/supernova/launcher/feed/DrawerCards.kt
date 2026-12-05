@@ -4,7 +4,9 @@ import java.util.Calendar
 
 // Which custom cards show in the app drawer right now: those switched on
 // whose "Show in app drawer" schedule holds (Nova's drawer cards, with the
-// day/time condition only). Pure, so the clock comes in as arguments.
+// day/time condition only). The feed reads its own schedule the same way
+// ("Show in the feed at set times"). Pure, so the clock comes in as
+// arguments.
 object DrawerCards {
 
     const val MINUTES_PER_DAY = 24 * 60
@@ -33,9 +35,21 @@ object DrawerCards {
     // Minutes until the next start or end of any shown-in-drawer schedule,
     // so an open drawer can be refreshed just then; null when none has one.
     fun minutesToNextBoundary(cards: List<FeedCard>, minute: Int): Int? =
-        cards.asSequence()
-            .filter { it.enabled }
-            .mapNotNull { it.drawerSchedule }
+        nextBoundary(cards.filter { it.enabled }.mapNotNull { it.drawerSchedule }, minute)
+
+    // In the feed now: a card with no feed schedule always is, one with a
+    // schedule only while it holds. Switched off is the feed's to decide
+    // (FeedOrder.layout), so it passes through here as it was.
+    fun inFeedNow(cards: List<FeedCard>, isoDay: Int, minute: Int): List<FeedCard> =
+        cards.filter { card -> card.feedSchedule?.let { holds(it, isoDay, minute) } ?: true }
+
+    // Minutes until the next start or end of any feed schedule, so an open
+    // feed can be refreshed just then; null when no card has one.
+    fun minutesToNextFeedBoundary(cards: List<FeedCard>, minute: Int): Int? =
+        nextBoundary(cards.filter { it.enabled }.mapNotNull { it.feedSchedule }, minute)
+
+    private fun nextBoundary(schedules: List<DrawerSchedule>, minute: Int): Int? =
+        schedules.asSequence()
             .flatMap { sequenceOf(it.startMinute, it.endMinute, 0) }
             .map { boundary ->
                 // Midnight too: a day's schedule may begin or end with it.

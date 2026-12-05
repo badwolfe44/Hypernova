@@ -43,7 +43,11 @@ data class FeedCard(
     // "Show in app drawer": while this schedule holds, the card also sits
     // at the top of the app drawer (DrawerCards). Null, as every older
     // store and backup has it: the feed only.
-    val drawerSchedule: DrawerSchedule? = null
+    val drawerSchedule: DrawerSchedule? = null,
+    // "Show in the feed at set times": while this schedule holds the card
+    // is in the feed, and outside it the feed leaves it out (DrawerCards.
+    // inFeedNow). Null, as every older store and backup has it: always.
+    val feedSchedule: DrawerSchedule? = null
 ) {
     // The stored widget height, kept to the stepper's range: a backup or an
     // old store may hold anything.
@@ -77,7 +81,8 @@ enum class FeaturedType {
     }
 }
 
-// When a card shows in the app drawer: on these days, between these times.
+// When a card shows in the app drawer, or in the feed: on these days,
+// between these times.
 // Days are ISO (1 = Monday .. 7 = Sunday); none listed means every day.
 // Minutes are since midnight: start equal to end is the whole day, and an end
 // before the start runs past midnight, the night belonging to the day it

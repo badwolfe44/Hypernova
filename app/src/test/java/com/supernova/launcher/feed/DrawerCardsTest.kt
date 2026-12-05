@@ -123,4 +123,61 @@ class DrawerCardsTest {
         val card = FeedCard(id = "c", drawerSchedule = DrawerSchedule(days = listOf(2, 4), startMinute = 480, endMinute = 600))
         assertEquals(card, json.decodeFromString<FeedCard>(json.encodeToString(card)))
     }
+
+    // Show in the feed at set times: no feed schedule is in the feed at all
+    // times; with one, only while it holds. Switched off passes through for
+    // the feed's layout to drop.
+    @Test
+    fun theFeedKeepsOnlyCardsWhoseFeedScheduleHolds() {
+        val cards = listOf(
+            FeedCard(id = "always"),
+            FeedCard(id = "mornings", feedSchedule = DrawerSchedule(days = listOf(1, 2, 3, 4, 5), startMinute = hm(8), endMinute = hm(10))),
+            FeedCard(id = "off", enabled = false),
+            FeedCard(id = "night", feedSchedule = DrawerSchedule(days = listOf(friday), startMinute = hm(22), endMinute = hm(2))),
+            // A drawer schedule leaves the feed alone.
+            FeedCard(id = "drawer", drawerSchedule = DrawerSchedule(startMinute = hm(18), endMinute = hm(19)))
+        )
+        assertEquals(listOf("always", "mornings", "off", "drawer"), DrawerCards.inFeedNow(cards, monday, hm(9)).map { it.id })
+        assertEquals(listOf("always", "off", "drawer"), DrawerCards.inFeedNow(cards, monday, hm(12)).map { it.id })
+        // Friday night runs into Saturday, and no further.
+        assertEquals(listOf("always", "off", "night", "drawer"), DrawerCards.inFeedNow(cards, friday, hm(23)).map { it.id })
+        assertEquals(listOf("always", "off", "night", "drawer"), DrawerCards.inFeedNow(cards, saturday, hm(1)).map { it.id })
+        assertEquals(listOf("always", "off", "drawer"), DrawerCards.inFeedNow(cards, saturday, hm(3)).map { it.id })
+        // The feed then drops what is switched off.
+        val shown = DrawerCards.inFeedNow(cards, saturday, hm(12))
+        assertEquals(listOf("always", "drawer"), FeedOrder.layout(emptyList(), shown, emptySet()).map { it.key })
+    }
+
+    @Test
+    fun theFeedsNextBoundaryReadsOnlyFeedSchedules() {
+        val cards = listOf(
+            FeedCard(id = "a", feedSchedule = DrawerSchedule(startMinute = hm(8), endMinute = hm(10))),
+            FeedCard(id = "drawer", drawerSchedule = DrawerSchedule(startMinute = hm(7), endMinute = hm(7, 30))),
+            FeedCard(id = "off", enabled = false, feedSchedule = DrawerSchedule(startMinute = hm(7), endMinute = hm(7, 30)))
+        )
+        assertEquals(60, DrawerCards.minutesToNextFeedBoundary(cards, hm(7)))
+        assertEquals(30, DrawerCards.minutesToNextFeedBoundary(cards, hm(9, 30)))
+        assertEquals(hm(1), DrawerCards.minutesToNextFeedBoundary(cards, hm(23)))
+        // And the drawer's reads only drawer schedules.
+        assertEquals(30, DrawerCards.minutesToNextBoundary(cards, hm(7)))
+        assertNull(DrawerCards.minutesToNextFeedBoundary(listOf(FeedCard(id = "x")), hm(8)))
+    }
+
+    // Older stores and backups have no feed schedule: the card is in the
+    // feed at all times. A feed schedule round-trips beside a drawer one.
+    @Test
+    fun theFeedScheduleIsAnOptionalFieldOfTheCard() {
+        val old = json.decodeFromString<FeedCard>(
+            """{"id":"c","name":"Old","drawerSchedule":{"days":[1],"startMinute":60,"endMinute":120}}"""
+        )
+        assertNull(old.feedSchedule)
+        assertEquals(DrawerSchedule(days = listOf(1), startMinute = 60, endMinute = 120), old.drawerSchedule)
+        assertEquals(listOf("c"), DrawerCards.inFeedNow(listOf(old), sunday, hm(5)).map { it.id })
+        val card = FeedCard(
+            id = "c",
+            drawerSchedule = DrawerSchedule(days = listOf(6)),
+            feedSchedule = DrawerSchedule(days = listOf(2, 4), startMinute = 480, endMinute = 600)
+        )
+        assertEquals(card, json.decodeFromString<FeedCard>(json.encodeToString(card)))
+    }
 }

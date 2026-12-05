@@ -48,6 +48,8 @@ object CustomCardEditorSheet {
         var fillPage = base.fillPage
         // Null: the feed only.
         var drawerSchedule = base.drawerSchedule
+        // Null: in the feed at all times.
+        var feedSchedule = base.feedSchedule
     }
 
     fun show(
@@ -81,7 +83,8 @@ object CustomCardEditorSheet {
                 name = binding.cardName.text?.toString()?.trim().orEmpty(),
                 showFrame = if (widget) binding.cardFrame.isChecked else base.showFrame,
                 fillPage = widget && draft.fillPage,
-                drawerSchedule = draft.drawerSchedule
+                drawerSchedule = draft.drawerSchedule,
+                feedSchedule = draft.feedSchedule
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -104,7 +107,26 @@ object CustomCardEditorSheet {
         binding.cardFullscreen.setOnCheckedChangeListener { _, checked -> draft.fillPage = checked }
         binding.cardFullscreenRow.setOnClickListener { binding.cardFullscreen.toggle() }
 
-        bindDrawerSchedule(activity, binding, draft)
+        bindSchedule(
+            activity,
+            ScheduleViews(
+                binding.cardDrawerRow, binding.cardDrawer, binding.cardDrawerSummary, binding.cardDrawerSchedule,
+                binding.cardDrawerDays, binding.cardDrawerFrom, binding.cardDrawerUntil,
+                R.string.card_drawer_off, R.string.card_drawer_pick_from, R.string.card_drawer_pick_until
+            ),
+            get = { draft.drawerSchedule },
+            set = { draft.drawerSchedule = it }
+        )
+        bindSchedule(
+            activity,
+            ScheduleViews(
+                binding.cardFeedRow, binding.cardFeed, binding.cardFeedSummary, binding.cardFeedSchedule,
+                binding.cardFeedDays, binding.cardFeedFrom, binding.cardFeedUntil,
+                R.string.card_feed_schedule_off, R.string.card_feed_pick_from, R.string.card_feed_pick_until
+            ),
+            get = { draft.feedSchedule },
+            set = { draft.feedSchedule = it }
+        )
 
         // ---- Preview (apps and shortcuts) ----
         val previewBinder = CardViewBinder(
@@ -185,29 +207,51 @@ object CustomCardEditorSheet {
         dialog.show()
     }
 
-    // ---- Show in app drawer ----
+    // ---- Show in app drawer, Show in the feed at set times ----
+    // One schedule's rows: the switch row with its summary, and the days and
+    // times under it.
+    private class ScheduleViews(
+        val row: View,
+        val toggle: android.widget.CompoundButton,
+        val summary: TextView,
+        val block: View,
+        val days: LinearLayout,
+        val from: TextView,
+        val until: TextView,
+        // The summary while off, and the time pickers' titles.
+        val offText: Int,
+        val pickFromTitle: Int,
+        val pickUntilTitle: Int
+    )
+
     // A switch, and under it while on the days (every day to start with) and
-    // the times (all day to start with). Turned off, the schedule goes: the
-    // card is the feed's only.
-    private fun bindDrawerSchedule(activity: AppCompatActivity, binding: SheetCardEditorBinding, draft: Draft) {
+    // the times (all day to start with). Turned off, the schedule goes: for
+    // the drawer, the card is the feed's only; for the feed, it is always
+    // there.
+    private fun bindSchedule(
+        activity: AppCompatActivity,
+        views: ScheduleViews,
+        get: () -> com.supernova.launcher.feed.DrawerSchedule?,
+        set: (com.supernova.launcher.feed.DrawerSchedule?) -> Unit
+    ) {
         val dayChips = ArrayList<TextView>()
         fun refresh() {
-            val schedule = draft.drawerSchedule
-            binding.cardDrawerSchedule.visibility = if (schedule == null) View.GONE else View.VISIBLE
-            binding.cardDrawerSummary.text = schedule?.let { scheduleSummary(activity, it) }
-                ?: activity.getString(R.string.card_drawer_off)
+            val schedule = get()
+            views.block.visibility = if (schedule == null) View.GONE else View.VISIBLE
+            views.summary.text = schedule?.let { scheduleSummary(activity, it) }
+                ?: activity.getString(views.offText)
             if (schedule == null) return
             val days = schedule.days.ifEmpty { ALL_DAYS }
             dayChips.forEachIndexed { index, chip -> styleDayChip(chip, (index + 1) in days) }
-            binding.cardDrawerFrom.text = activity.getString(R.string.card_drawer_from, timeText(activity, schedule.startMinute))
-            binding.cardDrawerUntil.text = activity.getString(R.string.card_drawer_until, timeText(activity, schedule.endMinute))
+            views.from.text = activity.getString(R.string.card_drawer_from, timeText(activity, schedule.startMinute))
+            views.until.text = activity.getString(R.string.card_drawer_until, timeText(activity, schedule.endMinute))
         }
-        binding.cardDrawer.isChecked = draft.drawerSchedule != null
-        binding.cardDrawer.setOnCheckedChangeListener { _, checked ->
-            draft.drawerSchedule = if (checked) draft.drawerSchedule ?: com.supernova.launcher.feed.DrawerSchedule() else null
+        views.toggle.isChecked = get() != null
+        views.toggle.setOnCheckedChangeListener { _, checked ->
+            set(if (checked) get() ?: com.supernova.launcher.feed.DrawerSchedule() else null)
             refresh()
         }
-        binding.cardDrawerRow.setOnClickListener { binding.cardDrawer.toggle() }
+        views.row.setOnClickListener { views.toggle.toggle() }
         ALL_DAYS.forEach { day ->
             val name = java.time.DayOfWeek.of(day)
             val chip = TextView(activity).apply {
@@ -217,18 +261,18 @@ object CustomCardEditorSheet {
                 textSize = DAY_CHIP_SP
                 setPadding(0, activity.dp(8), 0, activity.dp(8))
                 setOnClickListener {
-                    val schedule = draft.drawerSchedule ?: return@setOnClickListener
+                    val schedule = get() ?: return@setOnClickListener
                     val days = schedule.days.ifEmpty { ALL_DAYS }.toMutableSet()
                     // Never no day at all: that card would never show.
                     if (day in days && days.size > 1) days.remove(day) else days.add(day)
                     // Every day is kept as none listed.
                     val stored = if (days.size == ALL_DAYS.size) emptyList() else days.sorted()
-                    draft.drawerSchedule = schedule.copy(days = stored)
+                    set(schedule.copy(days = stored))
                     refresh()
                 }
             }
             dayChips += chip
-            binding.cardDrawerDays.addView(
+            views.days.addView(
                 chip,
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = if (day < ALL_DAYS.last()) activity.dp(4) else 0
@@ -236,23 +280,23 @@ object CustomCardEditorSheet {
             )
         }
         // The phone's own 12- or 24-hour clock, as the theme schedule's.
-        fun pickTime(minute: Int, title: Int, set: (Int) -> Unit) {
+        fun pickTime(minute: Int, title: Int, onPicked: (Int) -> Unit) {
             android.app.TimePickerDialog(
-                activity, { _, hour, min -> set(hour * 60 + min) },
+                activity, { _, hour, min -> onPicked(hour * 60 + min) },
                 minute / 60, minute % 60, android.text.format.DateFormat.is24HourFormat(activity)
             ).apply { setTitle(activity.getString(title)) }.show()
         }
-        binding.cardDrawerFrom.setOnClickListener {
-            val schedule = draft.drawerSchedule ?: return@setOnClickListener
-            pickTime(schedule.startMinute, R.string.card_drawer_pick_from) {
-                draft.drawerSchedule = draft.drawerSchedule?.copy(startMinute = it)
+        views.from.setOnClickListener {
+            val schedule = get() ?: return@setOnClickListener
+            pickTime(schedule.startMinute, views.pickFromTitle) {
+                set(get()?.copy(startMinute = it))
                 refresh()
             }
         }
-        binding.cardDrawerUntil.setOnClickListener {
-            val schedule = draft.drawerSchedule ?: return@setOnClickListener
-            pickTime(schedule.endMinute, R.string.card_drawer_pick_until) {
-                draft.drawerSchedule = draft.drawerSchedule?.copy(endMinute = it)
+        views.until.setOnClickListener {
+            val schedule = get() ?: return@setOnClickListener
+            pickTime(schedule.endMinute, views.pickUntilTitle) {
+                set(get()?.copy(endMinute = it))
                 refresh()
             }
         }

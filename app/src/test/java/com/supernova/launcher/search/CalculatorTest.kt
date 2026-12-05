@@ -141,6 +141,19 @@ class CalculatorTest {
         assertEquals("= 0.5", display("2.5%.5+0.5"))
     }
 
+    // A negative or bracketed right side is still an operand, as before #75.
+    @Test
+    fun percentBeforeANegativeOrABracketIsStillTheRemainder() {
+        assertEquals("= 7", display("15 % -8"))
+        assertEquals("= 7", display("15%-8"))
+        assertEquals("= 2", display("17 % (5)"))
+        assertEquals("= 2", display("17%(2+3)"))
+        assertEquals("= 2", display("17 % -(5)"))
+        // A minus with a space after it is taken away from the percent.
+        assertEquals("= -7.85", display("15% - 8"))
+        assertEquals("= 72", display("80+15% - 20"))
+    }
+
     @Test
     fun percentJunkIsNoResult() {
         assertNull(display("%"))

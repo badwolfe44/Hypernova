@@ -218,6 +218,17 @@ class TabReorder(
             return target
         }
 
+        // Move left and Move right (#71), from a tab's menu or a screen
+        // reader: the group tabs' ids with `id` one place toward the screen's
+        // left (or right), or null when it is already the tab at that end.
+        // Left and right are meant on screen, so in a right-to-left bar Move
+        // left takes the tab later in the order.
+        fun stepped(ids: List<String>, id: String, toLeft: Boolean, rtl: Boolean): List<String>? {
+            val from = ids.indexOf(id)
+            val to = PageMoves.target(from, ids.size, toLeft, rtl) ?: return null
+            return ids.toMutableList().apply { add(to, removeAt(from)) }
+        }
+
         const val LIFT_DP = 6
         const val HIDDEN_INDICATOR = 0x00000001
         const val SHIFT_MS = 150L

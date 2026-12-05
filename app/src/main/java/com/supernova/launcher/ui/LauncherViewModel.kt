@@ -1909,6 +1909,8 @@ class LauncherViewModel(
 
     fun autoBackups(): List<java.io.File> = repository.autoBackups()
 
+    suspend fun deleteAutoBackup(file: java.io.File): Boolean = repository.deleteAutoBackup(file)
+
     suspend fun restoreAutoBackup(file: java.io.File): LauncherRepository.ImportResult =
         importBackup(withContext(Dispatchers.IO) { file.readText() })
 

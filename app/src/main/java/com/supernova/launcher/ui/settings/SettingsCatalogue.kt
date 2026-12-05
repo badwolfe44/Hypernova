@@ -11,6 +11,7 @@ import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LockMethod
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.SearchWindowMode
+import com.supernova.launcher.data.autoBackupStamp
 import kotlin.math.roundToInt
 import com.supernova.launcher.ui.BadgePosition
 import com.supernova.launcher.ui.BadgeStyle
@@ -2105,7 +2106,7 @@ object SettingsCatalogue {
                     // The newest one's date, as the list names them.
                     subtitle = { _ ->
                         viewModel.autoBackups().firstOrNull()
-                            ?.name?.removePrefix("layout-")?.removeSuffix(".json")?.toLongOrNull()
+                            ?.name?.let(::autoBackupStamp)
                             ?.let {
                                 context.getString(
                                     R.string.auto_backups_latest,

@@ -950,6 +950,15 @@ class LauncherRepository(private val context: Context) {
     fun autoBackups(): List<File> =
         autoBackupDir.listFiles()?.sortedByDescending { it.name }.orEmpty()
 
+    // Settings > Automatic backups > Delete: one snapshot removed by hand,
+    // off the main thread. Only a file in the snapshots folder, so a stale
+    // entry can't reach anything else; one rotation already took counts as
+    // gone.
+    suspend fun deleteAutoBackup(file: File): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            deleteAutoBackupIn(autoBackupDir, file)
+        }
+
     suspend fun exportBackup(prefs: LauncherPrefs): String {
         val model = modelFlow.first()
         val payload = BackupPayload(
@@ -1677,6 +1686,17 @@ class LauncherRepository(private val context: Context) {
         // shares.
         const val MAX_WIDGET_PADDING_DP = 24
     }
+}
+
+// The time an automatic backup's file name carries (layout-<ms>.json), or
+// null for a name that doesn't carry one.
+internal fun autoBackupStamp(name: String): Long? =
+    name.removePrefix("layout-").removeSuffix(".json").toLongOrNull()
+
+// Deletes file when it sits directly in dir. Whether it is gone afterwards.
+internal fun deleteAutoBackupIn(dir: File, file: File): Boolean {
+    if (file.parentFile?.canonicalFile != dir.canonicalFile || file.isDirectory) return false
+    return file.delete() || !file.exists()
 }
 
 // Two snapshots of the same layout and settings, whenever each was taken.

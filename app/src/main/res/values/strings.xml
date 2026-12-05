@@ -408,6 +408,11 @@
     <string name="no_auto_backups">No automatic backups yet</string>
     <string name="auto_backups_latest">Latest %1$s</string>
     <string name="restore_backup_q">Restore this backup?</string>
+    <string name="delete_backup">Delete</string>
+    <string name="delete_backup_q">Delete this backup?</string>
+    <string name="delete_backup_message">%1$s\n\nThis automatic backup is removed for good. The others stay.</string>
+    <string name="backup_deleted">Backup deleted</string>
+    <string name="backup_delete_failed">Couldn\'t delete the backup</string>
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup, with its grid sizes and the few drawer and home button options it states. Your other settings stay. Your current setup is saved under Automatic backups first.</string>
     <string name="restore">Restore</string>

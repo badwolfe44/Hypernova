@@ -4,6 +4,7 @@ import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.ui.AnimationSpeed
 import com.supernova.launcher.ui.BadgePosition
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DockShadow
 import com.supernova.launcher.ui.DrawerSort
 import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.DrawerTabAlign
@@ -425,7 +426,10 @@ data class LauncherPrefs(
     // Colours for the widgets that use the system palette (Android 14 and up).
     val widgetColorMode: WidgetColorMode = WidgetColorMode.DEFAULT,
     val widgetColorAccent: com.supernova.launcher.ui.theme.AccentColor = com.supernova.launcher.ui.theme.AccentColor.BLUE,
+    // The status bar's shade; the dock's follows it until its own switch
+    // is used (DockShadow).
     val showScrims: Boolean = false,
+    val dockShadow: DockShadow = DockShadow.FOLLOW,
     val wallpaperZoom: Boolean = true,
     // New installs go on the home screen. On by default.
     val autoAddApps: Boolean = true,

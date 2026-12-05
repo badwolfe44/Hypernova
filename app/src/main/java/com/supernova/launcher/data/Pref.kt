@@ -11,6 +11,7 @@ import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.ui.AnimationSpeed
 import com.supernova.launcher.ui.BadgePosition
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DockShadow
 import com.supernova.launcher.ui.DrawerSort
 import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.DrawerTabAlign
@@ -292,6 +293,7 @@ object Pref {
     val widgetColorMode = choice("widget_color_mode", WidgetColorMode.entries)
     val widgetColorAccent = choice("widget_color_accent", com.supernova.launcher.ui.theme.AccentColor.entries)
     val showScrims = bool("show_scrims")
+    val dockShadow = choice("dock_shadow", DockShadow.entries)
     val wallpaperZoom = bool("wallpaper_zoom")
     val autoAddApps = bool("auto_add_apps")
     val labelFont = choice("label_font", LabelFont.entries)

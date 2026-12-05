@@ -739,8 +739,10 @@
     <string name="desktop_grid">Desktop grid</string>
     <string name="grid_value">%1$d × %2$d</string>
     <string name="widget_corner_radius">Widget corner radius</string>
-    <string name="show_scrims">Show shadow</string>
-    <string name="show_scrims_summary">A soft shade behind the status bar and the dock</string>
+    <string name="show_scrims">Status bar shadow</string>
+    <string name="show_scrims_summary">A soft shade behind the status bar</string>
+    <string name="dock_shadow">Dock shadow</string>
+    <string name="dock_shadow_summary">A soft shade behind the dock</string>
     <string name="wallpaper_zoom">Wallpaper zoom effect</string>
     <string name="auto_add_apps">Add new apps to Home screen</string>
     <string name="label_font">Label font</string>

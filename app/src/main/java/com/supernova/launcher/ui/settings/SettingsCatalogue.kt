@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 import com.supernova.launcher.ui.BadgePosition
 import com.supernova.launcher.ui.BadgeStyle
 import com.supernova.launcher.ui.DockBgStyle
+import com.supernova.launcher.ui.DockShadow
 import com.supernova.launcher.ui.FolderPreviewStyle
 import androidx.annotation.StringRes
 import com.supernova.launcher.gesture.DrawerOpenMode
@@ -478,11 +479,19 @@ object SettingsCatalogue {
                     get = { it.wallpaperZoom },
                     set = { viewModel.set(Pref.wallpaperZoom, it) }
                 ).takeIf { com.supernova.launcher.ui.WallpaperZoom.supported },
+                // Two switches; the dock's follows the status bar's until
+                // either is used, as the one switch did (DockShadow).
                 SettingItem.Toggle(
                     R.string.show_scrims,
                     get = { it.showScrims },
-                    set = { viewModel.set(Pref.showScrims, it) },
+                    set = { viewModel.setAll(DockShadow.statusBarWrites(it, viewModel.state.value.prefs)) },
                     subtitle = R.string.show_scrims_summary
+                ),
+                SettingItem.Toggle(
+                    R.string.dock_shadow,
+                    get = { DockShadow.shown(it) },
+                    set = { viewModel.setAll(listOf(DockShadow.write(it))) },
+                    subtitle = R.string.dock_shadow_summary
                 ),
                 SettingItem.Toggle(
                     R.string.auto_add_apps,

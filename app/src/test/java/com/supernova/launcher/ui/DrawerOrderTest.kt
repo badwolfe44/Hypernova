@@ -83,4 +83,26 @@ class DrawerOrderTest {
     fun anEmptyHistoryLeavesTheUsageRowEmpty() {
         assertEquals(emptyList<String>(), row(usage(), limit = 4))
     }
+
+    // The feed's Frequently used apps row: by launch count alone, whatever
+    // was opened last, ties by name, and never an app not yet opened.
+    @Test
+    fun mostUsedGoesByCountNotRecency() {
+        val used = usage(counts = mapOf(camera to 2, maps to 5, zoom to 2), recent = listOf(camera, bank))
+        assertEquals(
+            listOf("maps", "Camera", "Zoom"),
+            labels(DrawerOrder.mostUsed(apps, used, limit = 5))
+        )
+    }
+
+    @Test
+    fun mostUsedStopsAtTheLimit() {
+        val used = usage(counts = mapOf(camera to 2, maps to 5, zoom to 1, bank to 3))
+        assertEquals(listOf("maps", "Bank"), labels(DrawerOrder.mostUsed(apps, used, limit = 2)))
+    }
+
+    @Test
+    fun mostUsedIsEmptyBeforeAnyLaunch() {
+        assertEquals(emptyList<String>(), labels(DrawerOrder.mostUsed(apps, usage(recent = listOf(zoom)), limit = 5)))
+    }
 }

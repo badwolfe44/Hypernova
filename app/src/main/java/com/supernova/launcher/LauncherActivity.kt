@@ -1890,7 +1890,7 @@ class LauncherActivity :
                     this@LauncherActivity.launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, anchor)
                 }
 
-                override fun launchGame(app: LaunchableApp, anchor: View) {
+                override fun launchApp(app: LaunchableApp, anchor: View) {
                     this@LauncherActivity.launchApp(app, anchor)
                 }
 

@@ -52,6 +52,10 @@ class FeedAdapter(
         val onLaunchGame: (LaunchableApp, View) -> Unit,
         val onLaunchShortcut: (SuggestedShortcuts.Pill, View) -> Unit,
         val gameIcon: (LaunchableApp) -> android.graphics.drawable.Drawable?,
+        // The top row's apps: a tap opens one, and its icon (greyed for a
+        // paused work app).
+        val onLaunchApp: (LaunchableApp, View) -> Unit,
+        val appIcon: (LaunchableApp) -> android.graphics.drawable.Drawable?,
         // The footer's Add card (the add sheet) and Feed settings; the empty
         // page's two kinds of card, and a ready-made card turned on by its
         // order key.
@@ -72,6 +76,9 @@ class FeedAdapter(
         class Games(val apps: List<LaunchableApp>) : Row(FeedOrder.GAMES)
         class Shortcuts(val pills: List<SuggestedShortcuts.Pill>) : Row(FeedOrder.SHORTCUTS)
         class Custom(val card: FeedCard) : Row(card.id)
+        // Frequently used apps: the most launched apps in a row at the top of
+        // the feed (feedShowFrequent). Not a card: it stays first, unmoved.
+        class Frequent(val apps: List<LaunchableApp>) : Row(null)
         // No card at all: the page explains itself. readyMade holds the
         // order keys of the built-in cards that are turned off.
         class Empty(val readyMade: List<String>) : Row(null)
@@ -129,6 +136,7 @@ class FeedAdapter(
         is Row.Games -> TYPE_GAMES
         is Row.Shortcuts -> TYPE_SHORTCUTS
         is Row.Custom -> TYPE_CUSTOM
+        is Row.Frequent -> TYPE_FREQUENT
         is Row.Empty -> TYPE_EMPTY
     }
 
@@ -143,6 +151,13 @@ class FeedAdapter(
             TYPE_SHORTCUTS -> ShortcutsHolder(ItemFeedShortcutsBinding.inflate(inflater, parent, false))
             TYPE_GAMES -> GamesHolder(ItemFeedGamesBinding.inflate(inflater, parent, false))
             TYPE_CUSTOM -> CustomHolder(ItemFeedCustomBinding.inflate(inflater, parent, false))
+            TYPE_FREQUENT -> FrequentHolder(
+                FrequentAppsRowView(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                }
+            )
             else -> EmptyHolder(ItemFeedEmptyBinding.inflate(inflater, parent, false))
         }
     }
@@ -156,6 +171,7 @@ class FeedAdapter(
             is Row.Games -> (holder as GamesHolder).bind(row.apps)
             is Row.Shortcuts -> (holder as ShortcutsHolder).bind(row.pills)
             is Row.Custom -> (holder as CustomHolder).bind(row.card)
+            is Row.Frequent -> (holder as FrequentHolder).bind(row.apps)
             is Row.Empty -> (holder as EmptyHolder).bind(row.readyMade)
         }
     }
@@ -405,6 +421,20 @@ class FeedAdapter(
         }
     }
 
+    // The top row sits on the page itself, not on a card, so its labels
+    // wear the page's text colour, in as many cells as the shortcuts card.
+    private inner class FrequentHolder(private val view: FrequentAppsRowView) : RecyclerView.ViewHolder(view) {
+
+        fun bind(apps: List<LaunchableApp>) {
+            val entries = apps.map { app ->
+                FrequentAppsRowView.Entry(app.label, callbacks.appIcon(app)) { anchor ->
+                    callbacks.onLaunchApp(app, anchor)
+                }
+            }
+            view.bindLabeled(entries, paneTextColor, columns = FREQUENT_SLOTS, sidePaddingDp = 0)
+        }
+    }
+
     // A custom card's own menu (its ⋮'s), for a card put down unmoved;
     // false for any other row, whose menu the feed builds itself.
     fun openCardMenu(holder: RecyclerView.ViewHolder, at: android.graphics.PointF?): Boolean {
@@ -480,7 +510,10 @@ class FeedAdapter(
         private const val TYPE_PICTURES = 6
         private const val TYPE_GAMES = 7
         private const val TYPE_SHORTCUTS = 8
+        private const val TYPE_FREQUENT = 9
         const val SHORTCUT_SLOTS = 5
+        // How many apps the Frequently used apps row holds.
+        const val FREQUENT_SLOTS = 5
 
         // The ready-made cards as the empty page names them.
         val BUILT_IN_LABELS = mapOf(

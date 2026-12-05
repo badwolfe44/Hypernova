@@ -1451,6 +1451,9 @@ class LauncherViewModel(
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
 
+    // The most launched apps, the most first: the feed's Frequently used apps row.
+    fun mostUsedApps(limit: Int): List<LaunchableApp> = DrawerOrder.mostUsed(visibleApps(), usage(), limit)
+
     // The games on the phone for the feed's Games card, the most played first.
     // Work apps are left out: the card is the personal side of the phone.
     fun gameApps(limit: Int): List<LaunchableApp> {

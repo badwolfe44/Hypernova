@@ -114,4 +114,44 @@ class GestureBindingCodecTest {
         assert(GestureAction.NONE !in GestureDefaults.pickerActions)
         assert(GestureAction.JUMP_TO_PAGE in GestureDefaults.pickerActions)
     }
+
+    // Gesture lists saved before the three-finger swipes (#97), in prefs or
+    // a backup, have no entries for them: they read as Nothing, and the
+    // rest of the list as it was.
+    @Test
+    fun listsFromBeforeThreeFingerSwipesStillDecode() {
+        val decoded = GestureDefaults.decode(setOf("TWO_FINGER_SWIPE_DOWN:LOCK_SCREEN", "SWIPE_UP:OPEN_SETTINGS"))
+        assertEquals(GestureBinding(GestureAction.NONE), decoded[Gesture.THREE_FINGER_SWIPE_UP])
+        assertEquals(GestureBinding(GestureAction.NONE), decoded[Gesture.THREE_FINGER_SWIPE_DOWN])
+        assertEquals(GestureBinding(GestureAction.LOCK_SCREEN), decoded[Gesture.TWO_FINGER_SWIPE_DOWN])
+        assertEquals(GestureBinding(GestureAction.OPEN_SETTINGS), decoded[Gesture.SWIPE_UP])
+        assertEquals(GestureBinding(GestureAction.NONE), GestureDefaults.decode(emptySet())[Gesture.THREE_FINGER_SWIPE_DOWN])
+    }
+
+    @Test
+    fun threeFingerSwipesSaveAndReadBack() {
+        val app = GestureBinding(GestureAction.LAUNCH_APP, payload = "com.a/com.a.Main@0", label = "Camera")
+        val stored = setOf(
+            GestureDefaults.encode(Gesture.THREE_FINGER_SWIPE_UP, app),
+            GestureDefaults.encode(Gesture.THREE_FINGER_SWIPE_DOWN, GestureBinding(GestureAction.LOCK_SCREEN))
+        )
+        assertEquals(
+            setOf("THREE_FINGER_SWIPE_UP:LAUNCH_APP:com.a/com.a.Main@0:Camera", "THREE_FINGER_SWIPE_DOWN:LOCK_SCREEN"),
+            stored
+        )
+        val decoded = GestureDefaults.decode(stored)
+        assertEquals(app, decoded[Gesture.THREE_FINGER_SWIPE_UP])
+        assertEquals(GestureBinding(GestureAction.LOCK_SCREEN), decoded[Gesture.THREE_FINGER_SWIPE_DOWN])
+        // Every other gesture keeps its default.
+        assertEquals(GestureBinding(GestureAction.OPEN_DRAWER), decoded[Gesture.SWIPE_UP])
+        assertEquals(GestureBinding(GestureAction.NONE), decoded[Gesture.TWO_FINGER_SWIPE_UP])
+    }
+
+    // Off unless you bind them.
+    @Test
+    fun threeFingerSwipesDefaultToNothing() {
+        assertEquals(GestureBinding(GestureAction.NONE), GestureDefaults.bindings[Gesture.THREE_FINGER_SWIPE_UP])
+        assertEquals(GestureBinding(GestureAction.NONE), GestureDefaults.bindings[Gesture.THREE_FINGER_SWIPE_DOWN])
+        assertEquals(Gesture.entries.toSet(), GestureDefaults.bindings.keys)
+    }
 }

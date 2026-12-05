@@ -17,7 +17,11 @@ enum class Gesture {
     DOUBLE_TAP_SWIPE_DOWN,
     // Two pointers rotating around their midpoint without pinching.
     TWO_FINGER_ROTATE_CW,
-    TWO_FINGER_ROTATE_CCW;
+    TWO_FINGER_ROTATE_CCW,
+    // Three fingers moving up or down together (#97). Added last: saved
+    // gesture lists from before them decode these as their NONE default.
+    THREE_FINGER_SWIPE_UP,
+    THREE_FINGER_SWIPE_DOWN;
 
     companion object {
         fun fromName(name: String): Gesture? = entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
@@ -136,7 +140,9 @@ object GestureDefaults {
         Gesture.DOUBLE_TAP_SWIPE_UP to GestureBinding(GestureAction.NONE),
         Gesture.DOUBLE_TAP_SWIPE_DOWN to GestureBinding(GestureAction.NONE),
         Gesture.TWO_FINGER_ROTATE_CW to GestureBinding(GestureAction.NONE),
-        Gesture.TWO_FINGER_ROTATE_CCW to GestureBinding(GestureAction.NONE)
+        Gesture.TWO_FINGER_ROTATE_CCW to GestureBinding(GestureAction.NONE),
+        Gesture.THREE_FINGER_SWIPE_UP to GestureBinding(GestureAction.NONE),
+        Gesture.THREE_FINGER_SWIPE_DOWN to GestureBinding(GestureAction.NONE)
     )
 
     // Persisted as "GESTURE:ACTION" or "GESTURE:ACTION:payload:label" so the

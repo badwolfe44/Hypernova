@@ -84,4 +84,23 @@ class HomeSwipeClassifierTest {
     fun aStationaryLiftIsNoSwipe() {
         assertNull(classify(dx = 0f, dy = 0f, canScroll = { false }))
     }
+
+    // Three fingers (#97): up or down past the swipe distance, measured on
+    // the fingers' midpoint, and only when clearly more up or down than
+    // sideways.
+    @Test
+    fun threeFingersUpOrDownAreTheirOwnSwipes() {
+        assertEquals(Gesture.THREE_FINGER_SWIPE_UP, HomeSwipeClassifier.threeFingerSwipe(0f, -200f, min, bias))
+        assertEquals(Gesture.THREE_FINGER_SWIPE_DOWN, HomeSwipeClassifier.threeFingerSwipe(10f, 200f, min, bias))
+        assertEquals(Gesture.THREE_FINGER_SWIPE_DOWN, HomeSwipeClassifier.threeFingerSwipe(0f, min, min, bias))
+    }
+
+    @Test
+    fun aShortOrSidewaysThreeFingerDragIsNothing() {
+        assertNull(HomeSwipeClassifier.threeFingerSwipe(0f, 59f, min, bias))
+        assertNull(HomeSwipeClassifier.threeFingerSwipe(0f, 0f, min, bias))
+        assertNull(HomeSwipeClassifier.threeFingerSwipe(200f, 20f, min, bias))
+        // A diagonal that doesn't clear the bias towards up or down.
+        assertNull(HomeSwipeClassifier.threeFingerSwipe(100f, -110f, min, bias))
+    }
 }

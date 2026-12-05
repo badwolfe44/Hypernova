@@ -59,6 +59,8 @@ object EnumLabels {
         Gesture.DOUBLE_TAP_SWIPE_DOWN -> R.string.gesture_double_tap_swipe_down
         Gesture.TWO_FINGER_ROTATE_CW -> R.string.gesture_rotate_cw
         Gesture.TWO_FINGER_ROTATE_CCW -> R.string.gesture_rotate_ccw
+        Gesture.THREE_FINGER_SWIPE_UP -> R.string.gesture_three_finger_swipe_up
+        Gesture.THREE_FINGER_SWIPE_DOWN -> R.string.gesture_three_finger_swipe_down
     }
 
     @StringRes

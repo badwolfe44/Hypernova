@@ -22,7 +22,9 @@ object NovaGestures {
         Gesture.PINCH_IN to GestureBinding(GestureAction.DESKTOP_PREVIEWS),
         Gesture.PINCH_OUT to GestureBinding(GestureAction.RECENTS),
         Gesture.TWO_FINGER_ROTATE_CW to GestureBinding(GestureAction.NONE),
-        Gesture.TWO_FINGER_ROTATE_CCW to GestureBinding(GestureAction.NONE)
+        Gesture.TWO_FINGER_ROTATE_CCW to GestureBinding(GestureAction.NONE),
+        Gesture.THREE_FINGER_SWIPE_UP to GestureBinding(GestureAction.NONE),
+        Gesture.THREE_FINGER_SWIPE_DOWN to GestureBinding(GestureAction.NONE)
     )
 
     val homeButton = GestureBinding(GestureAction.OPEN_SEARCH)

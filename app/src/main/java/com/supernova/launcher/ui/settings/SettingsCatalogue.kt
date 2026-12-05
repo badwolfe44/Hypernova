@@ -2519,6 +2519,9 @@ object SettingsCatalogue {
                 rows.gestureRow(Gesture.TWO_FINGER_SWIPE_DOWN),
                 rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CW),
                 rows.gestureRow(Gesture.TWO_FINGER_ROTATE_CCW),
+                SettingItem.Header(R.string.group_three_fingers),
+                rows.gestureRow(Gesture.THREE_FINGER_SWIPE_UP),
+                rows.gestureRow(Gesture.THREE_FINGER_SWIPE_DOWN),
                 // The Home button pressed while home shows.
                 SettingItem.Header(R.string.group_home_button),
                 // Supersedes the legacy homeSearch toggle; the pref remains

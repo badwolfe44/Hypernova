@@ -581,6 +581,38 @@ class LauncherRepository(private val context: Context) {
         return saved
     }
 
+    // A dead widget's replacement (WidgetReplace): the new widget, already
+    // bound, takes the old item's place and the old item goes. False when the
+    // old item went meanwhile, so the caller places the new widget elsewhere.
+    suspend fun replaceWidget(
+        oldItemId: String,
+        cols: Int,
+        rows: Int,
+        appWidgetId: Int,
+        provider: String,
+        label: String,
+        minSpanX: Int,
+        minSpanY: Int,
+        userSerial: Long = 0L
+    ): Boolean {
+        var saved = false
+        mutateFitted(cols, rows) { current ->
+            val old = current.items.firstOrNull { it.id == oldItemId && it.itemType == ItemType.WIDGET }
+                ?: return@mutateFitted current
+            val widget = LauncherItem(
+                id = id(),
+                itemType = ItemType.WIDGET,
+                appWidgetId = appWidgetId,
+                widgetProvider = provider,
+                label = label,
+                userSerial = userSerial
+            )
+            saved = true
+            WidgetReplace.replaced(current, old, widget, minSpanX, minSpanY, cols, rows)
+        }
+        return saved
+    }
+
     suspend fun setWidgetPadding(itemId: String, paddingDp: Int?) {
         mutate { current ->
             current.copy(

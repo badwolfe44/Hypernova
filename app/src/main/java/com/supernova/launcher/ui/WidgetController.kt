@@ -166,6 +166,9 @@ class WidgetController(
         data class Card(val cardId: String) : Target
         // A widget restored without a live id, on its placeholder's tap.
         data class Restored(val itemId: String) : Target
+        // A widget whose provider is gone, given to the widget picked for its
+        // place (WidgetReplace).
+        data class Replace(val itemId: String) : Target
         // Replace: the widget stands in for the desktop search bar.
         data object SearchBar : Target
     }
@@ -793,6 +796,7 @@ class WidgetController(
     // A widget with no live id: its name, and if its provider is installed, a
     // tap to bind it again through the normal add flow, which asks for the
     // bind permission and runs the widget's own setup where it needs them.
+    // With its provider gone, the tap picks a widget to take its place.
     private fun fallbackWidgetView(item: LauncherItem): View {
         val info = installedProvider(item.widgetProvider, item.userSerial)
         return TextView(activity).apply {
@@ -804,16 +808,40 @@ class WidgetController(
             text = if (info != null) {
                 activity.getString(R.string.widget_finish_setup, item.label)
             } else {
-                item.label
+                activity.getString(R.string.widget_tap_to_replace, item.label)
             }
-            info?.let { provider ->
-                setOnClickListener { bind(provider, Target.Restored(item.id)) }
+            if (info != null) {
+                setOnClickListener { bind(info, Target.Restored(item.id)) }
+            } else {
+                setOnClickListener {
+                    if (!DesktopLock.refused(activity, viewModel)) showReplacePicker(item)
+                }
             }
             setOnLongClickListener { v ->
                 host.onWidgetLongPress(v, item)
                 true
             }
         }
+    }
+
+    // A home screen widget whose provider is gone: no live widget, and no
+    // installed provider to bind it to again. Its menu offers Replace widget.
+    fun isDead(item: LauncherItem): Boolean {
+        if (item.itemType != ItemType.WIDGET) return false
+        val live = item.appWidgetId?.let { id -> runCatching { appWidgetManager.getAppWidgetInfo(id) }.getOrNull() }
+        return live == null && installedProvider(item.widgetProvider, item.userSerial) == null
+    }
+
+    // The widget picker for a dead widget's place: the pick goes through the
+    // same bind and setup as any add, then takes the old widget's cells.
+    fun showReplacePicker(item: LauncherItem) {
+        val prefs = viewModel.state.value.prefs
+        val (cellWidth, cellHeight) = host.currentCellSizePx()
+        WidgetPickerSheet.show(
+            activity, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows,
+            prefs = prefs, onPicked = { info -> bind(info, Target.Replace(item.id)) },
+            icons = WidgetPickerIcons.of(viewModel.appCatalog())
+        )
     }
 
     // Looked up in the widget's own profile: a work widget's provider isn't
@@ -1116,6 +1144,7 @@ class WidgetController(
                 )
             }
             is Target.Restored -> viewModel.setWidgetId(target.itemId, pending.widgetId)
+            is Target.Replace -> placeReplacement(target.itemId, pending.widgetId, info)
             is Target.Card -> {
                 // The card's old widget, replaced now, gives its host id back,
                 // as the search bar's does; it was kept for good (B47).
@@ -1143,6 +1172,50 @@ class WidgetController(
         }
         reboundIds += pending.widgetId
         pendingWidget = null
+    }
+
+    // The picked widget takes the dead one's cells (grown to its minimum where
+    // they are smaller) and the dead one goes, with its old host id if it had
+    // one. Had it gone meanwhile, the new widget is placed as a picked one is.
+    private fun placeReplacement(oldItemId: String, widgetId: Int, info: AppWidgetProviderInfo) {
+        val state = viewModel.state.value
+        val old = state.model.items.firstOrNull { it.id == oldItemId }
+        val (cellWidth, cellHeight) = host.currentCellSizePx()
+        val (minSpanX, minSpanY) = WidgetSizing.minSpans(
+            activity, info, cellWidth, cellHeight, state.prefs.gridCols, state.prefs.gridRows
+        )
+        val provider = info.provider?.flattenToString().orEmpty()
+        val label = info.loadLabel(activity.packageManager)?.toString().orEmpty()
+            .ifBlank { activity.getString(R.string.widget) }
+        val userSerial = serialOf(info.profile)
+        viewModel.replaceWidget(oldItemId, widgetId, provider, label, minSpanX, minSpanY, userSerial) { replaced ->
+            if (replaced) old?.let(::releaseWidget) else placeElsewhere(widgetId, info, provider, label, userSerial)
+        }
+    }
+
+    // The first free area from the current page on, or the id goes back with
+    // the usual "no room" message.
+    private fun placeElsewhere(
+        widgetId: Int,
+        info: AppWidgetProviderInfo,
+        provider: String,
+        label: String,
+        userSerial: Long
+    ) {
+        val state = viewModel.state.value
+        val (cellWidth, cellHeight) = host.currentCellSizePx()
+        val (spanX, spanY) = WidgetSizing.defaultSpans(
+            activity, info, cellWidth, cellHeight, state.prefs.gridCols, state.prefs.gridRows
+        )
+        val spot = viewModel.freeSpotFrom(state.currentPage, spanX, spanY)
+        if (spot == null) {
+            appWidgetHost.deleteAppWidgetId(widgetId)
+            Toast.makeText(activity, R.string.no_room_anywhere, Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.addWidget(
+                spot.page, spot.cellX, spot.cellY, widgetId, provider, label, spanX, spanY, userSerial = userSerial
+            )
+        }
     }
 
     private fun abortPendingWidget() {

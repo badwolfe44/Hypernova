@@ -355,6 +355,24 @@ class LauncherPreferences(private val context: Context) {
         context.supernovaUsageStore.edit { UsageData.clearAll(it) }
     }
 
+    // Data and privacy's Keep hidden apps out of history (#105), read from
+    // the usage store it governs: off the main thread, as DataStore reads.
+    suspend fun keepHiddenOutOfUsage(): Boolean =
+        UsagePrivacy.keepHiddenOut(context.supernovaUsageStore.data.first())
+
+    val keepHiddenOutOfUsageFlow: Flow<Boolean> = context.supernovaUsageStore.data
+        .map { UsagePrivacy.keepHiddenOut(it) }
+        .distinctUntilChanged()
+
+    // Turned on, the launch counts and recent apps of `hidden` go in the
+    // same write, so whoever sees the switch on also sees them gone.
+    suspend fun setKeepHiddenOutOfUsage(on: Boolean, hidden: Set<String>) {
+        context.supernovaUsageStore.edit { values ->
+            values[UsageKeys.keepHiddenOut] = on
+            if (on) UsageData.forget(values) { it in hidden }
+        }
+    }
+
     // The launch counts and recent apps of the app keys `drop` picks go.
     suspend fun forgetLaunches(drop: (String) -> Boolean) {
         context.supernovaUsageStore.edit { UsageData.forget(it, drop) }

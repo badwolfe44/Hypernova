@@ -13,12 +13,40 @@ import org.junit.Test
 class UsagePrivacyTest {
 
     @Test
-    fun `a file without the switch reads as off, as before the switch`() {
-        assertFalse(UsagePrivacy.keepHiddenOut(emptyMap<String, Any?>()))
-        assertFalse(UsagePrivacy.keepHiddenOut(mapOf("something_else" to true)))
-        assertFalse(UsagePrivacy.keepHiddenOut(mapOf(UsagePrivacy.KEY_KEEP_HIDDEN_OUT to "true")))
-        assertTrue(UsagePrivacy.keepHiddenOut(mapOf(UsagePrivacy.KEY_KEEP_HIDDEN_OUT to true)))
-        assertFalse(UsagePrivacy.keepHiddenOut(mapOf(UsagePrivacy.KEY_KEEP_HIDDEN_OUT to false)))
+    fun `a usage store without the switch reads as off, as before the switch`() {
+        assertFalse(UsagePrivacy.keepHiddenOut(mutablePreferencesOf()))
+        // A store written before the switch: history and dock page only.
+        assertFalse(
+            UsagePrivacy.keepHiddenOut(
+                mutablePreferencesOf(
+                    UsageKeys.launchCounts to setOf("0/com.a/Main=3"),
+                    UsageKeys.recentLaunches to setOf("0/com.a/Main=200"),
+                    UsageKeys.searchRecents to "maps",
+                    UsageKeys.dockPageState to 1
+                )
+            )
+        )
+        assertTrue(UsagePrivacy.keepHiddenOut(mutablePreferencesOf(UsageKeys.keepHiddenOut to true)))
+        assertFalse(UsagePrivacy.keepHiddenOut(mutablePreferencesOf(UsageKeys.keepHiddenOut to false)))
+    }
+
+    @Test
+    fun `the switch keeps the key name its first file used, so that file's value moves across`() {
+        assertEquals(UsagePrivacy.KEY_KEEP_HIDDEN_OUT, UsageKeys.keepHiddenOut.name)
+        assertFalse(UsageKeys.keepHiddenOut in UsageKeys.all)
+    }
+
+    @Test
+    fun `clearing usage history or forgetting entries leaves the switch on`() {
+        val values = mutablePreferencesOf(
+            UsageKeys.launchCounts to setOf("0/com.hidden/Main=7"),
+            UsageKeys.keepHiddenOut to true
+        )
+
+        UsageData.forget(values) { true }
+        UsageData.clearAll(values)
+
+        assertTrue(UsagePrivacy.keepHiddenOut(values))
     }
 
     @Test

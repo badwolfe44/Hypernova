@@ -120,11 +120,18 @@ class WorkspaceDrops(
                     model, page, target, prefs.gridCols, prefs.gridRows, setOf(movingItem.id)
                 )
                 if (moves == null && !pageHasRoom(model, page, target, spanX, spanY, setOf(movingItem.id))) {
-                    val spot = elsewhere(page, spanX, spanY) ?: return false
+                    val spot = elsewhere(page, spanX, spanY, movingItem.id) ?: return false
                     if (widget) {
+                        // Found by its whole cells, it keeps its own size,
+                        // half cells and all.
+                        val left = spot.cellX.toFloat()
+                        val top = spot.cellY.toFloat()
                         viewModel.moveWidget(
                             payload.itemId, spot.page,
-                            WorkspaceGeometry.cellRect(spot.cellX, spot.cellY, spanX, spanY), emptyList()
+                            WorkspaceGeometry.CellRect(
+                                left, top, left + target.right - target.left, top + target.bottom - target.top
+                            ),
+                            emptyList()
                         )
                     } else {
                         viewModel.moveItemToWorkspace(
@@ -256,13 +263,23 @@ class WorkspaceDrops(
     // a tapped add would put it instead (this page's free area, else the
     // next page with room, else a new one), said when it is another page.
     // Off, or with no room on any page: null after the reason, and the
-    // picture flies back.
-    private fun elsewhere(page: Int, spanX: Int, spanY: Int): LauncherViewModel.FreeSpot? {
-        val passOn = viewModel.state.value.prefs.dropToNextPage
+    // picture flies back. movingId: a desktop item being moved, whose page,
+    // left empty, goes with removeEmptyPages - the page said is the one it
+    // ends up on then.
+    private fun elsewhere(page: Int, spanX: Int, spanY: Int, movingId: String? = null): LauncherViewModel.FreeSpot? {
+        val state = viewModel.state.value
+        val passOn = state.prefs.dropToNextPage
         val spot = if (passOn) viewModel.freeSpotFrom(page, spanX, spanY) else null
         val message = when {
             spot == null -> context.getString(if (passOn) R.string.no_room_anywhere else R.string.no_room_on_page)
-            spot.page != page -> context.getString(R.string.dropped_on_page, spot.page + 1)
+            spot.page != page -> {
+                val shown = if (state.prefs.removeEmptyPages) {
+                    WorkspaceGeometry.pageOnceSourceGoes(state.model, movingId, spot.page)
+                } else {
+                    spot.page
+                }
+                context.getString(R.string.dropped_on_page, shown + 1)
+            }
             else -> null
         }
         message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }

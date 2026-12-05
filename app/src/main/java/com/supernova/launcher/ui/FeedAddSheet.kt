@@ -7,7 +7,8 @@ import com.supernova.launcher.data.Pref
 import com.supernova.launcher.databinding.SheetFeedAddBinding
 
 // Add to feed: a widget (straight to the picker, no editor), apps and
-// shortcuts (the card editor), and the ready-made cards as switches. The
+// shortcuts or places (the card editor), and the ready-made cards as
+// switches. The
 // switches write at once, like settings toggles; calendar and contacts ask
 // for their access as they turn on.
 object FeedAddSheet {
@@ -18,6 +19,7 @@ object FeedAddSheet {
         // Null where no widget can be bound from here: the row hides.
         onWidget: (() -> Unit)?,
         onShortcuts: () -> Unit,
+        onPlaces: () -> Unit,
         requestCalendar: () -> Unit,
         requestContacts: () -> Unit,
         requestPictures: () -> Unit
@@ -36,6 +38,10 @@ object FeedAddSheet {
         binding.addShortcuts.setOnClickListener {
             dialog.dismiss()
             onShortcuts()
+        }
+        binding.addPlaces.setOnClickListener {
+            dialog.dismiss()
+            onPlaces()
         }
         val prefs = viewModel.state.value.prefs
         fun ready(row: android.view.View, switch: SwitchCompat, on: Boolean, set: (Boolean) -> Unit) {

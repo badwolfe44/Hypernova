@@ -1266,6 +1266,16 @@
     <string name="feed_add_shortcuts">Apps and shortcuts</string>
     <string name="feed_add_shortcuts_cta">Add apps and shortcuts</string>
     <string name="feed_add_shortcuts_desc">Up to six in one card</string>
+    <string name="feed_add_places">Places</string>
+    <string name="feed_add_places_desc">Saved places that open in your maps app</string>
+    <string name="card_places_label">Places</string>
+    <string name="card_place_add">Add a place</string>
+    <string name="card_place_edit">Edit place</string>
+    <string name="card_place_name">Name</string>
+    <string name="card_place_address">Address or coordinates</string>
+    <string name="card_place_message">Type an address, or a latitude and longitude such as 48.8584, 2.2945. Tapping the place opens it in your maps app.</string>
+    <string name="card_place_empty">Type a name or an address</string>
+    <string name="card_place_no_maps">No maps app to open this place</string>
     <string name="feed_ready_made">Ready-made cards</string>
     <string name="card_menu_remove">Remove</string>
     <string name="card_removed">Card removed</string>
@@ -1282,6 +1292,10 @@
     <string name="card_large_tile">Show the first as a large tile</string>
     <string name="card_summary_widget">Widget</string>
     <string name="card_summary_fills">Widget · Fullscreen</string>
+    <plurals name="card_places_summary">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
     <plurals name="card_items_summary">
         <item quantity="one">%d app or shortcut</item>
         <item quantity="other">%d apps and shortcuts</item>

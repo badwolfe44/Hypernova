@@ -16,6 +16,8 @@ import com.supernova.launcher.R
 import com.supernova.launcher.databinding.SheetCardEditorBinding
 import com.supernova.launcher.feed.CardAction
 import com.supernova.launcher.feed.CardItems
+import com.supernova.launcher.feed.CardPlace
+import com.supernova.launcher.feed.CardPlaces
 import com.supernova.launcher.feed.FeaturedType
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.FeedCard.Companion.WIDGET_HEIGHT_MAX_DP
@@ -23,11 +25,13 @@ import com.supernova.launcher.feed.FeedCard.Companion.WIDGET_HEIGHT_MIN_DP
 import com.supernova.launcher.feed.FeedCard.Companion.WIDGET_HEIGHT_STEP_DP
 import java.util.UUID
 
-// The card editor, one sheet for both kinds of card:
+// The card editor, one sheet for every kind of card:
 // - apps and shortcuts: a live preview, the list (up to six, the first
 //   optionally a large tile), Pin to top;
 // - a widget: the widget with Change, its height (Fill the page or a set
-//   height), Card background, Pin to top, and shortcuts under it.
+//   height), Card background, Pin to top, and shortcuts under it;
+// - places: a live preview and the list of saved places, each a name and
+//   an address or coordinates, typed in (CardPlaces).
 // Only Save commits; Cancel and Back leave the card as it was. Remove offers
 // Undo.
 object CustomCardEditorSheet {
@@ -50,6 +54,8 @@ object CustomCardEditorSheet {
         var drawerSchedule = base.drawerSchedule
         // Null: in the feed at all times.
         var feedSchedule = base.feedSchedule
+        // A places card's places.
+        val places = base.places.toMutableList()
     }
 
     fun show(
@@ -59,7 +65,10 @@ object CustomCardEditorSheet {
         widgetFlow: WidgetFlow? = null,
         // What the Undo bar after Remove sits above (Settings' tab bar);
         // null puts it at the screen's bottom.
-        undoAnchor: View? = null
+        undoAnchor: View? = null,
+        // With no card to edit, make a places card rather than one of apps
+        // and shortcuts.
+        newPlaces: Boolean = false
     ) {
         val binding = SheetCardEditorBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -70,8 +79,11 @@ object CustomCardEditorSheet {
         dialog.setCanceledOnTouchOutside(false)
         dialog.onBackPressedDispatcher.addCallback(dialog) { dialog.dismiss() }
 
-        val base = existing ?: FeedCard(id = UUID.randomUUID().toString())
+        val base = existing ?: UUID.randomUUID().toString().let { id ->
+            if (newPlaces) FeedCard.newPlacesCard(id) else FeedCard(id = id)
+        }
         val widget = CardItems.isWidget(base)
+        val places = CardPlaces.isPlaces(base)
         val draft = Draft(base)
         binding.cardName.setText(base.name)
         binding.cardFrame.isChecked = base.showFrame
@@ -84,7 +96,8 @@ object CustomCardEditorSheet {
                 showFrame = if (widget) binding.cardFrame.isChecked else base.showFrame,
                 fillPage = widget && draft.fillPage,
                 drawerSchedule = draft.drawerSchedule,
-                feedSchedule = draft.feedSchedule
+                feedSchedule = draft.feedSchedule,
+                places = if (places) CardPlaces.cleaned(draft.places) else base.places
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -94,7 +107,7 @@ object CustomCardEditorSheet {
         val shortcutsOnly = if (widget) View.GONE else View.VISIBLE
         val widgetOnly = if (widget) View.VISIBLE else View.GONE
         binding.cardPreviewWell.visibility = shortcutsOnly
-        binding.cardLargeTileRow.visibility = shortcutsOnly
+        binding.cardLargeTileRow.visibility = if (places) View.GONE else shortcutsOnly
         binding.cardWidgetRow.visibility = widgetOnly
         binding.cardFrameRow.visibility = widgetOnly
         binding.cardFullscreenRow.visibility = widgetOnly
@@ -102,7 +115,13 @@ object CustomCardEditorSheet {
         // or off, so the choice is made knowing it; the shortcuts and the
         // card background above stay editable either way.
         binding.cardFullscreenNote.visibility = widgetOnly
-        binding.cardItemsLabel.setText(if (widget) R.string.card_widget_items else R.string.card_items_label)
+        binding.cardItemsLabel.setText(
+            when {
+                widget -> R.string.card_widget_items
+                places -> R.string.card_places_label
+                else -> R.string.card_items_label
+            }
+        )
 
         binding.cardFullscreen.setOnCheckedChangeListener { _, checked -> draft.fillPage = checked }
         binding.cardFullscreenRow.setOnClickListener { binding.cardFullscreen.toggle() }
@@ -173,10 +192,17 @@ object CustomCardEditorSheet {
         }
 
         // An apps-and-shortcuts card saves once it holds one: empty, it was
-        // a blank plate in the feed.
-        bindItems(activity, viewModel, binding, draft) {
-            refreshPreview()
-            binding.cardSave.isEnabled = widget || draft.items.isNotEmpty()
+        // a blank plate in the feed. A places card, once it holds a place.
+        if (places) {
+            bindPlaces(activity, viewModel, binding, draft) {
+                refreshPreview()
+                binding.cardSave.isEnabled = draft.places.isNotEmpty()
+            }
+        } else {
+            bindItems(activity, viewModel, binding, draft) {
+                refreshPreview()
+                binding.cardSave.isEnabled = widget || draft.items.isNotEmpty()
+            }
         }
 
         // ---- Buttons ----
@@ -421,6 +447,106 @@ object CustomCardEditorSheet {
             onChanged()
         }
         refresh()
+    }
+
+    // ---- Places ----
+    // The places as chips, each opening Edit, Move earlier and Move later,
+    // with an x to remove it, and + Add while there is room.
+    private fun bindPlaces(
+        activity: AppCompatActivity,
+        viewModel: LauncherViewModel,
+        binding: SheetCardEditorBinding,
+        draft: Draft,
+        onChanged: () -> Unit
+    ) {
+        val places = draft.places
+        lateinit var refresh: () -> Unit
+        fun menu(at: Int, anchor: View) {
+            val entries = buildList<Pair<Int, () -> Unit>> {
+                add(
+                    R.string.card_menu_edit to {
+                        editPlace(activity, places[at]) {
+                            places[at] = it
+                            refresh()
+                        }
+                    }
+                )
+                if (at > 0) add(R.string.card_item_earlier to { places.add(at - 1, places.removeAt(at)) })
+                if (at < places.lastIndex) add(R.string.card_item_later to { places.add(at + 1, places.removeAt(at)) })
+            }
+            ChoiceMenu.showActions(anchor, viewModel.state.value.prefs, entries.map { activity.getString(it.first) }) {
+                entries[it].second()
+                refresh()
+            }
+        }
+        refresh = {
+            val flow = binding.cardItems
+            flow.removeAllViews()
+            places.forEachIndexed { index, place ->
+                val pin = AppCompatResources.getDrawable(activity, R.drawable.ic_place)?.mutate()
+                    ?.apply { setTint(activity.getColor(R.color.textPrimary)) }
+                flow.addView(itemChip(activity, pin, place.name.ifBlank { place.address },
+                    onTap = { anchor -> menu(index, anchor) },
+                    onRemove = {
+                        places.removeAt(index)
+                        refresh()
+                    }
+                ))
+            }
+            if (places.size < CardPlaces.MAX) {
+                flow.addView(
+                    addChip(activity) {
+                        editPlace(activity, null) {
+                            places.add(it)
+                            refresh()
+                        }
+                    }
+                )
+            }
+            binding.cardItemsCount.text = activity.getString(R.string.card_items_count, places.size, CardPlaces.MAX)
+            onChanged()
+        }
+        refresh()
+    }
+
+    // One place's name and where it is. Save needs one of the two; the
+    // fields come back trimmed.
+    private fun editPlace(activity: AppCompatActivity, place: CardPlace?, onSaved: (CardPlace) -> Unit) {
+        val name = android.widget.EditText(activity).apply {
+            hint = activity.getString(R.string.card_place_name)
+            setText(place?.name.orEmpty())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine()
+        }
+        val address = android.widget.EditText(activity).apply {
+            hint = activity.getString(R.string.card_place_address)
+            setText(place?.address.orEmpty())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine()
+        }
+        val fields = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(DialogField.wrap(name))
+            addView(DialogField.wrap(address))
+        }
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+            .setTitle(if (place == null) R.string.card_place_add else R.string.card_place_edit)
+            .setMessage(R.string.card_place_message)
+            .setView(fields)
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val picked = CardPlace(name.text?.toString().orEmpty().trim(), address.text?.toString().orEmpty().trim())
+            if (picked.name.isEmpty() && picked.address.isEmpty()) {
+                address.error = activity.getString(R.string.card_place_empty)
+                return@setOnClickListener
+            }
+            onSaved(picked)
+            dialog.dismiss()
+        }
     }
 
     private fun itemChip(

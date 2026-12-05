@@ -3,6 +3,7 @@ package com.supernova.launcher.ui
 import android.graphics.drawable.Drawable
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LaunchTarget
 import com.supernova.launcher.data.LaunchableApp
@@ -30,8 +31,8 @@ class FeedCardRoutes(
         bind = { info, cardId -> widgets().bindToCard(info, cardId) }
     )
 
-    fun edit(card: FeedCard?) {
-        CustomCardEditorSheet.show(activity, viewModel, card, widgetFlow = widgetFlow)
+    fun edit(card: FeedCard?, newPlaces: Boolean = false) {
+        CustomCardEditorSheet.show(activity, viewModel, card, widgetFlow = widgetFlow, newPlaces = newPlaces)
     }
 
     // Add card: the add sheet.
@@ -40,6 +41,7 @@ class FeedCardRoutes(
             activity, viewModel,
             onWidget = ::addWidget,
             onShortcuts = { edit(null) },
+            onPlaces = { edit(null, newPlaces = true) },
             requestCalendar = requestCalendar,
             requestContacts = requestContacts,
             requestPictures = requestPictures
@@ -56,8 +58,19 @@ class FeedCardRoutes(
         when (type) {
             FeaturedType.APP -> actions().launchApp(target)
             FeaturedType.SHORTCUT -> actions().launchShortcut(target)
-            FeaturedType.WIDGET -> Unit
+            FeaturedType.WIDGET, FeaturedType.PLACES -> Unit
         }
+    }
+
+    // A saved place opens in whichever maps app takes geo: links. Nothing
+    // is probed first (no <queries> entry): a refusal is told, and false.
+    fun openPlace(place: com.supernova.launcher.feed.CardPlace): Boolean {
+        val uri = com.supernova.launcher.feed.CardPlaces.geoUri(place) ?: return false
+        val opened = runCatching {
+            activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri.toUri()))
+        }.isSuccess
+        if (!opened) android.widget.Toast.makeText(activity, R.string.card_place_no_maps, android.widget.Toast.LENGTH_SHORT).show()
+        return opened
     }
 
     // One binder per surface: the look is shared, the after-launch step is
@@ -80,7 +93,8 @@ class FeedCardRoutes(
                 widgetView = { card -> widgets().cardWidgetView(card) },
                 iconForTarget = ::iconForCardTarget,
                 labelForTarget = ::labelForCardTarget,
-                onMenu = { card, anchor, at -> showCardMenu(card, anchor, at, onResize) }
+                onMenu = { card, anchor, at -> showCardMenu(card, anchor, at, onResize) },
+                onOpenPlace = { place, _ -> if (openPlace(place)) afterLaunch?.invoke() }
             ),
             longPressMenu = !inFeed
         )

@@ -2709,6 +2709,9 @@ object SettingsCatalogue {
             when {
                 widget && card.fillPage -> context.getString(R.string.card_summary_fills)
                 widget -> context.getString(R.string.card_summary_widget)
+                com.supernova.launcher.feed.CardPlaces.isPlaces(card) -> card.places.size.let {
+                    context.resources.getQuantityString(R.plurals.card_places_summary, it, it)
+                }
                 else -> com.supernova.launcher.feed.CardItems.of(card).size.let {
                     context.resources.getQuantityString(R.plurals.card_items_summary, it, it)
                 }
@@ -2717,7 +2720,8 @@ object SettingsCatalogue {
         return parts.joinToString(" \u00b7 ")
     }
 
-    // An unnamed card's row: its featured app or widget, else "Card".
+    // An unnamed card's row: its featured app or widget, "Places" for a
+    // places card, else "Card".
     private fun cardFallbackName(context: Context, card: com.supernova.launcher.feed.FeedCard): String {
         val widgetId = card.appWidgetId
         val label = if (com.supernova.launcher.feed.CardItems.isWidget(card) && widgetId != null) {
@@ -2727,6 +2731,9 @@ object SettingsCatalogue {
             }.getOrNull()
         } else {
             null
+        }
+        if (label == null && com.supernova.launcher.feed.CardPlaces.isPlaces(card)) {
+            return context.getString(R.string.card_places_label)
         }
         return label ?: context.getString(R.string.card_untitled)
     }

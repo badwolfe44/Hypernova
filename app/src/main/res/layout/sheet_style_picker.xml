@@ -13,7 +13,8 @@
         <include layout="@layout/sheet_handle" />
 
         <!-- The title, and Default at the top right: it clears the slot,
-             whatever was picked below. -->
+             whatever was picked below. A surface's sheet also has Copy to,
+             which puts its colors and opacity on other surfaces (#95). -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -25,6 +26,14 @@
                 style="@style/SheetTitle"
                 android:layout_width="0dp"
                 android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/styleCopy"
+                style="@style/Widget.Supernova.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/style_copy_to"
+                android:visibility="gone" />
 
             <Button
                 android:id="@+id/styleDefault"

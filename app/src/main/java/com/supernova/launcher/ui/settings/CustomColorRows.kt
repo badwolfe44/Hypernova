@@ -13,9 +13,12 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
 import com.supernova.launcher.R
 import com.supernova.launcher.databinding.ViewCustomColorBinding
@@ -25,12 +28,17 @@ import java.util.Locale
 
 // Any color, under the Fixed colors row of the style and color sheets: a
 // Color slider (hue), a Shade slider (dark to light in that hue), a hex
-// field (RRGGBB, or AARRGGBB to set the opacity too) and the last few custom
-// colors. Each change goes to onColor as it is made; the sheet's own strip
-// is the preview.
+// field (RRGGBB, or AARRGGBB to set the opacity too), the colors pinned
+// (#95) and the last few custom colors. A touch and hold on a recent color
+// pins it, on a pinned one unpins it. Each change goes to onColor as it is
+// made; the sheet's own strip is the preview.
 class CustomColorRows(
     private val context: Context,
     private val container: ViewGroup,
+    // The pinned colors as stored (PinnedColors), and where a change goes:
+    // the sheet saves them with the style settings.
+    pinned: List<Int>,
+    private val onPinned: (List<Int>) -> Unit,
     // Opaque RGB, and an alpha (0-255) when the hex had one.
     private val onColor: (rgb: Int, alpha: Int?) -> Unit
 ) {
@@ -44,6 +52,10 @@ class CustomColorRows(
 
     // The last color made here, kept for Recent when the sheet closes.
     private var made: Int? = null
+
+    // The pinned colors, kept here as they change: the setting reads back
+    // a moment after it is written.
+    private var pins = pinned
 
     private val color: Int get() = ColorUtils.HSLToColor(hsl) or OPAQUE
 
@@ -72,7 +84,7 @@ class CustomColorRows(
             })
         }
         addHexField()
-        showRecent()
+        showSaved()
     }
 
     // Shows a color picked elsewhere (a swatch, Default, the stored value).
@@ -84,10 +96,15 @@ class CustomColorRows(
         render()
     }
 
-    // The sheet is closing: the last color made here joins Recent.
+    // The sheet is closing: the last color made here joins Recent, unless
+    // it is pinned, which keeps it in a row of its own.
     fun remember() {
         val rgb = made ?: return
-        val list = (listOf(rgb) + readRecent().filter { it != rgb }).take(RECENT_COUNT)
+        writeRecent(PinnedColors.recentWithout(listOf(rgb) + readRecent().filter { it != rgb }, pins))
+    }
+
+    private fun writeRecent(colors: List<Int>) {
+        val list = colors.take(RECENT_COUNT)
         runCatching {
             prefs.edit {
                 putString(KEY_RECENT, list.joinToString(",") { String.format(Locale.ROOT, "%06X", it and RGB_MASK) })
@@ -164,13 +181,22 @@ class CustomColorRows(
         apply(alpha)
     }
 
-    // The last few custom colors, newest first; none yet hides the row.
-    private fun showRecent() {
-        val recent = readRecent()
-        binding.customRecentLabel.isVisible = recent.isNotEmpty()
-        binding.customRecentRow.isVisible = recent.isNotEmpty()
+    // The pinned colors, then the last few custom colors (newest first)
+    // that are not pinned; an empty row hides with its label.
+    private fun showSaved() {
+        val pinned = pins
+        val recent = PinnedColors.recentWithout(readRecent(), pins)
+        fillRow(binding.customPinnedLabel, binding.customPinnedScroll, binding.customPinnedRow, pinned, pinned = true)
+        fillRow(binding.customRecentLabel, binding.customRecentRow, binding.customRecentRow, recent, pinned = false)
+        binding.customPinHint.isVisible = pinned.isNotEmpty() || recent.isNotEmpty()
+    }
+
+    private fun fillRow(label: View, box: View, row: LinearLayout, colors: List<Int>, pinned: Boolean) {
+        label.isVisible = colors.isNotEmpty()
+        box.isVisible = colors.isNotEmpty()
+        row.removeAllViews()
         val size = context.dp(SWATCH_DP)
-        recent.forEach { rgb ->
+        colors.forEach { rgb ->
             val dot = View(context).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -183,11 +209,35 @@ class CustomColorRows(
                     hex.clearFocus()
                     apply(null)
                 }
+                setOnLongClickListener { togglePin(rgb, pinned) }
             }
-            binding.customRecentRow.addView(dot, LinearLayout.LayoutParams(size, size).apply {
+            // Read out as Pin or Unpin rather than a bare long press.
+            ViewCompat.replaceAccessibilityAction(
+                dot,
+                AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(if (pinned) R.string.color_unpin else R.string.color_pin)
+            ) { _, _ -> togglePin(rgb, pinned) }
+            row.addView(dot, LinearLayout.LayoutParams(size, size).apply {
                 marginEnd = context.dp(SWATCH_GAP_DP)
             })
         }
+    }
+
+    // A pin leaves Recent, so its slot goes to another color; an unpinned
+    // color goes back to the front of Recent.
+    private fun togglePin(rgb: Int, pinned: Boolean): Boolean {
+        val next = if (pinned) PinnedColors.unpinned(pins, rgb) else PinnedColors.pinned(pins, rgb)
+        if (next == null) {
+            val full = context.resources.getQuantityString(R.plurals.color_pins_full, PinnedColors.MAX, PinnedColors.MAX)
+            Toast.makeText(context, full, Toast.LENGTH_SHORT).show()
+            return true
+        }
+        val others = readRecent().filter { it != rgb }
+        writeRecent(if (pinned) listOf(rgb) + others else others)
+        pins = next
+        onPinned(next)
+        showSaved()
+        return true
     }
 
     private val prefs get() = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)

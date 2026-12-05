@@ -611,7 +611,7 @@ class WidgetController(
         val hostView = item.appWidgetId?.let { widgetHostViews[it] }
         val current = item.widgetColors?.takeIf { WidgetColors.parseColor(it) != null }.orEmpty()
         var picked = item.widgetColors
-        ColorSheet(activity, palette, ThemeEngine.accentColor(activity, prefs.widgetColorAccent))
+        ColorSheet(activity, viewModel, palette, ThemeEngine.accentColor(activity, prefs.widgetColorAccent))
             .onDismiss { if (picked != item.widgetColors) viewModel.setWidgetColors(item.id, picked) }
             .show(R.string.widget_color_custom, current) { value ->
                 picked = WidgetColors.parseColor(value)?.let(WidgetColors::format)

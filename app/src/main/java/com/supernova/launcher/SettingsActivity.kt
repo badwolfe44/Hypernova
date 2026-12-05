@@ -658,7 +658,7 @@ class SettingsActivity : AppCompatActivity() {
                     this, prefs.paletteSource, prefs.paletteSeed,
                     com.supernova.launcher.ui.theme.ThemeEngine.accentColor(this, prefs.accentColor)
                 )
-                ColorSheet(this, palette, default).show(title, current, onPick)
+                ColorSheet(this, viewModel, palette, default).show(title, current, onPick)
             },
             pickChoice = {
                 if (it.preview != null) {
@@ -2351,7 +2351,7 @@ class SettingsActivity : AppCompatActivity() {
                 this, prefs.paletteSource, prefs.paletteSeed,
                 com.supernova.launcher.ui.theme.ThemeEngine.accentColor(this, prefs.accentColor)
             )
-            ColorSheet(this, palette, com.supernova.launcher.ui.FolderIconDrawable.DEFAULT_PLATE_COLOR)
+            ColorSheet(this, viewModel, palette, com.supernova.launcher.ui.FolderIconDrawable.DEFAULT_PLATE_COLOR)
                 .show(R.string.folder_plate_color, plateColor) { plateColor = it; refresh() }
         }
         listOf(

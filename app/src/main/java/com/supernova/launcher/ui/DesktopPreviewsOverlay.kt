@@ -9,6 +9,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -53,6 +54,15 @@ class DesktopPreviewsOverlay(
     private var overlay: FrameLayout? = null
     private var thumbRow: LinearLayout? = null
     private val bitmaps = mutableListOf<Bitmap>()
+
+    // A page move is on its way to DataStore: the tiles still carry the old
+    // page numbers until the rebuild, so their actions wait for it rather
+    // than act on the wrong page (#66 review). The moved page's new tile
+    // takes accessibility focus then, so a screen reader keeps its place.
+    private var pageMoving = false
+    private var focusAfterMove: Int? = null
+    private var movedAnnouncement: String? = null
+    private val moveTimeout = Runnable { pageMoving = false }
 
     val isShowing: Boolean get() = overlay != null
 
@@ -101,6 +111,8 @@ class DesktopPreviewsOverlay(
 
     fun dismiss() {
         val scrim = overlay ?: return
+        scrim.removeCallbacks(moveTimeout)
+        clearPendingMove()
         overlay = null
         thumbRow = null
         container.removeView(scrim)
@@ -123,6 +135,33 @@ class DesktopPreviewsOverlay(
             row.addView(buildThumbColumn(page, pages, current, default, accent))
         }
         row.addView(buildAddColumn(pages))
+        overlay?.removeCallbacks(moveTimeout)
+        pageMoving = false
+        focusMovedTile(row)
+    }
+
+    // The tile that held focus went with the rebuild: focus the moved page's
+    // new tile, then say where it went. Focus is put back on the page the
+    // reader was already on, which their own move took away, not moved
+    // anywhere new; it is a no-op without touch exploration.
+    @android.annotation.SuppressLint("AccessibilityFocus")
+    private fun focusMovedTile(row: LinearLayout) {
+        val page = focusAfterMove ?: return
+        val announcement = movedAnnouncement
+        clearPendingMove()
+        if (page !in 0 until host.pageCount()) return
+        val thumb = (row.getChildAt(page) as? ViewGroup)?.getChildAt(0) ?: return
+        thumb.post {
+            if (!thumb.isAttachedToWindow) return@post
+            thumb.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            announcement?.let { thumb.announceForAccessibility(it) }
+        }
+    }
+
+    private fun clearPendingMove() {
+        pageMoving = false
+        focusAfterMove = null
+        movedAnnouncement = null
     }
 
     private fun buildThumbColumn(
@@ -149,6 +188,7 @@ class DesktopPreviewsOverlay(
             layoutParams = LinearLayout.LayoutParams(thumbWidth, thumbHeight)
             contentDescription = context.getString(R.string.page_desc, page + 1, pages)
             setOnClickListener {
+                if (pageMoving) return@setOnClickListener
                 host.jumpToPage(page)
                 dismiss()
             }
@@ -204,13 +244,13 @@ class DesktopPreviewsOverlay(
             glyphButton(
                 if (page == default) "★" else "☆",
                 R.string.set_default_page
-            ) { host.setDefaultPage(page) }.apply {
+            ) { if (!pageMoving) host.setDefaultPage(page) }.apply {
                 if (page == default) setTextColor(accent)
             }
         )
         if (pages > 1) {
             actions.addView(glyphButton("✕", R.string.remove_page) {
-                host.removePage(page)
+                if (!pageMoving) host.removePage(page)
             })
         }
         if (page < pages - 1) {
@@ -246,9 +286,18 @@ class DesktopPreviewsOverlay(
         }
     }
 
+    // One move at a time: the next starts from the page's new place, once
+    // the rebuild has numbered the tiles again. Should the write never land,
+    // the tiles come back to life after a beat.
     private fun movePage(from: Int, to: Int, pages: Int) {
+        val scrim = overlay ?: return
+        if (pageMoving) return
         if (!host.movePage(from, to)) return
-        overlay?.announceForAccessibility(context.getString(R.string.page_moved, to + 1, pages))
+        pageMoving = true
+        focusAfterMove = to
+        movedAnnouncement = context.getString(R.string.page_moved, to + 1, pages)
+        scrim.removeCallbacks(moveTimeout)
+        scrim.postDelayed(moveTimeout, MOVE_WAIT_MS)
     }
 
     private fun buildAddColumn(pages: Int): View {
@@ -316,5 +365,7 @@ class DesktopPreviewsOverlay(
         const val SCRIM_COLOR = -0x4D000000
         const val THUMB_BG = 0x33000000
         const val THUMB_STROKE = 0x66FFFFFF
+        // As long as edit mode waits for a page move to land.
+        const val MOVE_WAIT_MS = 1_000L
     }
 }

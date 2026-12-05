@@ -2022,8 +2022,17 @@ class LauncherViewModel(
     // whose home screen is brought over.
     // Read first, import after: the user confirms in between, told whether the
     // file replaces settings too or only the home screen.
+    // Another launcher's backup comes with what it holds counted, and its
+    // apps looked up here, for the dialog that asks before restoring it.
     internal suspend fun readBackupFile(uri: android.net.Uri): PickedBackup = withContext(Dispatchers.IO) {
-        BackupFiles.read(getApplication(), uri)
+        when (val picked = BackupFiles.read(getApplication(), uri)) {
+            is PickedBackup.Own -> picked
+            is PickedBackup.Other -> PickedBackup.Other(
+                picked.layout,
+                runCatching { com.supernova.launcher.data.imports.ImportSummary.of(picked.layout, ::isInstalled) }
+                    .getOrNull()
+            )
+        }
     }
 
     internal suspend fun importPicked(picked: PickedBackup): LauncherRepository.ImportResult =

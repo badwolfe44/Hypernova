@@ -927,6 +927,15 @@
     <string name="dock_shadow_summary">A soft shade behind the dock</string>
     <string name="wallpaper_zoom">Wallpaper zoom effect</string>
     <string name="auto_add_apps">Add new apps to Home screen</string>
+    <string name="auto_add_place">Where new apps go</string>
+    <string name="auto_add_place_first_free">First free spot</string>
+    <string name="auto_add_place_page">A chosen page</string>
+    <string name="auto_add_place_folder">New apps folder</string>
+    <string name="auto_add_page">Page for new apps</string>
+    <string name="auto_add_page_note">When this page is full or missing, new apps go in the first free spot</string>
+    <string name="auto_add_folder_name">New apps</string>
+    <string name="auto_add_work_apps">Include work apps</string>
+    <string name="auto_add_work_apps_summary">Add apps installed in the work profile too</string>
     <string name="label_font">Label font</string>
     <string name="label_single_line">Single-line labels</string>
     <string name="label_even_rows">Even row spacing</string>

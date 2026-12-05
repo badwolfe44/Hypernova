@@ -112,7 +112,11 @@ data class LauncherItem(
     // the dock or a folder. Its name and hidden label are the copy's own; an
     // icon, shape or style set here is too, and with none set the copy draws
     // the drawer's (appOverrides) - see AppItemEdits.
-    val appEdit: AppOverride? = null
+    val appEdit: AppOverride? = null,
+    // Folders only: the New apps folder, which "Add new apps to Home screen"
+    // fills when set to put new installs in a folder (AutoAdd). False on
+    // every folder saved before it.
+    val newAppsFolder: Boolean = false
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the
@@ -457,6 +461,13 @@ data class LauncherPrefs(
     val wallpaperZoom: Boolean = true,
     // New installs go on the home screen. On by default.
     val autoAddApps: Boolean = true,
+    // Where they go (AutoAddPlace): the first free spot by default, as before.
+    val autoAddPlace: AutoAddPlace = AutoAddPlace.FIRST_FREE,
+    // The page for AutoAddPlace.PAGE, from 0.
+    val autoAddPage: Int = 0,
+    // A work profile's installs too. Off by default: only the launcher's
+    // own user's were ever added.
+    val autoAddWorkApps: Boolean = false,
     val labelFont: LabelFont = LabelFont.DEFAULT,
     // One line everywhere by default: a wrapped name reads as a
     // broken word ("OpenWeathe" over "r"). Per-surface overrides in

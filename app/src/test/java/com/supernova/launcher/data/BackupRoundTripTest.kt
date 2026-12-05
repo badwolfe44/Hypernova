@@ -88,6 +88,9 @@ class BackupRoundTripTest {
         dockShadow = com.supernova.launcher.ui.DockShadow.OFF,
         wallpaperZoom = false,
         autoAddApps = false,
+        autoAddPlace = AutoAddPlace.FOLDER,
+        autoAddPage = 2,
+        autoAddWorkApps = true,
         labelFont = LabelFont.SERIF,
         labelConfig = """{"dock":{"size":10},"folder":{"shadow":true}}""",
         labelSingleLine = false,
@@ -238,7 +241,7 @@ class BackupRoundTripTest {
                 cellX = 0,
                 cellY = 0,
                 label = "Games",
-                swipeToOpen = true
+                swipeToOpen = true, newAppsFolder = true
             ),
             LauncherItem(
                 id = "widget",
@@ -329,6 +332,44 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.dockSideSearchPill)
         assertEquals(false, decoded.prefs.homeUpsideDown)
         assertEquals(false, decoded.prefs.legacyIcons)
+    }
+
+    // Where new apps go and the work-apps switch came later: a store or
+    // backup without them adds new installs of the launcher's own user to the
+    // first free spot, as it always did, no folder being the New apps one;
+    // and what was set comes back from a write.
+    @Test
+    fun autoAddPlaceMissingKeepsTheFirstFreeSpot() {
+        val store = mutablePreferencesOf(Pref.autoAddApps.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.autoAddApps)
+        assertEquals(AutoAddPlace.FIRST_FREE, prefs.autoAddPlace)
+        assertEquals(0, prefs.autoAddPage)
+        assertEquals(false, prefs.autoAddWorkApps)
+
+        val raw = """
+            {"version":1,"exportedAtEpochMs":1,
+             "model":{"version":5,"items":[
+               {"id":"f","itemType":"FOLDER","label":"Games"}
+             ],"pageCount":1,"defaultPage":0},
+             "prefs":{"autoAddApps":false}}
+        """.trimIndent()
+        val decoded = json.decodeFromString<BackupPayload>(raw)
+        assertEquals(false, decoded.model.items.single().newAppsFolder)
+        assertEquals(false, decoded.prefs.autoAddApps)
+        assertEquals(AutoAddPlace.FIRST_FREE, decoded.prefs.autoAddPlace)
+        assertEquals(0, decoded.prefs.autoAddPage)
+        assertEquals(false, decoded.prefs.autoAddWorkApps)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(
+            target,
+            prefs.copy(autoAddPlace = AutoAddPlace.PAGE, autoAddPage = 3, autoAddWorkApps = true)
+        )
+        val back = LauncherPreferences.decode(target)
+        assertEquals(AutoAddPlace.PAGE, back.autoAddPlace)
+        assertEquals(3, back.autoAddPage)
+        assertEquals(true, back.autoAddWorkApps)
     }
 
     // Older app icons came later: a store without its key keeps the

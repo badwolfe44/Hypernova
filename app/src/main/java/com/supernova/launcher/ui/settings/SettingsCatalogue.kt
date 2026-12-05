@@ -615,6 +615,34 @@ object SettingsCatalogue {
                     get = { it.autoAddApps },
                     set = { viewModel.set(Pref.autoAddApps, it) }
                 ),
+                // Where new installs land, and whose: under the switch, which
+                // they wait on.
+                rows.choice(
+                    R.string.auto_add_place, com.supernova.launcher.data.AutoAddPlace.entries,
+                    { it.autoAddPlace }, { EnumLabels.of(it) }
+                ) { viewModel.set(Pref.autoAddPlace, it) }
+                    .hiddenWhen { needsOn(R.string.auto_add_apps, !it.autoAddApps) }.nested(),
+                // Pages count from 1 here, from 0 in the store.
+                SettingItem.Slider(
+                    R.string.auto_add_page,
+                    min = 1, max = com.supernova.launcher.data.LauncherRepository.MAX_PAGES,
+                    get = { it.autoAddPage + 1 },
+                    set = { viewModel.set(Pref.autoAddPage, it - 1) },
+                    display = { it.toString() },
+                    note = { context.getString(R.string.auto_add_page_note) }
+                ).hiddenWhen {
+                    needsOn(R.string.auto_add_apps, !it.autoAddApps) ?: dependsOn(
+                        R.string.auto_add_place,
+                        it.autoAddPlace != com.supernova.launcher.data.AutoAddPlace.PAGE
+                    )
+                }.nested(),
+                SettingItem.Toggle(
+                    R.string.auto_add_work_apps,
+                    get = { it.autoAddWorkApps },
+                    set = { viewModel.set(Pref.autoAddWorkApps, it) },
+                    visibleIf = { viewModel.hasWorkApps() },
+                    subtitle = R.string.auto_add_work_apps_summary
+                ).hiddenWhen { needsOn(R.string.auto_add_apps, !it.autoAddApps) }.nested(),
                 SettingItem.Header(R.string.group_animations),
                 // The switch first, with what it turns off right under it:
                 // none of the three does anything while animations are off.

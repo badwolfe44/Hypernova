@@ -992,6 +992,13 @@ class AppCatalog(
     // secondary user or a headless-system device (B142).
     fun ownUserSerial(): Long = serialFor(android.os.Process.myUserHandle())
 
+    // Whether a serial is a work profile's: not the launcher's own user, the
+    // private space or a clone profile (dual apps).
+    fun isWorkSerial(serial: Long): Boolean {
+        val user = userForSerial(serial) ?: return false
+        return user != android.os.Process.myUserHandle() && user != privateSpaceUser() && isWorkUserCached(user)
+    }
+
     fun userForSerial(serial: Long): UserHandle? {
         usersBySerial[serial]?.let { return it }
         val user = userManager.getUserForSerialNumber(serial) ?: return null

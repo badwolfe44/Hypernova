@@ -994,6 +994,9 @@
     <string name="search_calendar_calendars">Calendars to search</string>
     <string name="search_calendar_calendars_all">All calendars</string>
     <string name="search_calendar_calendar_label">%1$s (%2$s)</string>
+    <!-- A second calendar with the same account and name as another: "Family 2". -->
+    <string name="search_calendar_calendar_nth">%1$s %2$d</string>
+    <string name="search_calendar_calendar_missing">%1$s, not on this phone</string>
     <plurals name="search_calendar_calendars_left_out">
         <item quantity="one">%1$d calendar left out</item>
         <item quantity="other">%1$d calendars left out</item>

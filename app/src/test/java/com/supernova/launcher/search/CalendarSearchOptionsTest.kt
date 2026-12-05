@@ -69,4 +69,50 @@ class CalendarSearchOptionsTest {
         )
         assertEquals(emptySet<String>(), CalendarSearchOptions.excludedAfter(emptySet(), listed, listed.toSet()))
     }
+
+    // Two calendars with the same account and name get keys of their own,
+    // so each can be left out alone; the first keeps the plain key.
+    @Test
+    fun `calendars that share an account and name are numbered`() {
+        val bases = listOf("a|me|Family", "a|me|Work", "a|me|Family", "a|me|Family")
+        assertEquals(
+            listOf("a|me|Family" to 1, "a|me|Work" to 1, "a|me|Family#2" to 2, "a|me|Family#3" to 3),
+            CalendarSearchOptions.numbered(bases)
+        )
+        val calendars = CalendarSearchOptions.numbered(bases).mapIndexed { index, (key, nth) ->
+            CalendarSearchOptions.Calendar(index.toLong(), key, "x", "me", nth)
+        }
+        assertEquals(setOf(2L), CalendarSearchOptions.excludedIds(calendars, setOf("a|me|Family#2")))
+    }
+
+    // A left-out key with no calendar here is listed after the phone's own,
+    // marked missing and named from the key, so it can be ticked away; ticking
+    // it drops it from what is stored.
+    @Test
+    fun `the checklist lists left out calendars that are not on the phone`() {
+        val calendars = listOf(calendar(1, "Work"), calendar(2, "Home"))
+        val stored = setOf(calendars[1].key, "com.google|old@example.com|Holidays", "local||")
+        val entries = CalendarSearchOptions.checklist(calendars, stored)
+        assertEquals(
+            listOf(calendars[0].key, calendars[1].key, "com.google|old@example.com|Holidays", "local||"),
+            entries.map { it.key }
+        )
+        assertEquals(listOf(false, false, true, true), entries.map { it.missing })
+        assertEquals("Holidays", entries[2].name)
+        assertEquals("old@example.com", entries[2].account)
+        assertEquals("", entries[3].name)
+        val keys = entries.map { it.key }
+        assertEquals(
+            setOf(calendars[1].key, "local||"),
+            CalendarSearchOptions.excludedAfter(stored, keys, ticked = setOf(calendars[0].key, keys[2]))
+        )
+    }
+
+    @Test
+    fun `nothing left out lists only the phone's calendars`() {
+        val calendars = listOf(calendar(1, "Work"))
+        val entries = CalendarSearchOptions.checklist(calendars, emptySet())
+        assertEquals(listOf(calendars[0].key), entries.map { it.key })
+        assertEquals(emptyList<CalendarSearchOptions.Entry>(), CalendarSearchOptions.checklist(emptyList(), emptySet()))
+    }
 }

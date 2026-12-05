@@ -237,6 +237,15 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // A dismissed smart folder the user asked for again (an app's Edit sheet
+    // picked its category): the next regeneration brings it back.
+    suspend fun undismissSmartGroup(name: String) {
+        context.supernovaStore.edit { prefs ->
+            val dismissed = prefs[Pref.smartFoldersDismissed.key] ?: return@edit
+            if (name in dismissed) prefs[Pref.smartFoldersDismissed.key] = dismissed - name
+        }
+    }
+
     suspend fun clearDismissedSmartGroups() {
         context.supernovaStore.edit { it.remove(Pref.smartFoldersDismissed.key) }
     }

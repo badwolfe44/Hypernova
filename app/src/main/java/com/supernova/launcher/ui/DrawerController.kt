@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
@@ -209,6 +210,14 @@ class DrawerController(
     private var rebuildingTabs = false
     private var renderedTabsKey: String? = null
     private var renderedDefaultTab: String? = null
+    // A tab's Move left or right on its way to DataStore (#71 review): the
+    // bar still shows the old order until the rebuild, so a second move
+    // would step from the same place and be lost. One move at a time; the
+    // rebuild that shows the new order lets the next one in and gives the
+    // moved tab back the accessibility focus it lost with the old bar.
+    private class PendingTabMove(val id: String, val order: List<String>, val announce: Boolean)
+    private var pendingTabMove: PendingTabMove? = null
+    private val tabMoveTimeout = Runnable { pendingTabMove = null }
     private var appliedStyle: List<Any?>? = null
     private var currentStyle = DrawerStyle.VERTICAL_GRID
     // The drawer's search is the search window. With the search controller
@@ -2594,11 +2603,40 @@ class DrawerController(
     }
 
     // The move stored through the tab order a drag stores; the bar comes
-    // back rebuilt in the new order.
-    fun moveTab(group: DrawerGroup, toLeft: Boolean): Boolean {
+    // back rebuilt in the new order. A move while the last one is still on
+    // its way does nothing; should that write never land, moves come back
+    // after a beat. With `announce`, "Moved" is said once the moved tab has
+    // its focus back.
+    fun moveTab(group: DrawerGroup, toLeft: Boolean, announce: Boolean = false): Boolean {
+        if (pendingTabMove != null) return false
         val order = tabMoveOrder(group, toLeft) ?: return false
+        pendingTabMove = PendingTabMove(group.id, order, announce)
+        val tabs = binding.drawerTabs
+        tabs.removeCallbacks(tabMoveTimeout)
+        tabs.postDelayed(tabMoveTimeout, TAB_MOVE_WAIT_MS)
         viewModel.setGroupOrder(com.supernova.launcher.data.DrawerGroupType.TAB, order)
         return true
+    }
+
+    // Called once the bar is rebuilt: when it shows the pending move's
+    // order, the move has landed. The tab that held focus went with the old
+    // bar, so the moved tab's new view takes it, as the page previews do
+    // (#66). Focus goes back to the tab the reader was already on; it is a
+    // no-op without touch exploration.
+    @android.annotation.SuppressLint("AccessibilityFocus")
+    private fun landTabMove() {
+        val move = pendingTabMove ?: return
+        val tabs = binding.drawerTabs
+        val shown = (0 until tabs.tabCount).mapNotNull { tabs.getTabAt(it) }
+        if (shown.mapNotNull { (it.tag as? DrawerGroup)?.id } != move.order) return
+        pendingTabMove = null
+        tabs.removeCallbacks(tabMoveTimeout)
+        val view = shown.firstOrNull { (it.tag as? DrawerGroup)?.id == move.id }?.view ?: return
+        view.post {
+            if (!view.isAttachedToWindow) return@post
+            view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            if (move.announce) view.announceForAccessibility(view.context.getString(R.string.a11y_moved))
+        }
     }
 
     // The bar runs right to left in a right-to-left language. Before its
@@ -2626,11 +2664,7 @@ class DrawerController(
                 view,
                 AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, null),
                 view.context.getString(label)
-            ) { v, _ ->
-                moveTab(group, toLeft).also { moved ->
-                    if (moved) v.announceForAccessibility(v.context.getString(R.string.a11y_moved))
-                }
-            }
+            ) { _, _ -> moveTab(group, toLeft, announce = true) }
         }
     }
 
@@ -2788,6 +2822,7 @@ class DrawerController(
         shownTabIndex = target
         selectedTab = tabs.getTabAt(target)?.tag
         if (tabSwipeable()) peekList ?: newTabPeek()
+        landTabMove()
     }
 
     // Reconfigures layout manager, cell sizing, background, and scrubber when
@@ -3485,6 +3520,8 @@ class DrawerController(
             Triple(true, R.id.a11y_move_left, R.string.a11y_move_left),
             Triple(false, R.id.a11y_move_right, R.string.a11y_move_right)
         )
+        // How long a tab move waits for its write before moves come back.
+        const val TAB_MOVE_WAIT_MS = 1_000L
         // showKeyboard's retries: up to ten, 50ms apart (half a second in
         // all), and how long after the ask a window that gets focus (back)
         // asks again.

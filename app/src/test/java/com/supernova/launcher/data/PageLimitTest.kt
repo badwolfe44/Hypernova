@@ -7,6 +7,7 @@ import com.supernova.launcher.data.imports.ForeignLayout
 import com.supernova.launcher.data.imports.ForeignPlace
 import com.supernova.launcher.data.imports.IntentText
 import com.supernova.launcher.data.imports.LayoutConverter
+import com.supernova.launcher.ui.PageIndicatorMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,18 +15,32 @@ import org.junit.Test
 // The most pages the home screen has, and what holds at that many.
 class PageLimitTest {
 
-    // More than the nine the launcher stopped at before.
+    // More than the 20 the launcher stopped at before (#40).
     @Test
-    fun theLimitIsPastNine() {
-        assertTrue(LauncherRepository.MAX_PAGES > 9)
+    fun theLimitIsPastTwenty() {
+        assertTrue(LauncherRepository.MAX_PAGES > 20)
     }
 
-    // The page indicator draws its dots 12dp apart in a row: the whole row
-    // has to fit the narrowest phone width (320dp) with a margin on each side.
+    // The page indicator's 8dp dots, 12dp apart, run past the narrowest phone
+    // width (320dp) at the limit: they shrink to fit, a 16dp margin each end,
+    // and stay big enough to be drawn as dots rather than the line.
     @Test
     fun theIndicatorStillFitsANarrowPhone() {
-        val rowDp = (LauncherRepository.MAX_PAGES - 1) * 12 + 8
-        assertTrue("indicator row is ${rowDp}dp wide", rowDp <= 320 - 2 * 16)
+        val scale = PageIndicatorMath.dotScale(LauncherRepository.MAX_PAGES, 320f, 4f, 12f, 16f)
+        val rowDp = (LauncherRepository.MAX_PAGES - 1) * 12 * scale + 8 * scale
+        assertTrue("indicator row is ${rowDp}dp wide", rowDp <= 320 - 2 * 16 + 0.001f)
+        assertTrue("dots drawn at $scale of their size", scale >= PageIndicatorMath.MIN_DOT_SCALE)
+    }
+
+    // A layout at the new limit, as a backup holds it, loads whole.
+    @Test
+    fun aLayoutAtTheLimitKeepsEveryPage() {
+        val max = LauncherRepository.MAX_PAGES
+        val items = (0 until max).map {
+            LauncherItem(id = "a$it", itemType = ItemType.APP, container = ContainerType.WORKSPACE, page = it, packageName = "com.a$it")
+        }
+        val model = LauncherModel(pageCount = max, defaultPage = max - 1, items = items)
+        assertEquals(model, ModelBounds.clamped(model))
     }
 
     private val phone = LayoutConverter.Phone(encodeIcon = { "icon" }, newId = { "id" })

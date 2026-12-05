@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageIndicatorMathTest {
@@ -96,6 +97,28 @@ class PageIndicatorMathTest {
         assertEquals(0f, PageIndicatorMath.folderScroll(600, 900, 300, rtl = true), delta)
         assertEquals(0.5f, PageIndicatorMath.folderScroll(450, 900, 300, rtl = true), delta)
         assertEquals(2f, PageIndicatorMath.folderScroll(0, 900, 300, rtl = true), delta)
+    }
+
+    @Test
+    fun dotsThatFitKeepTheirSize() {
+        // Five 8dp dots 12dp apart are 56dp: well inside 360dp.
+        assertEquals(1f, PageIndicatorMath.dotScale(5, 360f, 4f, 12f, 16f), delta)
+        assertEquals(1f, PageIndicatorMath.dotScale(1, 10f, 4f, 12f, 16f), delta)
+    }
+
+    @Test
+    fun manyDotsShrinkToTheWidth() {
+        // 40 dots need 39 * 12 + 8 = 476dp; 360dp less the margins leaves 328.
+        val scale = PageIndicatorMath.dotScale(40, 360f, 4f, 12f, 16f)
+        assertEquals(328f / 476f, scale, delta)
+        assertTrue(scale >= PageIndicatorMath.MIN_DOT_SCALE)
+    }
+
+    @Test
+    fun dotsTooSmallToTellApartFallBelowTheLineThreshold() {
+        // A narrow strip with many pages: the view draws the line instead.
+        assertTrue(PageIndicatorMath.dotScale(40, 150f, 4f, 12f, 16f) < PageIndicatorMath.MIN_DOT_SCALE)
+        assertEquals(0f, PageIndicatorMath.dotScale(40, 20f, 4f, 12f, 16f), delta)
     }
 
     @Test

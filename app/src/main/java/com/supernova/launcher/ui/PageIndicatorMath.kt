@@ -61,6 +61,21 @@ internal object PageIndicatorMath {
         out[1] = right
     }
 
+    // Below this share of their size the dots are too small to tell apart:
+    // the row is drawn as the LINE style instead.
+    const val MIN_DOT_SCALE = 0.5f
+
+    // How far the dot styles shrink to fit a row of pageCount dots, centres
+    // spacing apart, within width less a margin at each end: 1 when they fit
+    // as they are, less with many pages on a narrow screen, so the row stays
+    // on screen rather than running off both ends.
+    fun dotScale(pageCount: Int, width: Float, radius: Float, spacing: Float, margin: Float): Float {
+        if (pageCount <= 1) return 1f
+        val needed = (pageCount - 1) * spacing + 2f * radius
+        val room = (width - 2f * margin).coerceAtLeast(0f)
+        return (room / needed).coerceAtMost(1f)
+    }
+
     // A scroll position as the gliding styles draw it. Once a wrap from the
     // last page is half done the mark comes in from before the first page, so
     // it slides off one end and on at the other rather than running back

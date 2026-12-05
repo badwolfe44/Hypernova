@@ -107,6 +107,13 @@ class DesktopPreviewsOverlay(
         overlay = scrim
         thumbRow = row
         rebuild()
+        // With many pages the one in view may be far along the row: it opens
+        // centred on that page's tile, not on the first.
+        val current = host.currentPage()
+        scroll.post {
+            val tile = row.getChildAt(current) ?: return@post
+            scroll.scrollTo(tile.left + tile.width / 2 - scroll.width / 2, 0)
+        }
     }
 
     fun dismiss() {

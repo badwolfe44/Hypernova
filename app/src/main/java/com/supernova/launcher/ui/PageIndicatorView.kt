@@ -41,6 +41,10 @@ enum class IndicatorStyle {
 // - LINE: a 1dp line a 1/pages share of the width wide, gliding with the
 //   scroll.
 //
+// With more pages than fit the width at full size (up to MAX_PAGES on a
+// narrow phone) the dot styles draw their dots smaller and closer, and as the
+// line once that would make them too small to tell apart.
+//
 // With auto-hide, its only behaviour, it is out of sight at rest: it fades
 // in as a page starts to move and out again 300ms after the pager comes to
 // rest. The fade goes through the paint and never the view's alpha, which the
@@ -238,14 +242,19 @@ class PageIndicatorView @JvmOverloads constructor(
         val centerY = height / 2f
         paint.color = color
         val baseAlpha = Color.alpha(color)
-        if (style == IndicatorStyle.LINE) {
+        // Many pages on a narrow screen: the dots draw closer and smaller to
+        // keep the row on screen, and as a line once they would be too small.
+        val scale = PageIndicatorMath.dotScale(
+            pageCount, width.toFloat(), dp(DOT_RADIUS_DP), dp(DOT_RADIUS_DP) * DOT_SPACING_RADII, dp(DOT_MARGIN_DP)
+        )
+        if (style == IndicatorStyle.LINE || scale < PageIndicatorMath.MIN_DOT_SCALE) {
             val half = dp(LINE_HEIGHT_DP) / 2f
             val left = PageIndicatorMath.lineLeft(scroll, pageCount, width.toFloat())
             rect.set(left, centerY - half, left + width.toFloat() / pageCount, centerY + half)
             paint.alpha = (baseAlpha * LINE_ALPHA).toInt()
             canvas.drawRoundRect(rect, half, half, paint)
         } else {
-            val radius = dp(DOT_RADIUS_DP)
+            val radius = dp(DOT_RADIUS_DP) * scale
             val spacing = radius * DOT_SPACING_RADII
             val firstX = (width - (pageCount - 1) * spacing) / 2f
             // A settled dot hides the one it sits on rather than drawing over it.
@@ -283,6 +292,8 @@ class PageIndicatorView @JvmOverloads constructor(
         private const val DOT_RADIUS_DP = 4f
         // Launcher3's DOT_GAP_FACTOR: dot centres three radii apart.
         private const val DOT_SPACING_RADII = 3f
+        // The room kept clear at each end of a row of dots shrunk to fit.
+        private const val DOT_MARGIN_DP = 16f
         private const val CIRCLE_CURRENT_SCALE = 1.5f
         private const val LINE_HEIGHT_DP = 1f
         // The line is 70% of its color; Launcher3's resting dots half.

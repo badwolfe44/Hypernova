@@ -625,7 +625,7 @@ class FeedController(
         // The Frequent shortcuts card and the Suggested shortcuts strip share
         // one lookup, as many pills as the larger of them asks for.
         val pillCount = SuggestedShortcuts.feedLookupSize(
-            prefs.feedShowShortcuts, prefs.feedShortcutRows,
+            prefs.feedShowShortcuts, prefs.feedShortcutRows, context.resources.configuration.screenWidthDp,
             prefs.feedShowFrequentShortcuts, FeedAdapter.SHORTCUT_SLOTS
         )
         if (pillCount > 0) {

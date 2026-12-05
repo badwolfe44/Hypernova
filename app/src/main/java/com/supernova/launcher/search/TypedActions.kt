@@ -49,6 +49,12 @@ object TypedActions {
     // and sums like "12/5" stay what they are.
     private val PHONE = Regex("""^\+?[\d(][\d\s()\-]*\d$""")
     private val DASHED_DATE = Regex("""^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4})$""")
+    // A dash with a space beside it is a sum ("15000 - 2500"), not a number.
+    private val SPACED_DASH = Regex("""\s-|-\s""")
+    // Two years joined by a dash ("2020-2024").
+    private val YEAR_RANGE = Regex("""^(19|20)\d{2}-(19|20)\d{2}$""")
+    // A bare number ending in three zeros is an amount ("2500000").
+    private val ROUND_NUMBER = Regex("""^\d*000$""")
 
     private fun phone(q: String): Match? {
         if (!PHONE.matches(q)) return null
@@ -61,6 +67,11 @@ object TypedActions {
         if ((open < 0) != (close < 0) || (open >= 0 && close < open + 2)) return null
         // A date written with dashes is not a number to call.
         if (DASHED_DATE.matches(q)) return null
+        // Nor are sums, year ranges, round amounts, or codes such as an ISBN
+        // ("978-3-16-148410-0") with a single digit after a dash. A lone
+        // digit elsewhere stays: "+44 (0) 20 7946 0958", "+1 555 123 4567".
+        if (SPACED_DASH.containsMatchIn(q) || YEAR_RANGE.matches(q) || ROUND_NUMBER.matches(q)) return null
+        if (q.split('-').drop(1).any { group -> group.count { it.isDigit() } == 1 }) return null
         return Match.Phone(q)
     }
 

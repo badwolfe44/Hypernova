@@ -60,6 +60,24 @@ class FeedMediaCardsTest {
         assertNull(PicturesQuery.albumToOpen(PicturesQuery.Kind.PHOTOS, listOf("Camera"), null))
     }
 
+    // The header opens a folder only when every picture shown is in it: two
+    // folders with the same name (Pictures/Screenshots and DCIM/Screenshots,
+    // or a Camera folder on the SD card too) open the gallery app instead.
+    @Test
+    fun headerOpensAFolderOnlyWhenEveryShownPictureIsInIt() {
+        assertEquals(42L, PicturesQuery.sharedBucket(listOf(42L, 42L, 42L)))
+        assertEquals(42L, PicturesQuery.sharedBucket(listOf(42L)))
+        assertNull(PicturesQuery.sharedBucket(listOf(42L, 7L, 42L)))
+        assertNull(PicturesQuery.sharedBucket(listOf(42L, null)))
+        assertNull(PicturesQuery.sharedBucket(listOf(null, null)))
+        assertNull(PicturesQuery.sharedBucket(emptyList()))
+        assertNull(
+            PicturesQuery.albumToOpen(
+                PicturesQuery.Kind.SCREENSHOTS, emptyList(), PicturesQuery.sharedBucket(listOf(42L, 7L))
+            )
+        )
+    }
+
     // The checklist lists each folder once with its count, by name, leaving
     // out Screenshots and pictures with no folder.
     @Test

@@ -93,6 +93,11 @@ class LiveDragController(
 
         fun cancelReorderPreview(animate: Boolean)
 
+        // The folder whose icon the hover rests on the middle of, when a
+        // drop there would put the dragged item into it: what opens after
+        // SPRING_DELAY_MS (a spring-loaded folder). Null for anything else.
+        fun springFolderAt(payload: DragPayload, page: Int, rawCellX: Float, rawCellY: Float): String?
+
         // False when the drop can't be taken: the picture then flies back.
         fun onDropToWorkspace(
             payload: DragPayload,
@@ -150,7 +155,21 @@ class LiveDragController(
         // Whether the payload could go into a folder with the dock slot's item.
         fun canMergeIntoDock(payload: DragPayload, rank: Int): Boolean
 
+        // Opens a home or dock folder (its icon `anchor`) for a drag that
+        // has rested on it, with the dragged item as a place at its end and
+        // the drag carried on in the card from `picture`. Null when it
+        // can't open; else its window and the drag inside it, which writes
+        // the drop itself.
+        fun springOpenFolder(folderId: String, anchor: View, payload: DragPayload, picture: SpringPicture): SpringFolder?
     }
+
+    // The home drag's picture as a folder it springs open takes it over:
+    // the bitmap and its shadow room, where it is seen on screen, and the
+    // finger.
+    class SpringPicture(val bitmap: Bitmap, val outset: Int, val seen: RectF, val rawX: Float, val rawY: Float)
+
+    // A folder sprung open under a drag: its window, and the drag inside it.
+    class SpringFolder(val window: PopupWindow, val drag: WindowDrag)
 
     // A drag that stays in the window its item was pressed in for as long as
     // the finger does: an open folder's apps move about inside its card
@@ -280,8 +299,17 @@ class LiveDragController(
         val drag: WindowDrag,
         val anchor: View,
         val payload: DragPayload,
-        val window: PopupWindow
-    )
+        val window: PopupWindow,
+        // The window whose touches move it: its own, or for a folder a home
+        // drag sprang open, the one that drag's touches come from (null:
+        // the activity's).
+        val touchWindow: PopupWindow? = window,
+        // That folder's id; null for a drag that began in its window.
+        val springFolderId: String? = null
+    ) {
+        // The finger has been over the window's own area since.
+        var entered = false
+    }
     private var windowDrag: WindowDragState? = null
     private var windowDragEvent: MotionEvent? = null
     private var windowExitPending = false
@@ -345,7 +373,7 @@ class LiveDragController(
         // item is held or dragged: that window's gesture keeps its press point.
         val otherWindowsGesture = (pendingDrag != null && pendingDragWindow !== window) ||
             (dragLayer.isDragging && dragWindow !== window) ||
-            (windowDrag != null && windowDrag?.window !== window)
+            (windowDrag != null && windowDrag?.touchWindow !== window)
         // Where the press that is about to open a menu landed. Item menus are
         // opened from a long-press callback that is handed the view but not
         // the touch, and a drawer row in list style is as wide as the screen,
@@ -368,7 +396,7 @@ class LiveDragController(
         }
         // A drag still inside its own window owns the stream the same way.
         windowDrag?.let { state ->
-            if (state.window === window) routeWindowDrag(state, ev)
+            if (state.touchWindow === window) routeWindowDrag(state, ev)
             return true
         }
         // A live drag owns the whole stream: the picture follows the finger
@@ -538,10 +566,22 @@ class LiveDragController(
 
     private fun routeWindowDrag(state: WindowDragState, ev: MotionEvent) {
         val (rawX, rawY) = fingerAt(ev)
+        // The home drag under a sprung folder takes up from the finger.
+        if (state.springFolderId != null) {
+            lastDragRawX = rawX
+            lastDragRawY = rawY
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
                 keepWindowDragEvent(ev)
-                if (state.drag.move(rawX, rawY)) {
+                val inCard = state.drag.move(rawX, rawY)
+                if (inCard) state.entered = true
+                // A sprung folder's card can open away from its icon (full
+                // screen, or above the dock): a finger still on the icon it
+                // rested on hasn't left the folder until it has been in.
+                val onIcon = state.springFolderId != null && !state.entered &&
+                    state.anchor.screenRect().contains(rawX.toInt(), rawY.toInt())
+                if (inCard || onIcon) {
                     edgeFlipHandler.removeCallbacks(windowExit)
                     windowExitPending = false
                 } else if (!windowExitPending) {
@@ -552,7 +592,11 @@ class LiveDragController(
             MotionEvent.ACTION_UP -> releaseWindowDrag(state, ev, rawX, rawY)
             MotionEvent.ACTION_POINTER_UP ->
                 if (ev.getPointerId(ev.actionIndex) == dragPointerId) releaseWindowDrag(state, ev, rawX, rawY)
-            MotionEvent.ACTION_CANCEL -> callOffWindowDrag(state)
+            MotionEvent.ACTION_CANCEL -> {
+                callOffWindowDrag(state)
+                // The home drag a sprung folder carried goes with it.
+                if (state.springFolderId != null) cancel()
+            }
             else -> Unit
         }
     }
@@ -563,6 +607,7 @@ class LiveDragController(
         if (state.drag.move(rawX, rawY)) {
             endWindowDrag()
             state.drag.drop()
+            if (state.springFolderId != null) finishSpringDrop()
             return
         }
         handOffWindowDrag(ev)
@@ -575,6 +620,13 @@ class LiveDragController(
     // the exit delay running out, which uses the last move seen.
     private fun handOffWindowDrag(ev: MotionEvent?) {
         val state = windowDrag ?: return
+        // A sprung folder hands the drag back to the home screen it is
+        // still running on.
+        if (state.springFolderId != null) {
+            springBack(state)
+            if (ev == null && dragLayer.isDragging) onLiveDragMove(lastDragRawX, lastDragRawY)
+            return
+        }
         val event = ev ?: windowDragEvent?.let { MotionEvent.obtain(it) }
         endWindowDrag()
         if (event == null) return state.drag.cancel()
@@ -588,6 +640,7 @@ class LiveDragController(
     }
 
     private fun callOffWindowDrag(state: WindowDragState) {
+        if (state.springFolderId != null) return springBack(state)
         endWindowDrag()
         state.drag.cancel()
     }
@@ -617,7 +670,7 @@ class LiveDragController(
     // only then, so taps on its rows stay its own.
     fun ownsGestureIn(window: android.widget.PopupWindow): Boolean =
         (pendingDrag != null && pendingDragWindow === window) || (dragLayer.isDragging && dragWindow === window) ||
-            windowDrag?.window === window
+            windowDrag?.window === window || windowDrag?.touchWindow === window
 
     // Menu first: show the menu now (non-touch-modal - see the popup), arm
     // the gesture, and let dispatchTouchEvent start the real drag only when
@@ -750,6 +803,9 @@ class LiveDragController(
     // `outset`: room round an icon's picture for its shadow (iconPictureWithRoom).
     private class DragPicture(val bitmap: Bitmap, val source: Rect?, val outset: Int = 0)
 
+    // The picture the live drag carries, for a folder it springs open.
+    private var liftedPicture: DragPicture? = null
+
     // Runs inside the still-active long-press touch stream, of this window or
     // of the window the item was pressed in (routeItemGesture). False when
     // there is no picture to lift, and nothing started.
@@ -769,6 +825,7 @@ class LiveDragController(
         dragLayer.cancel()
         val prefs = viewModel.state.value.prefs
         dragSourceView = anchor
+        liftedPicture = picture
         dragSourcePage = (payload as? DragPayload.ExistingItem)?.itemId?.let(::itemById)
             ?.takeIf { it.container == ContainerType.WORKSPACE }?.page
         dragFromDrawer = payload.isNew
@@ -987,6 +1044,116 @@ class LiveDragController(
         if (target is DragTarget.Workspace) hoverWorkspace(target, rawX, rawY)
         showDockMerge(if (target is DragTarget.Dock && dockMerge(target)) target.slot else null)
         trackEdgeFlip(rawX, rawY)
+        trackSpring(target)
+    }
+
+    // Spring-loaded folders: a drag resting on the middle of a home or dock
+    // folder it could go into opens that folder after SPRING_DELAY_MS, and
+    // carries on inside it (FolderReorderDrag.springIn), to be let go at a
+    // place among the folder's icons. Let go on the icon before then, it
+    // joins the folder last, as it always has. Taken back out past the
+    // card's edge, the card closes and the drag carries on here; the same
+    // folder springs open again only once the hover has left its icon.
+    private var springFolderId: String? = null
+    private var springSuppressedId: String? = null
+    private val springOpen = Runnable { openSpringFolder() }
+
+    private fun trackSpring(target: DragTarget) {
+        val candidate = springCandidate(target)?.first
+        if (candidate != springSuppressedId) springSuppressedId = null
+        val id = candidate?.takeIf { it != springSuppressedId }
+        if (id == springFolderId) return
+        cancelSpring()
+        springFolderId = id
+        if (id != null) edgeFlipHandler.postDelayed(springOpen, SPRING_DELAY_MS)
+    }
+
+    private fun cancelSpring() {
+        edgeFlipHandler.removeCallbacks(springOpen)
+        springFolderId = null
+    }
+
+    // The folder the hover would spring open, and its icon's view: one on
+    // the page in view, or one in the dock.
+    private fun springCandidate(target: DragTarget): Pair<String, View>? {
+        val payload = activeDragPayload ?: return null
+        if (desktopLocked) return null
+        return when (target) {
+            is DragTarget.Workspace -> {
+                if (binding.workspacePager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return null
+                val point = dropPointOnCanvas(target.canvas, payload) ?: return null
+                val p = workspacePlacement(target.canvas, viewModel.state.value.prefs, point.x, point.y)
+                val id = drops.springFolderAt(payload, target.page, p[4], p[5]) ?: return null
+                val view = target.canvas.children.firstOrNull { it.getTag(R.id.tag_item_id) == id } ?: return null
+                id to view
+            }
+            is DragTarget.Dock -> {
+                if (!dockMerge(target)) return null
+                val view = (target.slot as? ViewGroup)?.children
+                    ?.firstOrNull { it.getTag(R.id.tag_item_id) != null } ?: return null
+                val folder = (view.getTag(R.id.tag_item_id) as? String)?.let(::itemById)
+                    ?.takeIf { it.itemType == ItemType.FOLDER } ?: return null
+                folder.id to view
+            }
+            else -> null
+        }
+    }
+
+    private fun openSpringFolder() {
+        val folderId = springFolderId ?: return
+        springFolderId = null
+        val payload = activeDragPayload ?: return
+        if (!dragLayer.isDragging || windowDrag != null) return
+        val (id, anchor) = springCandidate(dragTarget) ?: return
+        if (id != folderId) return
+        val picture = liftedPicture ?: return
+        val seen = dragLayer.visualRect() ?: return
+        val opened = host.springOpenFolder(
+            id, anchor, payload, SpringPicture(picture.bitmap, picture.outset, seen, lastDragRawX, lastDragRawY)
+        ) ?: return
+        // The home screen's hover lets go: the card has the drag now.
+        leaveDragTarget(dragTarget)
+        dragTarget = DragTarget.None
+        showDockMerge(null)
+        cancelEdgeFlip()
+        dragLayer.showPicture(false, Animations.duration(viewModel.state.value.prefs, SPRING_FADE_MS))
+        windowDrag = WindowDragState(
+            opened.drag, anchor, payload, opened.window, touchWindow = dragWindow, springFolderId = id
+        )
+        binding.root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    // The sprung folder lets the drag go back to the home screen: its card
+    // closes with the item's place gone, and the home picture is back under
+    // the finger. That folder isn't sprung again until the hover leaves it.
+    private fun springBack(state: WindowDragState) {
+        endWindowDrag()
+        state.drag.cancel()
+        state.window.dismiss()
+        springSuppressedId = state.springFolderId
+        dragLayer.moveTo(lastDragRawX, lastDragRawY)
+        dragLayer.showPicture(true, Animations.duration(viewModel.state.value.prefs, SPRING_FADE_MS))
+    }
+
+    // Let go inside the sprung folder: the card has written the drop and
+    // settles the picture into its place there. The home drag, its picture
+    // hidden all the while, ends as a drop that landed.
+    private fun finishSpringDrop() {
+        val prefs = viewModel.state.value.prefs
+        cancelSpring()
+        cancelEdgeFlip()
+        watchDragPage(false)
+        hideDropTargetBar()
+        dragGrid.hide(animate = false)
+        stopIconWiggle()
+        showDockMerge(null)
+        drops.cancelReorderPreview(animate = false)
+        dragZoom.release(Animations.duration(prefs, DRAG_SETTLE_MS))
+        dragTarget = DragTarget.None
+        dropHaptic(landed = true)
+        dragLayer.cancel()
+        finishDrag(accepted = true)
+        releaseDragWindow()
     }
 
     // A dock icon the picture's centre sits in the middle of: a drop there
@@ -1299,6 +1466,7 @@ class LiveDragController(
         // zones, hit-tested only while it shows, never took a drop.
         val target = findDragTarget(rawX, rawY)
         cancelEdgeFlip()
+        cancelSpring()
         watchDragPage(false)
         hideDropTargetBar()
         dragGrid.hide(animate = true)
@@ -1585,6 +1753,7 @@ class LiveDragController(
         releaseDragWindow()
         showDockMerge(null)
         cancelEdgeFlip()
+        cancelSpring()
         watchDragPage(false)
         hideDropTargetBar()
         dragZoom.release(0L)
@@ -1696,6 +1865,8 @@ class LiveDragController(
         pendingFrontPageCount = -1
         val prefs = viewModel.state.value.prefs
         dragSourceView = null
+        liftedPicture = null
+        springSuppressedId = null
         dragFromDrawer = false
         // A fly-back's picture lands exactly over the source, so the source is
         // simply there as the picture goes: fading in from nothing would leave
@@ -1894,6 +2065,10 @@ class LiveDragController(
         // How long a drag inside a window (an open folder) may stay past its
         // edge before it leaves for the home screen.
         private const val WINDOW_EXIT_DELAY_MS = 400L
+        // How long a drag rests on a folder before it springs open, and how
+        // fast the home picture hands over to the card's and back.
+        private const val SPRING_DELAY_MS = 600L
+        private const val SPRING_FADE_MS = 120L
 
         private const val ICON_ITEM_PADDING_DP = 4
     }

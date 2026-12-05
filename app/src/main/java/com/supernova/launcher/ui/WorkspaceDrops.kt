@@ -327,6 +327,20 @@ class WorkspaceDrops(
         return folderTargetId(page, rawCellX, rawCellY, excludeId) != null
     }
 
+    // A folder the hover rests on the middle of, which a drop there would
+    // put the dragged item into: the drop's own rule (folderHover), less a
+    // folder's app over its own folder, whose drop flies back.
+    override fun springFolderAt(payload: DragPayload, page: Int, rawCellX: Float, rawCellY: Float): String? {
+        if (viewModel.state.value.prefs.desktopLocked) return null
+        if (!folderHover(payload, page, rawCellX, rawCellY)) return null
+        val items = viewModel.state.value.model.items
+        val moving = (payload as? DragPayload.ExistingItem)?.let { p -> items.firstOrNull { it.id == p.itemId } }
+        val targetId = folderTargetId(page, rawCellX, rawCellY, moving?.id) ?: return null
+        val target = items.firstOrNull { it.id == targetId }?.takeIf { it.itemType == ItemType.FOLDER } ?: return null
+        if (moving?.container == ContainerType.FOLDER && moving.folderId == target.id) return null
+        return target.id
+    }
+
     // The item whose centre zone the hover is in, if the dragged one (by
     // excludeId) can go into a folder with it: any icon for an app or a
     // shortcut, a folder that isn't inside it for a folder.

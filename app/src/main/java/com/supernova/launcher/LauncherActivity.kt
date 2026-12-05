@@ -4886,7 +4886,22 @@ class LauncherActivity :
         }
     }
 
-    private fun showFolderPopup(anchor: View, folder: LauncherItem) {
+    // A folder a drag springs open (springOpenFolder): the item the drag
+    // carries, shown as a place at the end of the card, the home drag's
+    // picture, and the write for a drop at a place in the card.
+    private class FolderSpring(
+        val member: LauncherItem,
+        val picture: LiveDragController.SpringPicture,
+        val drop: (Int) -> Unit
+    )
+
+    // spring: opened under a drag (FolderSpring); the card's window and the
+    // drag carried on inside it are handed back for it.
+    private fun showFolderPopup(
+        anchor: View,
+        folder: LauncherItem,
+        spring: FolderSpring? = null
+    ): LiveDragController.SpringFolder? {
         var folderAdapter: FolderMemberAdapter? = null
         var popup: android.widget.PopupWindow? = null
         // Moving an app inside the card, before it is taken out past the
@@ -4947,13 +4962,16 @@ class LauncherActivity :
             )
         }
         folderAdapter = adapter
+        // The item a drag springs the folder open for waits at the end, an
+        // empty place until it is let go in the card.
+        spring?.let { adapter.hiddenItemId = it.member.id }
 
         animateWallpaperZoom(1f)
         val prefs = viewModel.state.value.prefs
         popup = folderPopup.show(
             anchor = anchor,
             title = folder.label,
-            members = viewModel.folderMembers(folder.id),
+            members = viewModel.folderMembers(folder.id) + listOfNotNull(spring?.member),
             adapter = adapter,
             columnsOverride = prefs.folderColumns,
             mode = prefs.folderMode,
@@ -5018,9 +5036,13 @@ class LauncherActivity :
                 // rotation): the rest of that gesture would only ever have
                 // come through this card, so it ends here.
                 drag.onWindowDismissed(popup)
-                activeFolderPopup = null
-                activeFolderAdapter = null
-                animateWallpaperZoom(0f)
+                // Not a card opened since over this one (a folder a drag out
+                // of this one sprang open), which stays the open one.
+                if (activeFolderPopup === popup) {
+                    activeFolderPopup = null
+                    activeFolderAdapter = null
+                    animateWallpaperZoom(0f)
+                }
             }
         )
         // Every touch on the card goes through the item gesture first: an
@@ -5043,6 +5065,15 @@ class LauncherActivity :
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
+        if (spring == null) return null
+        val window = popup ?: return null
+        val inCard = reorder ?: return null
+        inCard.springIn(spring.member.id, spring.picture) { index ->
+            val before = viewModel.state.value.model
+            spring.drop(index)
+            applied(before)
+        }
+        return LiveDragController.SpringFolder(window, inCard)
     }
 
     // The folder-popup Edit checklist: every visible app, checked = member.
@@ -5219,11 +5250,15 @@ class LauncherActivity :
                 // rotation): the rest of that gesture would only ever have
                 // come through this card, so it ends here.
                 drag.onWindowDismissed(popup)
-                activeFolderPopup = null
-                activeFolderAdapter = null
-                // The drawer sheet is usually still open underneath; only
-                // release the wallpaper zoom when it isn't.
-                if (!drawer.isExpanded) animateWallpaperZoom(0f)
+                // Not a home folder a drag out of this card sprang open
+                // since, which stays the open one.
+                if (activeFolderPopup === popup) {
+                    activeFolderPopup = null
+                    activeFolderAdapter = null
+                    // The drawer sheet is usually still open underneath;
+                    // only release the wallpaper zoom when it isn't.
+                    if (!drawer.isExpanded) animateWallpaperZoom(0f)
+                }
             }
         )
         // Every touch on the card goes through the item gesture first: an
@@ -5446,6 +5481,34 @@ class LauncherActivity :
             )
         }
         else -> null
+    }
+
+    // A home or dock folder a drag has rested on opens with the dragged item
+    // as a place at its end (the item a dock merge would drop, shown in the
+    // folder), and the drag carries on in its card. A drop there puts the
+    // item in at its place; a shortcut from search is pinned only then.
+    override fun springOpenFolder(
+        folderId: String,
+        anchor: View,
+        payload: DragPayload,
+        picture: LiveDragController.SpringPicture
+    ): LiveDragController.SpringFolder? {
+        if (desktopLocked) return null
+        val folder = viewModel.state.value.model.items
+            .firstOrNull { it.id == folderId && it.itemType == ItemType.FOLDER } ?: return null
+        val incoming = dockMergeItem(payload, preview = true) ?: return null
+        val member = incoming.copy(
+            container = ContainerType.FOLDER, folderId = folder.id, workspaceX = null, workspaceY = null
+        )
+        val spring = FolderSpring(member, picture) { index ->
+            val item = if (payload is DragPayload.ExistingItem) {
+                incoming
+            } else {
+                dockMergeItem(payload, preview = false)?.copy(id = member.id)
+            }
+            item?.let { viewModel.dropIntoFolder(it, folder.id, index) }
+        }
+        return showFolderPopup(anchor, folder, spring)
     }
 
     override fun handleDropToDock(payload: DragPayload, rank: Int, merge: Boolean): Boolean {

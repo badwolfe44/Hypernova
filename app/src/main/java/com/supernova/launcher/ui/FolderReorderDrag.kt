@@ -8,10 +8,12 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.core.view.doOnLayout
 import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherPrefs
+import kotlin.math.roundToInt
 
 // An app held in an open home or dock folder and moved: it stays in the
 // card as a picture under the finger, and once it rests over another place
@@ -19,6 +21,10 @@ import com.supernova.launcher.data.LauncherPrefs
 // it settles into that place and the folder keeps the new order. Taken past
 // the card's edge, it goes on to the home screen as any drag out of a folder
 // does (LiveDragController, which runs the gesture and calls in here).
+//
+// A home drag that rests on the folder's icon opens it the same way
+// (springIn, a spring-loaded folder): the item it carries comes in as a
+// place at the end, moved like a member until it is let go there.
 //
 // root is the folder window's content (FolderPopup): it holds the card,
 // and the picture is drawn in a layer of its own laid over the card, as the
@@ -49,6 +55,9 @@ class FolderReorderDrag(
     // picked up (put back if the drag is called off).
     private var itemId: String? = null
     private var pickedUpOrder: List<String> = emptyList()
+    // A spring-loaded folder's drop: handed the place the item was let go
+    // at, in place of onReordered. Null for a member's own move.
+    private var springDrop: ((Int) -> Unit)? = null
     // The place the picture rests over, waiting out REORDER_DELAY_MS before
     // the others make room for it; -1 none.
     private var target = -1
@@ -81,6 +90,30 @@ class FolderReorderDrag(
         return true
     }
 
+    // A home drag carried on in the folder it sprang open. The incoming item
+    // is already a member, hidden, at `memberId` (the card was opened with
+    // it last); its picture takes over from where the home drag's was seen,
+    // once the card has a place on screen to draw it in. Let go in the card,
+    // onDropped has its place; called off (cancel), the place goes again.
+    fun springIn(memberId: String, picture: LiveDragController.SpringPicture, onDropped: (Int) -> Unit) {
+        itemId = memberId
+        pickedUpOrder = adapter.members.map { it.id }.filter { it != memberId }
+        adapter.hiddenItemId = memberId
+        springDrop = onDropped
+        target = -1
+        lastX = picture.rawX
+        lastY = picture.rawY
+        grid.addOnScrollListener(reaim)
+        layer.doOnLayout {
+            if (itemId != memberId) return@doOnLayout
+            layer.begin(
+                picture.bitmap, lastX, lastY, picture.seen.let(::roundedRect), PICKUP_SCALE,
+                Animations.duration(prefs(), PICKUP_MS), picture.outset
+            )
+            layer.moveTo(lastX, lastY)
+        }
+    }
+
     override fun move(rawX: Float, rawY: Float): Boolean {
         lastX = rawX
         lastY = rawY
@@ -102,7 +135,12 @@ class FolderReorderDrag(
         val moved = target >= 0 && makeRoom()
         edge.stop()
         val order = adapter.members.map { it.id }
-        if (order != pickedUpOrder) onReordered(order)
+        val dropped = springDrop
+        if (dropped != null) {
+            dropped(order.indexOf(id).coerceAtLeast(0))
+        } else if (order != pickedUpOrder) {
+            onReordered(order)
+        }
         // Once the grid has laid the move out, the picture flies to its tile.
         if (moved) grid.doOnPreDraw { settle(id) } else settle(id)
     }
@@ -125,6 +163,7 @@ class FolderReorderDrag(
         edge.stop()
         grid.removeOnScrollListener(reaim)
         itemId = null
+        springDrop = null
         target = -1
     }
 
@@ -213,6 +252,9 @@ private fun iconPicture(icon: ImageView?): IconPicture? {
     return runCatching { iconPictureWithRoom(drawable, source.width(), source.height()) }.getOrNull()
         ?.let { (bitmap, outset) -> IconPicture(bitmap, source, outset) }
 }
+
+private fun roundedRect(rect: RectF): Rect =
+    Rect(rect.left.roundToInt(), rect.top.roundToInt(), rect.right.roundToInt(), rect.bottom.roundToInt())
 
 // The tile under a finger, matched by layout bounds: a tile sliding to its
 // new place is aimed at where it is going, not where it is drawn.

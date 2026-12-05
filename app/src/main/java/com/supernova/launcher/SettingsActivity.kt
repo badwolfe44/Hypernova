@@ -292,13 +292,23 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // Whether the export the picker is open for is Export icons as shown:
+    // chosen when the picker opened, and saved, so a launcher killed under
+    // the picker still writes what the suggested file name promised.
+    private var exportIconsAsShown = false
+
     // Labs' Export icons: the zip goes wherever the picker says. With
     // Export icons as shown, the icons are the launcher's own renders.
     private val exportIconsLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@registerForActivityResult
-        val asShown = viewModel.state.value.prefs.labsExportAsShown
+        val asShown = exportIconsAsShown
         lifecycleScope.launch {
             runLogged("export icons") {
+                // The renders need the icon shape, pack, glass, themed
+                // colours, work badge and Edits applied to the catalog
+                // first: in a process started afresh under the picker they
+                // aren't yet, and the zip would hold the stock icons.
+                if (asShown) viewModel.awaitIconConfig()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     contentResolver.openOutputStream(uri)?.use {
                         if (asShown) {
@@ -644,7 +654,8 @@ class SettingsActivity : AppCompatActivity() {
             resetHiddenLabels = ::confirmResetHiddenLabels,
             // Guarded: a phone with no app to save files with threw here.
             exportIcons = {
-                val file = if (viewModel.state.value.prefs.labsExportAsShown) {
+                exportIconsAsShown = viewModel.state.value.prefs.labsExportAsShown
+                val file = if (exportIconsAsShown) {
                     "supernova-icons-as-shown.zip"
                 } else {
                     "supernova-icons.zip"
@@ -825,6 +836,7 @@ class SettingsActivity : AppCompatActivity() {
             searchActive = state.getBoolean(STATE_SEARCH_ACTIVE, false)
             pendingShortcutTarget = state.getString(STATE_SHORTCUT_TARGET)
             exportAfterPick = state.getBoolean(STATE_EXPORT_AFTER_PICK, false)
+            exportIconsAsShown = state.getBoolean(STATE_EXPORT_ICONS_AS_SHOWN, false)
             // A section's search field shows again with its text, which
             // Android puts back.
             if (searchActive && currentSection != null) {
@@ -1074,6 +1086,7 @@ class SettingsActivity : AppCompatActivity() {
         outState.putBoolean(STATE_CAME_FROM_DRAWER, cameFromDrawer)
         drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
         outState.putBoolean(STATE_EXPORT_AFTER_PICK, exportAfterPick)
+        outState.putBoolean(STATE_EXPORT_ICONS_AS_SHOWN, exportIconsAsShown)
     }
 
     override fun onDestroy() {
@@ -3261,6 +3274,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_SEARCH_ACTIVE = "settings_search_active"
         private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
         private const val STATE_EXPORT_AFTER_PICK = "settings_export_after_pick"
+        private const val STATE_EXPORT_ICONS_AS_SHOWN = "settings_export_icons_as_shown"
         private const val HOME_BUTTON_TARGET = "home_button"
         private const val BACK_BUTTON_TARGET = "back_button"
         private const val CHECKLIST_HIDDEN = "hidden_apps"

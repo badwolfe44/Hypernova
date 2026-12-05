@@ -661,6 +661,14 @@ class LauncherViewModel(
 
     fun appCatalog(): AppCatalog = catalog
 
+    // Returns once this view model has applied the icon configuration
+    // (shape, pack, glass, themed colours, work badge, Edits) to the shared
+    // catalog, so a render made after it draws icons as the launcher shows
+    // them: Export icons as shown, run in a process just started.
+    suspend fun awaitIconConfig() {
+        configApplied.await()
+    }
+
     fun setCurrentPage(page: Int) {
         currentPageFlow.value = page
     }

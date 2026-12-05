@@ -618,6 +618,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         if (prefs.showScrims) {
             addView(View(context).apply { setBackgroundResource(R.drawable.scrim_top) },
                 LayoutParams(LayoutParams.MATCH_PARENT, dp(HOME_SCRIM_DP), Gravity.TOP))
+        }
+        if (com.supernova.launcher.ui.DockShadow.shown(prefs)) {
             addView(View(context).apply { setBackgroundResource(R.drawable.scrim_bottom) },
                 LayoutParams(LayoutParams.MATCH_PARENT, dp(HOME_SCRIM_DP), Gravity.BOTTOM))
         }

@@ -81,6 +81,7 @@ class BackupRoundTripTest {
         widgetCornerRadius = 8,
         pageIndicatorColor = "#FF1E88E5",
         showScrims = true,
+        dockShadow = com.supernova.launcher.ui.DockShadow.OFF,
         wallpaperZoom = false,
         autoAddApps = false,
         labelFont = LabelFont.SERIF,
@@ -295,6 +296,7 @@ class BackupRoundTripTest {
         assertEquals(0, decoded.prefs.drawerPaddingH)
         assertEquals(0, decoded.prefs.drawerPaddingV)
         assertEquals(true, decoded.prefs.searchAddresses)
+        assertEquals(com.supernova.launcher.ui.DockShadow.FOLLOW, decoded.prefs.dockShadow)
     }
 
     // The top row's own order was retired (#164): a backup or store that

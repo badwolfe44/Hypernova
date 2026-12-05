@@ -2719,7 +2719,7 @@ class LauncherActivity :
         val key = listOf(
             edge,
             prefs.dockEnabled, prefs.dockBgStyle, prefs.dockBgOpacity, prefs.dockBgRadius,
-            prefs.dockOverlay, prefs.showScrims,
+            prefs.dockOverlay, prefs.showScrims, prefs.dockShadow,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
             prefs.dockPaddingH, prefs.dockPaddingV,
@@ -2737,7 +2737,8 @@ class LauncherActivity :
             if (prefs.dockEnabled && !dockAutoClosed && !dockToggledOff) View.VISIBLE else View.GONE
         syncSwipeArrow(prefs)
         binding.scrimTop.visibility = if (prefs.showScrims) View.VISIBLE else View.GONE
-        binding.scrimBottom.visibility = if (prefs.showScrims) View.VISIBLE else View.GONE
+        binding.scrimBottom.visibility =
+            if (com.supernova.launcher.ui.DockShadow.shown(prefs)) View.VISIBLE else View.GONE
         // Desktop search bar placement, resolved against the dock
         // (BottomChrome.slotFor). A WIDGET placement's widget is bound below,
         // as a Replace widget is.

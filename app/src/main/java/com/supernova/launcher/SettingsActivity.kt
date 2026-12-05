@@ -57,6 +57,7 @@ import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.notification.SupernovaNotificationListener
 import com.supernova.launcher.ui.Animations
 import com.supernova.launcher.ui.ChoiceMenu
+import com.supernova.launcher.ui.CustomLabelFont
 import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.LabelStyler
 import com.supernova.launcher.ui.LauncherViewModel
@@ -120,6 +121,17 @@ class SettingsActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             photoPickCallback?.invoke(uri)
             photoPickCallback = null
+        }
+
+    // Label font > Custom font... (#122): the system file picker, so no
+    // storage permission. The font row's pick is parked here until the
+    // picked file is copied in and loads as a font.
+    private var labelFontCallback: (() -> Unit)? = null
+    private val pickLabelFontLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val then = labelFontCallback
+            labelFontCallback = null
+            if (uri != null) importLabelFont(uri, then)
         }
     private lateinit var adapter: SettingsAdapter
 
@@ -674,6 +686,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
             },
             pickIconPack = ::showIconPackPicker,
+            pickLabelFont = ::pickLabelFont,
             iconPackCoverage = { packCoverage },
             iconPackCoverageFailed = { packCoverageFailed },
             showIconPackCoverage = ::showIconPackCoverage,
@@ -1358,6 +1371,32 @@ class SettingsActivity : AppCompatActivity() {
     // A group's own page goes by the group's name.
     private fun applyGroupsTitle() {
         if (onGroupsPage()) binding.settingsTitle.text = groupsPane?.title ?: getString(R.string.drawer_groups)
+    }
+
+    private fun pickLabelFont(onImported: () -> Unit) {
+        labelFontCallback = onImported
+        runLogged("open font picker") { pickLabelFontLauncher.launch(CustomLabelFont.MIME_TYPES) }
+            .onFailure {
+                labelFontCallback = null
+                Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+            }
+    }
+
+    // Copies the font in off the main thread. A file that isn't a font
+    // changes nothing; one that is becomes the custom font and is chosen.
+    private fun importLabelFont(uri: android.net.Uri, then: (() -> Unit)?) {
+        val app = applicationContext
+        lifecycleScope.launch {
+            val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                CustomLabelFont.import(app, uri)
+            }
+            if (name == null) {
+                Toast.makeText(app, R.string.font_custom_failed, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            viewModel.setCustomLabelFont(name)
+            then?.invoke()
+        }
     }
 
     private fun pickPhoto(fromFiles: Boolean, onPicked: (android.net.Uri?) -> Unit) {

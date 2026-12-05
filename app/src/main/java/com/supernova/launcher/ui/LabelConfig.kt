@@ -35,7 +35,11 @@ data class LabelOverride(
 data class LabelConfig(
     val dock: LabelOverride = LabelOverride(),
     val drawer: LabelOverride = LabelOverride(),
-    val folder: LabelOverride = LabelOverride()
+    val folder: LabelOverride = LabelOverride(),
+    // The user's own label font (LabelFont.CUSTOM, #122): the name of its
+    // file under the app's files (CustomLabelFont), not the font itself.
+    // Null for none. A new font is a new name, so every label redraws.
+    val customFont: String? = null
 ) {
 
     // The override labels draw with: an empty one while switched off.
@@ -56,8 +60,21 @@ data class LabelConfig(
         LabelContext.FOLDER -> copy(folder = override)
     }
 
+    // The custom font file now in use. Removing it (null) puts every
+    // override that drew with it back to Default, as the desktop's goes.
+    fun withCustomFont(name: String?): LabelConfig {
+        if (name != null) return copy(customFont = name)
+        fun dropped(override: LabelOverride) =
+            if (override.font?.let(LabelFont::fromName) == LabelFont.CUSTOM) {
+                override.copy(font = LabelFont.DEFAULT.name)
+            } else {
+                override
+            }
+        return LabelConfig(dropped(dock), dropped(drawer), dropped(folder), customFont = null)
+    }
+
     fun encode(): String =
-        if (dock.isEmpty() && drawer.isEmpty() && folder.isEmpty()) {
+        if (dock.isEmpty() && drawer.isEmpty() && folder.isEmpty() && customFont == null) {
             ""
         } else {
             json.encodeToString(serializer(), this)

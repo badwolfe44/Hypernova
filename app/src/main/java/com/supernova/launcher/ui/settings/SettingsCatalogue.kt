@@ -51,6 +51,7 @@ import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarPlacement
 import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.IndicatorStyle
+import com.supernova.launcher.ui.CustomLabelFont
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LabelConfig
 import com.supernova.launcher.ui.LabelContext
@@ -86,6 +87,9 @@ object SettingsCatalogue {
         // stored value ("" = Default), Default's color, and the write.
         val pickColor: (Int, String, Int, (String) -> Unit) -> Unit = { _, _, _, _ -> },
         val pickIconPack: () -> Unit = {},
+        // Label font > Custom font... (#122): the font file picker, then
+        // the callback once the picked file is in and loads as a font.
+        val pickLabelFont: (onImported: () -> Unit) -> Unit = {},
         // Icons > Pack coverage (#83): the applied pack's coverage as last
         // worked out off the main thread (null while it is, or when the
         // pack couldn't be read: iconPackCoverageFailed), and its list.
@@ -380,10 +384,30 @@ object SettingsCatalogue {
             }
         ).foundByOldName(chip)
 
-        fun fontPick(current: LabelFont, onPick: (LabelFont) -> Unit) = pick(
-            R.string.label_font, LabelFont.entries, LabelFont.entries.indexOf(current),
-            { context.getString(EnumLabels.of(it)) }, onPick
-        )
+        // A label font's name on its row: Custom without its file draws,
+        // and so reads, Default (#122).
+        fun fontLabel(font: LabelFont, prefs: LauncherPrefs): String =
+            context.getString(EnumLabels.of(CustomLabelFont.shown(font, CustomLabelFont.installed(context, prefs))))
+
+        // The fonts, then Custom font... (the file picker; the font is
+        // chosen once its file is in), and Remove custom font while one is.
+        fun fontPick(current: LabelFont, onPick: (LabelFont) -> Unit) {
+            val installed = CustomLabelFont.installed(context, viewModel.state.value.prefs)
+            val fonts = LabelFont.entries
+            val labels = fonts.map {
+                context.getString(if (it == LabelFont.CUSTOM) R.string.font_custom_pick else EnumLabels.of(it))
+            } + listOfNotNull(context.getString(R.string.font_custom_remove).takeIf { installed })
+            val selected = fonts.indexOf(CustomLabelFont.shown(current, installed))
+            actions.pickChoice(
+                Choice(R.string.label_font, labels, selected, { index ->
+                    when (fonts.getOrNull(index)) {
+                        null -> viewModel.setCustomLabelFont(null)
+                        LabelFont.CUSTOM -> actions.pickLabelFont { onPick(LabelFont.CUSTOM) }
+                        else -> onPick(fonts[index])
+                    }
+                })
+            )
+        }
     }
 
     // The accent: its dot on the row, and every option's dot in the menu.
@@ -654,7 +678,7 @@ object SettingsCatalogue {
                     size = { it.labelSize },
                     setSize = { viewModel.set(Pref.labelSize, it) },
                     sizeDisplay = { context.getString(R.string.label_size_value, it) },
-                    font = { context.getString(EnumLabels.of(it.labelFont)) },
+                    font = { rows.fontLabel(it.labelFont, it) },
                     pickFont = {
                         rows.fontPick(viewModel.state.value.prefs.labelFont) {
                             viewModel.set(Pref.labelFont, it)
@@ -3263,7 +3287,7 @@ object SettingsCatalogue {
             SettingItem.Row(
                 R.string.label_font,
                 subtitle = {
-                    context.getString(EnumLabels.of(override(it).font?.let(LabelFont::fromName) ?: it.labelFont))
+                    rows.fontLabel(override(it).font?.let(LabelFont::fromName) ?: it.labelFont, it)
                 },
                 onClick = {
                     val prefs = viewModel.state.value.prefs

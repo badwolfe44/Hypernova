@@ -22,7 +22,11 @@ enum class LabelFont {
     BOLD,
     CONDENSED,
     SERIF,
-    MONOSPACE;
+    MONOSPACE,
+    // The user's own font file (#122), named in LabelConfig.customFont.
+    // Without the file it draws as Default; an older version reads the
+    // name it doesn't know as Default too.
+    CUSTOM;
 
     // Its name in the store and in a backup, read back leniently.
     object Names : SettingEnumSerializer<LabelFont>("LabelFont", entries, DEFAULT)
@@ -48,7 +52,24 @@ object LabelStyler {
             LabelFont.CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
             LabelFont.SERIF -> Typeface.SERIF
             LabelFont.MONOSPACE -> Typeface.MONOSPACE
+            LabelFont.CUSTOM -> Typeface.SANS_SERIF
         }
+    }
+
+    // The custom font, read from its file once per file name: a new font is
+    // a new name. Null while the file is gone (a restore on another phone)
+    // or unreadable, which draws Default. Binds run on the main thread only.
+    private var customName: String? = null
+    private var customFace: Typeface? = null
+
+    private fun typefaceFor(font: LabelFont, view: TextView, customFont: String?): Typeface {
+        if (font != LabelFont.CUSTOM) return typefaceFor(font)
+        if (customFont == null) return Typeface.SANS_SERIF
+        if (customFont != customName) {
+            customName = customFont
+            customFace = CustomLabelFont.load(view.context, customFont)
+        }
+        return customFace ?: Typeface.SANS_SERIF
     }
 
     // Labels drawn over the wallpaper stay light in both themes; labels on an
@@ -67,7 +88,8 @@ object LabelStyler {
         // A tile in a grid of rows (drawer, folder), not a list row.
         inGrid: Boolean = true
     ) {
-        val override = LabelConfig.decode(prefs.labelConfig).of(context)
+        val config = LabelConfig.decode(prefs.labelConfig)
+        val override = config.of(context)
         val surface = when (context) {
             LabelContext.DRAWER -> SurfaceId.DRAWER
             LabelContext.FOLDER -> SurfaceId.FOLDER
@@ -83,7 +105,7 @@ object LabelStyler {
         val size = (override.size ?: prefs.labelSize).coerceIn(9, 18)
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size.toFloat())
         view.setTextColor(parseColor(prefs.labelColor, fallback))
-        view.typeface = typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont)
+        view.typeface = typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont, view, config.customFont)
         applyLines(view, prefs, context, inGrid)
         if (override.shadow ?: prefs.labelShadow) {
             view.setShadowLayer(3f, 0f, 1f, 0xB3000000.toInt())

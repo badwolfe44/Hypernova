@@ -10,6 +10,8 @@
         <exclude domain="file" path="supernova_crash.log" />
         <exclude domain="file" path="unreadable_model.json" />
         <exclude domain="file" path="datastore/supernova_store.unreadable" />
+        <!-- The label font file (#122): the setting goes, the font does not. -->
+        <exclude domain="file" path="label_fonts/" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="." />

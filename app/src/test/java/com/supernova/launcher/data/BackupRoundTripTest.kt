@@ -14,6 +14,7 @@ import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.ui.NavBarButtons
 import com.supernova.launcher.ui.StatusBarIcons
 import com.supernova.launcher.ui.theme.PaletteSourceMode
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -700,5 +701,35 @@ class BackupRoundTripTest {
         assertEquals(9, remapped.items[2].appWidgetId)
         assertEquals(100, remapped.feedCards[0].appWidgetId)
         assertEquals(model, RestoredWidgets.withRemappedIds(model, emptyMap()) { _, _ -> true })
+    }
+
+    // The custom label font (#122) is a font choice and a file name in the
+    // labelConfig document; a store or backup without them draws Default,
+    // and with them they come back as written. The font file isn't in it.
+    @Test
+    fun customLabelFontMissingStaysDefault() {
+        val store = mutablePreferencesOf(Pref.labelSize.key to 12)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(LabelFont.DEFAULT, prefs.labelFont)
+        assertEquals(null, com.supernova.launcher.ui.LabelConfig.decode(prefs.labelConfig).customFont)
+
+        val config = com.supernova.launcher.ui.LabelConfig().withCustomFont("label_font_5").encode()
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(labelFont = LabelFont.CUSTOM, labelConfig = config))
+        val back = LauncherPreferences.decode(target)
+        assertEquals(LabelFont.CUSTOM, back.labelFont)
+        assertEquals("label_font_5", com.supernova.launcher.ui.LabelConfig.decode(back.labelConfig).customFont)
+
+        val raw = """
+            {"version":1,"exportedAtEpochMs":1,
+             "model":{"version":5,"items":[],"pageCount":1,"defaultPage":0},
+             "prefs":{"labelFont":"CUSTOM","labelConfig":${json.encodeToString(String.serializer(), config)}}}
+        """.trimIndent()
+        val decoded = json.decodeFromString<BackupPayload>(raw).prefs
+        assertEquals(LabelFont.CUSTOM, decoded.labelFont)
+        assertEquals("label_font_5", com.supernova.launcher.ui.LabelConfig.decode(decoded.labelConfig).customFont)
+        // A name this version doesn't know (a later font) reads as Default.
+        val later = json.decodeFromString<BackupPayload>(raw.replace("\"CUSTOM\"", "\"LATER_FONT\"")).prefs
+        assertEquals(LabelFont.DEFAULT, later.labelFont)
     }
 }

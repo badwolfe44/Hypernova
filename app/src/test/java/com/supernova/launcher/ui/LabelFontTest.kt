@@ -32,4 +32,13 @@ class LabelFontTest {
         assertEquals(LabelFont.DEFAULT, LabelFont.entries.first())
         assertTrue(LabelFont.entries.indexOf(LabelFont.LIGHT) < LabelFont.entries.indexOf(LabelFont.SERIF))
     }
+
+    // Custom (#122) is stored by name like the rest and comes last, after
+    // the built-in fonts.
+    @Test
+    fun customRoundTripsByNameAndComesLast() {
+        assertEquals(LabelFont.CUSTOM, LabelFont.fromName("CUSTOM"))
+        assertEquals(LabelFont.CUSTOM, LabelFont.fromName("custom"))
+        assertEquals(LabelFont.CUSTOM, LabelFont.entries.last())
+    }
 }

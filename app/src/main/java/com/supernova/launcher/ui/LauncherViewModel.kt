@@ -1337,6 +1337,20 @@ class LauncherViewModel(
         }
     }
 
+    // Custom font... (#122): the label font file now in use, its older files
+    // deleted. Null is Remove custom font: the file goes and every label
+    // that drew with it is Default again. Each write reads the stored value
+    // in its own edit, so the font choice written next to it isn't lost.
+    fun setCustomLabelFont(name: String?) = persist {
+        preferences.update(Pref.labelConfig) { LabelConfig.decode(it.labelConfig).withCustomFont(name).encode() }
+        if (name == null) {
+            preferences.update(Pref.labelFont) {
+                if (it.labelFont == LabelFont.CUSTOM) LabelFont.DEFAULT else it.labelFont
+            }
+        }
+        withContext(Dispatchers.IO) { CustomLabelFont.removeExcept(getApplication(), name) }
+    }
+
     // A setting changed from its stored value, in one edit (LauncherPreferences.update).
     fun <T : Any> update(spec: com.supernova.launcher.data.PrefSpec<T>, transform: (LauncherPrefs) -> T) =
         persist { preferences.update(spec, transform) }

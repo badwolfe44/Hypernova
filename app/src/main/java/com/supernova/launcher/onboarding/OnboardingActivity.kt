@@ -805,8 +805,13 @@ class OnboardingActivity : AppCompatActivity() {
         column.addView(tiles.grid(BAR_COLUMNS, placements), tiles.matchWrap().apply { topMargin = dp(HEADING_GAP_DP) })
         column.addView(heading(R.string.drawer_style), tiles.matchWrap().apply { topMargin = dp(SECTION_GAP_DP) })
         column.addView(tiles.grid(BAR_COLUMNS, styles), tiles.matchWrap().apply { topMargin = dp(HEADING_GAP_DP) })
+        // Sized to fit the options box at the default font scale. A larger
+        // font pushes the drawer row past it: the scroll bar then stays in
+        // sight to show the rest is a scroll away (it draws only when the
+        // column does not fit).
         return android.widget.ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(column)
         }
@@ -1030,9 +1035,9 @@ class OnboardingActivity : AppCompatActivity() {
         private const val SEARCH_INSET_DP = 7
 
         private const val BAR_COLUMNS = 3
-        private const val BAR_TILE_DP = 48
-        private const val HEADING_GAP_DP = 6
-        private const val SECTION_GAP_DP = 10
+        private const val BAR_TILE_DP = 44
+        private const val HEADING_GAP_DP = 4
+        private const val SECTION_GAP_DP = 8
 
         private const val NAMES_TILE_DP = 104
         private const val SAMPLE_SP = 28f

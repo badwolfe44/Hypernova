@@ -631,6 +631,9 @@
     <string name="lib_error_prone_annotations" translatable="false">Error Prone Annotations</string>
     <string name="lib_jspecify" translatable="false">JSpecify</string>
     <string name="lib_leakcanary" translatable="false">LeakCanary</string>
+    <string name="lib_curtains" translatable="false">Curtains</string>
+    <string name="lib_detail_in_leakcanary">Included with LeakCanary</string>
+    <string name="license_copyright_protobuf" translatable="false">Copyright 2008 Google Inc. All rights reserved.</string>
     <string name="about_whats_new">What\'s new</string>
     <string name="about_whats_new_summary">Changes in this version</string>
     <string name="about_whats_new_title">What\'s new in %1$s</string>

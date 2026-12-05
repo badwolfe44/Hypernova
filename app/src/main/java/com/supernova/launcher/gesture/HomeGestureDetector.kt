@@ -105,9 +105,15 @@ class HomeGestureDetector(
                     val dx = abs(e.x - doubleTapStartX)
                     if (abs(dy) >= minSwipeDistance && abs(dy) > dx * DIRECTION_BIAS) {
                         doubleTapSwiped = true
-                        onGesture(
-                            if (dy < 0) Gesture.DOUBLE_TAP_SWIPE_UP else Gesture.DOUBLE_TAP_SWIPE_DOWN
-                        )
+                        // A paged side dock's column claims the swipes along
+                        // it (suppressSwipe): its lift turns the dock's page,
+                        // and running this as well was two actions from one
+                        // gesture. No double tap on the lift either.
+                        if (!(if (dy < 0) suppressUp else suppressDown)) {
+                            onGesture(
+                                if (dy < 0) Gesture.DOUBLE_TAP_SWIPE_UP else Gesture.DOUBLE_TAP_SWIPE_DOWN
+                            )
+                        }
                     } else if (dx >= minSwipeDistance) {
                         // The second press became a sideways page swipe: no
                         // double-tap on the lift (B118).
@@ -258,7 +264,9 @@ class HomeGestureDetector(
     // An icon with its own swipe action in this direction claims the lift.
     // Called from the icon's touch listener as the press lands, which is after
     // this detector has seen the same down and cleared the flags.
-    // A paged dock claims the sideways lift the same way, for its own pages.
+    // A paged dock claims the sideways lift the same way, for its own pages;
+    // a paged side dock's column claims up and down, the double tap's swipes
+    // included (a press on an icon is never a double tap).
     fun suppressSwipe(up: Boolean, down: Boolean, sideways: Boolean = false) {
         if (up) suppressUp = true
         if (down) suppressDown = true

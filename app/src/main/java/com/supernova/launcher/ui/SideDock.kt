@@ -125,6 +125,17 @@ internal object SideDock {
         val inset = maxOf(innerPadding / 2f, radius)
         return if (edge == Gravity.LEFT) width - inset else inset
     }
+
+    // What a paged column adds to its padding on the side facing the page,
+    // so the dots stand clear of the icons: with the default padding of 0
+    // they sat against the middle slot's icon. Nothing when the padding is
+    // already wide enough, or there is only one page and so no dots.
+    // room: the padding the dots need (DOTS_ROOM_DP).
+    fun dotsRoom(pages: Int, innerPadding: Int, room: Int): Int =
+        if (pages <= 1) 0 else (room - innerPadding).coerceAtLeast(0)
+
+    // A 5dp dot with 2.5dp clear on each side of it.
+    const val DOTS_ROOM_DP = 10
 }
 
 // The side dock's page dots, drawn in the column's overlay so they neither

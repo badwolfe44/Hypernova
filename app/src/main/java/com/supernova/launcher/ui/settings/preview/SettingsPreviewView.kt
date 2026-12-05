@@ -612,7 +612,10 @@ class SettingsPreviewView @JvmOverloads constructor(
     }
 
     private fun buildHome(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
-        val row = newRow()
+        // Left to right in every language: the home screen places its icons
+        // by their column from the left (WorkspaceCanvas.onLayout) and never
+        // mirrors them, so a right-to-left row showed the user's row backwards.
+        val row = newRow().apply { layoutDirection = LAYOUT_DIRECTION_LTR }
         fun addSlot(icon: Drawable, label: CharSequence) {
             val column = iconColumn(icon, label, labelLines = 2)
             val pad = dp(HOME_ITEM_PADDING_DP)
@@ -628,7 +631,15 @@ class SettingsPreviewView @JvmOverloads constructor(
         val own = HomeRowPick.firstRow(viewModel.state.value.model, prefs.gridCols, prefs.gridRows)
         if (own != null) {
             homeSlots = own.size
-            val icons = com.supernova.launcher.ui.ItemIcons(context, viewModel)
+            val icons = homeItemIcons(viewModel)
+            // Only this row's items keep a picture between binds.
+            val ids = own.mapNotNullTo(HashSet()) { it?.id }
+            lastHomeIcons.keys.retainAll(ids)
+            homeFolderPictures.keys.retainAll(
+                own.mapNotNullTo(HashSet()) { item ->
+                    item?.takeIf { it.itemType == ItemType.FOLDER }?.let { homeFolderPictureKey(it, viewModel) }
+                }
+            )
             own.forEach { item ->
                 addSlot(0.toDrawable(), item?.let { homeLabel(it, viewModel) }.orEmpty())
                 if (item != null) showHomeIcon(iconViews.last(), item, viewModel, icons)
@@ -704,7 +715,12 @@ class SettingsPreviewView @JvmOverloads constructor(
     ) {
         val generation = bindGeneration
         val late = { if (generation == bindGeneration) showHomeIcon(view, item, viewModel, icons) }
-        val icon = homeItemIcon(item, viewModel, icons, late)?.copied() ?: return
+        // While a late icon renders, the item keeps the picture it showed
+        // last, as the home screen does (#292): every setting changed on the
+        // page binds again, which blanked a shortcut or folder until it came
+        // back.
+        val fresh = homeItemIcon(item, viewModel, icons, late, pendingAsNull = item.id in lastHomeIcons)
+        val icon = (fresh?.also { lastHomeIcons[item.id] = it } ?: lastHomeIcons[item.id])?.copied() ?: return
         view.setImageDrawable(
             if (item.itemType == ItemType.FOLDER) {
                 val count = icons.folderBadgeCount(item)
@@ -721,7 +737,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         item: LauncherItem,
         viewModel: LauncherViewModel,
         icons: com.supernova.launcher.ui.ItemIcons,
-        onLate: () -> Unit
+        onLate: () -> Unit,
+        pendingAsNull: Boolean
     ): Drawable? {
         val catalog = viewModel.appCatalog()
         val app = item.packageName?.let { pkg ->
@@ -732,12 +749,76 @@ class SettingsPreviewView @JvmOverloads constructor(
             null
         }
         return when (item.itemType) {
-            ItemType.FOLDER -> icons.folderPreviewDrawable(item, onLate)
+            ItemType.FOLDER -> homeFolderIcon(item, viewModel, icons, onLate, pendingAsNull)
             ItemType.WIDGET -> null
             ItemType.APP -> app?.let(::appIcon)
             ItemType.SHORTCUT -> icons.shortcutLook(item, onLate)?.let { look -> look.icon ?: app?.let(::appIcon) }
         }
     }
+
+    // One ItemIcons for every bind with the same view model: its shortcut
+    // icons are kept between binds, so a rebind finds them rendered rather
+    // than blanking them and rendering them again.
+    private var homeIcons: com.supernova.launcher.ui.ItemIcons? = null
+    private var homeIconsModel: LauncherViewModel? = null
+
+    private fun homeItemIcons(viewModel: LauncherViewModel): com.supernova.launcher.ui.ItemIcons =
+        homeIcons?.takeIf { homeIconsModel === viewModel }
+            ?: com.supernova.launcher.ui.ItemIcons(context, viewModel).also {
+                homeIcons = it
+                homeIconsModel = viewModel
+                lastHomeIcons.clear()
+                homeFolderPictures.clear()
+                homeFolderPicturesDue.clear()
+            }
+
+    // Each item of the user's row's last icon (before its badge), by id.
+    private val lastHomeIcons = HashMap<String, Drawable>()
+
+    // A folder's own picture or pack icon, decoded and rendered on the icon
+    // thread rather than on the main thread at every bind, as the page
+    // overview does (#79), and kept by what it is drawn from. A null entry:
+    // no icon came of it (its pack gone), so the folder shows its members.
+    // The icon generation in the key drops one drawn before the icon look
+    // changed. Due: the renders on their way, with whoever waits for each.
+    private val homeFolderPictures = HashMap<List<Any?>, Drawable?>()
+    private val homeFolderPicturesDue = HashMap<List<Any?>, MutableList<() -> Unit>>()
+
+    private fun homeFolderIcon(
+        item: LauncherItem,
+        viewModel: LauncherViewModel,
+        icons: com.supernova.launcher.ui.ItemIcons,
+        onLate: () -> Unit,
+        pendingAsNull: Boolean
+    ): Drawable? {
+        val custom = !item.iconBase64.isNullOrEmpty() || (item.customIconPack != null && item.customIconName != null)
+        if (!custom) return icons.folderPreviewDrawable(item, onLate, pendingAsNull)
+        val key = homeFolderPictureKey(item, viewModel)
+        if (homeFolderPictures.containsKey(key)) {
+            return homeFolderPictures[key] ?: icons.folderPreviewDrawable(item, onLate, pendingAsNull)
+        }
+        homeFolderPicturesDue[key]?.let { waiting ->
+            waiting += onLate
+            return null
+        }
+        homeFolderPicturesDue[key] = mutableListOf(onLate)
+        com.supernova.launcher.data.IconThread.compute({
+            listOfNotNull(
+                icons.customFolderIcon(
+                    item.iconBase64, item.customIconPack, item.customIconName, item.iconRaw, isFolder = true
+                )
+            )
+        }) { rendered ->
+            val waiting = homeFolderPicturesDue.remove(key) ?: return@compute
+            homeFolderPictures[key] = rendered.firstOrNull()
+            waiting.forEach { it() }
+        }
+        return null
+    }
+
+    private fun homeFolderPictureKey(item: LauncherItem, viewModel: LauncherViewModel): List<Any?> = listOf(
+        viewModel.state.value.iconGeneration, item.iconBase64, item.customIconPack, item.customIconName, item.iconRaw
+    )
 
     // Resolved once per view: how to recognise the app the phone uses for
     // each everyday role below.

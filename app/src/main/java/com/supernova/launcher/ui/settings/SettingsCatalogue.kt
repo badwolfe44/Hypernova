@@ -5,6 +5,7 @@ import android.content.Context
 import android.widget.Toast
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
+import com.supernova.launcher.data.DrawerGridOrientation
 import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
@@ -95,6 +96,7 @@ object SettingsCatalogue {
         val editHiddenApps: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
         val pickDrawerGrid: () -> Unit = {},
+        val pickDrawerGridLandscape: () -> Unit = {},
         val editFolderIcon: () -> Unit = {},
         val editBadgedApps: () -> Unit = {},
         val postTestBadge: () -> Unit = {},
@@ -872,6 +874,25 @@ object SettingsCatalogue {
                         )
                     },
                     onClick = actions.pickDrawerGrid
+                ).hiddenWhen { dependsOn(R.string.drawer_style, it.drawerStyle == DrawerStyle.VERTICAL_LIST) },
+                // Drawer grid's landscape twin (DrawerGridOrientation): Same
+                // as portrait until set.
+                SettingItem.Row(
+                    R.string.drawer_grid_landscape,
+                    subtitle = { prefs ->
+                        if (DrawerGridOrientation.followsPortrait(prefs)) {
+                            context.getString(R.string.drawer_grid_follow_portrait)
+                        } else {
+                            val auto = context.getString(R.string.drawer_columns_auto)
+                            context.getString(
+                                R.string.drawer_grid_value,
+                                DrawerGridOrientation.rows(prefs, landscape = true).takeIf { it > 0 }?.toString() ?: auto,
+                                DrawerGridOrientation.columns(prefs, landscape = true).takeIf { it > 0 }?.toString()
+                                    ?: auto
+                            )
+                        }
+                    },
+                    onClick = actions.pickDrawerGridLandscape
                 ).hiddenWhen { dependsOn(R.string.drawer_style, it.drawerStyle == DrawerStyle.VERTICAL_LIST) },
                 SettingItem.Toggle(
                     R.string.drawer_auto_keyboard,

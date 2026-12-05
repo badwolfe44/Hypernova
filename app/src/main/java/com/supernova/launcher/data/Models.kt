@@ -231,6 +231,10 @@ data class LauncherPrefs(
     val drawerColumns: Int = 0,
     // Rows for the paged drawer style; 0 = derive from the sheet height.
     val drawerRows: Int = 0,
+    // The two above for landscape (DrawerGridOrientation): -1 follows the
+    // portrait value (the default, as before), 0 = Auto, else the count.
+    val drawerColumnsLandscape: Int = DrawerGridOrientation.FOLLOW,
+    val drawerRowsLandscape: Int = DrawerGridOrientation.FOLLOW,
     // Opening the drawer focuses search and shows the IME; the keyboard goes
     // back down with the sheet on close.
     val drawerAutoKeyboard: Boolean = true,

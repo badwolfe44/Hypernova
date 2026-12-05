@@ -44,6 +44,11 @@ class ColorSheet(
         render()
     }
 
+    // What runs when the sheet closes, the last pick already sent.
+    private var onDismiss: () -> Unit = {}
+
+    fun onDismiss(action: () -> Unit): ColorSheet = apply { onDismiss = action }
+
     fun show(@StringRes title: Int, current: String, onPick: (String) -> Unit) {
         this.onPick = onPick
         val stored = current.takeIf { it.isNotEmpty() }?.let { runCatching { it.toColorInt() }.getOrNull() }
@@ -91,7 +96,10 @@ class ColorSheet(
         custom.show(rgb ?: defaultColor)
         val dialog = Sheets.open(context)
         dialog.setContentView(binding.root)
-        dialog.setOnDismissListener { custom.remember() }
+        dialog.setOnDismissListener {
+            custom.remember()
+            onDismiss()
+        }
         dialog.show()
     }
 

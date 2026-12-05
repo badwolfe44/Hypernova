@@ -797,6 +797,17 @@
     <string name="widget_colors_launcher">Match launcher colours</string>
     <string name="widget_colors_accent">Accent colour</string>
     <string name="widget_color_accent">Widget accent</string>
+    <string name="widget_colors_custom">Custom colour</string>
+    <string name="widget_color_custom">Widget colour</string>
+    <string name="widget_colors_follow">Follow global (%1$s)</string>
+    <string name="widget_colors_pick">Custom colour…</string>
+    <string name="widget_colors_menu">Colours</string>
+    <string name="widget_preset_brown">Brown</string>
+    <string name="widget_preset_slate">Slate</string>
+    <string name="widget_preset_grey">Grey</string>
+    <string name="widget_preset_lime">Lime</string>
+    <string name="widget_preset_lavender">Lavender</string>
+    <string name="widget_preset_mint">Mint</string>
     <string name="widget_padding">Widget padding</string>
     <string name="desktop_locked_toast">Layout is locked</string>
     <string name="page_indicator">Page indicator</string>

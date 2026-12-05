@@ -298,6 +298,7 @@ object Pref {
     val widgetCornerRadius = int("widget_corner_radius", 0..WIDGET_RADIUS_MAX)
     val widgetColorMode = choice("widget_color_mode", WidgetColorMode.entries)
     val widgetColorAccent = choice("widget_color_accent", com.supernova.launcher.ui.theme.AccentColor.entries)
+    val widgetColorCustom = text("widget_color_custom")
     val showScrims = bool("show_scrims")
     val dockShadow = choice("dock_shadow", DockShadow.entries)
     val wallpaperZoom = bool("wallpaper_zoom")

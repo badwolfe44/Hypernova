@@ -579,6 +579,18 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // Long-press > Colours: the widget's own colours (WidgetColors), or null
+    // to follow the Widget colours setting.
+    suspend fun setWidgetColors(itemId: String, colors: String?) {
+        mutate { current ->
+            current.copy(
+                items = current.items.map {
+                    if (it.id == itemId && it.itemType == ItemType.WIDGET) it.copy(widgetColors = colors) else it
+                }
+            )
+        }
+    }
+
     // Long-press > Large icon / Normal icon. Nothing changes where the
     // page has no room for it (the caller says so first).
     suspend fun setIconSize(itemId: String, large: Boolean, cols: Int, rows: Int) {

@@ -67,4 +67,60 @@ class WidgetColorsTest {
             WidgetColors.key(launcher.copy(widgetColorAccent = AccentColor.GREEN))
         )
     }
+
+    // A widget with no choice of its own wears the setting's colours; its own
+    // choice wins, and one this build cannot read follows the setting.
+    @Test
+    fun aWidgetsOwnChoiceWinsOverTheSetting() {
+        val accent = LauncherPrefs(widgetColorMode = WidgetColorMode.ACCENT, widgetColorAccent = AccentColor.GREEN)
+        assertEquals(WidgetColors.Source.Accent(AccentColor.GREEN), WidgetColors.source(accent))
+        assertEquals(WidgetColors.Source.Own, WidgetColors.source(accent, WidgetColors.OWN))
+        assertEquals(WidgetColors.Source.Launcher, WidgetColors.source(accent, WidgetColors.LAUNCHER))
+        assertEquals(WidgetColors.Source.Seed(0xFF112233.toInt()), WidgetColors.source(accent, "#FF112233"))
+        assertEquals(WidgetColors.Source.Accent(AccentColor.GREEN), WidgetColors.source(accent, "from-the-future"))
+        assertEquals(WidgetColors.key(accent), WidgetColors.key(accent, null))
+        assertEquals("", WidgetColors.key(accent, WidgetColors.OWN))
+        assertNotEquals(WidgetColors.key(accent, "#FF112233"), WidgetColors.key(accent, "#FF445566"))
+        // A widget can wear colours while the setting leaves the others theirs.
+        assertTrue(WidgetColors.key(LauncherPrefs(), "#FF112233").isNotEmpty())
+    }
+
+    // The Custom colour mode wears its colour; with none picked yet, the
+    // preset accent stands in.
+    @Test
+    fun theCustomModeWearsItsColourOrTheAccent() {
+        val custom = LauncherPrefs(widgetColorMode = WidgetColorMode.CUSTOM, widgetColorAccent = AccentColor.RED)
+        assertEquals(WidgetColors.Source.Accent(AccentColor.RED), WidgetColors.source(custom))
+        assertEquals(
+            WidgetColors.Source.Seed(0xFF8D6E63.toInt()),
+            WidgetColors.source(custom.copy(widgetColorCustom = "#808D6E63"))
+        )
+        assertNotEquals(
+            WidgetColors.key(custom.copy(widgetColorCustom = "#FF112233")),
+            WidgetColors.key(custom.copy(widgetColorCustom = "#FF445566"))
+        )
+    }
+
+    // Stored colours read back opaque (a palette has no opacity); anything
+    // else reads as no colour.
+    @Test
+    fun storedColoursParseOpaque() {
+        assertEquals(0xFF112233.toInt(), WidgetColors.parseColor("#112233"))
+        assertEquals(0xFF112233.toInt(), WidgetColors.parseColor("#00112233"))
+        assertEquals(0xFFABCDEF.toInt(), WidgetColors.parseColor("abcdef"))
+        assertEquals(null, WidgetColors.parseColor(""))
+        assertEquals(null, WidgetColors.parseColor("#12345"))
+        assertEquals(null, WidgetColors.parseColor("#GG2233"))
+        assertEquals(null, WidgetColors.parseColor(WidgetColors.OWN))
+        assertEquals("#FF112233", WidgetColors.format(0x00112233))
+        assertEquals(0xFF607D8B.toInt(), WidgetColors.parseColor(WidgetColors.format(0xFF607D8B.toInt())))
+    }
+
+    // The widget-only presets add colours the accents don't have.
+    @Test
+    fun theExtraPresetsAreNewColours() {
+        val colours = WidgetColors.EXTRA_PRESETS.map { it.second }
+        assertEquals(colours.size, colours.distinct().size)
+        assertEquals(WidgetColors.EXTRA_PRESETS.size, WidgetColors.EXTRA_PRESETS.map { it.first }.distinct().size)
+    }
 }

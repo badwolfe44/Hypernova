@@ -760,6 +760,24 @@
     <string name="about_report_issue_summary">Opens a new issue on GitHub</string>
     <string name="about_device_details">Supernova %1$s, Android %2$s (API %3$d), %4$s</string>
     <string name="about_no_browser">No app here opens links</string>
+    <!-- About > Send device info: a mail draft with no recipient; Supernova sends nothing itself. -->
+    <string name="device_info_send">Send device info</string>
+    <string name="device_info_send_summary">Opens your mail app with this phone\'s details filled in</string>
+    <string name="device_info_subject">Supernova device info</string>
+    <string name="device_info_no_mail_app">No mail app on this phone</string>
+    <string name="device_info_heading">Device details</string>
+    <!-- One line of the draft: a label, then its value. -->
+    <string name="device_info_line">%1$s: %2$s</string>
+    <string name="device_info_app">Supernova</string>
+    <string name="device_info_app_value">%1$s</string>
+    <string name="device_info_android">Android</string>
+    <string name="device_info_android_value">%1$s (API %2$d)</string>
+    <string name="device_info_device">Device</string>
+    <string name="device_info_screen">Screen</string>
+    <!-- Width × height in pixels, then the density bucket such as xxhdpi with its dpi. -->
+    <string name="device_info_screen_value">%1$d × %2$d px, %4$s (%3$d)</string>
+    <string name="device_info_grid">Home grid</string>
+    <string name="device_info_icon_pack">Icon pack</string>
     <string name="about_source">Source code</string>
     <string name="about_source_url" translatable="false">https://github.com/tanujnotes/Supernova</string>
     <string name="about_privacy">Privacy policy</string>

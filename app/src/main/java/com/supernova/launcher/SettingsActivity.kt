@@ -636,6 +636,9 @@ class SettingsActivity : AppCompatActivity() {
                 }
             },
             pickIconPack = ::showIconPackPicker,
+            iconPackCoverage = { packCoverage },
+            iconPackCoverageFailed = { packCoverageFailed },
+            showIconPackCoverage = ::showIconPackCoverage,
             pickIconShape = ::showIconShapePicker,
             resetCustomIcons = ::confirmResetCustomIcons,
             resetHiddenLabels = ::confirmResetHiddenLabels,
@@ -943,6 +946,7 @@ class SettingsActivity : AppCompatActivity() {
                     }
                     binding.settingsRecycler.followLauncherAnimations(state.prefs)
                     adapter.updatePrefs(state.prefs)
+                    followPackCoverage()
                     groupsPane?.refresh()
                     bindPreviewPane(currentSection)
                     applySettingsSurface(state.prefs)
@@ -1227,6 +1231,7 @@ class SettingsActivity : AppCompatActivity() {
         applyHeader(section)
         showGroupsPane(onGroupsPage())
         followDataPage(section.takeUnless { searchActive || currentTab != Tab.SETTINGS })
+        followPackCoverage()
 
         // Search mode replaces whatever list was showing with flat results;
         // the rows are plain Rows, so the ordinary adapter renders them. Each
@@ -2369,6 +2374,57 @@ class SettingsActivity : AppCompatActivity() {
             localData = measured
             if (currentSection?.title == R.string.data_privacy) render()
         }
+    }
+
+    // Icons > Pack coverage (#83): how many of the apps the applied pack has
+    // an icon for, worked out off the main thread while the Icons page (or
+    // a search) is up, and again when the pack or the apps change; the row
+    // reads it from here (Actions.iconPackCoverage).
+    private var packCoverage: com.supernova.launcher.data.IconPackCoverage.Result? = null
+    private var packCoverageFailed = false
+    private var packCoverageKey: Pair<String, List<LaunchableApp>>? = null
+    private var packCoverageJob: kotlinx.coroutines.Job? = null
+
+    private fun followPackCoverage() {
+        val state = viewModel.state.value
+        val pack = state.prefs.iconPack
+        val shown = currentTab == Tab.SETTINGS &&
+            (searchActive || currentSection?.title == R.string.settings_section_icons)
+        if (!shown || pack.isEmpty()) {
+            packCoverageJob?.cancel()
+            packCoverageKey = null
+            packCoverage = null
+            packCoverageFailed = false
+            return
+        }
+        val apps = state.apps.filterNot { it.privateSpace }
+        val key = pack to apps
+        if (key == packCoverageKey) return
+        // Another pack starts from Counting; the same pack keeps its count
+        // on show until the apps' new one is in.
+        if (packCoverageKey?.first != pack) {
+            packCoverage = null
+            packCoverageFailed = false
+        }
+        packCoverageKey = key
+        packCoverageJob?.cancel()
+        packCoverageJob = lifecycleScope.launch {
+            val result = runLogged("count the icon pack's apps") { viewModel.iconPackCoverage(pack, apps) }.getOrNull()
+            if (packCoverageKey != key) return@launch
+            packCoverage = result
+            packCoverageFailed = result == null
+            adapter.updatePrefs(viewModel.state.value.prefs)
+        }
+    }
+
+    private fun showIconPackCoverage() {
+        val pack = viewModel.state.value.prefs.iconPack.takeIf { it.isNotEmpty() } ?: return
+        val coverage = packCoverage ?: run {
+            val said = if (packCoverageFailed) R.string.icon_pack_coverage_unknown else R.string.icon_pack_coverage_counting
+            Toast.makeText(this, said, Toast.LENGTH_SHORT).show()
+            return
+        }
+        com.supernova.launcher.ui.PackCoverageList.show(this, lifecycleScope, viewModel, pack, coverage)
     }
 
     // A row's Clear: confirmed first, saying what goes and that the layout

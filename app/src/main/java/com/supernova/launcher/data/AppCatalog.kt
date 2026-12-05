@@ -842,6 +842,9 @@ class AppCatalog(
     fun packMatches(packPackage: String, packageName: String, className: String): List<String> =
         iconPacks.matchesFor(packPackage, packageName, className)
 
+    fun packCoverage(packPackage: String, apps: List<LaunchableApp>): IconPackCoverage.Result? =
+        iconPacks.coverage(packPackage, apps)
+
     // A pack drawable pushed through the normal pipeline so it matches the
     // global shape; used for custom folder icons.
     fun renderPackDrawable(packPackage: String, drawableName: String): Drawable? {

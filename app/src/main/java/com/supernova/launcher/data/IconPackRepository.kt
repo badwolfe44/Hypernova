@@ -139,6 +139,8 @@ class IconPackRepository(private val context: Context) {
         // Name to id for the pack's drawables (PackDrawableIds), once read.
         var ids: Map<String, Int>? = null
         var byApp: Map<String, List<Pair<String, String>>>? = null
+        // The components the appfilter has a calendar icon for, read with byApp.
+        var calendars: Set<String> = emptySet()
     }
 
     private val browsed = android.util.LruCache<String, BrowsedPack>(BROWSED_PACKS)
@@ -491,15 +493,47 @@ class IconPackRepository(private val context: Context) {
     @android.annotation.SuppressLint("DiscouragedApi")
     fun matchesFor(packPackage: String, packageName: String, className: String): List<String> {
         val pack = browse(packPackage) ?: return emptyList()
-        val byApp = synchronized(pack) {
-            pack.byApp ?: readEntries(pack.resources, packPackage).also { pack.byApp = it }
-        }
+        val byApp = entriesOf(pack, packPackage)
         return matchOrder(byApp[packageName].orEmpty(), "$packageName/$className")
             .filter { pack.resources.getIdentifier(it, "drawable", packPackage) != 0 }
     }
 
-    // The appfilter's entries (component to drawable), by app package.
-    private fun readEntries(resources: Resources, packPackage: String): Map<String, List<Pair<String, String>>> {
+    // How many of `apps` a pack has an icon for, and which it hasn't (#83):
+    // read from the pack's appfilter and its drawables, applied or not.
+    // Null when the pack can't be opened. Slow on a big pack: call it off
+    // the main thread.
+    @android.annotation.SuppressLint("DiscouragedApi")
+    fun coverage(packPackage: String, apps: List<LaunchableApp>): IconPackCoverage.Result? {
+        val pack = browse(packPackage) ?: return null
+        val byApp = entriesOf(pack, packPackage)
+        val calendars = synchronized(pack) { pack.calendars }
+        val ids = synchronized(pack) {
+            pack.ids ?: PackDrawableIds.read(pack.resources, packPackage, byApp.values.flatten().map { it.second })
+                .also { pack.ids = it }
+        }
+        return IconPackCoverage.of(apps, byApp, calendars) { name ->
+            ids?.containsKey(name) ?: (pack.resources.getIdentifier(name, "drawable", packPackage) != 0)
+        }
+    }
+
+    private fun entriesOf(pack: BrowsedPack, packPackage: String): Map<String, List<Pair<String, String>>> =
+        synchronized(pack) {
+            pack.byApp ?: run {
+                val calendars = HashSet<String>()
+                readEntries(pack.resources, packPackage, calendars).also {
+                    pack.byApp = it
+                    pack.calendars = calendars
+                }
+            }
+        }
+
+    // The appfilter's entries (component to drawable), by app package; the
+    // components with a calendar icon go in `calendars`.
+    private fun readEntries(
+        resources: Resources,
+        packPackage: String,
+        calendars: MutableSet<String>
+    ): Map<String, List<Pair<String, String>>> {
         val entries = HashMap<String, MutableList<Pair<String, String>>>()
         readAppFilter(resources, packPackage) { parser ->
             runLogged("read icon pack matches") {
@@ -511,6 +545,8 @@ class IconPackRepository(private val context: Context) {
                             entries.getOrPut(component.substringBefore('/')) { mutableListOf() }
                                 .add(component to drawable)
                         }
+                    } else if (parser.eventType == XmlPullParser.START_TAG && parser.name == "calendar") {
+                        parser.getAttributeValue(null, "component")?.let(::normalizeComponent)?.let(calendars::add)
                     }
                     parser.next()
                 }

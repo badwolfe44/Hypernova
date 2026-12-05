@@ -1,7 +1,9 @@
 package com.supernova.launcher.ui
 
 import android.app.Activity
+import android.app.SearchManager
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.speech.RecognizerIntent
@@ -20,6 +22,7 @@ import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.WebSearchRoutes
 import com.supernova.launcher.runLogged
 
 // What a bound action does. Home gestures, the home button pressed again,
@@ -151,6 +154,10 @@ class ActionRunner(
                 startVoiceSearch()
                 true
             }
+            GestureAction.WEB_SEARCH -> {
+                startWebSearch()
+                true
+            }
             GestureAction.PRIVATE_SPACE -> {
                 host.openPrivateSpace(anchor)
                 true
@@ -191,6 +198,21 @@ class ActionRunner(
             if (ok) return
         }
         Toast.makeText(activity, R.string.voice_search_unavailable, Toast.LENGTH_SHORT).show()
+    }
+
+    // Open web search (#38): each route in turn, blind-started so a missing
+    // app can't crash, else a toast. Nothing is fetched here.
+    private fun startWebSearch() {
+        val globalSearch = runCatching {
+            activity.getSystemService(SearchManager::class.java)?.globalSearchActivity?.flattenToString()
+        }.getOrNull()
+        for (route in WebSearchRoutes.routes(globalSearch)) {
+            val intent = Intent(route.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            route.packageName?.let(intent::setPackage)
+            route.component?.let(ComponentName::unflattenFromString)?.let(intent::setComponent)
+            if (runCatching { activity.startActivity(intent) }.isSuccess) return
+        }
+        Toast.makeText(activity, R.string.web_search_unavailable, Toast.LENGTH_SHORT).show()
     }
 
     // Recents and quick settings both need the accessibility service, same as

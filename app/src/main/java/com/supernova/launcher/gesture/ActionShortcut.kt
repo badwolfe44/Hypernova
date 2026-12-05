@@ -46,6 +46,7 @@ object ActionShortcut {
         GestureAction.OPEN_FEED,
         GestureAction.ASSISTANT,
         GestureAction.VOICE_SEARCH,
+        GestureAction.WEB_SEARCH,
         GestureAction.PRIVATE_SPACE
     )
 

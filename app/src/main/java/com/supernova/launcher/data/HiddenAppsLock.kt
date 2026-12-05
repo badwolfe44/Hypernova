@@ -27,16 +27,24 @@ object HiddenAppsLock {
         values[UsageKeys.hiddenAppsLock] ?: DEFAULT_REQUIRE_UNLOCK
 
     // Whether showing the hidden apps asks for the screen lock first: the
-    // switch on, a screen lock to ask for, and no unlock yet since the
-    // launcher was last in the background.
-    fun asks(lockOn: Boolean, deviceSecure: Boolean, unlocked: Boolean): Boolean =
-        lockOn && deviceSecure && !unlocked
+    // switch on, no unlock yet since the launcher was last in the
+    // background, and a screen lock to ask for. The screen lock is a call
+    // to the system, so it is only looked up when the rest could ask.
+    fun asks(lockOn: Boolean, unlocked: Boolean, deviceSecure: () -> Boolean): Boolean =
+        lockOn && !unlocked && deviceSecure()
 
     // Whether search may list hidden apps (Search hidden apps on). A switch
     // not read yet (null) counts as on, so nothing slips out at start; the
     // screen lock is only looked up when it could matter.
     fun searchFindsHidden(lockOn: Boolean?, unlocked: Boolean, deviceSecure: () -> Boolean): Boolean =
         !(lockOn ?: true) || unlocked || !deviceSecure()
+
+    // Whether search offers its Unlock to show hidden apps row: Search
+    // hidden apps on, apps hidden, and those apps still locked. The row
+    // comes with any query, never only when a hidden app matches, so it
+    // tells nobody which apps are hidden.
+    fun searchAsks(searchHidden: Boolean, anyHidden: Boolean, lockOn: Boolean?, unlocked: Boolean, deviceSecure: () -> Boolean): Boolean =
+        searchHidden && anyHidden && !searchFindsHidden(lockOn, unlocked, deviceSecure)
 
     // The launcher's screens coming and going: an unlock ends once none of
     // them is started any more, the launcher gone to the background. A
@@ -46,6 +54,15 @@ object HiddenAppsLock {
         var unlocked = false
             private set
         private var started = 0
+
+        // Whether the phone has a screen lock, as last looked up: kept
+        // until one of the launcher's screens stops, as the screen lock can
+        // only be changed in another app (the phone's settings), which
+        // stops it. So returning home or typing in search asks the system
+        // at most once while the launcher stays in front.
+        private var secure: Boolean? = null
+
+        fun deviceSecure(lookUp: () -> Boolean): Boolean = secure ?: lookUp().also { secure = it }
 
         fun unlock() {
             unlocked = true
@@ -57,6 +74,7 @@ object HiddenAppsLock {
 
         // True when this stop ended an unlock.
         fun stopped(changingConfigurations: Boolean): Boolean {
+            secure = null
             started = (started - 1).coerceAtLeast(0)
             if (started > 0 || changingConfigurations || !unlocked) return false
             unlocked = false

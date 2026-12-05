@@ -63,13 +63,16 @@ sealed class SearchResult {
     // A launcher folder (workspace item or drawer folder-group); exactly one
     // of itemId / groupId is set. The icon is resolved at match time.
     // privateSpace: neither is set, and the row opens the private space's
-    // card (PrivateSpaceSearchProvider).
+    // card (PrivateSpaceSearchProvider). hiddenApps: neither is set, and the
+    // row asks for the screen lock, then searches again with the hidden
+    // apps (HiddenAppsSearchProvider, #117).
     data class Folder(
         val itemId: String?,
         val groupId: String?,
         val label: String,
         val icon: android.graphics.drawable.Drawable?,
-        val privateSpace: Boolean = false
+        val privateSpace: Boolean = false,
+        val hiddenApps: Boolean = false
     ) : SearchResult()
 
     // A custom card matched by name; rendered as the full card.
@@ -82,11 +85,11 @@ sealed class SearchResult {
         // What Enter opens: the first row the results list shows that one tap
         // opens, in the list's own order. A typed address's Open row sorts
         // first, so Enter opens it. A calculation only copies, and a card's
-        // actions are its own.
+        // actions are its own. Unlock to show hidden apps opens nothing.
         fun firstOpenable(results: List<SearchResult>): SearchResult? =
             results.firstOrNull { it is Link }
                 ?: results.firstOrNull { it is App }
-                ?: results.firstOrNull { it is Folder }
+                ?: results.firstOrNull { it is Folder && !it.hiddenApps }
                 ?: results.firstOrNull { it is Shortcut }
                 ?: results.firstOrNull { it is Contact }
     }

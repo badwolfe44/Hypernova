@@ -46,14 +46,15 @@ class HiddenAppsGate(
     fun reveal(denied: () -> Unit = {}, then: () -> Unit) {
         activity.lifecycleScope.launch {
             val lockOn = viewModel().hiddenAppsLockNow()
-            if (!HiddenAppsLock.asks(lockOn, deviceSecure(activity), unlocked)) then() else ask(then, denied)
+            if (!HiddenAppsLock.asks(lockOn, unlocked) { deviceSecure(activity) }) then() else ask(then, denied)
         }
     }
 
     // Whether what shows hidden apps may stay up: false once the launcher
     // has been in the background with the switch on (or not read yet).
+    // With the switch off, every return home, the screen lock isn't looked up.
     fun mayShow(): Boolean =
-        !HiddenAppsLock.asks(viewModel().hiddenAppsLockState.value ?: true, deviceSecure(activity), unlocked)
+        !HiddenAppsLock.asks(viewModel().hiddenAppsLockState.value ?: true, unlocked) { deviceSecure(activity) }
 
     private fun ask(then: () -> Unit, denied: () -> Unit) {
         val keyguard = activity.getSystemService(KeyguardManager::class.java)
@@ -92,8 +93,14 @@ class HiddenAppsGate(
         private fun unlock() = synchronized(session) { session.unlock() }
 
         // Whether the phone has a screen lock (PIN, pattern or password).
-        fun deviceSecure(context: Context): Boolean =
-            runCatching { context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure }.getOrNull() == true
+        // A call to the system, made on the main thread too (returning
+        // home, a keystroke in search): looked up once while the launcher
+        // stays in front (Session.deviceSecure).
+        fun deviceSecure(context: Context): Boolean = synchronized(session) {
+            session.deviceSecure {
+                runCatching { context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure }.getOrNull() == true
+            }
+        }
 
         // Follows the launcher's screens, so an unlock ends with the last of
         // them going to the background.

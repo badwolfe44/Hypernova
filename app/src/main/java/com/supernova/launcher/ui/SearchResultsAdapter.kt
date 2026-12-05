@@ -176,7 +176,7 @@ class SearchResultsAdapter(
             is SearchResult.Link -> "link/${result.url}"
             is SearchResult.Action -> "action/${result.kind}"
             is SearchResult.Card -> "card/${result.card.id}"
-            is SearchResult.Folder -> "folder/${result.itemId}/${result.groupId}"
+            is SearchResult.Folder -> "folder/${result.itemId}/${result.groupId}/${result.privateSpace}/${result.hiddenApps}"
             is SearchResult.Shortcut -> "shortcut/${result.userSerial}/${result.packageName}/${result.shortcutId}"
             is SearchResult.Contact -> "contact/${result.contactId}"
             is SearchResult.Event -> "event/${result.eventId}/${result.beginMs}"
@@ -911,7 +911,7 @@ class SearchResultsAdapter(
                 tintIcon()
             }
             binding.resultLabel.text = folder.label
-            binding.root.contentDescription = if (folder.privateSpace) {
+            binding.root.contentDescription = if (folder.privateSpace || folder.hiddenApps) {
                 folder.label
             } else {
                 binding.root.context.getString(R.string.folder_desc, folder.label)

@@ -2125,6 +2125,9 @@ class LauncherActivity :
             onOpenFolder = { folder ->
                 if (folder.privateSpace) {
                     privateSpaceCard.open(null)
+                } else if (folder.hiddenApps) {
+                    // Unlocked, search runs its query again with them.
+                    hiddenGate.reveal { search.refresh() }
                 } else if (folder.itemId != null) {
                     viewModel.state.value.model.items.firstOrNull { it.id == folder.itemId }
                         ?.let { showFolderPopup(binding.workspacePager, it) }
@@ -2167,6 +2170,10 @@ class LauncherActivity :
             },
             privateSpaceLabel = ::privateSpaceSearchLabel,
             privateSpaceIcon = ::privateSpaceSearchIcon,
+            hiddenAppsIcon = {
+                androidx.appcompat.content.res.AppCompatResources.getDrawable(this, R.drawable.ic_action_lock)
+                    ?.let { viewModel.appCatalog().renderActionTile(it) }
+            },
             // A held contact, calculation, address or typed text's row: its
             // small menu (#119), as the search bar's.
             showMenu = { anchor, rows ->

@@ -3453,9 +3453,15 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         val before = SettingReset.valueOf(row, prefs)
-        SettingReset.reset(row, defaults)
-        viewModel.settingUndo = LauncherViewModel.SettingUndo(shownPageTitle(), row.title, before)
-        offerResetSettingUndo(row)
+        val reset = {
+            SettingReset.reset(row, defaults)
+            viewModel.settingUndo = LauncherViewModel.SettingUndo(shownPageTitle(), row.title, before)
+            offerResetSettingUndo(row)
+        }
+        // Require unlock to show hidden apps (#117) turns off only once the
+        // screen lock is confirmed: the reset, and its Reset to default
+        // with Undo, wait for that, and a cancelled unlock resets nothing.
+        if (row.title == R.string.hidden_apps_lock) hiddenGate.reveal(then = reset) else reset()
     }
 
     // As the page reset's Undo. A recreate (a theme or accent put back)

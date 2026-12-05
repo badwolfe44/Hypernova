@@ -103,4 +103,30 @@ class HomeSwipeClassifierTest {
         // A diagonal that doesn't clear the bias towards up or down.
         assertNull(HomeSwipeClassifier.threeFingerSwipe(100f, -110f, min, bias))
     }
+
+    // An icon under one of the fingers that binds its own swipe that way
+    // runs it; the three-finger binding doesn't run as well. The other
+    // direction is untouched.
+    @Test
+    fun anIconsClaimedDirectionIsNoThreeFingerSwipe() {
+        assertNull(HomeSwipeClassifier.threeFingerSwipe(0f, -200f, min, bias, claimedUp = true))
+        assertNull(HomeSwipeClassifier.threeFingerSwipe(0f, 200f, min, bias, claimedDown = true))
+        assertEquals(
+            Gesture.THREE_FINGER_SWIPE_DOWN,
+            HomeSwipeClassifier.threeFingerSwipe(0f, 200f, min, bias, claimedUp = true)
+        )
+        assertEquals(
+            Gesture.THREE_FINGER_SWIPE_UP,
+            HomeSwipeClassifier.threeFingerSwipe(0f, -200f, min, bias, claimedDown = true)
+        )
+    }
+
+    // Only two fingers pinch: three spreading on a swipe are not Pinch out.
+    @Test
+    fun onlyTwoFingersPinch() {
+        assertTrue(HomeSwipeClassifier.pinchCounts(2))
+        assertFalse(HomeSwipeClassifier.pinchCounts(1))
+        assertFalse(HomeSwipeClassifier.pinchCounts(3))
+        assertFalse(HomeSwipeClassifier.pinchCounts(4))
+    }
 }

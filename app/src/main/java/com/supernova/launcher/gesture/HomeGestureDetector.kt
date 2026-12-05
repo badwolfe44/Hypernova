@@ -152,6 +152,9 @@ class HomeGestureDetector(
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             if (pinchHandled || rotateHandled) return false
+            // Not consumed, so the span keeps measuring from the start of
+            // this pointer set: a later two-finger pinch starts fresh.
+            if (!HomeSwipeClassifier.pinchCounts(pointersDown)) return false
             val factor = detector.scaleFactor
             return when {
                 factor < PINCH_IN_THRESHOLD -> {
@@ -175,7 +178,11 @@ class HomeGestureDetector(
         isStylusScaleEnabled = false
     }
 
+    // Fingers down in the event the scale detector is handling.
+    private var pointersDown = 0
+
     fun onTouchEvent(event: MotionEvent): Boolean {
+        pointersDown = event.pointerCount
         scaleDetector.onTouchEvent(event)
 
         when (event.actionMasked) {
@@ -271,7 +278,11 @@ class HomeGestureDetector(
                         dx = centroidX(event) - threeFingerStartX,
                         dy = centroidY(event) - threeFingerStartY,
                         minDistance = minSwipeDistance.toFloat(),
-                        bias = DIRECTION_BIAS
+                        bias = DIRECTION_BIAS,
+                        // An icon under one of the fingers that binds its
+                        // own swipe that way has run it (claimHomeSwipe).
+                        claimedUp = suppressUp,
+                        claimedDown = suppressDown
                     )
                     if (gesture != null && onGesture(gesture)) return true
                 }

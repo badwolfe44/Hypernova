@@ -207,10 +207,15 @@ class SearchResultsAdapter(
             .let { if (oneRowApps) it.take(columns) else it }
         // An app found by its package name alone is a row under the tiles,
         // with that name under its label: a tile has no room to say why a
-        // "google.android" query brought up "Maps".
+        // "google.android" query brought up "Maps". Only as many as take the
+        // place of a grid row, though; the rest stay tiles, so the apps take
+        // no more lines than before (one with "apps in one row").
         val (byPackage, byName) = apps.partition { it.byPackage }
-        if (byName.isNotEmpty()) rows.add(Row.AppGrid(byName))
-        byPackage.mapTo(rows) { Row.Result(it) }
+        val asRows = com.supernova.launcher.search.AppSearchProvider
+            .packageRows(byName.size, byPackage.size, columns)
+        val tiles = byName + byPackage.drop(asRows)
+        if (tiles.isNotEmpty()) rows.add(Row.AppGrid(tiles))
+        byPackage.take(asRows).mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Card>().mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Folder>().mapTo(rows) { Row.Result(it) }
         // The card already lists the top hit's shortcuts.

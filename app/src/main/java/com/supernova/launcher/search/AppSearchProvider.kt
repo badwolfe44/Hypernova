@@ -65,6 +65,19 @@ class AppSearchProvider(
             return if (start < 0) null else start until start + trimmed.length
         }
 
+        // How many of the package-name hits the window shows as rows (the
+        // first ones), the rest staying tiles after the name matches. A row
+        // takes the place of a grid row, never adds one: the apps never take
+        // more lines than their tiles alone would, so the one-row setting
+        // still means one row and MAX_RESULTS still two (at five columns).
+        fun packageRows(names: Int, packages: Int, columns: Int): Int {
+            if (packages <= 0) return 0
+            val cols = columns.coerceAtLeast(1)
+            fun tileRows(count: Int) = (count + cols - 1) / cols
+            val lines = tileRows(names + packages)
+            return (packages downTo 0).first { k -> tileRows(names + packages - k) + k <= lines }
+        }
+
         // Same "userSerial/pkg/cls" key the launch-count store uses.
         fun countKey(app: LaunchableApp): String =
             "${app.userSerial}/${app.packageName}/${app.className}"

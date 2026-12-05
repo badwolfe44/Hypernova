@@ -66,6 +66,30 @@ class DockPagesTest {
         assertEquals(1, DockPages.direction(4, 0, 5))
     }
 
+    // The row turns on a sideways flick: the finger going left brings in
+    // the page on the right. A drift across it past the slack is no flick.
+    @Test
+    fun theRowTurnsOnASidewaysFlick() {
+        assertEquals(1, DockPages.flick(-100f, 10f, vertical = false, distance = 56f, slack = 48f))
+        assertEquals(-1, DockPages.flick(100f, -10f, vertical = false, distance = 56f, slack = 48f))
+        assertEquals(0, DockPages.flick(40f, 0f, vertical = false, distance = 56f, slack = 48f))
+        assertEquals(0, DockPages.flick(-100f, 60f, vertical = false, distance = 56f, slack = 48f))
+        // An up or down flick is not the row's.
+        assertEquals(0, DockPages.flick(0f, -100f, vertical = false, distance = 56f, slack = 48f))
+    }
+
+    // A side dock's column turns on a flick along it, the page above coming
+    // down with the finger; a sideways flick across the narrow strip no
+    // longer turns it.
+    @Test
+    fun theColumnTurnsOnAFlickAlongIt() {
+        assertEquals(1, DockPages.flick(5f, 100f, vertical = true, distance = 56f, slack = 48f))
+        assertEquals(-1, DockPages.flick(-5f, -100f, vertical = true, distance = 56f, slack = 48f))
+        assertEquals(0, DockPages.flick(-100f, 0f, vertical = true, distance = 56f, slack = 48f))
+        assertEquals(0, DockPages.flick(60f, 100f, vertical = true, distance = 56f, slack = 48f))
+        assertEquals(0, DockPages.flick(0f, 50f, vertical = true, distance = 56f, slack = 48f))
+    }
+
     @Test
     fun homeComesInFromTheMiddle() {
         assertEquals(-1, DockPages.direction(1, 0, 3))

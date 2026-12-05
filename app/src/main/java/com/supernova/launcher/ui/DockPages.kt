@@ -45,6 +45,22 @@ object DockPages {
         return pageAt(landed, pages)
     }
 
+    // Whether a quick flick over a paged dock turns it, and which way: 1 for
+    // the page to the right (in a side dock's column, the page above), -1
+    // for the other, 0 for no turn. A row turns on a sideways flick, the
+    // finger going left bringing in the page on the right. A side dock's
+    // column, the row stood up with its first slot at the bottom, turns on
+    // a flick along it instead of across its narrow width: the finger going
+    // down brings in the page above, as the page follows the finger.
+    // distance: how far the finger must go along the dock; slack: how far
+    // it may stray across it.
+    fun flick(dx: Float, dy: Float, vertical: Boolean, distance: Float, slack: Float): Int {
+        val along = if (vertical) dy else -dx
+        val across = if (vertical) dx else dy
+        if (kotlin.math.abs(along) <= distance || kotlin.math.abs(across) >= slack) return 0
+        return if (along > 0) 1 else -1
+    }
+
     // Which side `to` comes in from when the dock turns from `from`: 1 from
     // the right, -1 from the left, 0 when it is the same page.
     fun direction(from: Int, to: Int, pages: Int): Int =
@@ -84,18 +100,29 @@ class DockSlide(private val bar: ViewGroup) {
     }
 
     // direction 1: the new page comes in from the right; -1 from the left.
-    fun play(old: Picture, direction: Int, durationMs: Long) {
+    // vertical: a side dock's column, where the page on the right stands
+    // above, so 1 comes in from the top and -1 from the bottom.
+    fun play(old: Picture, direction: Int, durationMs: Long, vertical: Boolean = false) {
         cancel()
         if (direction == 0 || durationMs <= 0L) return
-        val travel = (bar.width - bar.paddingLeft - bar.paddingRight).toFloat()
-        val leaving = LeavingPage(old, bar)
+        val travel = if (vertical) {
+            (bar.height - bar.paddingTop - bar.paddingBottom).toFloat()
+        } else {
+            (bar.width - bar.paddingLeft - bar.paddingRight).toFloat()
+        }
+        // Down the screen is the column's way back to the left.
+        val sign = if (vertical) -1 else 1
+        val leaving = LeavingPage(old, bar, vertical)
         leaving.setBounds(0, 0, bar.width, bar.height)
         bar.overlay.add(leaving)
         fun place(progress: Float) {
-            leaving.offset = -direction * travel * progress
+            leaving.offset = -sign * direction * travel * progress
             leaving.invalidateSelf()
-            val incoming = direction * travel * (1f - progress)
-            for (i in 0 until bar.childCount) bar.getChildAt(i).translationX = incoming
+            val incoming = sign * direction * travel * (1f - progress)
+            for (i in 0 until bar.childCount) {
+                val child = bar.getChildAt(i)
+                if (vertical) child.translationY = incoming else child.translationX = incoming
+            }
         }
         place(0f)
         running = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -105,7 +132,10 @@ class DockSlide(private val bar: ViewGroup) {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     bar.overlay.remove(leaving)
-                    for (i in 0 until bar.childCount) bar.getChildAt(i).translationX = 0f
+                    for (i in 0 until bar.childCount) {
+                        bar.getChildAt(i).translationX = 0f
+                        bar.getChildAt(i).translationY = 0f
+                    }
                     if (running === animation) running = null
                 }
             })
@@ -119,13 +149,24 @@ class DockSlide(private val bar: ViewGroup) {
         running = null
     }
 
-    private class LeavingPage(private val picture: Picture, private val bar: View) : Drawable() {
+    private class LeavingPage(
+        private val picture: Picture,
+        private val bar: View,
+        private val vertical: Boolean
+    ) : Drawable() {
         var offset = 0f
 
         override fun draw(canvas: Canvas) {
-            canvas.withClip(bar.paddingLeft, 0, bar.width - bar.paddingRight, bar.height) {
-                translate(offset, 0f)
-                drawPicture(picture)
+            if (vertical) {
+                canvas.withClip(0, bar.paddingTop, bar.width, bar.height - bar.paddingBottom) {
+                    translate(0f, offset)
+                    drawPicture(picture)
+                }
+            } else {
+                canvas.withClip(bar.paddingLeft, 0, bar.width - bar.paddingRight, bar.height) {
+                    translate(offset, 0f)
+                    drawPicture(picture)
+                }
             }
         }
 

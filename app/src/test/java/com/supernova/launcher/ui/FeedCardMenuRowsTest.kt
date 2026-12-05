@@ -18,6 +18,16 @@ class FeedCardMenuRowsTest {
     }
 
     @Test
+    fun countdownsCardAddsADateUnderEdit() {
+        assertEquals(
+            listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.ADD_COUNTDOWN, MenuRow.REMOVE),
+            FeedCardRoutes.menuRows(
+                widget = false, countdowns = true, fillPage = false, canResize = true, widgetSettings = false
+            )
+        )
+    }
+
+    @Test
     fun reconfigurableWidgetCardOffersItsSettings() {
         assertEquals(
             listOf(

@@ -47,7 +47,10 @@ class CardViewBinder(
         val onMenu: ((FeedCard, View, android.graphics.PointF) -> Unit)?,
         // A places card's place tapped: open it in the maps app. Null for
         // none (the editor's preview).
-        val onOpenPlace: ((com.supernova.launcher.feed.CardPlace, View) -> Unit)? = null
+        val onOpenPlace: ((com.supernova.launcher.feed.CardPlace, View) -> Unit)? = null,
+        // A countdowns card's date tapped: edit or delete it. Null for none
+        // (the editor's preview).
+        val onCountdown: ((FeedCard, com.supernova.launcher.feed.CardCountdown) -> Unit)? = null
     )
 
     // The room one card has on this surface (the list's whole box and its
@@ -300,6 +303,15 @@ class CardViewBinder(
                     true
                 }
             }
+            FeaturedType.COUNTDOWNS -> {
+                container.addView(
+                    countdownsList(context, card),
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+                true
+            }
             null -> false
         }
         container.visibility = if (shown) View.VISIBLE else View.GONE
@@ -365,6 +377,93 @@ class CardViewBinder(
         return list
     }
 
+    // A countdowns card: one row per date to come, the soonest first, its
+    // title and under it the day (and time), how far off it is at the end
+    // ("In 12 days", "Tomorrow", "Today"). A one-off date is gone once its
+    // day is over. With none to come, a line says so; Add countdown is in
+    // the card's menu. Counted from today: the feed binds again at midnight.
+    private fun countdownsList(context: Context, card: FeedCard): View {
+        val today = java.time.LocalDate.now()
+        val upcoming = com.supernova.launcher.feed.CardCountdowns.upcoming(card.countdowns, today)
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val dim = (PLACE_SECONDARY_ALPHA shl 24) or (textColor and 0xFFFFFF)
+        if (upcoming.isEmpty()) {
+            list.addView(
+                TextView(context).apply {
+                    setText(R.string.card_countdowns_none)
+                    setTextColor(dim)
+                    textSizeOf(R.dimen.text_body)
+                    setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+                }
+            )
+            return list
+        }
+        upcoming.forEach { entry ->
+            val countdown = entry.countdown
+            val title = countdown.title.trim()
+            val whenText = countdownDateText(context, entry.date, com.supernova.launcher.feed.CardCountdowns.minute(countdown))
+            val away = countdownAwayText(context, entry.days)
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = context.dp(PLACE_ROW_MIN_DP)
+                contentDescription = listOf(title, away, whenText).filter { it.isNotEmpty() }.joinToString(", ")
+                callbacks.onCountdown?.let { onTap ->
+                    foreground = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ripple_icon)
+                    setOnClickListener { onTap(card, countdown) }
+                }
+            }
+            val iconSize = context.dp(PLACE_PIN_DP)
+            row.addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_search_event)
+                    imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+                },
+                LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = context.dp(PLACE_PIN_GAP_DP) }
+            )
+            val texts = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+            }
+            texts.addView(
+                FadingTextView(context).apply {
+                    text = title.ifEmpty { whenText }
+                    setTextColor(textColor)
+                    textSizeOf(R.dimen.text_body)
+                    typeface = MEDIUM
+                    maxLines = 1
+                }
+            )
+            if (title.isNotEmpty()) {
+                texts.addView(
+                    FadingTextView(context).apply {
+                        text = whenText
+                        setTextColor(dim)
+                        textSizeOf(R.dimen.text_secondary)
+                        maxLines = 1
+                    }
+                )
+            }
+            row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(
+                TextView(context).apply {
+                    text = away
+                    setTextColor(textColor)
+                    textSizeOf(R.dimen.text_body)
+                    typeface = MEDIUM
+                    maxLines = 1
+                    setPaddingRelative(context.dp(PLACE_PIN_GAP_DP), 0, 0, 0)
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            list.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        return list
+    }
+
     private fun bindActions(binding: ItemFeedCustomBinding, card: FeedCard): Boolean {
         val flow = binding.customActions
         flow.removeAllViews()
@@ -372,7 +471,7 @@ class CardViewBinder(
         var count = 0
         card.actions.take(FeedCard.MAX_ACTIONS).forEach { action ->
             val type = FeaturedType.fromName(action.type) ?: return@forEach
-            if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES) return@forEach
+            if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES || type == FeaturedType.COUNTDOWNS) return@forEach
             val label = action.label.ifBlank {
                 callbacks.labelForTarget(action.target)
                     ?: com.supernova.launcher.data.LaunchTarget.split(action.target).first.substringBefore('/')
@@ -456,6 +555,32 @@ class CardViewBinder(
                 )
             )
             return pill
+        }
+
+        // "Today", "Tomorrow" or "In 12 days".
+        fun countdownAwayText(context: Context, days: Long): String = when {
+            days <= 0L -> context.getString(R.string.card_countdown_today)
+            days == 1L -> context.getString(R.string.card_countdown_tomorrow)
+            else -> days.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().let {
+                context.resources.getQuantityString(R.plurals.card_countdown_in_days, it, it)
+            }
+        }
+
+        // The day in the phone's own words ("Sat, 19 Dec 2026"), and the
+        // time after it in its own 12- or 24-hour clock when one is set.
+        fun countdownDateText(context: Context, date: java.time.LocalDate, minute: Int?): String {
+            val day = java.time.format.DateTimeFormatter
+                .ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                .withLocale(java.util.Locale.getDefault())
+                .format(date)
+            if (minute == null) return day
+            val time = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, minute / 60)
+                set(java.util.Calendar.MINUTE, minute % 60)
+            }
+            return context.getString(
+                R.string.card_countdown_date_time, day, android.text.format.DateFormat.getTimeFormat(context).format(time.time)
+            )
         }
 
         private val MEDIUM = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)

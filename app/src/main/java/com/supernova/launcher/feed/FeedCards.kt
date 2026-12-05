@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 //   WIDGET   -> appWidgetId as a decimal string; widgetProvider carries the
 //               flattened provider component for post-restore rebinds.
 //   PLACES   -> no target: the card's places list is its content.
+//   COUNTDOWNS -> no target: the card's countdowns list is its content.
 @Serializable
 data class FeedCard(
     val id: String,
@@ -52,7 +53,11 @@ data class FeedCard(
     // A places card's saved places (featuredType PLACES), each opening the
     // maps app (CardPlaces). Empty, as every older store and backup has it,
     // and on every other kind of card.
-    val places: List<CardPlace> = emptyList()
+    val places: List<CardPlace> = emptyList(),
+    // A countdowns card's dates (featuredType COUNTDOWNS), counted down to
+    // on the card (CardCountdowns). Empty, as every older store and backup
+    // has it, and on every other kind of card.
+    val countdowns: List<CardCountdown> = emptyList()
 ) {
     // The stored widget height, kept to the stepper's range: a backup or an
     // old store may hold anything.
@@ -75,6 +80,9 @@ data class FeedCard(
 
         // A places card not yet holding any place: the editor fills it.
         fun newPlacesCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.PLACES.name)
+
+        // A countdowns card not yet holding any date: the editor fills it.
+        fun newCountdownsCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.COUNTDOWNS.name)
     }
 }
 
@@ -83,7 +91,9 @@ enum class FeaturedType {
     SHORTCUT,
     WIDGET,
     // A list of saved places (FeedCard.places), never an action.
-    PLACES;
+    PLACES,
+    // A list of dates counted down to (FeedCard.countdowns), never an action.
+    COUNTDOWNS;
 
     companion object {
         fun fromName(name: String?): FeaturedType? =
@@ -111,6 +121,19 @@ data class DrawerSchedule(
 data class CardPlace(
     val name: String = "",
     val address: String = ""
+)
+
+// One date on a countdowns card: what it is, the day as an ISO date
+// ("2026-12-25"), the time of day if one was set (minutes since midnight;
+// null for none), and whether it comes round every year, as a birthday or
+// an anniversary does. Typed in by the user: nothing is read from a
+// calendar (CardCountdowns).
+@Serializable
+data class CardCountdown(
+    val title: String = "",
+    val date: String = "",
+    val minute: Int? = null,
+    val yearly: Boolean = false
 )
 
 // One tappable chip under a card. type/target reuse the FeaturedType names and

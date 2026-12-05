@@ -5,7 +5,7 @@ package com.supernova.launcher.feed
 // item as the featured app or shortcut and the rest as actions; this maps
 // one onto the other. A widget card's list is its actions alone (the widget
 // is its featured content). A places card has no such list: its places are
-// its own (CardPlaces).
+// its own (CardPlaces). Nor has a countdowns card (CardCountdowns).
 object CardItems {
 
     // How many apps and shortcuts a card holds, the large tile included.
@@ -34,7 +34,7 @@ object CardItems {
     // the featured one; a widget card keeps its widget and takes the list as
     // its actions. At most MAX actions either way.
     fun apply(card: FeedCard, items: List<CardAction>, largeTile: Boolean): FeedCard {
-        if (CardPlaces.isPlaces(card)) return card
+        if (CardPlaces.isPlaces(card) || CardCountdowns.isCountdowns(card)) return card
         if (isWidget(card)) return card.copy(actions = items.take(MAX))
         val first = items.firstOrNull()?.takeIf { largeTile }
         return card.copy(

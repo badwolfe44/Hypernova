@@ -2,6 +2,7 @@ package com.supernova.launcher.feed
 
 import com.supernova.launcher.data.LaunchableApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -74,6 +75,29 @@ class FeedMediaCardsTest {
             PicturesQuery.albumsAfter(setOf("Old", "Camera"), listed, setOf("Download"))
         )
         assertEquals(emptySet<String>(), PicturesQuery.albumsAfter(setOf("Old", "Camera"), listed, listed.toSet()))
+        // Nothing ticked with full access would show nothing: refused.
+        assertNull(PicturesQuery.albumsAfter(setOf("Old"), listed, emptySet()))
+    }
+
+    // With "Select photos", albums chosen earlier that the checklist didn't
+    // list may still hold pictures not picked: OK with every listed album
+    // ticked keeps them rather than going back to every album, and nothing
+    // ticked still leaves them chosen.
+    @Test
+    fun selectPhotosKeepsChosenAlbumsTheChecklistDidNotList() {
+        val listed = listOf("Camera")
+        assertEquals(
+            setOf("Camera", "WhatsApp Images"),
+            PicturesQuery.albumsAfter(setOf("Camera", "WhatsApp Images"), listed, setOf("Camera"), partial = true)
+        )
+        assertEquals(
+            setOf("WhatsApp Images"),
+            PicturesQuery.albumsAfter(setOf("WhatsApp Images"), listed, emptySet(), partial = true)
+        )
+        // Nothing kept that way: all ticked is still every album, none refused.
+        assertEquals(emptySet<String>(), PicturesQuery.albumsAfter(emptySet(), listed, setOf("Camera"), partial = true))
+        assertEquals(emptySet<String>(), PicturesQuery.albumsAfter(setOf("Camera"), listed, setOf("Camera"), partial = true))
+        assertNull(PicturesQuery.albumsAfter(setOf("Camera"), listed, emptySet(), partial = true))
     }
 
     // Android 13 split the storage permission; before it only that one exists.

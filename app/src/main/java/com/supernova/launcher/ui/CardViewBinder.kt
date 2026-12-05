@@ -17,6 +17,7 @@ import com.supernova.launcher.databinding.ItemFeedCustomBinding
 import com.supernova.launcher.widget.SupernovaWidgetHostView
 import com.supernova.launcher.feed.FeaturedType
 import com.supernova.launcher.feed.FeedCard
+import com.supernova.launcher.feed.QuickToggle
 
 // Renders a custom card into item_feed_custom: its name (none for an
 // unnamed card), a large featured tile (or hosted widget), then
@@ -57,7 +58,10 @@ class CardViewBinder(
         // A notes card's checklist item ticked or unticked on the card: its
         // place in the stored list, and the item as shown. Null for none
         // (the editor's preview), where the boxes only show.
-        val onNoteTick: ((FeedCard, Int, com.supernova.launcher.feed.CardCheckItem) -> Unit)? = null
+        val onNoteTick: ((FeedCard, Int, com.supernova.launcher.feed.CardCheckItem) -> Unit)? = null,
+        // A quick toggles card's button tapped: the flashlight, or a panel.
+        // Null for none (the editor's preview), where the buttons only show.
+        val onToggle: ((com.supernova.launcher.feed.QuickToggle, View) -> Unit)? = null
     )
 
     // The room one card has on this surface (the list's whole box and its
@@ -328,6 +332,15 @@ class CardViewBinder(
                 )
                 true
             }
+            FeaturedType.TOGGLES -> {
+                container.addView(
+                    togglesView(context, card),
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+                true
+            }
             null -> false
         }
         container.visibility = if (shown) View.VISIBLE else View.GONE
@@ -540,6 +553,100 @@ class CardViewBinder(
         return list
     }
 
+    // A quick toggles card: its buttons in rows of up to four, each a round
+    // icon with its name under it. The flashlight's circle fills while the
+    // light is on, whoever turned it on; the rest open the phone's own
+    // panels. With no button to show on this phone, a dim line says so.
+    private fun togglesView(context: Context, card: FeedCard): View {
+        val toggles = com.supernova.launcher.feed.CardToggles.shown(card, Torch.available(context), hasNfc(context))
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        if (toggles.isEmpty()) {
+            list.addView(
+                TextView(context).apply {
+                    setText(R.string.card_toggles_none)
+                    setTextColor((PLACE_SECONDARY_ALPHA shl 24) or (textColor and 0xFFFFFF))
+                    textSizeOf(R.dimen.text_body)
+                    setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+                }
+            )
+            return list
+        }
+        toggles.chunked(TOGGLES_PER_ROW).forEach { rowToggles ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            rowToggles.forEach { toggle ->
+                row.addView(toggleButton(context, toggle), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            // A short last row keeps to the columns of the rows above it.
+            repeat(TOGGLES_PER_ROW - rowToggles.size) {
+                row.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            }
+            list.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        return list
+    }
+
+    private fun toggleButton(context: Context, toggle: QuickToggle): View {
+        val name = context.getString(toggleLabel(toggle))
+        val circle = ImageView(context).apply {
+            setImageResource(toggleIcon(toggle))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val pad = context.dp(TOGGLE_ICON_PAD_DP)
+            setPadding(pad, pad, pad, pad)
+        }
+        val button = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+            contentDescription = name
+            val onToggle = callbacks.onToggle
+            if (onToggle != null) {
+                foreground = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ripple_icon)
+                setOnClickListener { onToggle(toggle, it) }
+            }
+        }
+        val size = context.dp(TOGGLE_CIRCLE_DP)
+        button.addView(circle, LinearLayout.LayoutParams(size, size))
+        button.addView(
+            FadingTextView(context).apply {
+                text = name
+                setTextColor(textColor)
+                textSizeOf(R.dimen.text_secondary)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(context.dp(2), context.dp(TOGGLE_LABEL_GAP_DP), context.dp(2), 0)
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        // Off: a tint of the text color behind the icon. The flashlight on:
+        // the circle filled with the text color, the icon in the card's.
+        val cardInk = cardColor or (0xFF shl 24)
+        fun paint(on: Boolean) {
+            circle.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (on) textColor else (TOGGLE_FILL_ALPHA shl 24) or (textColor and 0xFFFFFF))
+            }
+            circle.imageTintList = android.content.res.ColorStateList.valueOf(if (on) cardInk else textColor)
+        }
+        if (toggle == QuickToggle.TORCH) {
+            val follow = {
+                paint(Torch.isOn)
+                button.isActivated = Torch.isOn
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    button.stateDescription =
+                        context.getString(if (Torch.isOn) R.string.toggle_state_on else R.string.toggle_state_off)
+                }
+            }
+            follow()
+            Torch.watch(button, follow)
+        } else {
+            paint(false)
+        }
+        return button
+    }
+
     private fun bindActions(binding: ItemFeedCustomBinding, card: FeedCard): Boolean {
         val flow = binding.customActions
         flow.removeAllViews()
@@ -548,7 +655,7 @@ class CardViewBinder(
         card.actions.take(FeedCard.MAX_ACTIONS).forEach { action ->
             val type = FeaturedType.fromName(action.type) ?: return@forEach
             if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES || type == FeaturedType.COUNTDOWNS ||
-                type == FeaturedType.NOTES
+                type == FeaturedType.NOTES || type == FeaturedType.TOGGLES
             ) {
                 return@forEach
             }
@@ -583,6 +690,40 @@ class CardViewBinder(
 
         // A notes card's note shows this many lines; the sheet has it all.
         private const val NOTE_MAX_LINES = 12
+
+        // A quick toggles card's buttons: four to a row, each a circle with
+        // its icon and its name under it.
+        private const val TOGGLES_PER_ROW = 4
+        private const val TOGGLE_CIRCLE_DP = 48
+        private const val TOGGLE_ICON_PAD_DP = 12
+        private const val TOGGLE_LABEL_GAP_DP = 6
+        private const val TOGGLE_FILL_ALPHA = 0x26
+
+        // Whether this phone has NFC, so its button shows.
+        fun hasNfc(context: Context): Boolean =
+            context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_NFC)
+
+        // A quick toggles button's name and icon, on the card and in its
+        // editor.
+        fun toggleLabel(toggle: QuickToggle): Int = when (toggle) {
+            QuickToggle.TORCH -> R.string.toggle_torch
+            QuickToggle.WIFI -> R.string.toggle_wifi
+            QuickToggle.INTERNET -> R.string.toggle_internet
+            QuickToggle.BLUETOOTH -> R.string.toggle_bluetooth
+            QuickToggle.VOLUME -> R.string.toggle_volume
+            QuickToggle.NFC -> R.string.toggle_nfc
+            QuickToggle.DISPLAY -> R.string.toggle_display
+        }
+
+        fun toggleIcon(toggle: QuickToggle): Int = when (toggle) {
+            QuickToggle.TORCH -> R.drawable.ic_toggle_torch
+            QuickToggle.WIFI -> R.drawable.ic_toggle_wifi
+            QuickToggle.INTERNET -> R.drawable.ic_toggle_internet
+            QuickToggle.BLUETOOTH -> R.drawable.ic_toggle_bluetooth
+            QuickToggle.VOLUME -> R.drawable.ic_toggle_volume
+            QuickToggle.NFC -> R.drawable.ic_toggle_nfc
+            QuickToggle.DISPLAY -> R.drawable.ic_toggle_brightness
+        }
 
         // An icon + label pill; also the feed's suggested-shortcut chip, so
         // both read as one family. The fill is a tint of the text color and

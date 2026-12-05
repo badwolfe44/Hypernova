@@ -3356,6 +3356,14 @@ object SettingsCatalogue {
                         context.resources.getQuantityString(R.plurals.card_countdowns_summary, it, it)
                     }
                 com.supernova.launcher.feed.CardNotes.isNotes(card) -> notesSummary(context, card)
+                // The buttons this phone shows: no Flashlight without a
+                // flash, no NFC without NFC.
+                com.supernova.launcher.feed.CardToggles.isToggles(card) ->
+                    com.supernova.launcher.feed.CardToggles.shown(
+                        card,
+                        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH),
+                        com.supernova.launcher.ui.CardViewBinder.hasNfc(context)
+                    ).size.let { context.resources.getQuantityString(R.plurals.card_toggles_summary, it, it) }
                 else -> com.supernova.launcher.feed.CardItems.of(card).size.let {
                     context.resources.getQuantityString(R.plurals.card_items_summary, it, it)
                 }
@@ -3378,7 +3386,7 @@ object SettingsCatalogue {
 
     // An unnamed card's row: its featured app or widget, "Places" for a
     // places card, "Countdowns" for a countdowns card, "Note" for a notes
-    // card, else "Card".
+    // card, "Quick toggles" for a quick toggles card, else "Card".
     private fun cardFallbackName(context: Context, card: com.supernova.launcher.feed.FeedCard): String {
         val widgetId = card.appWidgetId
         val label = if (com.supernova.launcher.feed.CardItems.isWidget(card) && widgetId != null) {
@@ -3397,6 +3405,9 @@ object SettingsCatalogue {
         }
         if (label == null && com.supernova.launcher.feed.CardNotes.isNotes(card)) {
             return context.getString(R.string.card_notes_label)
+        }
+        if (label == null && com.supernova.launcher.feed.CardToggles.isToggles(card)) {
+            return context.getString(R.string.card_toggles_label)
         }
         return label ?: context.getString(R.string.card_untitled)
     }

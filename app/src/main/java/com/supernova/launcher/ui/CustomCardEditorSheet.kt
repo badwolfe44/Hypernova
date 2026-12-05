@@ -20,6 +20,7 @@ import com.supernova.launcher.feed.CardItems
 import com.supernova.launcher.feed.CardNotes
 import com.supernova.launcher.feed.CardPlace
 import com.supernova.launcher.feed.CardPlaces
+import com.supernova.launcher.feed.CardToggles
 import com.supernova.launcher.feed.FeaturedType
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.FeedCard.Companion.WIDGET_HEIGHT_MAX_DP
@@ -37,7 +38,10 @@ import java.util.UUID
 // - countdowns: a live preview and the list of dates, each a title, a day,
 //   an optional time and Every year (CardCountdowns);
 // - notes: a live preview and Edit note, which opens the note sheet; the
-//   card's name is the note's title (CardNotes).
+//   card's name is the note's title (CardNotes);
+// - quick toggles: a live preview and its buttons as chips, each moving
+//   earlier or later, with an x to take it off, and + Add for one not on
+//   the card (CardToggles).
 // Only Save commits; Cancel and Back leave the card as it was. Remove offers
 // Undo.
 object CustomCardEditorSheet {
@@ -67,6 +71,8 @@ object CustomCardEditorSheet {
         val countdowns = CardCountdowns.current(base.countdowns, java.time.LocalDate.now()).toMutableList()
         // A notes card's note.
         var note = CardNotes.of(base)
+        // A quick toggles card's buttons, in their order.
+        val toggles = CardToggles.chosen(base).toMutableList()
     }
 
     fun show(
@@ -83,7 +89,9 @@ object CustomCardEditorSheet {
         // Or a countdowns card.
         newCountdowns: Boolean = false,
         // Or a notes card.
-        newNotes: Boolean = false
+        newNotes: Boolean = false,
+        // Or a quick toggles card.
+        newToggles: Boolean = false
     ) {
         val binding = SheetCardEditorBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -99,6 +107,7 @@ object CustomCardEditorSheet {
                 newPlaces -> FeedCard.newPlacesCard(id)
                 newCountdowns -> FeedCard.newCountdownsCard(id)
                 newNotes -> FeedCard.newNotesCard(id)
+                newToggles -> FeedCard.newTogglesCard(id)
                 else -> FeedCard(id = id)
             }
         }
@@ -106,6 +115,7 @@ object CustomCardEditorSheet {
         val places = CardPlaces.isPlaces(base)
         val countdowns = CardCountdowns.isCountdowns(base)
         val notes = CardNotes.isNotes(base)
+        val toggles = CardToggles.isToggles(base)
         val draft = Draft(base)
         binding.cardName.setText(base.name)
         binding.cardFrame.isChecked = base.showFrame
@@ -121,7 +131,8 @@ object CustomCardEditorSheet {
                 feedSchedule = draft.feedSchedule,
                 places = if (places) CardPlaces.cleaned(draft.places) else base.places,
                 countdowns = if (countdowns) CardCountdowns.cleaned(draft.countdowns) else base.countdowns,
-                note = if (notes) CardNotes.cleaned(draft.note) else base.note
+                note = if (notes) CardNotes.cleaned(draft.note) else base.note,
+                toggles = if (toggles) CardToggles.stored(draft.toggles) else base.toggles
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -131,7 +142,7 @@ object CustomCardEditorSheet {
         val shortcutsOnly = if (widget) View.GONE else View.VISIBLE
         val widgetOnly = if (widget) View.VISIBLE else View.GONE
         binding.cardPreviewWell.visibility = shortcutsOnly
-        binding.cardLargeTileRow.visibility = if (places || countdowns || notes) View.GONE else shortcutsOnly
+        binding.cardLargeTileRow.visibility = if (places || countdowns || notes || toggles) View.GONE else shortcutsOnly
         binding.cardWidgetRow.visibility = widgetOnly
         binding.cardFrameRow.visibility = widgetOnly
         binding.cardFullscreenRow.visibility = widgetOnly
@@ -145,6 +156,7 @@ object CustomCardEditorSheet {
                 places -> R.string.card_places_label
                 countdowns -> R.string.card_countdowns_label
                 notes -> R.string.card_notes_label
+                toggles -> R.string.card_toggles_buttons
                 else -> R.string.card_items_label
             }
         )
@@ -220,8 +232,14 @@ object CustomCardEditorSheet {
         // An apps-and-shortcuts card saves once it holds one: empty, it was
         // a blank plate in the feed. A places card, once it holds a place;
         // a countdowns card, once it holds a date. A notes card saves empty:
-        // it asks for its note on the card.
-        if (notes) {
+        // it asks for its note on the card. A quick toggles card, once it
+        // holds a button.
+        if (toggles) {
+            bindToggles(activity, viewModel, binding, draft) {
+                refreshPreview()
+                binding.cardSave.isEnabled = draft.toggles.isNotEmpty()
+            }
+        } else if (notes) {
             bindNote(activity, binding, draft) { refreshPreview() }
         } else if (countdowns) {
             bindCountdowns(activity, binding, draft) {
@@ -656,6 +674,73 @@ object CustomCardEditorSheet {
             }
         )
         onChanged()
+    }
+
+    // ---- Quick toggles ----
+    // The buttons as chips, in the card's order, each opening Move earlier
+    // and Move later, with an x to take it off, and + Add, which lists the
+    // ones not on the card. Only what this phone has is offered: no
+    // Flashlight without a flash, no NFC without NFC.
+    private fun bindToggles(
+        activity: AppCompatActivity,
+        viewModel: LauncherViewModel,
+        binding: SheetCardEditorBinding,
+        draft: Draft,
+        onChanged: () -> Unit
+    ) {
+        val hasFlash = Torch.available(activity)
+        val hasNfc = CardViewBinder.hasNfc(activity)
+        val toggles = draft.toggles
+        toggles.retainAll { CardToggles.available(it, hasFlash, hasNfc) }
+        lateinit var refresh: () -> Unit
+        fun move(at: Int, anchor: View) {
+            val entries = buildList<Pair<Int, Int>> {
+                if (at > 0) add(R.string.card_item_earlier to at - 1)
+                if (at < toggles.lastIndex) add(R.string.card_item_later to at + 1)
+            }
+            if (entries.isEmpty()) return
+            ChoiceMenu.showActions(anchor, viewModel.state.value.prefs, entries.map { activity.getString(it.first) }) {
+                val moved = CardToggles.moved(toggles, at, entries[it].second)
+                toggles.clear()
+                toggles.addAll(moved)
+                refresh()
+            }
+        }
+        fun icon(toggle: com.supernova.launcher.feed.QuickToggle) =
+            AppCompatResources.getDrawable(activity, CardViewBinder.toggleIcon(toggle))?.mutate()
+                ?.apply { setTint(activity.getColor(R.color.textPrimary)) }
+        refresh = {
+            val flow = binding.cardItems
+            flow.removeAllViews()
+            toggles.forEachIndexed { index, toggle ->
+                flow.addView(itemChip(activity, icon(toggle), activity.getString(CardViewBinder.toggleLabel(toggle)),
+                    onTap = { anchor -> move(index, anchor) },
+                    onRemove = {
+                        toggles.removeAt(index)
+                        refresh()
+                    }
+                ))
+            }
+            val addable = CardToggles.addable(toggles, hasFlash, hasNfc)
+            if (addable.isNotEmpty()) {
+                lateinit var chip: View
+                chip = addChip(activity) {
+                    ChoiceMenu.showActions(
+                        chip, viewModel.state.value.prefs,
+                        addable.map { activity.getString(CardViewBinder.toggleLabel(it)) }
+                    ) {
+                        toggles.add(addable[it])
+                        refresh()
+                    }
+                }
+                flow.addView(chip)
+            }
+            binding.cardItemsCount.text = activity.getString(
+                R.string.card_items_count, toggles.size, toggles.size + addable.size
+            )
+            onChanged()
+        }
+        refresh()
     }
 
     private fun itemChip(

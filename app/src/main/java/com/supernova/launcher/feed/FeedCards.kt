@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
 //   PLACES   -> no target: the card's places list is its content.
 //   COUNTDOWNS -> no target: the card's countdowns list is its content.
 //   NOTES    -> no target: the card's note is its content.
+//   TOGGLES  -> no target: the card's buttons are its content.
 @Serializable
 data class FeedCard(
     val id: String,
@@ -62,7 +63,12 @@ data class FeedCard(
     // A notes card's note and checklist (featuredType NOTES), typed in on
     // the card (CardNotes). Null, as every older store and backup has it,
     // and on every other kind of card; a notes card without one is empty.
-    val note: CardNote? = null
+    val note: CardNote? = null,
+    // A quick toggles card's buttons (featuredType TOGGLES), QuickToggle
+    // names in the order they show (CardToggles). Null, as every older
+    // store and backup has it, and on every other kind of card; a quick
+    // toggles card without it shows every button in the usual order.
+    val toggles: List<String>? = null
 ) {
     // The stored widget height, kept to the stepper's range: a backup or an
     // old store may hold anything.
@@ -91,6 +97,9 @@ data class FeedCard(
 
         // A notes card with nothing written on it yet.
         fun newNotesCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.NOTES.name)
+
+        // A quick toggles card with its buttons as they come: all of them.
+        fun newTogglesCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.TOGGLES.name)
     }
 }
 
@@ -103,7 +112,10 @@ enum class FeaturedType {
     // A list of dates counted down to (FeedCard.countdowns), never an action.
     COUNTDOWNS,
     // A plain-text note and a checklist (FeedCard.note), never an action.
-    NOTES;
+    NOTES,
+    // Flashlight and shortcuts to the phone's own panels (FeedCard.toggles),
+    // never an action.
+    TOGGLES;
 
     companion object {
         fun fromName(name: String?): FeaturedType? =

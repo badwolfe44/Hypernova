@@ -32,10 +32,16 @@ class FeedCardRoutes(
         bind = { info, cardId -> widgets().bindToCard(info, cardId) }
     )
 
-    fun edit(card: FeedCard?, newPlaces: Boolean = false, newCountdowns: Boolean = false, newNotes: Boolean = false) {
+    fun edit(
+        card: FeedCard?,
+        newPlaces: Boolean = false,
+        newCountdowns: Boolean = false,
+        newNotes: Boolean = false,
+        newToggles: Boolean = false
+    ) {
         CustomCardEditorSheet.show(
             activity, viewModel, card, widgetFlow = widgetFlow,
-            newPlaces = newPlaces, newCountdowns = newCountdowns, newNotes = newNotes
+            newPlaces = newPlaces, newCountdowns = newCountdowns, newNotes = newNotes, newToggles = newToggles
         )
     }
 
@@ -48,6 +54,7 @@ class FeedCardRoutes(
             onPlaces = { edit(null, newPlaces = true) },
             onCountdowns = { edit(null, newCountdowns = true) },
             onNotes = { edit(null, newNotes = true) },
+            onToggles = { edit(null, newToggles = true) },
             requestCalendar = requestCalendar,
             requestContacts = requestContacts,
             requestPictures = requestPictures
@@ -64,8 +71,37 @@ class FeedCardRoutes(
         when (type) {
             FeaturedType.APP -> actions().launchApp(target)
             FeaturedType.SHORTCUT -> actions().launchShortcut(target)
-            FeaturedType.WIDGET, FeaturedType.PLACES, FeaturedType.COUNTDOWNS, FeaturedType.NOTES -> Unit
+            FeaturedType.WIDGET, FeaturedType.PLACES, FeaturedType.COUNTDOWNS, FeaturedType.NOTES,
+            FeaturedType.TOGGLES -> Unit
         }
+    }
+
+    // A quick toggles card's button: the flashlight turns on or off right
+    // there; the rest open the phone's own panel for it, else its settings
+    // screen, else Settings itself. A panel is started for a result: it
+    // shows only for a caller it can name. True when something opened, so
+    // search and the drawer close behind it.
+    fun openToggle(toggle: com.supernova.launcher.feed.QuickToggle): Boolean {
+        if (toggle == com.supernova.launcher.feed.QuickToggle.TORCH) {
+            if (!Torch.toggle(activity)) {
+                android.widget.Toast.makeText(activity, R.string.toggle_torch_failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            return false
+        }
+        val tries = com.supernova.launcher.feed.CardToggles.settingsActions(toggle, android.os.Build.VERSION.SDK_INT) +
+            android.provider.Settings.ACTION_SETTINGS
+        val opened = tries.any { action ->
+            runCatching {
+                val intent = android.content.Intent(action)
+                if (com.supernova.launcher.feed.CardToggles.isPanel(action)) {
+                    androidx.core.app.ActivityCompat.startActivityForResult(activity, intent, REQUEST_TOGGLE_PANEL, null)
+                } else {
+                    activity.startActivity(intent)
+                }
+            }.isSuccess
+        }
+        if (!opened) android.widget.Toast.makeText(activity, R.string.toggle_no_settings, android.widget.Toast.LENGTH_SHORT).show()
+        return opened
     }
 
     // A saved place opens in whichever maps app takes geo: links. Nothing
@@ -191,7 +227,8 @@ class FeedCardRoutes(
                 onOpenPlace = { place, _ -> if (openPlace(place)) afterLaunch?.invoke() },
                 onCountdown = ::editCountdown,
                 onNote = ::editNote,
-                onNoteTick = ::tickNote
+                onNoteTick = ::tickNote,
+                onToggle = { toggle, _ -> if (openToggle(toggle)) afterLaunch?.invoke() }
             ),
             longPressMenu = !inFeed
         )
@@ -323,6 +360,10 @@ class FeedCardRoutes(
     }
 
     companion object {
+        // A quick toggles card's panel, started for a result that nothing
+        // reads (the activity passes unknown codes by).
+        private const val REQUEST_TOGGLE_PANEL = 4101
+
         // Adding another card is the feed's own doing rather than this
         // card's, but the long-press is where a hand already is - and it
         // leads the menu, where nothing can be hit by mistake. A widget card

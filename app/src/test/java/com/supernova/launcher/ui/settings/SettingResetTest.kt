@@ -1,0 +1,123 @@
+package com.supernova.launcher.ui.settings
+
+import com.supernova.launcher.data.DeviceProfile
+import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.ui.DrawerStyle
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+// A long press on one setting's row (#91): a switch, slider or choice goes
+// back to the page reset's default through its own setter, an Undo puts
+// back what it had, and the rest have no reset.
+class SettingResetTest {
+
+    private val defaults = PageDefaults.fresh(DeviceProfile.PHONE)
+
+    // What the rows' setters wrote, as the store would hold it.
+    private var stored = defaults
+
+    private val toggle = SettingItem.Toggle(
+        10, get = { it.dockEnabled }, set = { stored = stored.copy(dockEnabled = it) }
+    )
+    private val slider = SettingItem.Slider(
+        11, min = 2, max = 9, get = { it.drawerColumns }, set = { stored = stored.copy(drawerColumns = it) },
+        display = { "$it" }
+    )
+    private val choice = SettingItem.Row(12, subtitle = { it.drawerStyle.name }, onClick = {})
+        .holding({ it.drawerStyle }) { stored = stored.copy(drawerStyle = it) }
+
+    private fun otherStyle(): DrawerStyle = DrawerStyle.entries.first { it != defaults.drawerStyle }
+
+    @Test
+    fun switchesSlidersAndChoicesReset() {
+        assertTrue(SettingReset.resettable(toggle))
+        assertTrue(SettingReset.resettable(slider))
+        assertTrue(SettingReset.resettable(choice))
+    }
+
+    @Test
+    fun rowsWithNoSettingOfTheirOwnDoNot() {
+        val action = SettingItem.Row(13, onClick = {})
+        val usersOwn = SettingItem.Toggle(0, get = { true }, set = {}, titleText = "My card")
+        val ownLongPress = SettingItem.Row(14, onClick = {}).holding({ it.dockEnabled }) {}.onLongPress {}
+
+        assertFalse(SettingReset.resettable(action))
+        assertFalse(SettingReset.resettable(usersOwn))
+        assertFalse(SettingReset.resettable(ownLongPress))
+        assertFalse(SettingReset.resettable(SettingItem.Header(15)))
+        assertFalse(SettingReset.resettable(SettingItem.Preview(PreviewKind.HOME)))
+    }
+
+    @Test
+    fun aChoiceKeepsItsSettingWhenRedressed() {
+        val dressed = choice.withLook(SettingItem.RowLook(icon = 1))
+
+        assertTrue(SettingReset.resettable(dressed))
+    }
+
+    @Test
+    fun rowsAtTheirDefaultSaySo() {
+        listOf(toggle, slider, choice).forEach { assertTrue(SettingReset.atDefault(it, defaults, defaults)) }
+    }
+
+    @Test
+    fun eachRowJudgesOnlyItsOwnSetting() {
+        val prefs = defaults.copy(drawerColumns = defaults.drawerColumns + 1)
+
+        assertTrue(SettingReset.atDefault(toggle, prefs, defaults))
+        assertFalse(SettingReset.atDefault(slider, prefs, defaults))
+        assertTrue(SettingReset.atDefault(choice, prefs, defaults))
+    }
+
+    @Test
+    fun aResetWritesTheDefaultAndItsUndoWhatItWas() {
+        val before = defaults.copy(
+            dockEnabled = !defaults.dockEnabled,
+            drawerColumns = defaults.drawerColumns + 1,
+            drawerStyle = otherStyle()
+        )
+        stored = before
+
+        listOf(toggle, slider, choice).forEach { SettingReset.takeFrom(it, defaults) }
+        assertEquals(defaults.dockEnabled, stored.dockEnabled)
+        assertEquals(defaults.drawerColumns, stored.drawerColumns)
+        assertEquals(defaults.drawerStyle, stored.drawerStyle)
+
+        listOf(toggle, slider, choice).forEach { SettingReset.takeFrom(it, before) }
+        assertEquals(before, stored)
+    }
+
+    @Test
+    fun aResetLeavesTheOtherSettingsAlone() {
+        val before = defaults.copy(dockEnabled = !defaults.dockEnabled, drawerColumns = defaults.drawerColumns + 1)
+        stored = before
+
+        SettingReset.takeFrom(slider, defaults)
+
+        assertEquals(before.copy(drawerColumns = defaults.drawerColumns), stored)
+    }
+
+    @Test
+    fun anUndoFindsItsRowOnItsPage() {
+        val pages = listOf(
+            SettingsSection(1, listOf(SettingItem.Header(12), toggle)),
+            SettingsSection(2, listOf(SettingItem.Row(12, onClick = {}), choice, slider))
+        )
+
+        assertSame(toggle, SettingReset.find(pages, 1, 10))
+        assertSame(choice, SettingReset.find(pages, 2, 12))
+        assertNull(SettingReset.find(pages, 1, 11))
+        assertNull(SettingReset.find(pages, 3, 10))
+    }
+
+    @Test
+    fun aRowHoldingNoSettingCountsAsAtItsDefault() {
+        val plain: SettingItem = SettingItem.Row(16, onClick = {})
+
+        assertTrue(SettingReset.atDefault(plain, LauncherPrefs(), defaults))
+    }
+}

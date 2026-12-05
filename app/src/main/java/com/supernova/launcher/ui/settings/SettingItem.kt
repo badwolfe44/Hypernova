@@ -140,10 +140,27 @@ sealed class SettingItem {
         var onLongClick: (() -> Unit)? = null
             private set
 
+        // The setting a choice or colour row picks, which a long press puts
+        // back to its default (#91); null for a row holding none.
+        var held: Held<*>? = null
+            private set
+
         fun withLook(look: RowLook): Row =
-            Row(title, subtitle, onClick, visibleIf, titleText, look).also { it.onLongClick = onLongClick }
+            Row(title, subtitle, onClick, visibleIf, titleText, look).also {
+                it.onLongClick = onLongClick
+                it.held = held
+            }
 
         fun onLongPress(action: () -> Unit): Row = apply { onLongClick = action }
+
+        fun <T> holding(value: (LauncherPrefs) -> T, set: (T) -> Unit): Row = apply { held = Held(value, set) }
+    }
+
+    // A row's setting: the value it has in a set of settings, and what
+    // writes one, as a pick from the row does.
+    class Held<T>(val value: (LauncherPrefs) -> T, private val set: (T) -> Unit) {
+        // Sets it to what `source` has.
+        fun takeFrom(source: LauncherPrefs) = set(value(source))
     }
 
     // How a Row dresses in its card: the icon in its leading tile, 0 for

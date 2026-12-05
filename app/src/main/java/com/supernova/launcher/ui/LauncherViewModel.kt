@@ -1188,6 +1188,15 @@ class LauncherViewModel(
     class PageUndo(@androidx.annotation.StringRes val title: Int, val before: LauncherPrefs)
     var pageUndo: PageUndo? = null
 
+    // As PageUndo, for one setting a long press put back (#91): the page
+    // and row it was on, and the settings as they were.
+    class SettingUndo(
+        @androidx.annotation.StringRes val page: Int,
+        @androidx.annotation.StringRes val row: Int,
+        val before: LauncherPrefs
+    )
+    var settingUndo: SettingUndo? = null
+
     // A widget part way through being added (LauncherActivity's
     // PendingWidget), held across a recreate while the system's bind or the
     // widget's own setup screen is up.

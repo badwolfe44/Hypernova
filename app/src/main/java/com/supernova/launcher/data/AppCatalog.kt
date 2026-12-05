@@ -93,10 +93,13 @@ class AppCatalog(
     private val iconCacheKb =
         ((Runtime.getRuntime().maxMemory() / 8) / 1024).toInt().coerceIn(8 * 1024, 64 * 1024)
     private val iconCache = object : LruCache<String, Drawable>(iconCacheKb) {
-        override fun sizeOf(key: String, value: Drawable): Int {
-            val bitmap = IconRenderer.bitmapOf(value) ?: return estimatedKb(value)
-            return (bitmap.byteCount / 1024).coerceAtLeast(1)
-        }
+        override fun sizeOf(key: String, value: Drawable): Int = cachedKb(value)
+    }
+
+    // What an icon costs the cache, in KB.
+    private fun cachedKb(value: Drawable): Int {
+        val bitmap = IconRenderer.bitmapOf(value) ?: return estimatedKb(value)
+        return (bitmap.byteCount / 1024).coerceAtLeast(1)
     }
 
     // A badged icon may come back wrapped, its bitmap out of reach: it is
@@ -556,21 +559,27 @@ class AppCatalog(
 
     // Load all home pages at start (#115): each placed copy's icon as its
     // page's bind will ask for it (its own edit, its Large copy), in the
-    // order given, stepping aside like warmIcons. It stops once the cache is
-    // three quarters full (HomePreload.hasRoom), so pages further off never
-    // push out the icons in front. Returns how many it went through.
+    // order given, stepping aside like warmIcons before each render. Icons
+    // already cached pass at once, however full the drawer's warm has made
+    // the cache; renders stop once what this warm has added reaches three
+    // quarters of the cache (HomePreload.warm), so pages further off never
+    // push out its icons in front. Returns how many it went through.
     fun warmPlacedIcons(items: List<LauncherItem>): Int {
-        var done = 0
-        for (item in items) {
-            if (!com.supernova.launcher.ui.HomePreload.hasRoom(iconCache.size(), iconCache.maxSize())) break
-            val pkg = item.packageName ?: continue
-            val cls = item.className ?: continue
-            waiters.stepAside()
+        fun icon(item: LauncherItem, cachedOnly: Boolean): Drawable? {
+            val pkg = item.packageName ?: return null
+            val cls = item.className ?: return null
             val app = LaunchableApp(pkg, cls, item.label, item.userSerial)
-            renderIcon(app, ownIcon(item.appEdit), large = item.isLargeIcon)
-            done++
+            return renderIcon(app, ownIcon(item.appEdit), cachedOnly = cachedOnly, large = item.isLargeIcon)
         }
-        return done
+        return com.supernova.launcher.ui.HomePreload.warm(
+            items,
+            iconCache.maxSize(),
+            cached = { item -> item.packageName == null || item.className == null || icon(item, cachedOnly = true) != null },
+            render = { item ->
+                waiters.stepAside()
+                icon(item, cachedOnly = false)?.let(::cachedKb)
+            }
+        )
     }
 
     fun applyIconPack(packageName: String?) = synchronized(renderLock) {

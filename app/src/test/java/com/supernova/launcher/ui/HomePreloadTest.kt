@@ -125,13 +125,64 @@ class HomePreloadTest {
         assertEquals(emptyList<String>(), HomePreload.shortcuts(model, looping = false, max = 0).map { it.id })
     }
 
-    // The warm stops at three quarters of the cache.
+    // A folder's preview draws its shortcut members' own pictures as a
+    // placed shortcut's: they are made ready too, nested ones as well, page
+    // by page.
+    @Test
+    fun shortcutsInAPagesFoldersAreMadeReadyToo() {
+        val model = LauncherModel(
+            pageCount = 2,
+            defaultPage = 0,
+            items = listOf(
+                LauncherItem(id = "folder", itemType = ItemType.FOLDER, page = 1),
+                app("inFolder", container = ContainerType.FOLDER, folderId = "folder")
+                    .copy(itemType = ItemType.SHORTCUT, shortcutId = "a"),
+                LauncherItem(id = "inner", itemType = ItemType.FOLDER, container = ContainerType.FOLDER, folderId = "folder"),
+                LauncherItem(id = "nestedAction", itemType = ItemType.SHORTCUT, container = ContainerType.FOLDER, folderId = "inner"),
+                app("memberApp", container = ContainerType.FOLDER, folderId = "folder"),
+                app("placed", page = 0).copy(itemType = ItemType.SHORTCUT, shortcutId = "b"),
+                app("docked", container = ContainerType.DOCK).copy(itemType = ItemType.SHORTCUT, shortcutId = "c")
+            )
+        )
+        assertEquals(
+            listOf("placed", "inFolder", "nestedAction"),
+            HomePreload.shortcuts(model, looping = false, max = 5).map { it.id }
+        )
+        assertEquals(listOf("placed", "inFolder"), HomePreload.shortcuts(model, looping = false, max = 2).map { it.id })
+    }
+
+    // What the warm itself renders stops at three quarters of the cache.
     @Test
     fun theWarmLeavesAQuarterOfTheCache() {
         assertTrue(HomePreload.hasRoom(0, 8192))
         assertTrue(HomePreload.hasRoom(6143, 8192))
         assertFalse(HomePreload.hasRoom(6144, 8192))
         assertFalse(HomePreload.hasRoom(9000, 8192))
+    }
+
+    // A cache the drawer's warm has filled stops nothing: icons already
+    // there pass at once, and the icons still to render (a Large one, one
+    // with its own edit) render until what the warm has added reaches the cap.
+    @Test
+    fun cachedIconsPassAndOnlyTheWarmsOwnRendersCountTowardTheCap() {
+        val items = (1..6).map { app("a$it") }
+        val cached = setOf("a1", "a2", "a4")
+        val rendered = mutableListOf<String>()
+        val done = HomePreload.warm(items, maxKb = 400, cached = { it.id in cached }) {
+            rendered += it.id
+            200
+        }
+        // 300 KB is the cap: a3 brings the warm to 200, a5 to 400, and a6
+        // finds no room left.
+        assertEquals(listOf("a3", "a5"), rendered)
+        assertEquals(5, done)
+
+        // All cached: everything passes, nothing renders.
+        assertEquals(6, HomePreload.warm(items, maxKb = 400, cached = { true }) { error("rendered ${it.id}") })
+        // A render that fails adds nothing, so the next still gets its turn.
+        val tried = mutableListOf<String>()
+        assertEquals(6, HomePreload.warm(items, maxKb = 400, cached = { false }) { tried += it.id; null })
+        assertEquals(items.map { it.id }, tried)
     }
 
     // The switch is on the Home screen page: its reset turns it off, keeping

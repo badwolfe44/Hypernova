@@ -20,6 +20,7 @@ import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.CustomIcons
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.DeviceProfile
+import com.supernova.launcher.data.DrawerFolderOrder
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.DrawerGroupEdit
 import com.supernova.launcher.data.DrawerGroupOrder
@@ -1647,8 +1648,10 @@ class LauncherViewModel(
     // A drawer folder's card and preview: its folders and apps, in A-Z
     // together as the drawer lists them, or its folders first where the
     // drawer puts folders first or isn't sorted by name.
+    // A folder in an order of its own (#76) mixes them in that order.
     fun drawerFolderContents(group: DrawerGroup, apps: List<LaunchableApp>): List<GroupPick> {
         val folders = drawerFolderFolders(group).map(GroupPick::Folder)
+        if (group.manualOrder) return DrawerFolderOrder.sorted(folders + apps.map(GroupPick::App), group, ::memberKey)
         if (folders.isEmpty()) return apps.map(GroupPick::App)
         val prefs = state.value.prefs
         val byName = prefs.drawerSort == DrawerSort.ALPHA || prefs.drawerSort == DrawerSort.ALPHA_REVERSE
@@ -1790,11 +1793,28 @@ class LauncherViewModel(
     fun drawerTabBarShown(): Boolean = state.value.prefs.drawerTabBar != DrawerTabBar.NONE
 
     // A drawer folder's apps as the All list shows them: with the Work tab
-    // on, a work app stays in that tab, out of the personal folders.
+    // on, a work app stays in that tab, out of the personal folders. In the
+    // folder's own order when it has one (#76).
     fun drawerFolderApps(group: DrawerGroup): List<LaunchableApp> {
         val apps = appsInGroup(group)
-        return if (workTabActive()) apps.filterNot { it.work } else apps
+        val shown = if (workTabActive()) apps.filterNot { it.work } else apps
+        return DrawerFolderOrder.sorted(shown, group, ::hiddenKey)
     }
+
+    // A drawer folder's card rearranged (#76): the member keys it shows, in
+    // their new order.
+    fun reorderDrawerFolder(groupId: String, shownKeys: List<String>) {
+        editGroup(groupId) { DrawerFolderOrder.reordered(it, shownKeys) }
+    }
+
+    // Its Sort: back to the drawer's order.
+    fun clearDrawerFolderOrder(groupId: String) {
+        editGroup(groupId) { it.copy(manualOrder = false) }
+    }
+
+    // A drawer folder card's entry by its member key, as reorderDrawerFolder
+    // takes it.
+    fun drawerMemberKey(pick: GroupPick): String = memberKey(pick)
 
     // A checklist's Save: every changed tick in one write. Picking a smart
     // folder's apps makes it the user's, as a retype does.

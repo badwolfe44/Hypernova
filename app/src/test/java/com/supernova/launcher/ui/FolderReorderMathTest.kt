@@ -19,6 +19,17 @@ class FolderReorderMathTest {
         assertEquals(listOf("d", "a", "b", "c"), FolderReorderMath.moved(listOf("a", "b", "c", "d"), 3, 0))
     }
 
+    // A screen reader's Move earlier / Move later (#76).
+    @Test
+    fun aStepGoesOnePlaceUnlessAtThatEnd() {
+        assertEquals(0, FolderReorderMath.stepped(1, -1, 3))
+        assertEquals(2, FolderReorderMath.stepped(1, 1, 3))
+        assertEquals(-1, FolderReorderMath.stepped(0, -1, 3))
+        assertEquals(-1, FolderReorderMath.stepped(2, 1, 3))
+        assertEquals(-1, FolderReorderMath.stepped(-1, 1, 3))
+        assertEquals(-1, FolderReorderMath.stepped(0, 1, 1))
+    }
+
     @Test
     fun nothingToMoveIsTheSameList() {
         val list = listOf("a", "b", "c")

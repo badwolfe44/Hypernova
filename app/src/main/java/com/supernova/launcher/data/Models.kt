@@ -731,7 +731,11 @@ data class DrawerGroup(
     // share one. A group stored before ids existed has its name as its id,
     // which is what tabs and the default tab already hold for it; a new
     // group gets a fresh one (newId).
-    val id: String = name
+    val id: String = name,
+    // A drawer folder whose apps were dragged into an order of their own
+    // (#76): its card and preview list them in members' order. False, as
+    // every group from before it, follows the drawer's order.
+    val manualOrder: Boolean = false
 ) {
     val hasCustomIcon: Boolean get() = iconName != null || !iconBase64.isNullOrEmpty()
 
@@ -759,6 +763,8 @@ data class DrawerGroup(
     // name, "raw" and photo after it; none of them can hold a "|". An id
     // other than the name comes last; an entry without one has its name as
     // its id, so groups stored before ids keep the identity tabs hold them by.
+    // A folder in an order of its own ends with "ordered" after the id
+    // (written then even when it is the name); old builds ignore it.
     fun encode(): String {
         val base = "$name|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
         val keep = when (keepInMain) {
@@ -769,6 +775,7 @@ data class DrawerGroup(
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
         return when {
+            manualOrder -> "$base|$keep|$icon|$id|$ORDERED_MARKER"
             // An id other than the name follows every other segment.
             id != name -> "$base|$keep|$icon|$id"
             hasCustomIcon -> "$base|$keep|$icon"
@@ -787,6 +794,8 @@ data class DrawerGroup(
         private const val ICON_RAW_FIELD = 8
         private const val ICON_PHOTO_FIELD = 9
         private const val ID_FIELD = 10
+        private const val ORDER_FIELD = 11
+        private const val ORDERED_MARKER = "ordered"
         private const val RAW_MARKER = "raw"
         private const val ID_PREFIX = "#"
 
@@ -818,7 +827,8 @@ data class DrawerGroup(
                 iconName = parts.getOrNull(ICON_NAME_FIELD)?.ifEmpty { null },
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
-                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name
+                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name,
+                manualOrder = parts.getOrNull(ORDER_FIELD) == ORDERED_MARKER
             )
         }
     }

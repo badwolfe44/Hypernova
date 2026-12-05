@@ -2,12 +2,18 @@ package com.supernova.launcher.ui
 
 import android.annotation.SuppressLint
 import android.graphics.drawable.Drawable
+import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
+import com.supernova.launcher.R
 import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
@@ -44,6 +50,14 @@ class FolderMemberAdapter(
     // icon-swipe listener to each tile it binds. Unset elsewhere (drawer
     // folders, the private space), where tiles have no swipes.
     var attachSwipe: ((View, LauncherItem) -> Unit)? = null
+
+    // A folder whose order can change (home, dock and drawer folders): each
+    // tile offers Move earlier and Move later to a screen reader or a
+    // switch, the reorder a drag does (#76). Handed the members' new order
+    // of ids. Unset (the private space), the tiles offer neither. canReorder
+    // is asked each time, so a desktop locked while the card is open counts.
+    var onReordered: ((List<String>) -> Unit)? = null
+    var canReorder: () -> Boolean = { true }
 
     // Rebinds the members in place (a badge moved), keeping the list.
     fun refreshIcons() = notifyItemRangeChanged(0, itemCount)
@@ -136,8 +150,42 @@ class FolderMemberAdapter(
             }
             // A recycled tile drops the last member's swipe first.
             binding.root.setOnTouchListener(null)
+            bindMoveActions(item)
             attachSwipe?.invoke(binding.root, item)
         }
+
+        // Move earlier / Move later, offered by where the member stands
+        // when asked: a drag moves tiles without binding them again. Set
+        // before the swipe actions, which keep the delegate set here.
+        private fun bindMoveActions(item: LauncherItem) {
+            val reordered = onReordered ?: return
+            ViewCompat.setAccessibilityDelegate(binding.root, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    if (!canReorder()) return
+                    MOVES.forEach { (action, step, label) ->
+                        if (target(item, step) >= 0) {
+                            info.addAction(AccessibilityActionCompat(action, host.context.getString(label)))
+                        }
+                    }
+                }
+
+                override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                    val step = MOVES.firstOrNull { it.first == action }?.second
+                        ?: return super.performAccessibilityAction(host, action, args)
+                    val from = positionOf(item.id)
+                    val to = target(item, step)
+                    if (!canReorder() || to < 0) return false
+                    move(from, to)
+                    reordered(members.map { it.id })
+                    host.announceForAccessibility(host.context.getString(R.string.a11y_moved))
+                    return true
+                }
+            })
+        }
+
+        private fun target(item: LauncherItem, step: Int): Int =
+            FolderReorderMath.stepped(positionOf(item.id), step, itemCount)
 
         // The same mark a home icon with a swipe shows, in the folder's
         // label color.
@@ -146,5 +194,13 @@ class FolderMemberAdapter(
             if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
             return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
         }
+    }
+
+    private companion object {
+        // Each move's action id, its step in the order, and its name.
+        val MOVES = listOf(
+            Triple(R.id.a11y_move_earlier, -1, R.string.a11y_move_earlier),
+            Triple(R.id.a11y_move_later, 1, R.string.a11y_move_later)
+        )
     }
 }

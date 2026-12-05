@@ -4086,9 +4086,13 @@ class LauncherActivity :
                 }
             }
         }
-        // A drawer folder lists its apps in the drawer's order, so it has no
-        // order of its own to Sort.
         menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) { showDrawerGroupChecklist(group) }
+        // A drawer folder lists its apps in the drawer's order until they
+        // are dragged into one of their own (#76); Sort puts that order
+        // back. Without one there is nothing to Sort.
+        if (group.manualOrder) {
+            menu.addRow(getString(R.string.sort), R.drawable.ic_menu_sort) { viewModel.clearDrawerFolderOrder(group.id) }
+        }
         // Its page in Settings > Drawer groups: name, icon, tab or folder,
         // apps, and Delete.
         menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) { openDrawerGroupSettings(group.id) }
@@ -4991,6 +4995,11 @@ class LauncherActivity :
             )
         }
         folderAdapter = adapter
+        // Move earlier / Move later on each app: the reorder a drag in the
+        // card makes, for a screen reader or a switch (#76). Not under a
+        // locked desktop, which refuses that drag.
+        adapter.onReordered = { order -> viewModel.reorderFolder(folder.id, order) }
+        adapter.canReorder = { !viewModel.state.value.prefs.desktopLocked }
         // The item a drag springs the folder open for waits at the end, an
         // empty place until it is let go in the card.
         spring?.let { adapter.hiddenItemId = it.member.id }
@@ -5158,12 +5167,14 @@ class LauncherActivity :
 
     // A drawer folder card's tiles: its apps as transient APP items, and the
     // folders inside it as FOLDER items, each put in held by its item id.
+    // keys: each tile's member key by its item id, for a reorder (#76).
     private fun drawerFolderItems(
         group: DrawerGroup,
         members: List<LaunchableApp>,
-        held: MutableMap<String, DrawerGroup>
+        held: MutableMap<String, DrawerGroup>,
+        keys: MutableMap<String, String>
     ): List<LauncherItem> = viewModel.drawerFolderContents(group, members).map { pick ->
-        when (pick) {
+        val item = when (pick) {
             is com.supernova.launcher.data.GroupPick.App -> pick.app.let { app ->
                 LauncherItem(
                     id = "drawer-folder/${app.userSerial}/${app.packageName}/${app.className}",
@@ -5180,6 +5191,8 @@ class LauncherActivity :
                 LauncherItem(id = id, itemType = ItemType.FOLDER, label = pick.group.name)
             }
         }
+        keys[item.id] = viewModel.drawerMemberKey(pick)
+        item
     }
 
     // Drawer folders (FOLDER-type groups): the same popup chrome fed from
@@ -5188,8 +5201,16 @@ class LauncherActivity :
         val prefs = viewModel.state.value.prefs
         // Its apps, and the drawer folders inside it (#229) as folder tiles.
         val held = HashMap<String, DrawerGroup>()
-        val items = drawerFolderItems(group, members, held)
+        val keys = HashMap<String, String>()
+        val items = drawerFolderItems(group, members, held, keys)
         var popup: android.widget.PopupWindow? = null
+        // Moving an app inside the card, before it is taken out past the
+        // card's edge, as in a home folder (#76). The folder keeps the
+        // order its card shows from then on.
+        var reorder: FolderReorderDrag? = null
+        val reordered: (List<String>) -> Unit = { order ->
+            viewModel.reorderDrawerFolder(group.id, order.mapNotNull(keys::get))
+        }
         // An app's menu open over the card, if any: it closes with the card.
         var memberMenu: SupernovaPopupMenu? = null
         // The group's name as of now: a rename typed into the title is saved
@@ -5209,7 +5230,8 @@ class LauncherActivity :
                 item.toLaunchableApp()?.let { launchApp(it) }
             },
             // An app in a drawer folder is a drawer icon like any other: its
-            // menu, and a drag to the home screen once the finger moves. The
+            // menu, and a drag once the finger moves - to another place in
+            // the card, or out past its edge to the home screen. The
             // card is its own window, so the gesture's touches come in
             // through its interceptor (below), not dispatchTouchEvent.
             onLongPress = { memberView, item ->
@@ -5227,8 +5249,12 @@ class LauncherActivity :
                         showDrawerItemMenu(memberView, app, source = popup).also { memberMenu = it }
                     }
                 }
+                reorder?.let(drag::armWindowDrag)
             }
         )
+        // Move earlier / Move later on each tile, as in a home folder.
+        adapter.onReordered = reordered
+        adapter.canReorder = { !viewModel.state.value.prefs.desktopLocked }
         adapter.decorateIcon = { icon, member ->
             itemIcons.withBadge(icon, member)
         }
@@ -5294,6 +5320,9 @@ class LauncherActivity :
         // app held there, the drag it becomes, and the press that closes its
         // menu once modal (without also launching the app it lands on).
         popup?.let { window -> window.setTouchInterceptor { _, ev -> drag.routeGesture(ev, window) } }
+        reorder = (popup?.contentView as? ViewGroup)?.let { content ->
+            FolderReorderDrag(content, adapter, { viewModel.state.value.prefs }, reordered)
+        }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
     }

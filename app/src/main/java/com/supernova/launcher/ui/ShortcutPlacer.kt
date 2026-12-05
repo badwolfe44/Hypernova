@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.os.UserManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -40,8 +41,14 @@ class ShortcutPlacer(
         val displace: List<WorkspaceGeometry.ReorderMove> = emptyList()
     )
 
+    // This screen opened an app's shortcut screen whose answer has not come.
+    // A new screen (a recreate, a process started for the answer) starts
+    // without one: the answer reaches it before it is back in front.
+    private var answerOut = false
+
     private val createShortcutLauncher =
         activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            answerOut = false
             // The cell goes with the screen it was kept for, answered or not.
             val cell = viewModel().pendingShortcutCell
             val creator = viewModel().pendingShortcutCreator
@@ -52,7 +59,8 @@ class ShortcutPlacer(
                 // After a process death under the other app's screen, the
                 // layout isn't loaded yet: placed now, a free cell was looked
                 // for in an empty layout and the shortcut went to page 0,
-                // cell 0,0, or was dropped (B137). Placed once it's in.
+                // cell 0,0, or was dropped (B137). Placed once it's in, on
+                // the cell restorePending brought back.
                 if (viewModel().state.value.loaded) {
                     handleCreateShortcutResult(data, cell, creator)
                 } else {
@@ -64,6 +72,35 @@ class ShortcutPlacer(
             }
         }
 
+    // From the activity's onCreate, once its saved state is back: a drop
+    // cell kept across a process death under the app's shortcut screen
+    // comes back for the answer (B137), and is kept again for the next one.
+    fun restorePending() {
+        val registry = activity.savedStateRegistry
+        val vm = viewModel()
+        if (vm.pendingShortcutCreator == null) {
+            registry.consumeRestoredStateForKey(PENDING_SHORTCUT_STATE)?.let(PendingShortcut::fromBundle)?.let {
+                vm.pendingShortcutCreator = it.creator
+                vm.pendingShortcutCell = it.cell
+            }
+        }
+        registry.registerSavedStateProvider(PENDING_SHORTCUT_STATE) {
+            val creator = viewModel().pendingShortcutCreator
+            if (creator == null) Bundle() else PendingShortcut(creator, viewModel().pendingShortcutCell).toBundle()
+        }
+    }
+
+    // The launcher is in front again. A shortcut screen whose answer was lost
+    // leaves nothing to place or release: its held cell just goes, so it is
+    // not kept for a screen that will never answer (#107).
+    fun onResumed() {
+        val vm = viewModel()
+        if (InterruptedAdd.cutShort(vm.pendingShortcutCreator != null, answerOut, placing = false, prompting = false)) {
+            vm.pendingShortcutCell = null
+            vm.pendingShortcutCreator = null
+        }
+    }
+
     // A shortcut row from the add sheet: an app's CREATE_SHORTCUT flow, a
     // launcher action placed as an icon, or the any-activity picker. cell:
     // where a dragged row was dropped; null for a tap.
@@ -74,11 +111,13 @@ class ShortcutPlacer(
             is ShortcutTarget.Create -> {
                 val intent = Intent(Intent.ACTION_CREATE_SHORTCUT)
                     .setClassName(target.packageName, target.activityName)
-                // Kept in the view model: a recreate while the app's screen is
-                // up still places its answer where the row was dropped.
+                // Kept in the view model, and in saved state for a process
+                // death (restorePending): an answer after either still lands
+                // where the row was dropped.
                 viewModel().pendingShortcutCell = cell
                 viewModel().pendingShortcutCreator = target.packageName
                 runLogged("open shortcut creator") { createShortcutLauncher.launch(intent) }
+                    .onSuccess { answerOut = true }
                     .onFailure {
                         viewModel().pendingShortcutCell = null
                         viewModel().pendingShortcutCreator = null
@@ -212,5 +251,9 @@ class ShortcutPlacer(
             if (id != 0) androidx.core.content.res.ResourcesCompat.getDrawable(res, id, null) else null
         }.getOrNull() ?: return null
         return GalleryIconCodec.encode(drawable)
+    }
+
+    private companion object {
+        const val PENDING_SHORTCUT_STATE = "supernova:pending_shortcut"
     }
 }

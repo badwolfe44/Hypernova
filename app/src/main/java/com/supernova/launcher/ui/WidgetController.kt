@@ -183,6 +183,15 @@ class WidgetController(
             viewModel.pendingWidgetAdd = value
         }
 
+    // This screen opened the allow or setup screen for the pending widget and
+    // its answer has not come. A new screen starts without one: an answer
+    // reaches it before it is back in front (InterruptedAdd).
+    private var answerOut = false
+    // The answer came and the widget waits on the layout to load.
+    private var placing = false
+    // "Finish adding", while it is up.
+    private var finishPrompt: androidx.appcompat.app.AlertDialog? = null
+
     private val lastReportedSizes = mutableMapOf<Int, SizeF>()
     // Feed and search cards' featured widgets, by widget id.
     private val cardWidgetViews = mutableMapOf<Int, View>()
@@ -232,6 +241,8 @@ class WidgetController(
     private var setupOpenedAt = 0L
 
     private val bindWidgetLauncher = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        answerOut = false
+        dismissFinishPrompt()
         val pending = pendingWidget
         WidgetAddTrail.step("allow screen answered ${WidgetAddTrail.answer(result.resultCode)}")
         if (pending == null) {
@@ -968,6 +979,7 @@ class WidgetController(
                 }
             )
         }
+        if (asked.isSuccess) answerOut = true
         if (asked.isFailure) {
             WidgetAddTrail.step("no allow screen: ${asked.exceptionOrNull()}")
             WidgetAddTrail.fail("allow screen would not open", launcherState())
@@ -1006,6 +1018,7 @@ class WidgetController(
             )
         }
         if (tokenLaunch.isSuccess) {
+            answerOut = true
             WidgetAddTrail.step("setup screen opened")
             return
         }
@@ -1020,6 +1033,7 @@ class WidgetController(
             )
         }
         if (plainLaunch.isSuccess) {
+            answerOut = true
             WidgetAddTrail.step("setup screen opened directly")
             return
         }
@@ -1069,6 +1083,8 @@ class WidgetController(
     }
 
     private fun handleConfigureResult(resultCode: Int, data: Intent?) {
+        answerOut = false
+        dismissFinishPrompt()
         WidgetAddTrail.step("setup screen answered ${WidgetAddTrail.answer(resultCode)}")
         if (pendingWidget == null) {
             WidgetAddTrail.fail("interrupted at the setup screen", launcherState(resultCode, data))
@@ -1109,9 +1125,14 @@ class WidgetController(
         if (viewModel.state.value.loaded) {
             finalizeLoaded(pending)
         } else {
+            placing = true
             activity.lifecycleScope.launch {
-                viewModel.state.first { it.loaded }
-                if (pendingWidget === pending) finalizeLoaded(pending)
+                try {
+                    viewModel.state.first { it.loaded }
+                    if (pendingWidget === pending) finalizeLoaded(pending)
+                } finally {
+                    placing = false
+                }
             }
         }
     }
@@ -1223,10 +1244,101 @@ class WidgetController(
         pendingWidget = null
     }
 
+    // Not an id already placed: an answer that comes after "Finish adding"
+    // placed its widget names that widget's id (#107).
     private fun deleteWidgetIdFromResult(data: Intent?) {
         data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
-            ?.takeIf { it > 0 }
+            ?.takeIf { it > 0 && it !in reboundIds && !isPlaced(it) }
             ?.let(appWidgetHost::deleteAppWidgetId)
+    }
+
+    private fun isPlaced(widgetId: Int): Boolean {
+        val state = viewModel.state.value
+        return state.model.items.any { it.appWidgetId == widgetId } ||
+            state.model.feedCards.any { it.appWidgetId == widgetId } ||
+            state.prefs.searchBarWidgetId == widgetId
+    }
+
+    // The launcher is in front again (its onResume, after any answer). A
+    // widget still held with nothing out to answer for it was cut short: a
+    // process death or a lost screen took its answer. One prompt finishes it
+    // or lets it go, rather than the id staying allocated with nothing shown
+    // until the next start's sweep (#107).
+    fun onResumed() {
+        val pending = pendingWidget
+        val prompting = finishPrompt?.isShowing == true
+        if (!InterruptedAdd.cutShort(pending != null, answerOut, placing, prompting) || pending == null) return
+        WidgetAddTrail.step("found cut short on return")
+        var chosen = false
+        finishPrompt = MaterialAlertDialogBuilder(activity)
+            .setTitle(activity.getString(R.string.finish_adding_title, pendingLabel(pending)))
+            .setMessage(R.string.finish_adding_message)
+            .setPositiveButton(R.string.finish_adding) { _, _ ->
+                chosen = true
+                finishAdding(pending)
+            }
+            .setNegativeButton(R.string.discard) { _, _ ->
+                chosen = true
+                discardAdding(pending)
+            }
+            .setOnDismissListener {
+                finishPrompt = null
+                // Back or a tap outside: let it go, so the prompt shows once.
+                if (!chosen) discardAdding(pending)
+            }
+            .showTracked()
+    }
+
+    private fun dismissFinishPrompt() {
+        val prompt = finishPrompt ?: return
+        finishPrompt = null
+        // Its dismiss listener would discard the add the answer just settled.
+        prompt.setOnDismissListener(null)
+        prompt.dismiss()
+    }
+
+    private fun pendingLabel(pending: PendingWidget): String {
+        val info = runCatching { appWidgetManager.getAppWidgetInfo(pending.widgetId) }.getOrNull()
+            ?: providerInfoFor(pending.provider)
+        return info?.loadLabel(activity.packageManager)?.toString().orEmpty()
+            .ifBlank { activity.getString(R.string.widget) }
+    }
+
+    // The provider in any of the user's profiles, for a widget never bound.
+    private fun providerInfoFor(provider: ComponentName): AppWidgetProviderInfo? {
+        val profiles = activity.getSystemService(android.os.UserManager::class.java)?.userProfiles.orEmpty()
+        return profiles.firstNotNullOfOrNull { user ->
+            runCatching { appWidgetManager.getInstalledProvidersForProfile(user) }.getOrNull()
+                ?.firstOrNull { it.provider == provider }
+        }
+    }
+
+    private fun finishAdding(pending: PendingWidget) {
+        if (pendingWidget !== pending) return
+        val bound = runCatching { appWidgetManager.getAppWidgetInfo(pending.widgetId) }.getOrNull()
+        val installed = if (bound == null) providerInfoFor(pending.provider) else null
+        when (InterruptedAdd.step(bound != null, installed != null)) {
+            InterruptedAdd.Step.SETUP_OR_PLACE -> {
+                WidgetAddTrail.step("finishing a cut-short add")
+                bound?.let(::proceedToConfigure)
+            }
+            InterruptedAdd.Step.START_OVER -> {
+                WidgetAddTrail.step("starting a cut-short add over")
+                abortPendingWidget()
+                installed?.let { bind(it, pending.target) }
+            }
+            InterruptedAdd.Step.GONE -> {
+                WidgetAddTrail.fail("provider gone before finishing", launcherState())
+                abortPendingWidget()
+                Toast.makeText(activity, R.string.widget_provider_missing, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun discardAdding(pending: PendingWidget) {
+        if (pendingWidget !== pending) return
+        WidgetAddTrail.step("cut-short add discarded")
+        abortPendingWidget()
     }
 
     companion object {

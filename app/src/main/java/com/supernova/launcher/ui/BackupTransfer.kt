@@ -12,6 +12,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.BackupAdjustment
 import com.supernova.launcher.data.BackupPreview
+import com.supernova.launcher.data.RestoreParts
 import com.supernova.launcher.data.imports.ImportSummary
 import com.supernova.launcher.data.imports.PickedBackup
 import kotlinx.coroutines.Dispatchers
@@ -154,25 +155,38 @@ class BackupTransfer(
 
     private fun confirm(pending: Pair<PickedBackup, String?>) {
         val (picked, name) = pending
-        val effect = activity.getString(
-            if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
-        )
         val summary = when (picked) {
             is PickedBackup.Other -> picked.summary?.let(::summaryText)
             is PickedBackup.Own -> picked.preview?.let(::previewText)
         }
-        val message = listOfNotNull(name, summary, effect).joinToString("\n\n")
+        // Supernova's own backup can bring back its layout, its settings or
+        // both (#110); another launcher's brings its home screen alone.
+        var parts = RestoreParts.BOTH
+        fun message(): String {
+            val effect = activity.getString(
+                if (picked is PickedBackup.Own) RestorePartsChoice.effect(parts) else R.string.import_confirm_other
+            )
+            return listOfNotNull(name, summary, effect).joinToString("\n\n")
+        }
         // A dismissal that comes with the screen going is no answer: only
         // Restore, Cancel or a cancel by Back clear the pick.
         confirmDialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.restore_backup_q)
-            .setMessage(message)
+            .setMessage(message())
+            .apply {
+                if (picked is PickedBackup.Own) {
+                    setView(RestorePartsChoice.view(activity, parts) { chosen ->
+                        parts = chosen
+                        confirmDialog?.setMessage(message())
+                    })
+                }
+            }
             // Each answer clears only the pick this dialog showed: a second
             // pick read while it was up waits, and is asked about as it
             // closes, rather than being cleared with the first.
             .setPositiveButton(R.string.restore) { _, _ ->
                 viewModel().pendingImport.compareAndSet(pending, null)
-                restore(picked)
+                restore(picked, parts)
             }
             .setNegativeButton(R.string.cancel) { _, _ -> viewModel().pendingImport.compareAndSet(pending, null) }
             .setOnCancelListener { viewModel().pendingImport.compareAndSet(pending, null) }
@@ -267,13 +281,13 @@ class BackupTransfer(
         }
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    private fun restore(picked: PickedBackup) {
+    private fun restore(picked: PickedBackup, parts: RestoreParts) {
         val app = activity.applicationContext
         val model = viewModel()
         activity.lifecycleScope.launch {
             val outcome = withContext(NonCancellable) {
                 runCatching {
-                    model.importPicked(picked)
+                    model.importPicked(picked, parts)
                 }
             }
             outcome.onSuccess { result ->

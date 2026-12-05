@@ -1087,11 +1087,17 @@ class LauncherRepository(private val context: Context) {
         // Another launcher's items Supernova has no place for.
         val leftOut: Int = 0,
         // Icons kept greyed for apps not installed here (#103).
-        val placeholders: Int = 0
+        val placeholders: Int = 0,
+        // Only the settings came back (#110): no items to count.
+        val settingsOnly: Boolean = false
     ) {
         // What an import tells the user: "Restored 12 items, skipped 1
         // missing app".
         fun summary(res: Resources): String = buildString {
+            if (settingsOnly) {
+                append(res.getString(R.string.backup_imported_settings))
+                return@buildString
+            }
             append(res.getQuantityString(R.plurals.backup_imported_count, restored, restored))
             if (droppedMissingApps > 0) {
                 append(res.getQuantityString(R.plurals.backup_dropped_apps, droppedMissingApps, droppedMissingApps))
@@ -1116,12 +1122,21 @@ class LauncherRepository(private val context: Context) {
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
         // Off when there is nothing to keep (an unreadable store, emptied):
         // its empty snapshot would push a real backup out.
-        snapshotFirst: Boolean = true
+        snapshotFirst: Boolean = true,
+        // The layout, the settings or both (#110); the grid goes with the layout.
+        parts: RestoreParts = RestoreParts.BOTH
     ): ImportResult {
         val payload = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
             throw com.supernova.launcher.data.imports.UnreadableBackupException("not a launcher backup")
         }
-        return restore(withRetiredFolderSort(raw, payload), currentPrefs, isInstalled, widgetBound, snapshotFirst)
+        val read = withRetiredFolderSort(raw, payload)
+        return restore(
+            read.copy(prefs = parts.prefs(read.prefs, currentPrefs)),
+            currentPrefs, isInstalled, widgetBound, snapshotFirst,
+            settingsFromFile = parts.settings,
+            layoutFromFile = parts.layout,
+            cardsFromFile = parts.layout
+        )
     }
 
     // A backup from before the folder A-Z setting was retired, taken with it
@@ -1172,8 +1187,30 @@ class LauncherRepository(private val context: Context) {
         // Whether the feed cards and settings came from the file too. Another
         // launcher's layout brings home items only: its cards and settings
         // are the user's own, carried through, and left as they are.
-        settingsFromFile: Boolean = true
+        settingsFromFile: Boolean = true,
+        // Off for Settings only (#110): the layout stored now stays, unread
+        // and unwritten, and only the settings are written.
+        layoutFromFile: Boolean = true,
+        // Whether the payload's feed cards are the file's. Layout only
+        // brings them (#110) with the user's own settings.
+        cardsFromFile: Boolean = settingsFromFile
     ): ImportResult {
+        val backupPrefs = if (settingsFromFile) StoredIntents.prefsWithoutDirectCalls(payload.prefs) else payload.prefs
+        val restoredPrefs = if (widgetBound(backupPrefs.searchBarWidgetId, backupPrefs.searchBarWidgetProvider)) {
+            backupPrefs
+        } else {
+            backupPrefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
+        }
+        if (!layoutFromFile) {
+            if (snapshotFirst) {
+                check(writeAutoBackup(currentPrefs)) { "couldn't save a backup of the current layout first" }
+            }
+            lock.withLock {
+                context.supernovaStore.edit { prefs -> LauncherPreferences.writeAll(prefs, restoredPrefs) }
+            }
+            return ImportResult(restored = 0, droppedMissingApps = 0, widgetsNeedingRebind = 0, settingsOnly = true)
+        }
+
         val migrated = ModelBounds.clamped(ModelMigrations.migrate(payload.model)).let(::onOwnUser)
 
         // An app not installed here keeps its icons where they were, greyed
@@ -1188,7 +1225,7 @@ class LauncherRepository(private val context: Context) {
         val validated = RestoredWidgets.withStaleCleared(
             migrated.copy(
                 items = NestedFolders.withEmptyFoldersRemoved(kept),
-                feedCards = if (settingsFromFile) {
+                feedCards = if (cardsFromFile) {
                     StoredIntents.cardsWithoutDirectCalls(migrated.feedCards)
                 } else {
                     migrated.feedCards
@@ -1196,12 +1233,6 @@ class LauncherRepository(private val context: Context) {
             ),
             widgetBound
         )
-        val backupPrefs = if (settingsFromFile) StoredIntents.prefsWithoutDirectCalls(payload.prefs) else payload.prefs
-        val restoredPrefs = if (widgetBound(backupPrefs.searchBarWidgetId, backupPrefs.searchBarWidgetProvider)) {
-            backupPrefs
-        } else {
-            backupPrefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
-        }
 
         // What is being replaced stays recoverable from Automatic backups, as
         // Reset's does: without that snapshot, no import. Written under the

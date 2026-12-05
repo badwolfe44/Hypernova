@@ -2369,8 +2369,12 @@ class LauncherViewModel(
         return cleared
     }
 
-    suspend fun restoreAutoBackup(file: java.io.File): LauncherRepository.ImportResult =
-        importBackup(withContext(Dispatchers.IO) { file.readText() })
+    // parts: the layout, the settings or both (#110).
+    suspend fun restoreAutoBackup(
+        file: java.io.File,
+        parts: com.supernova.launcher.data.RestoreParts = com.supernova.launcher.data.RestoreParts.BOTH
+    ): LauncherRepository.ImportResult =
+        importBackup(withContext(Dispatchers.IO) { file.readText() }, parts)
 
     // One snapshot per session, taken once the real layout has loaded.
     fun writeAutoBackupOnce() {
@@ -2398,8 +2402,11 @@ class LauncherViewModel(
     // before this view model's state has loaded them.
     // Off the main thread: the decode, an install check per item and the
     // snapshot write are no work for it.
-    suspend fun importBackup(raw: String): LauncherRepository.ImportResult = withContext(Dispatchers.IO) {
-        repository.importBackup(raw, preferences.snapshot(), ::isInstalled, widgetBoundCheck())
+    suspend fun importBackup(
+        raw: String,
+        parts: com.supernova.launcher.data.RestoreParts = com.supernova.launcher.data.RestoreParts.BOTH
+    ): LauncherRepository.ImportResult = withContext(Dispatchers.IO) {
+        repository.importBackup(raw, preferences.snapshot(), ::isInstalled, widgetBoundCheck(), parts = parts)
     }
 
     // A backup file the user picked: Supernova's own, or another launcher's,
@@ -2434,12 +2441,20 @@ class LauncherViewModel(
             null
         }
 
-    internal suspend fun importPicked(picked: PickedBackup): LauncherRepository.ImportResult =
-        withContext(Dispatchers.IO) { importPickedNow(picked) }
+    // parts applies to Supernova's own backup (#110); another launcher's
+    // brings its home screen only, as it always has.
+    internal suspend fun importPicked(
+        picked: PickedBackup,
+        parts: com.supernova.launcher.data.RestoreParts = com.supernova.launcher.data.RestoreParts.BOTH
+    ): LauncherRepository.ImportResult =
+        withContext(Dispatchers.IO) { importPickedNow(picked, parts) }
 
-    private suspend fun importPickedNow(picked: PickedBackup): LauncherRepository.ImportResult =
+    private suspend fun importPickedNow(
+        picked: PickedBackup,
+        parts: com.supernova.launcher.data.RestoreParts
+    ): LauncherRepository.ImportResult =
         when (picked) {
-            is PickedBackup.Own -> importBackup(picked.json)
+            is PickedBackup.Own -> importBackup(picked.json, parts)
             is PickedBackup.Other -> repository.importLayout(
                 picked.layout,
                 preferences.snapshot(),

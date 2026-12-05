@@ -472,6 +472,10 @@ data class LauncherPrefs(
     // A large screen (smallest width 600dp and up) held upright stands its
     // dock up as a column too. Off: its dock stays a row, as it was.
     val dockSideLargePortrait: Boolean = false,
+    // Beside a side dock, the desktop search bar stands up as a pill next
+    // to the column instead of lying across the bottom (SideDock.pillShown).
+    // Off: it stays at the bottom, as it was.
+    val dockSideSearchPill: Boolean = false,
     val dockOverlay: Boolean = false,
     val dockAutoClose: Boolean = false,
     val dockRememberPosition: Boolean = false,

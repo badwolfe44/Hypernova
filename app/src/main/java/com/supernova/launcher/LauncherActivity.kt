@@ -2743,7 +2743,7 @@ class LauncherActivity :
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
             prefs.dockPaddingH, prefs.dockPaddingV,
-            prefs.dockBgBehindNav, prefs.dockBgPadding,
+            prefs.dockBgBehindNav, prefs.dockBgPadding, prefs.dockSideSearchPill,
             // What a landscape dock's width is worked out from.
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
             swipeArrowWanted(prefs), prefs.labelColor,
@@ -2785,6 +2785,11 @@ class LauncherActivity :
                     .of(com.supernova.launcher.ui.theme.SurfaceId.SEARCH_BAR)
             )
         }
+        // Search bar beside the side dock: the bar stands up next to the
+        // column, and the bottom is laid out as if it had no bar at all.
+        val pill = com.supernova.launcher.ui.SideDock.pillShown(
+            prefs.dockSideSearchPill, edge, slot, barWidget != null
+        )
         // A phone on its side shares one row between the bar (left) and the
         // dock (right): stacked, the two took a third of the short window
         // and the grid's icons shrank to half size to fit what was left.
@@ -2848,7 +2853,7 @@ class LauncherActivity :
                 dockHeight = dockHeightPx.takeIf { it > 0 } ?: dp(72),
                 dockIconInset = binding.dockBar.paddingTop + dp(DOCK_SLOT_PADDING_V_DP + DOCK_ITEM_PADDING_V_DP),
                 dockBare = prefs.dockBgStyle == DockBgStyle.NONE,
-                slot = slot,
+                slot = if (pill) null else slot,
                 arrowWanted = arrowWanted,
                 arrowHeight = arrow?.intrinsicHeight ?: 0,
                 indicatorOn = prefs.pageIndicatorStyle != IndicatorStyle.NONE,
@@ -2900,7 +2905,10 @@ class LauncherActivity :
         barParams.topMargin = topBar?.barTop ?: 0
         // The page, its indicator and the bar keep clear of a side dock's
         // column, unless the dock floats over the page.
-        val sideReserve = if (edge != 0 && !prefs.dockOverlay) sideDockWidthPx(prefs) + sideMargin else 0
+        // A pill standing beside the column is kept clear of the same way.
+        val pillThickness = dp(BottomChrome.SEARCH_BAR_HEIGHT_DP)
+        val pillReserve = if (pill && !prefs.dockOverlay) pillThickness + sideMargin else 0
+        val sideReserve = if (edge != 0 && !prefs.dockOverlay) sideDockWidthPx(prefs) + sideMargin + pillReserve else 0
         val reserveLeft = if (edge == Gravity.LEFT) sideReserve else 0
         val reserveRight = if (edge == Gravity.RIGHT) sideReserve else 0
         barParams.leftMargin = dp(16) + systemInsets.left + reserveLeft
@@ -2908,16 +2916,41 @@ class LauncherActivity :
         // Same landscape cap the dock takes: a search field running the full
         // width of a landscape window is a very long, very empty box.
         // Side by side it takes what the dock leaves of the row, at the start.
-        val barWidth = when {
+        var barWidth = when {
             shared != null -> shared.bar
             dockCap > 0 -> dockCap
             else -> ViewGroup.LayoutParams.MATCH_PARENT
         }
         val barEdge = if (topBar != null) Gravity.TOP else Gravity.BOTTOM
-        val barGravity = when {
+        var barGravity = when {
             shared != null -> barEdge or Gravity.START
             dockCap > 0 -> barEdge or Gravity.CENTER_HORIZONTAL
             else -> barEdge
+        }
+        if (pill) {
+            // Laid out lying down, centred on the column's height, then
+            // turned a quarter about its centre (SideDock.pillRotation): the
+            // margin puts that centre half a bar in from the column's inner
+            // side, a side-dock gap clear of it.
+            val height = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            val column = height - systemInsets.top - systemInsets.bottom - 2 * sideMargin
+            val length = com.supernova.launcher.ui.SideDock.pillLength(column, dp(SIDE_PILL_MAX_LENGTH_DP))
+            val inset = if (edge == Gravity.LEFT) systemInsets.left else systemInsets.right
+            val offset = inset + sideMargin + sideDockWidthPx(prefs) + sideMargin
+            val margin = com.supernova.launcher.ui.SideDock.pillMargin(offset, pillThickness, length)
+            barParams.leftMargin = if (edge == Gravity.LEFT) margin else 0
+            barParams.rightMargin = if (edge == Gravity.RIGHT) margin else 0
+            barParams.topMargin = systemInsets.top + sideMargin
+            barParams.bottomMargin = systemInsets.bottom + sideMargin
+            barWidth = length
+            barGravity = edge or Gravity.CENTER_VERTICAL
+        }
+        binding.desktopSearchBar.rotation = if (pill) {
+            com.supernova.launcher.ui.SideDock.pillRotation(
+                resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            )
+        } else {
+            0f
         }
         barParams.width = barWidth
         (barParams as? androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams)
@@ -6089,6 +6122,8 @@ class LauncherActivity :
         private const val SIDE_BY_SIDE_GAP_DP = 16
         // A side dock's gap from its edge and from the bars.
         private const val SIDE_DOCK_MARGIN_DP = 4
+        // The longest a search pill standing beside a side dock gets.
+        private const val SIDE_PILL_MAX_LENGTH_DP = 360
         // What a dock label takes of a side dock's slot length.
         private const val DOCK_LABEL_ROOM_DP = 16
         // Start, middle and end.

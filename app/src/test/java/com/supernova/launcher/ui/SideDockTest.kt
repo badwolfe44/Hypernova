@@ -152,4 +152,68 @@ class SideDockTest {
         assertEquals(190, SideDock.slotLength(950, 5))
         assertEquals(950, SideDock.slotLength(950, 0))
     }
+
+    // Search bar beside the side dock: only with the option on, a side dock
+    // up, and the bar that would have lain across the bottom.
+    @Test
+    fun thePillStandsOnlyForABottomBarBesideASideDock() {
+        val bottom = BottomChrome.BarSlot.BOTTOM
+        assertEquals(true, SideDock.pillShown(true, Gravity.LEFT, bottom, widget = false))
+        assertEquals(true, SideDock.pillShown(true, Gravity.RIGHT, bottom, widget = false))
+        assertFalse(SideDock.pillShown(false, Gravity.LEFT, bottom, widget = false))
+        assertFalse(SideDock.pillShown(true, 0, bottom, widget = false))
+        assertFalse(SideDock.pillShown(true, Gravity.LEFT, BottomChrome.BarSlot.TOP, widget = false))
+        assertFalse(SideDock.pillShown(true, Gravity.LEFT, null, widget = false))
+        // A search widget in the bar's place keeps the bottom.
+        assertFalse(SideDock.pillShown(true, Gravity.LEFT, bottom, widget = true))
+    }
+
+    // Its start, where reading begins, at the bottom in either direction.
+    @Test
+    fun thePillsStartIsAtTheBottom() {
+        assertEquals(-90f, SideDock.pillRotation(rtl = false))
+        assertEquals(90f, SideDock.pillRotation(rtl = true))
+    }
+
+    // Lying down 300 long and 48 thick, turned about its centre: to stand
+    // 60 in from the edge its centre is 84 in, so it lies from -66.
+    @Test
+    fun thePillIsPlacedByItsTurnedCentre() {
+        assertEquals(-66, SideDock.pillMargin(offset = 60, thickness = 48, length = 300))
+        assertEquals(60, SideDock.pillMargin(offset = 60, thickness = 48, length = 48))
+    }
+
+    @Test
+    fun thePillIsAsLongAsTheColumnUpToItsCap() {
+        assertEquals(300, SideDock.pillLength(300, 360))
+        assertEquals(360, SideDock.pillLength(1200, 360))
+        assertEquals(1, SideDock.pillLength(-5, 360))
+    }
+
+    @Test
+    fun thePillIsOffByDefault() {
+        assertFalse(LauncherPrefs().dockSideSearchPill)
+    }
+
+    // A store or backup from before the option loads with the bar at the
+    // bottom, as it was.
+    @Test
+    fun dataWithoutThePillKeyStillDecodes() {
+        val stored = LauncherPreferences.decode(
+            mutablePreferencesOf(booleanPreferencesKey("dock_side_landscape") to true)
+        )
+        assertFalse(stored.dockSideSearchPill)
+        val raw = """
+            {"version":1,"exportedAtEpochMs":1,
+             "model":{"version":5,"items":[],"pageCount":1,"defaultPage":0},
+             "prefs":{"dockSideLandscape":true,"dockSideEdge":"LEFT"}}
+        """.trimIndent()
+        val restored = Json { ignoreUnknownKeys = true }.decodeFromString<BackupPayload>(raw).prefs
+        assertEquals(SideDockEdge.LEFT, restored.dockSideEdge)
+        assertFalse(restored.dockSideSearchPill)
+        val on = LauncherPreferences.decode(
+            mutablePreferencesOf(booleanPreferencesKey("dock_side_search_pill") to true)
+        )
+        assertEquals(true, on.dockSideSearchPill)
+    }
 }

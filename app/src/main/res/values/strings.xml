@@ -1127,6 +1127,8 @@
     <string name="dock_side_edge_right">Right</string>
     <string name="dock_side_large_portrait">Side dock in portrait</string>
     <string name="dock_side_large_portrait_summary">On this large screen held upright, the dock stands as a column too. Following the navigation bar, it stands on the right</string>
+    <string name="dock_side_search_pill">Search bar beside the side dock</string>
+    <string name="dock_side_search_pill_summary">While the dock stands as a column, the search bar stands up next to it instead of across the bottom</string>
     <string name="drop_targets">Drag drop targets</string>
     <string name="drop_targets_summary">Remove, Edit, App info and Uninstall at the top while dragging</string>
     <string name="drop_targets_zoom">Zoom out while dragging</string>

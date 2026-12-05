@@ -70,4 +70,28 @@ internal object SideDock {
     // How much of the column's length each slot may have for its icon box,
     // label and padding.
     fun slotLength(columnLength: Int, count: Int): Int = columnLength / count.coerceAtLeast(1)
+
+    // Search bar beside the side dock: the desktop bar stands up as a pill
+    // next to the column instead of across the bottom. Only the bar that
+    // would have taken the bottom: one pinned at the top stays there, and a
+    // search widget in the bar's place keeps the bottom (a hosted widget
+    // turned on its side would not read).
+    fun pillShown(wanted: Boolean, edge: Int, slot: BottomChrome.BarSlot?, widget: Boolean): Boolean =
+        wanted && edge != 0 && !widget && slot == BottomChrome.BarSlot.BOTTOM
+
+    // The pill's turn: its start (the magnifier, where reading begins) at
+    // the bottom, near the thumb, on either edge. Left to right that is a
+    // quarter turn anticlockwise and the hint reads upwards; right to left,
+    // where the start is the bar's right end, a quarter turn clockwise.
+    fun pillRotation(rtl: Boolean): Float = if (rtl) 90f else -90f
+
+    // The pill is laid out lying down, length long and thickness thick, and
+    // turned about its centre. The margin from the column's screen edge that
+    // stands it with its near side offset from that edge: negative when the
+    // lying bar is longer than the room in front of it.
+    fun pillMargin(offset: Int, thickness: Int, length: Int): Int = offset + thickness / 2 - length / 2
+
+    // How long the standing pill is: the column's length, but no longer than
+    // max, so a tall screen does not get a pole.
+    fun pillLength(columnLength: Int, max: Int): Int = minOf(columnLength, max).coerceAtLeast(1)
 }

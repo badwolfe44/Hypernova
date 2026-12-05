@@ -7,6 +7,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import com.supernova.launcher.data.LauncherItem
 
 // A paused work app's icon: grey, lifted halfway to white and a little see
 // through, the way the system launcher shows apps it can't open until work
@@ -21,10 +22,19 @@ object PausedIcon {
     fun of(icon: Drawable?, state: LauncherUiState, userSerial: Long): Drawable? =
         of(icon, userSerial in state.pausedWorkProfiles)
 
+    // A home, dock or folder item's: a placeholder (#103), whose app is not
+    // installed yet, is greyed the same way.
+    fun of(icon: Drawable?, state: LauncherUiState, item: LauncherItem): Drawable? =
+        of(icon, item.placeholder || item.userSerial in state.pausedWorkProfiles)
+
     // An item's part of a bind signature (home pages, the dock): pausing or
     // turning work apps back on changes only how their icons look.
     fun mark(state: LauncherUiState, userSerial: Long): String =
         if (userSerial in state.pausedWorkProfiles) ":paused" else ""
+
+    // As above, and a placeholder coming alive (#103) too.
+    fun mark(state: LauncherUiState, item: LauncherItem): String =
+        mark(state, item.userSerial) + if (item.placeholder) ":placeholder" else ""
 
     // Grey first, then each channel halfway to white, then the alpha.
     internal fun matrix(): ColorMatrix {

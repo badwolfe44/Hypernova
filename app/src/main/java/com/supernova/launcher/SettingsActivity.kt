@@ -676,6 +676,7 @@ class SettingsActivity : AppCompatActivity() {
             pickIconShape = ::showIconShapePicker,
             resetCustomIcons = ::confirmResetCustomIcons,
             resetHiddenLabels = ::confirmResetHiddenLabels,
+            removeMissingApps = { com.supernova.launcher.ui.MissingApps.confirmRemove(this, viewModel) },
             // Guarded: a phone with no app to save files with threw here.
             exportIcons = {
                 exportIconsAsShown = viewModel.state.value.prefs.labsExportAsShown

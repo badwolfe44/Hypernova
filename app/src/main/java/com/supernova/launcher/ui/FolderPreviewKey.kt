@@ -18,7 +18,7 @@ object FolderPreviewKey {
                 // key missed (B73), not only a shortcut's or an app's Edit.
                 "${it.id}:${it.packageName}/${it.className}" +
                     FolderIconDrawable.customIconKey(it) +
-                    PausedIcon.mark(state, it.userSerial) +
+                    PausedIcon.mark(state, it) +
                     if (it.itemType == ItemType.FOLDER && depth == 0) of(state, it.id, depth + 1) else ""
             }
 }

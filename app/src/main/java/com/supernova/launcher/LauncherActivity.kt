@@ -2751,7 +2751,7 @@ class LauncherActivity :
             "${item.id}:${item.rank}:${item.label}:${item.packageName}/${item.className}" +
                 // The swipes decide the icon's touch handling and its mark.
                 ":${item.swipeAction}:${item.swipeActionDown}:${item.swipeToOpen}" +
-                PausedIcon.mark(state, item.userSerial) +
+                PausedIcon.mark(state, item) +
                 FolderIconDrawable.customIconKey(item) +
                 // A folder's icon is drawn from its members, which are not
                 // dock items themselves, or from its own custom icon.
@@ -3739,6 +3739,10 @@ class LauncherActivity :
     }.toBundle()
 
     private fun launchItem(item: LauncherItem, anchor: View? = null) {
+        if (item.placeholder) {
+            offerPlaceholderApp(item)
+            return
+        }
         when (item.itemType) {
             ItemType.FOLDER -> showFolderPopup(anchor ?: binding.root, item)
             ItemType.WIDGET -> Unit
@@ -4391,6 +4395,11 @@ class LauncherActivity :
     private fun showWorkspaceItemMenu(anchor: View, item: LauncherItem): SupernovaPopupMenu {
         val locked = desktopLocked
         val menu = newItemPopup(forItem = true)
+        if (item.placeholder) {
+            addPlaceholderRows(menu, item) { removeItemWithUndo(item) }
+            menu.show(anchor, menuTouchX)
+            return menu
+        }
         if (item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT) {
             addNotificationRows(menu, item.packageName, item.userSerial)
         }
@@ -4925,6 +4934,43 @@ class LauncherActivity :
         if (::editMode.isInitialized) editMode.onPageChanged()
     }
 
+    // A placeholder's menu (#103): the app's store page, Remove, and Remove
+    // missing apps for every placeholder at once. Its app isn't there, so
+    // nothing else an app's menu holds would work.
+    private fun addPlaceholderRows(
+        menu: SupernovaPopupMenu,
+        item: LauncherItem,
+        close: () -> Unit = {},
+        remove: () -> Unit
+    ) {
+        item.packageName?.let { pkg ->
+            menu.addRow(getString(R.string.placeholder_open_store), R.drawable.ic_play_store) {
+                close()
+                openPlayStore(pkg)
+            }
+        }
+        if (desktopLocked) return
+        menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) { remove() }
+        menu.addRow(getString(R.string.remove_missing_apps), R.drawable.ic_menu_remove_item) {
+            close()
+            com.supernova.launcher.ui.MissingApps.confirmRemove(this, viewModel)
+        }
+    }
+
+    // A placeholder tapped (#103): its app is not installed, and its store
+    // page is offered. The store app opens it; the launcher itself goes
+    // online for nothing.
+    private fun offerPlaceholderApp(item: LauncherItem) {
+        val pkg = item.packageName ?: return
+        val label = viewModel.overrideFor(item)?.customLabel ?: item.label
+        MaterialAlertDialogBuilder(this)
+            .setTitle(label)
+            .setMessage(R.string.placeholder_message)
+            .setPositiveButton(R.string.placeholder_open_store) { _, _ -> openPlayStore(pkg) }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
     private fun openPlayStore(packageName: String) {
         runCatching {
             startActivity(
@@ -5041,25 +5087,30 @@ class LauncherActivity :
     ): SupernovaPopupMenu {
         val locked = desktopLocked
         val menu = newItemPopup(forItem = true)
+        val remove = {
+            val before = viewModel.state.value.model
+            // The folder's last app takes the folder with it, and one of
+            // two leaves the other in its place (#345).
+            val left = viewModel.folderMembers(folder.id).size
+            // A member's Undo bar shows in the folder's own window, as
+            // Sort's does; when the folder goes, the folder closes and
+            // the bar shows on the home screen.
+            if (left <= 1) {
+                removeItemWithUndo(folder)
+            } else if (left == 2) {
+                removeItemWithUndo(member)
+            } else {
+                removeItemWithUndo(member, memberView, applied)
+            }
+            applied(before)
+        }
+        if (member.placeholder) {
+            addPlaceholderRows(menu, member, closeFolder, remove)
+            return menu
+        }
         addNotificationRows(menu, member.packageName, member.userSerial)
         if (!locked) {
-            menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
-                val before = viewModel.state.value.model
-                // The folder's last app takes the folder with it, and one of
-                // two leaves the other in its place (#345).
-                val left = viewModel.folderMembers(folder.id).size
-                // A member's Undo bar shows in the folder's own window, as
-                // Sort's does; when the folder goes, the folder closes and
-                // the bar shows on the home screen.
-                if (left <= 1) {
-                    removeItemWithUndo(folder)
-                } else if (left == 2) {
-                    removeItemWithUndo(member)
-                } else {
-                    removeItemWithUndo(member, memberView, applied)
-                }
-                applied(before)
-            }
+            menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) { remove() }
         }
         member.packageName?.let { pkg ->
             if (member.itemType == ItemType.APP && !locked &&
@@ -5161,7 +5212,10 @@ class LauncherActivity :
         }
         adapter.shortcutIcon = { member ->
             when (member.itemType) {
+                // A placeholder's app isn't there to draw from (#103).
                 ItemType.SHORTCUT -> itemIcons.intentItemIcon(member)
+                    ?: member.takeIf { it.placeholder }?.let(itemIcons::placeholderIcon)
+                ItemType.APP -> member.takeIf { it.placeholder }?.let(itemIcons::placeholderIcon)
                 ItemType.FOLDER -> itemIcons.folderPreviewDrawable(member)
                 else -> null
             }
@@ -5887,10 +5941,17 @@ class LauncherActivity :
         val fresh = when (item.itemType) {
             ItemType.FOLDER -> itemIcons.folderPreviewDrawable(item, onLate, pendingAsNull = shown != null)
             ItemType.WIDGET -> getDrawable(R.drawable.ic_widget)
-            ItemType.APP -> if (app == null) getDrawable(R.drawable.ic_supernova) else appItemIcon(item, app, onLate)
+            // A placeholder's app isn't there to draw from (#103).
+            ItemType.APP -> when {
+                item.placeholder -> itemIcons.placeholderIcon(item)
+                app == null -> getDrawable(R.drawable.ic_supernova)
+                else -> appItemIcon(item, app, onLate)
+            }
             ItemType.SHORTCUT -> when (val look = itemIcons.shortcutLook(item, onLate)) {
                 null -> null
-                else -> look.icon ?: app?.let { appItemIcon(item, it, onLate) } ?: getDrawable(R.drawable.ic_supernova)
+                else -> look.icon
+                    ?: (if (item.placeholder) itemIcons.placeholderIcon(item) else null)
+                    ?: app?.let { appItemIcon(item, it, onLate) } ?: getDrawable(R.drawable.ic_supernova)
             }
         }
         // While a late icon renders, the item keeps the picture it last
@@ -6052,8 +6113,9 @@ class LauncherActivity :
         iconBinding.label.visibility = if (labelVisible) View.VISIBLE else View.GONE
         if (!inDock) iconBinding.root.setTag(R.id.tag_icon_fit, desktopIconFit(iconBinding, prefs))
         // Announce what the icon actually is; the label may be hidden.
-        iconBinding.root.contentDescription = when (item.itemType) {
-            ItemType.FOLDER -> getString(R.string.folder_desc, displayLabel)
+        iconBinding.root.contentDescription = when {
+            item.itemType == ItemType.FOLDER -> getString(R.string.folder_desc, displayLabel)
+            item.placeholder -> getString(R.string.placeholder_desc, displayLabel)
             else -> displayLabel
         }
         iconBinding.icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

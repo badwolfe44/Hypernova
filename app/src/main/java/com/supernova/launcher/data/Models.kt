@@ -121,7 +121,13 @@ data class LauncherItem(
     // by name again after every change (FolderSort.keptSorted), and an order
     // set by hand turns it off. False on every folder saved before it, whose
     // order stays as it was set.
-    val keepSorted: Boolean = false
+    val keepSorted: Boolean = false,
+    // APP and app SHORTCUT items only: a placeholder (#103), its app not
+    // installed here yet - a backup, or a restore to a new phone, brought
+    // the item ahead of the app. It stays in its place, greyed, and comes
+    // alive when the app is installed (Placeholders). False on every item
+    // saved before it.
+    val placeholder: Boolean = false
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the

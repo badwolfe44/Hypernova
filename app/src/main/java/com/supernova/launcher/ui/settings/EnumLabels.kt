@@ -423,6 +423,14 @@ object EnumLabels {
     }
 
     @StringRes
+    fun of(range: com.supernova.launcher.search.CalendarSearchRange): Int = when (range) {
+        com.supernova.launcher.search.CalendarSearchRange.WEEK -> R.string.search_calendar_range_week
+        com.supernova.launcher.search.CalendarSearchRange.MONTH -> R.string.search_calendar_range_month
+        com.supernova.launcher.search.CalendarSearchRange.THREE_MONTHS -> R.string.search_calendar_range_three_months
+        com.supernova.launcher.search.CalendarSearchRange.YEAR -> R.string.search_calendar_range_year
+    }
+
+    @StringRes
     fun of(transition: FeedTransition): Int = when (transition) {
         FeedTransition.OVERLAY -> R.string.feed_transition_overlay
         FeedTransition.PAGE -> R.string.feed_transition_page

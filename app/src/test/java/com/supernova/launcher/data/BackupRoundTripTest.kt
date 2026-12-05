@@ -129,6 +129,8 @@ class BackupRoundTripTest {
         dragWiggle = false,
         workBadge = false,
         searchCalendar = true,
+        searchCalendarRange = com.supernova.launcher.search.CalendarSearchRange.THREE_MONTHS,
+        searchCalendarExcluded = setOf("com.google|me@example.com|Holidays"),
         feedShowPhotos = true,
         feedShowScreenshots = true,
         feedShowGames = true,
@@ -309,6 +311,32 @@ class BackupRoundTripTest {
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerRowsLandscape)
         assertEquals(com.supernova.launcher.ui.FeedTransition.OVERLAY, decoded.prefs.feedTransition)
         assertEquals(emptySet<String>(), decoded.prefs.frequentShortcutsHidden)
+        assertEquals(com.supernova.launcher.search.CalendarSearchRange.MONTH, decoded.prefs.searchCalendarRange)
+        assertEquals(emptySet<String>(), decoded.prefs.searchCalendarExcluded)
+    }
+
+    // Calendar search's range and calendars came later: a store without
+    // their keys looks a month ahead in every calendar, as it always did,
+    // and what was set comes back from a write.
+    @Test
+    fun calendarSearchOptionsMissingKeepTheMonthAndEveryCalendar() {
+        val store = mutablePreferencesOf(Pref.searchCalendar.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.searchCalendar)
+        assertEquals(com.supernova.launcher.search.CalendarSearchRange.MONTH, prefs.searchCalendarRange)
+        assertEquals(emptySet<String>(), prefs.searchCalendarExcluded)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(
+            target,
+            prefs.copy(
+                searchCalendarRange = com.supernova.launcher.search.CalendarSearchRange.YEAR,
+                searchCalendarExcluded = setOf("com.google|me@example.com|Holidays")
+            )
+        )
+        val read = LauncherPreferences.decode(target)
+        assertEquals(com.supernova.launcher.search.CalendarSearchRange.YEAR, read.searchCalendarRange)
+        assertEquals(setOf("com.google|me@example.com|Holidays"), read.searchCalendarExcluded)
     }
 
     // Don't suggest came later: a store without its key suggests every

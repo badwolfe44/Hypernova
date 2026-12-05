@@ -479,6 +479,12 @@ data class LauncherPrefs(
     val searchContacts: Boolean = false,
     // Upcoming calendar events by title in the search window (needs READ_CALENDAR).
     val searchCalendar: Boolean = false,
+    // How far ahead calendar search looks; a month, as it always did.
+    val searchCalendarRange: com.supernova.launcher.search.CalendarSearchRange =
+        com.supernova.launcher.search.CalendarSearchRange.MONTH,
+    // The calendars calendar search leaves out, by CalendarSearchOptions.key.
+    // Empty: every calendar, as it always was, and new ones join by themselves.
+    val searchCalendarExcluded: Set<String> = emptySet(),
     val searchShortcuts: Boolean = true,
     // Folder names (workspace and drawer groups) as search results. Off by
     // default.

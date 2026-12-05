@@ -586,6 +586,7 @@ class SettingsActivity : AppCompatActivity() {
             },
             pickDesktopGrid = ::showDesktopGridDialog,
             editSearchChips = ::showSearchChipsEditor,
+            editSearchCalendars = ::showSearchCalendarsEditor,
             pickDrawerGrid = { showDrawerGridDialog() },
             pickDrawerGridLandscape = { showDrawerGridDialog(landscape = true) },
             editFolderIcon = ::showFolderIconEditor,
@@ -2581,6 +2582,61 @@ class SettingsActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    // Which of the phone's calendars calendar search looks in, all ticked
+    // until one is left out. The calendars are only read, off the main
+    // thread; without calendar access it asks for that first.
+    private fun showSearchCalendarsEditor() {
+        if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestSearchCalendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
+            return
+        }
+        lifecycleScope.launch {
+            val calendars = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.supernova.launcher.search.CalendarSearchOptions.read(contentResolver)
+            }.distinctBy { it.key }
+            if (isFinishing || isDestroyed) return@launch
+            if (calendars.isEmpty()) {
+                Toast.makeText(this@SettingsActivity, R.string.search_calendar_calendars_none_found, Toast.LENGTH_LONG)
+                    .show()
+                return@launch
+            }
+            val stored = viewModel.state.value.prefs.searchCalendarExcluded
+            val labels = calendars.map { calendar ->
+                if (calendar.account.isEmpty() || calendar.account == calendar.name) {
+                    calendar.name
+                } else {
+                    getString(R.string.search_calendar_calendar_label, calendar.name, calendar.account)
+                }
+            }.toTypedArray()
+            val checked = BooleanArray(calendars.size) { calendars[it].key !in stored }
+            MaterialAlertDialogBuilder(this@SettingsActivity)
+                .setTitle(R.string.search_calendar_calendars)
+                .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+                .setPositiveButton(R.string.ok) { _, _ ->
+                    // None ticked would search nothing: that is the switch's job.
+                    if (checked.none { it }) {
+                        Toast.makeText(
+                            this@SettingsActivity, R.string.search_calendar_calendars_none_ticked, Toast.LENGTH_LONG
+                        ).show()
+                        return@setPositiveButton
+                    }
+                    val keys = calendars.map { it.key }
+                    viewModel.set(
+                        Pref.searchCalendarExcluded,
+                        com.supernova.launcher.search.CalendarSearchOptions.excludedAfter(
+                            viewModel.state.value.prefs.searchCalendarExcluded,
+                            keys,
+                            keys.filterIndexed { index, _ -> checked[index] }.toSet()
+                        )
+                    )
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
     }
 
     // The app pickers: search, ticked apps first, and nothing applied until

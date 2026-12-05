@@ -6,11 +6,16 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import com.supernova.launcher.runLogged
 
-// Upcoming events whose title holds the query, for the async tier: the next
-// month's instances from the calendar provider, soonest first. Runs only with
-// READ_CALENDAR granted; the enable pref is enforced by the orchestrator's
-// flag map. Nothing is cached or written anywhere.
-class CalendarSearchProvider(private val context: Context) : SearchProvider {
+// Upcoming events whose title holds the query, for the async tier: the
+// instances from the calendar provider over the chosen range (a month unless
+// set otherwise), soonest first, leaving out the calendars the settings
+// untick. Runs only with READ_CALENDAR granted; the enable pref is enforced
+// by the orchestrator's flag map. Nothing is cached or written anywhere.
+class CalendarSearchProvider(
+    private val context: Context,
+    private val range: () -> CalendarSearchRange = { CalendarSearchRange.MONTH },
+    private val excluded: () -> Set<String> = { emptySet() }
+) : SearchProvider {
 
     override val id: String = ID
 
@@ -24,7 +29,7 @@ class CalendarSearchProvider(private val context: Context) : SearchProvider {
         // today's dropped out after UTC midnight and yesterday's came in (B16).
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
             .appendPath((now - DAY_MS).toString())
-            .appendPath((now + WINDOW_MS).toString())
+            .appendPath((now + range().windowMs).toString())
             .build()
         val projection = arrayOf(
             CalendarContract.Instances.EVENT_ID,
@@ -33,14 +38,20 @@ class CalendarSearchProvider(private val context: Context) : SearchProvider {
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.END
         )
+        val leftOut = excluded().takeIf { it.isNotEmpty() }?.let { keys ->
+            CalendarSearchOptions.excludedIds(CalendarSearchOptions.read(context.contentResolver), keys)
+        }.orEmpty()
+        val selection = listOfNotNull(
+            "${CalendarContract.Instances.VISIBLE} = 1",
+            "${CalendarContract.Instances.TITLE} LIKE ?",
+            CalendarSearchOptions.exclusionClause(leftOut)
+        ).joinToString(" AND ")
         val found = ArrayList<SearchResult>()
         runLogged("search calendar") {
             context.contentResolver.query(
                 // Only calendars shown in the calendar app: a hidden one's
                 // events stayed out of the feed card but came up here (B17).
-                uri, projection,
-                "${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.TITLE} LIKE ?",
-                arrayOf(pattern),
+                uri, projection, selection, arrayOf(pattern),
                 "${CalendarContract.Instances.BEGIN} ASC"
             )?.use { cursor ->
                 // The soonest occurrence of each event only: a daily one
@@ -72,8 +83,7 @@ class CalendarSearchProvider(private val context: Context) : SearchProvider {
         // As many as the search window has room for under the apps.
         const val MAX_RESULTS = 3
         private const val MIN_QUERY = 2
-        private const val WINDOW_MS = 30L * 24 * 60 * 60 * 1000
-        private const val DAY_MS = 24L * 60 * 60 * 1000
+        private const val DAY_MS = CalendarSearchOptions.DAY_MS
 
         // A LIKE pattern for a title holding the query, or null when there is
         // nothing to look for: too short, or only the characters LIKE treats

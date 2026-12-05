@@ -448,7 +448,11 @@ class SearchController(
             ContactSearchProvider(context.applicationContext) {
                 viewModel.state.value.prefs.searchContactCards
             },
-            com.supernova.launcher.search.CalendarSearchProvider(context.applicationContext)
+            com.supernova.launcher.search.CalendarSearchProvider(
+                context.applicationContext,
+                range = { viewModel.state.value.prefs.searchCalendarRange },
+                excluded = { viewModel.state.value.prefs.searchCalendarExcluded }
+            )
         )
         return SearchOrchestrator(
             immediateProviders = immediate,

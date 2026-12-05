@@ -4089,9 +4089,10 @@ class LauncherActivity :
         menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) { showDrawerGroupChecklist(group) }
         // A drawer folder lists its apps in the drawer's order until they
         // are dragged into one of their own (#76); Sort puts that order
-        // back. Without one there is nothing to Sort.
-        if (group.manualOrder) {
-            menu.addRow(getString(R.string.sort), R.drawable.ic_menu_sort) { viewModel.clearDrawerFolderOrder(group.id) }
+        // back. Without one there is nothing to Sort. Not under a locked
+        // desktop, which refuses the drag that would build the order again.
+        if (!desktopLocked && group.manualOrder) {
+            menu.addRow(getString(R.string.sort), R.drawable.ic_menu_sort) { sortDrawerFolderWithUndo(group.id) }
         }
         // Its page in Settings > Drawer groups: name, icon, tab or folder,
         // apps, and Delete.
@@ -4483,6 +4484,17 @@ class LauncherActivity :
                 refresh?.invoke(sorted)
             }
         if (host === binding.root && binding.dockBar.isVisible) bar.anchorView = binding.dockBar
+        bar.show()
+    }
+
+    // A drawer folder's Sort drops the order its apps were dragged into, so
+    // that order stays an Undo away, as a home folder's does (#76).
+    private fun sortDrawerFolderWithUndo(groupId: String) {
+        viewModel.clearDrawerFolderOrder(groupId)
+        val bar = Snackbar
+            .make(binding.root, R.string.drawer_folder_sorted, UNDO_DURATION_MS)
+            .setAction(R.string.undo) { viewModel.restoreDrawerFolderOrder(groupId) }
+        if (binding.dockBar.isVisible) bar.anchorView = binding.dockBar
         bar.show()
     }
 

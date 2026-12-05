@@ -160,7 +160,11 @@ sealed class SettingItem {
         @DrawableRes val end: Int = com.supernova.launcher.R.drawable.ic_settings_chevron,
         val warn: Boolean = false,
         val positive: (() -> Boolean)? = null,
-        val tappable: Boolean = true
+        val tappable: Boolean = true,
+        // What a tap does, for TalkBack to say ("double-tap to Clear") where
+        // the end glyph only draws it and the title names a thing, not an
+        // action; 0 says the plain "activate".
+        @StringRes val clickLabel: Int = 0
     )
 
     // An entry on the root list: a leading icon, a larger title,

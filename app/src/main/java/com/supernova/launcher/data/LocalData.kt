@@ -3,6 +3,7 @@ package com.supernova.launcher.data
 import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import com.supernova.launcher.data.imports.BackupFiles
 import java.io.File
 
 // Settings > Data and privacy: what the launcher keeps on the phone besides
@@ -17,7 +18,8 @@ enum class LocalData(val inUsageStore: Boolean = false) {
     AUTO_BACKUPS,
     SHARED_FILES,
     APP_LIST,
-    RECOVERY_COPIES
+    RECOVERY_COPIES,
+    IMPORT_LEFTOVERS
 }
 
 // How much of a kind is kept: entries (usage data) or files, and the bytes
@@ -52,17 +54,26 @@ internal object UsageData {
 // The kinds kept as files, where each one lives. The names follow the code
 // that writes them: SupernovaApp.crashLog, IconDiskCache, the repository's
 // automatic backups and unreadable-layout copy, the activity's share folder,
-// AppListCache and StoreRecovery.
+// AppListCache, StoreRecovery, IconPackRepository's probe cache and
+// BackupFiles' import staging.
 class LocalDataFiles(
     private val filesDir: File,
     private val cacheDir: File,
-    private val noBackupDir: File
+    private val noBackupDir: File,
+    private val prefsDir: File
 ) {
-    constructor(context: Context) : this(context.filesDir, context.cacheDir, context.noBackupFilesDir)
+    constructor(context: Context) : this(
+        context.filesDir, context.cacheDir, context.noBackupFilesDir, File(context.dataDir, "shared_prefs")
+    )
 
     fun places(kind: LocalData): List<File> = when (kind) {
         LocalData.CRASH_LOG -> listOf(File(filesDir, "supernova_crash.log"))
-        LocalData.ICON_CACHE -> listOf(File(cacheDir, "icons"))
+        // With what was worked out about the icon pack (its density, whether
+        // it follows night), which the clear forgets as well (AppCatalog).
+        LocalData.ICON_CACHE -> listOf(
+            File(cacheDir, "icons"),
+            File(prefsDir, "${IconPackRepository.PROBE_CACHE}.xml")
+        )
         LocalData.AUTO_BACKUPS -> listOf(File(filesDir, "auto_backups"))
         LocalData.SHARED_FILES -> listOf(File(cacheDir, "share"))
         LocalData.APP_LIST -> listOf(File(noBackupDir, "app_list.json"), File(noBackupDir, "app_list.json.part"))
@@ -70,12 +81,16 @@ class LocalDataFiles(
             File(filesDir, "unreadable_model.json"),
             File(File(filesDir, "datastore"), "supernova_store.unreadable")
         )
+        // Another launcher's layout, copied out of its archive by an import
+        // the process died in (BackupFiles.archive): listed as found.
+        LocalData.IMPORT_LEFTOVERS ->
+            cacheDir.listFiles { file -> file.name.startsWith(BackupFiles.STAGING_PREFIX) }.orEmpty().sorted()
         LocalData.LAUNCH_COUNTS, LocalData.RECENT_APPS, LocalData.RECENT_SEARCHES -> emptyList()
     }
 
     // Blocking file work: callers run it off the main thread.
     fun amount(kind: LocalData): LocalDataAmount? =
-        places(kind).takeIf { it.isNotEmpty() }?.let(::measure)
+        if (kind.inUsageStore) null else measure(places(kind))
 
     // Whether every place is gone afterwards.
     fun clear(kind: LocalData): Boolean =

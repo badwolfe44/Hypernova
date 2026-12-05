@@ -682,6 +682,8 @@
     <string name="data_app_list_summary">Your installed apps, kept so the drawer fills at once</string>
     <string name="data_recovery_copies">Recovery copies</string>
     <string name="data_recovery_copies_summary">Saved data Supernova could not read, kept for a report</string>
+    <string name="data_import_leftovers">Import leftovers</string>
+    <string name="data_import_leftovers_summary">Copies of another launcher\'s layout, left by an import that was cut short</string>
     <string name="data_nothing_kept">Nothing kept</string>
     <string name="data_amount_with_size">%1$s · %2$s</string>
     <plurals name="data_amount_apps">
@@ -710,6 +712,7 @@
     <string name="data_clear_shared_files_message">The copies left from sharing are deleted. Anything you already sent is not affected.</string>
     <string name="data_clear_app_list_message">The drawer lists your apps afresh the next time Supernova starts.</string>
     <string name="data_clear_recovery_copies_message">The unreadable copies are deleted.</string>
+    <string name="data_clear_import_leftovers_message">The leftover copies are deleted. Nothing you already imported is affected.</string>
     <string name="data_clear_keeps">Your home screen and settings stay as they are.</string>
     <string name="data_cleared">Cleared</string>
     <string name="data_clear_failed">Couldn\'t clear all of it</string>

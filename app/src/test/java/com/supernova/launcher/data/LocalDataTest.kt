@@ -21,12 +21,14 @@ class LocalDataTest {
     private lateinit var filesDir: File
     private lateinit var cacheDir: File
     private lateinit var noBackupDir: File
+    private lateinit var prefsDir: File
 
     private fun phone(): LocalDataFiles {
         filesDir = temp.newFolder("files")
         cacheDir = temp.newFolder("cache")
         noBackupDir = temp.newFolder("no_backup")
-        return LocalDataFiles(filesDir, cacheDir, noBackupDir)
+        prefsDir = temp.newFolder("shared_prefs")
+        return LocalDataFiles(filesDir, cacheDir, noBackupDir, prefsDir)
     }
 
     private fun File.write(path: String, text: String): File =
@@ -41,6 +43,38 @@ class LocalDataTest {
         assertEquals(LocalDataAmount(2, 8), files.amount(LocalData.AUTO_BACKUPS))
         val icons = cacheDir.write("icons/abc/def", "1234")
         assertEquals(LocalDataAmount(1, icons.length()), files.amount(LocalData.ICON_CACHE))
+    }
+
+    @Test
+    fun `the icon cache takes the icon pack's probe cache with it, and nothing else in shared prefs`() {
+        val files = phone()
+        val probes = prefsDir.write("${IconPackRepository.PROBE_CACHE}.xml", "<map/>")
+        val other = prefsDir.write("something_else.xml", "<map/>")
+
+        assertEquals(LocalDataAmount(1, probes.length()), files.amount(LocalData.ICON_CACHE))
+        assertTrue(files.clear(LocalData.ICON_CACHE))
+        assertFalse(probes.exists())
+        assertTrue(other.exists())
+    }
+
+    @Test
+    fun `an import cut short leaves staging folders that are listed and cleared, and only those`() {
+        val files = phone()
+        val first = cacheDir.write("${com.supernova.launcher.data.imports.BackupFiles.STAGING_PREFIX}100/layout-0.db", "db")
+        val second = cacheDir.write("${com.supernova.launcher.data.imports.BackupFiles.STAGING_PREFIX}200/layout-1.db", "dbdb")
+        val shared = cacheDir.write("share/backup-1.json", "{}")
+        val icon = cacheDir.write("icons/abc/def", "png")
+
+        assertEquals(
+            LocalDataAmount(2, first.length() + second.length()),
+            files.amount(LocalData.IMPORT_LEFTOVERS)
+        )
+        assertTrue(files.clear(LocalData.IMPORT_LEFTOVERS))
+        assertFalse(first.parentFile!!.exists())
+        assertFalse(second.parentFile!!.exists())
+        assertTrue(shared.exists())
+        assertTrue(icon.exists())
+        assertEquals(LocalDataAmount(0, 0), files.amount(LocalData.IMPORT_LEFTOVERS))
     }
 
     @Test

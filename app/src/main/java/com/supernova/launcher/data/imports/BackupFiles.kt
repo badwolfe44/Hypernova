@@ -22,6 +22,9 @@ internal sealed interface PickedBackup {
 internal class UnreadableBackupException(message: String) : Exception(message)
 
 internal object BackupFiles {
+    // An archive's staging folder in the cache, one per import; Data and
+    // privacy lists and clears any an import cut short left behind.
+    const val STAGING_PREFIX = "backup-import-"
 
     fun read(context: Context, uri: Uri): PickedBackup {
         // The picker's own provider can refuse a file it listed (one outside
@@ -48,10 +51,10 @@ internal object BackupFiles {
     private fun archive(context: Context, stream: InputStream): BackupContents {
         // What an import cut short by a process death left behind (B29).
         runCatching {
-            context.cacheDir.listFiles { file -> file.name.startsWith("backup-import-") }
+            context.cacheDir.listFiles { file -> file.name.startsWith(STAGING_PREFIX) }
                 ?.forEach { it.deleteRecursively() }
         }
-        val dir = File(context.cacheDir, "backup-import-${System.nanoTime()}")
+        val dir = File(context.cacheDir, "$STAGING_PREFIX${System.nanoTime()}")
         try {
             check(dir.mkdirs()) { "can't make room to read the file" }
             val parts = Parts(dir)

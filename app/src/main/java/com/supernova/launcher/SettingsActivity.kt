@@ -2855,8 +2855,11 @@ class SettingsActivity : AppCompatActivity() {
     // About > Problems and performance (#113): the crash log's newest
     // entries, read off the main thread each time the page is opened or
     // comes back to the front; the page is built again from them
-    // (Actions.recentProblems). Nothing is written.
+    // (Actions.recentProblems). Nothing is written. The phone's details for
+    // Copy are worked out in the same read, as the version asks the package
+    // manager.
     private var recentProblems: ProblemLog.Recent? = null
+    private var problemsDevice: String? = null
     private var problemsRead = false
     private var problemsJob: kotlinx.coroutines.Job? = null
     private lateinit var catalogueActions: SettingsCatalogue.Actions
@@ -2866,6 +2869,7 @@ class SettingsActivity : AppCompatActivity() {
             problemsJob?.cancel()
             problemsRead = false
             // Left: the page opens on Reading next time, not on these.
+            problemsDevice = null
             if (recentProblems != null) {
                 recentProblems = null
                 rebuildProblemsPage()
@@ -2882,8 +2886,12 @@ class SettingsActivity : AppCompatActivity() {
                     ProblemLog.recent(if (log.exists()) log.readText() else "")
                 }
             }.getOrNull() ?: ProblemLog.Recent(emptyList(), emptyList())
+            val device = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.supernova.launcher.ui.settings.AboutLinks.deviceDetails(this@SettingsActivity)
+            }
             if (currentSection?.title != R.string.problems_page) return@launch
             recentProblems = read
+            problemsDevice = device
             currentSection = rebuildProblemsPage()
             render()
         }
@@ -2899,10 +2907,17 @@ class SettingsActivity : AppCompatActivity() {
 
     // Copy: the page as plain text, for a bug report; the phone's details
     // and the start-up time first, then the entries as the log has them.
+    // While the log is still being read there is nothing to copy yet, and
+    // the tap says so rather than leaving the clipboard as it was unseen.
     private fun copyProblemReport() {
-        val recent = recentProblems ?: return
+        val recent = recentProblems
+        val device = problemsDevice
+        if (recent == null || device == null) {
+            Toast.makeText(this, R.string.problems_reading, Toast.LENGTH_SHORT).show()
+            return
+        }
         val heading = listOf(
-            com.supernova.launcher.ui.settings.AboutLinks.deviceDetails(this),
+            device,
             getString(R.string.device_info_line, getString(R.string.problems_startup),
                 SettingsCatalogue.problemsStartupText(this))
         )

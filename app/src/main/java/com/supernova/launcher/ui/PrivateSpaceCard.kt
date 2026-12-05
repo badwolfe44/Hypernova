@@ -45,6 +45,10 @@ class PrivateSpaceCard(
         // where there is none to keep clear (the drawer over it).
         fun dockTopOnScreen(): Int?
 
+        // A side dock's column on screen (x), which the card keeps beside;
+        // null where there is none.
+        fun sideDockOnScreen(): IntRange? = null
+
         // Nothing else is open over the home screen: a card waiting on an
         // unlock gives way to whatever the user opened meanwhile.
         fun homeIsClear(): Boolean
@@ -173,6 +177,7 @@ class PrivateSpaceCard(
             speed = Animations.factor(prefs),
             titleEditable = false,
             keepAboveScreenY = host.dockTopOnScreen(),
+            keepBesideScreenX = host.sideDockOnScreen(),
             actionLabel = activity.getString(R.string.private_space_lock),
             onAction = {
                 viewModel.setPrivateSpaceLocked(true)

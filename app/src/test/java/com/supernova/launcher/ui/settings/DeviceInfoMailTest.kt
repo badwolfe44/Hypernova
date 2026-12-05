@@ -85,4 +85,16 @@ class DeviceInfoMailTest {
         assertEquals("xxhdpi", DeviceInfoMail.densityBucket(480))
         assertEquals("xxxhdpi", DeviceInfoMail.densityBucket(560))
     }
+
+    @Test
+    fun mailtoLinkCarriesSubjectAndBodyEncoded() {
+        assertEquals(
+            "mailto:?subject=Supernova%20device%20info" +
+                "&body=%0A%0ADevice%20details%0AScreen%3A%201080%20%C3%97%202400%20px%2C%20a%26b%3Dc%3F%2B%0A",
+            DeviceInfoMail.mailtoUri(
+                "Supernova device info",
+                "\n\nDevice details\nScreen: 1080 × 2400 px, a&b=c?+\n"
+            )
+        )
+    }
 }

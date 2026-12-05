@@ -485,8 +485,15 @@ class LauncherPreferences(private val context: Context) {
                 .sortedByDescending { it.substringAfterLast('=').toLongOrNull() ?: 0L }
                 .take(RECENT_LAUNCHES_MAX)
                 .toSet()
+            DailyLaunches.record(prefs, key, today())
         }
     }
+
+    // The pause before opening's "opened N times today" (#123).
+    suspend fun launchesToday(key: String): Int =
+        DailyLaunches.count(context.supernovaUsageStore.data.first(), key, today())
+
+    private fun today(): Long = java.time.LocalDate.now().toEpochDay()
 
     suspend fun homePromptShown(): Boolean {
         return context.supernovaStore.data.first()[StoreKeys.homePromptShown] ?: false

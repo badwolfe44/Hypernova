@@ -35,6 +35,13 @@
         <item name="android:windowShowWallpaper">false</item>
     </style>
 
+    <!-- The pause before opening an app (#123): a full-screen window in the
+         theme's plain surface colour, over the home screen. -->
+    <style name="Theme.Supernova.LaunchPause">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+
     <style name="Theme.Supernova.Transparent" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
         <item name="colorPrimary">@color/accent</item>
         <item name="colorControlHighlight">@color/rippleHighlight</item>

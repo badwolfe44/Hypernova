@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -84,6 +85,13 @@ object UsageKeys {
     // own choice, not history: not a usage kind, so no Clear takes it; never
     // in the main store, so not in `all`.
     val searchPins: Preferences.Key<String> = stringPreferencesKey("search_pins")
+
+    // Today's launches (#123, DailyLaunches), for the pause before opening's
+    // "opened N times today": "key=count" entries, and the day they are for
+    // (days since 1970, the phone's own time zone). History like the launch
+    // counts, cleared with them; never in the main store, so not in `all`.
+    val launchesToday: Preferences.Key<Set<String>> = stringSetPreferencesKey("launches_today")
+    val launchesTodayDay: Preferences.Key<Long> = longPreferencesKey("launches_today_day")
 
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
 }

@@ -157,6 +157,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // App drawer's Pause length (#123), the rest of the style settings kept.
+    // The apps picked for it are the user's own list, and stay.
+    private val pauseSeconds = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(pauseSeconds = theirs.pauseSeconds)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -233,7 +242,10 @@ object PageDefaults {
                 Pref.drawerHideAllTab, Pref.drawerTopRowsOnDefaultTab, Pref.drawerTabsNoSwipe, Pref.drawerTabsLoop,
                 Pref.drawerFoldersFirst, Pref.drawerRememberPosition, Pref.drawerAutoClose
             ),
-            listOf(labels(LabelContext.DRAWER), evenRows(LabelContext.DRAWER), style(SurfaceId.DRAWER, opacity)),
+            listOf(
+                labels(LabelContext.DRAWER), evenRows(LabelContext.DRAWER), style(SurfaceId.DRAWER, opacity),
+                pauseSeconds
+            ),
             listOf(Pref.labelConfig, Pref.labelEvenRows, Pref.drawerEvenRows, Pref.folderEvenRows, Pref.styleConfig)
         ),
         R.string.settings_section_search to Page(

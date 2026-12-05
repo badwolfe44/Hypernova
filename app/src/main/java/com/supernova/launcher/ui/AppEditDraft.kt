@@ -47,6 +47,7 @@ internal class AppEditDraft(
     private val swatches = mutableListOf<Pair<IconShape?, ShapeSwatchView>>()
     private var savedEdit: AppOverride? = null
     private var savedKeywords: String? = null
+    private var savedPause = false
     private var previewJob: Job? = null
 
     // The name field holds at most label_max_length characters, so a longer
@@ -95,7 +96,11 @@ internal class AppEditDraft(
     // none, and always for an item whose sheet has no keywords field.
     fun keywords(): String? = AppKeywords.normalize(binding.editKeywords.text?.toString())
 
-    // Wires the live parts; call once the name field and switch hold the
+    // The app's Pause before opening (#123) as Save would store it; always
+    // off for an item whose sheet has no such switch.
+    fun pause(): Boolean = binding.pauseSwitch.isChecked
+
+    // Wires the live parts; call once the name field and switches hold the
     // saved values.
     fun bind() {
         bindVariants()
@@ -103,8 +108,10 @@ internal class AppEditDraft(
         binding.editLabel.doAfterTextChanged { refresh() }
         binding.hideLabelSwitch.setOnCheckedChangeListener { _, _ -> refresh() }
         binding.editKeywords.doAfterTextChanged { refresh() }
+        binding.pauseSwitch.setOnCheckedChangeListener { _, _ -> refresh() }
         savedEdit = edit()
         savedKeywords = keywords()
+        savedPause = pause()
         refresh()
     }
 
@@ -155,6 +162,7 @@ internal class AppEditDraft(
             VARIANT_NAMES[variant]?.let { add(context.getString(it)) }
             shape?.let { add(shapeLabel(IconShape.fromName(it))) }
             if (keywords() != null) add(context.getString(R.string.edit_change_keywords))
+            if (pause()) add(context.getString(R.string.edit_change_pause))
         }
         val group = binding.previewChanges
         group.removeAllViews()
@@ -176,7 +184,7 @@ internal class AppEditDraft(
     }
 
     // Save counts what changed since the sheet opened: name, hidden name,
-    // icon, style, shape, search keywords.
+    // icon, style, shape, search keywords, pause before opening.
     private fun renderSave() {
         val before = savedEdit ?: return
         val now = edit()
@@ -187,7 +195,8 @@ internal class AppEditDraft(
                 now.iconBase64 != before.iconBase64,
             now.iconVariant != before.iconVariant,
             now.iconShape != before.iconShape,
-            keywords() != savedKeywords
+            keywords() != savedKeywords,
+            pause() != savedPause
         ).count { it }
         binding.saveButton.text = if (count == 0) {
             context.getString(R.string.save)

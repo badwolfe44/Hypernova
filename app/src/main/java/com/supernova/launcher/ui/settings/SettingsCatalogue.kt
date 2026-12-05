@@ -23,6 +23,7 @@ import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.DockShadow
 import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.GreyIcons
+import com.supernova.launcher.ui.LaunchPause
 import androidx.annotation.StringRes
 import com.supernova.launcher.gesture.DrawerOpenMode
 import com.supernova.launcher.gesture.DrawerOpenNote
@@ -124,6 +125,8 @@ object SettingsCatalogue {
         // is the activity's (a screen lock to check, an unlock to ask for).
         val hiddenAppsLock: () -> Boolean = { com.supernova.launcher.data.HiddenAppsLock.DEFAULT_REQUIRE_UNLOCK },
         val setHiddenAppsLock: (Boolean) -> Unit = {},
+        // App drawer > Pause before opening (#123): the app checklist.
+        val editPausedApps: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
         val editSearchSectionOrder: () -> Unit = {},
         val pickDrawerGrid: () -> Unit = {},
@@ -1500,6 +1503,30 @@ object SettingsCatalogue {
                     set = actions.setHiddenAppsLock,
                     subtitle = R.string.hidden_apps_lock_summary
                 ).keptOutside(com.supernova.launcher.data.HiddenAppsLock.DEFAULT_REQUIRE_UNLOCK),
+                // The apps that first show a short pause when opened from
+                // the launcher (#123), each app's own pick, and how long
+                // the pause lasts, kept in the style settings (LaunchPause).
+                SettingItem.Row(
+                    R.string.pause_before_opening,
+                    subtitle = { _ ->
+                        val count = viewModel.state.value.apps.count { viewModel.pausesBeforeOpening(it) }
+                        if (count == 0) {
+                            context.getString(R.string.pause_before_opening_summary)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.custom_icon_apps, count, count)
+                        }
+                    },
+                    onClick = actions.editPausedApps
+                ),
+                SettingItem.Slider(
+                    R.string.pause_length,
+                    min = LaunchPause.MIN_SECONDS, max = LaunchPause.MAX_SECONDS,
+                    get = { LaunchPause.seconds(it) },
+                    set = {
+                        viewModel.set(Pref.styleConfig, LaunchPause.into(viewModel.state.value.prefs.styleConfig, it))
+                    },
+                    display = { context.resources.getQuantityString(R.plurals.launch_pause_seconds, it, it) }
+                ).nested(),
                 // A page of its own (ui/settings/groups); the row counts
                 // what it holds.
                 SettingItem.Row(

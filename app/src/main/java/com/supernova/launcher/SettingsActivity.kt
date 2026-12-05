@@ -776,6 +776,7 @@ class SettingsActivity : AppCompatActivity() {
             // Kept beside the settings, so no settings change redraws the
             // row: the usage store's write does (onCreate's collector).
             setHiddenAppsLock = ::setHiddenAppsLock,
+            editPausedApps = ::showPausedAppsPicker,
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
@@ -3619,6 +3620,26 @@ class SettingsActivity : AppCompatActivity() {
         )
     }
 
+    // App drawer > Pause before opening (#123): the apps the drawer shows,
+    // ticked for those that pause, each saved on its own drawer entry. Hidden
+    // apps aren't listed (the hidden-apps lock may be guarding them); one
+    // ticked from its Edit sheet keeps its tick.
+    private fun showPausedAppsPicker() {
+        val apps = viewModel.visibleApps()
+        if (apps.isEmpty()) return
+        showAppChecklist(
+            kind = CHECKLIST_PAUSED,
+            title = getString(R.string.pause_before_opening),
+            apps = apps,
+            checked = { viewModel.pausesBeforeOpening(it) },
+            onSave = { changes ->
+                changes.forEach { (app, pause) ->
+                    viewModel.setAppOverride(app) { it.copy(pauseBeforeOpening = pause) }
+                }
+            }
+        )
+    }
+
     // Multi-select over the whole chip set; the stored order follows the enum,
     // which is the order the row draws them in.
     private fun showSearchChipsEditor() {
@@ -3785,6 +3806,7 @@ class SettingsActivity : AppCompatActivity() {
                 viewModel.openChecklist = null
             }
             CHECKLIST_BADGED -> showBadgedAppsPicker()
+            CHECKLIST_PAUSED -> showPausedAppsPicker()
             CHECKLIST_CALENDARS -> showSearchCalendarsEditor()
             CHECKLIST_PHOTO_ALBUMS -> showFeedPhotoAlbums()
             CHECKLIST_SECTION_ORDER -> showSearchSectionOrder()
@@ -4190,6 +4212,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val BACK_BUTTON_TARGET = "back_button"
         private const val CHECKLIST_HIDDEN = "hidden_apps"
         private const val CHECKLIST_BADGED = "badged_apps"
+        private const val CHECKLIST_PAUSED = "paused_apps"
         private const val CHECKLIST_CALENDARS = "search_calendars"
         private const val CHECKLIST_PHOTO_ALBUMS = "feed_photo_albums"
         private const val CHECKLIST_SECTION_ORDER = "search_section_order"

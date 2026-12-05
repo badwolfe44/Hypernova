@@ -82,7 +82,12 @@ data class StyleConfig(
     val greyIcons: Boolean = false,
     val greyIconsTimed: Boolean = false,
     val greyIconsStart: Int = GREY_START,
-    val greyIconsEnd: Int = GREY_END
+    val greyIconsEnd: Int = GREY_END,
+    // App drawer's Pause length (#123, ui/LaunchPause): how many seconds
+    // the pause before an app picked for it counts down. Kept here, and so
+    // in backups, for the same lack of room. Missing = 5 seconds; no app
+    // pauses until the user picks one, so nothing changes until then.
+    val pauseSeconds: Int = PAUSE_SECONDS
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -107,6 +112,7 @@ data class StyleConfig(
 
         const val GREY_START = 21 * 60
         const val GREY_END = 7 * 60
+        const val PAUSE_SECONDS = 5
 
         val EMPTY = StyleConfig()
         private val EMPTY_SURFACE = SurfaceStyle()
@@ -129,13 +135,14 @@ data class StyleConfig(
         // switch and Load all home pages draw nothing, and pinning a colour
         // rebound every home page, which put back a widget's saved colours
         // under its open picker. Greyscale icons (#121) redraws the icons on
-        // its own (GreyIcons), at its hours' boundaries too.
+        // its own (GreyIcons), at its hours' boundaries too. The pause
+        // length (#123) draws nothing either.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
             val drawn = config.copy(
                 pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false,
                 loadAllPages = false, greyIcons = false, greyIconsTimed = false,
-                greyIconsStart = GREY_START, greyIconsEnd = GREY_END
+                greyIconsStart = GREY_START, greyIconsEnd = GREY_END, pauseSeconds = PAUSE_SECONDS
             )
             return if (drawn == config) raw else drawn.encode()
         }

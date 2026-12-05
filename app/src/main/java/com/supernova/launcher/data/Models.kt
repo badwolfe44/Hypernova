@@ -152,12 +152,16 @@ data class AppOverride(
     // Drawer entries only (#116): extra words that find the app in search
     // and the drawer's search, comma-separated as typed (AppKeywords); null
     // = none, as on every override saved before it.
-    val searchKeywords: String? = null
+    val searchKeywords: String? = null,
+    // Drawer entries only (#123): opening the app from the launcher first
+    // shows a short pause (ui/LaunchPause), wherever its icon is. False =
+    // opens at once, as on every override saved before it.
+    val pauseBeforeOpening: Boolean = false
 ) {
     fun isEmpty(): Boolean =
         customLabel == null && !hideLabel && iconShape == null &&
             iconPackPackage == null && iconDrawableName == null && iconBase64 == null &&
-            iconVariant == null && searchKeywords == null
+            iconVariant == null && searchKeywords == null && !pauseBeforeOpening
 }
 
 const val CURRENT_MODEL_VERSION = 6

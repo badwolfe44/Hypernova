@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pause before opening an app (#123, ui/LaunchPause): the app, a
+     quiet countdown, how often it was opened today, and the two ways out. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/space_xl"
+    android:paddingVertical="@dimen/space_xl">
+
+    <ImageView
+        android:id="@+id/pauseIcon"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/pauseTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_md"
+        android:gravity="center"
+        android:textColor="@color/textPrimary"
+        android:textSize="@dimen/text_title"
+        tools:text="Take a breath" />
+
+    <TextView
+        android:id="@+id/pauseCountdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xl"
+        android:fontFamily="sans-serif-light"
+        android:gravity="center"
+        android:textColor="@color/textPrimary"
+        android:textSize="64sp"
+        tools:text="5" />
+
+    <TextView
+        android:id="@+id/pauseCount"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xl"
+        android:gravity="center"
+        android:textColor="@color/textSecondary"
+        android:textSize="@dimen/text_body"
+        android:visibility="gone"
+        tools:text="You've opened Example 3 times today"
+        tools:visibility="visible" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xl"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/pauseNotNow"
+            style="@style/Widget.Supernova.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_md"
+            android:text="@string/launch_pause_not_now" />
+
+        <Button
+            android:id="@+id/pauseOpen"
+            style="@style/Widget.Supernova.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:enabled="false"
+            android:text="@string/launch_pause_open" />
+    </LinearLayout>
+</LinearLayout>

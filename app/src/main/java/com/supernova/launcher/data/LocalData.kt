@@ -48,8 +48,10 @@ internal object UsageData {
         else -> null
     }
 
+    // The launch counts take today's counts (#123) with them.
     fun clear(values: MutablePreferences, kind: LocalData) {
         key(kind)?.let { values.remove(it) }
+        if (kind == LocalData.LAUNCH_COUNTS) DailyLaunches.clear(values)
     }
 
     // Clear usage history (#105): every usage kind at once.
@@ -63,10 +65,11 @@ internal object UsageData {
         listOf(UsageKeys.launchCounts, UsageKeys.recentLaunches)
             .flatMapTo(LinkedHashSet()) { key -> values[key].orEmpty().map { it.substringBeforeLast('=') } }
 
-    // Drops the launch counts and recent apps kept for the app keys `drop`
-    // picks ("userSerial/pkg/cls"); every other entry stays as it is.
+    // Drops the launch counts, today's counts and recent apps kept for the
+    // app keys `drop` picks ("userSerial/pkg/cls"); every other entry stays
+    // as it is.
     fun forget(values: MutablePreferences, drop: (String) -> Boolean) {
-        listOf(UsageKeys.launchCounts, UsageKeys.recentLaunches).forEach { key ->
+        listOf(UsageKeys.launchCounts, UsageKeys.launchesToday, UsageKeys.recentLaunches).forEach { key ->
             val kept = values[key] ?: return@forEach
             val left = kept.filterNot { drop(it.substringBeforeLast('=')) }.toSet()
             if (left.size != kept.size) values[key] = left

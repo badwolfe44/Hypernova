@@ -24,15 +24,20 @@ object AboutLinks {
     // A new GitHub issue on the bug report form, its version and device
     // fields filled in (the form reads field values from the query by their
     // ids in .github/ISSUE_TEMPLATE/bug_report.yml). The person sees all of
-    // it before anything is sent.
+    // it before anything is sent. It opens on this fork's repository (#37),
+    // the one About > Source code opens, not upstream's.
     fun newIssueUrl(context: Context): String {
         val version = SupernovaApp.versionLabel(context).orEmpty()
         val device = "${Build.MANUFACTURER} ${Build.MODEL}, " +
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
-        return context.getString(R.string.about_source_url) + "/issues/new?template=bug_report.yml" +
-            "&version=" + android.net.Uri.encode(version) +
-            "&device=" + android.net.Uri.encode(device)
+        return newIssueUrl(context.getString(R.string.about_source_url), version, device, android.net.Uri::encode)
     }
+
+    // The same link from its parts, `encode` escaping a query value.
+    fun newIssueUrl(sourceUrl: String, version: String, device: String, encode: (String) -> String): String =
+        sourceUrl.trimEnd('/') + "/issues/new?template=bug_report.yml" +
+            "&version=" + encode(version) +
+            "&device=" + encode(device)
 
     // One line a report needs: Supernova's version, Android's version and
     // the phone's maker and model.

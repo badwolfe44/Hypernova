@@ -207,7 +207,8 @@ class LauncherViewModel(
     private var appliedShadow: Boolean? = null
     private var appliedWorkBadge: Boolean? = null
     private var appliedLegacyIcons: Boolean? = null
-    private var appliedGlass: com.supernova.launcher.data.IconGlass? = null
+    // The icons' glass with Custom's numbers (glassSignature).
+    private var appliedGlass: String? = null
     // Themed-icon colors depend on the whole palette, so track a signature.
     private var appliedThemedSig: String? = null
     private var appliedNight: Boolean? = null
@@ -258,7 +259,9 @@ class LauncherViewModel(
                 val shadowChanged = prefs.iconShadow != appliedShadow
                 val workBadgeChanged = prefs.workBadge != appliedWorkBadge
                 val legacyIconsChanged = prefs.legacyIcons != appliedLegacyIcons
-                val glassChanged = prefs.iconGlass != appliedGlass
+                val customGlass = com.supernova.launcher.data.CustomGlass.from(prefs)
+                val glass = com.supernova.launcher.data.glassSignature(prefs.iconGlass, customGlass)
+                val glassChanged = glass != appliedGlass
                 val themedSig = themedIconSignature(prefs)
                 val themedChanged = themedSig != appliedThemedSig
                 val resolution = iconResolution(prefs)
@@ -283,7 +286,7 @@ class LauncherViewModel(
                 appliedShadow = prefs.iconShadow
                 appliedWorkBadge = prefs.workBadge
                 appliedLegacyIcons = prefs.legacyIcons
-                appliedGlass = prefs.iconGlass
+                appliedGlass = glass
                 appliedThemedSig = themedSig
                 appliedNight = night
                 // A themed-color change that dropped no icon (Themed icons
@@ -305,7 +308,7 @@ class LauncherViewModel(
                     if (workBadgeChanged) catalog.applyWorkBadge(prefs.workBadge)
                     if (legacyIconsChanged) catalog.applyLegacyIcons(prefs.legacyIcons)
                     if (glassChanged) {
-                        catalog.applyIconGlass(prefs.iconGlass)
+                        catalog.applyIconGlass(prefs.iconGlass, customGlass)
                     }
                     if (resolutionChanged) catalog.applyIconResolution(resolution)
                     if (largeResolutionChanged) catalog.applyLargeIconResolution(largeResolution)

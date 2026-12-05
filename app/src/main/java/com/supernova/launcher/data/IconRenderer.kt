@@ -128,6 +128,13 @@ class IconRenderer(context: Context) {
     var glass: IconGlass = IconGlass.OFF
     private val glassPainter = GlassPainter()
 
+    // iconGlassCustom* prefs: what Custom glass draws with.
+    var customGlass: CustomGlass
+        get() = glassPainter.custom
+        set(value) {
+            glassPainter.custom = value
+        }
+
     fun render(
         source: Drawable,
         decoration: IconPackDecoration? = null,

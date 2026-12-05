@@ -351,6 +351,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
             outlineWidthPx = 2f * context.resources.displayMetrics.density,
             prioritizeFirst = prefs.folderPrioritizeFirst,
             glass = FolderIconDrawable.glassFor(prefs),
+            customGlass = com.supernova.launcher.data.CustomGlass.from(prefs),
             shadow = prefs.iconShadow
         )
     }

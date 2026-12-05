@@ -2088,6 +2088,7 @@ class SettingsActivity : AppCompatActivity() {
                     outlineWidthPx = 2f * resources.displayMetrics.density,
                     prioritizeFirst = prefs.folderPrioritizeFirst,
                     glass = com.supernova.launcher.ui.FolderIconDrawable.glassFor(prefs),
+                    customGlass = com.supernova.launcher.data.CustomGlass.from(prefs),
                     shadow = prefs.iconShadow
                 )
             )

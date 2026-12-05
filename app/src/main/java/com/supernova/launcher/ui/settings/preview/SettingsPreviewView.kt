@@ -196,7 +196,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                     if (com.supernova.launcher.ui.SearchBarPlacement.fromName(config.placement) ==
                         com.supernova.launcher.ui.SearchBarPlacement.NONE
                     ) INVISIBLE else VISIBLE
-                searchBar?.apply(config, surface)
+                searchBar?.apply(config, surface, com.supernova.launcher.data.CustomGlass.from(prefs))
             }
             PreviewKind.DRAWER_SEARCH_BAR -> styleDrawerField(prefs)
             null -> Unit
@@ -587,7 +587,11 @@ class SettingsPreviewView @JvmOverloads constructor(
         drawerField?.background = if (glass == com.supernova.launcher.data.IconGlass.OFF) {
             drawerFieldPill
         } else {
-            com.supernova.launcher.ui.GlassPillDrawable(glass, (config.radius ?: max).coerceIn(0, max) * density)
+            com.supernova.launcher.ui.GlassPillDrawable(
+                glass,
+                (config.radius ?: max).coerceIn(0, max) * density,
+                com.supernova.launcher.data.CustomGlass.from(prefs)
+            )
         }
         drawerFieldPill?.apply {
             cornerRadius = (config.radius ?: max).coerceIn(0, max) * density
@@ -885,6 +889,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 outlineWidthPx = 2f * resources.displayMetrics.density,
                 prioritizeFirst = prefs.folderPrioritizeFirst,
                 glass = FolderIconDrawable.glassFor(prefs),
+                customGlass = com.supernova.launcher.data.CustomGlass.from(prefs),
                 shadow = prefs.iconShadow
             )
         // Badge folders: the members' count on the folder's icon.

@@ -18,6 +18,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
+import com.supernova.launcher.data.CustomGlass
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.GlassPainter
 import com.supernova.launcher.data.IconGlass
@@ -67,6 +68,8 @@ class FolderIconDrawable(
     // The plate as glass, the pane an icon with this colour's background
     // gets; OFF fills it with plateColor.
     private val glass: IconGlass = IconGlass.OFF,
+    // What Custom glass draws with (CustomGlass.from).
+    private val customGlass: CustomGlass = CustomGlass(),
     // The icons' drop shadow, cast by the plate's outline.
     private val shadow: Boolean = false
 ) : Drawable() {
@@ -180,8 +183,8 @@ class FolderIconDrawable(
             if (glass == IconGlass.OFF) {
                 drawPath(local, platePaint)
             } else {
-                withClip(local) { painter.drawPane(this, glass, paneColor, size, bounds.height()) }
-                painter.drawEdge(this, local, glass, size, bounds.height())
+                withClip(local) { painter.drawPane(this, glass, paneColor, size, bounds.height(), customGlass) }
+                painter.drawEdge(this, local, glass, size, bounds.height(), customGlass)
             }
         }
         return bitmap

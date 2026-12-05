@@ -358,6 +358,7 @@ object EnumLabels {
         IconGlass.FROSTED -> R.string.icon_glass_frosted
         IconGlass.CLEAR -> R.string.icon_glass_clear
         IconGlass.SMOKED -> R.string.icon_glass_smoked
+        IconGlass.CUSTOM -> R.string.icon_glass_custom
     }
 
     @StringRes

@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
+import com.supernova.launcher.data.CustomGlass
 import com.supernova.launcher.data.GlassPainter
 import com.supernova.launcher.data.IconGlass
 
@@ -21,7 +22,9 @@ import com.supernova.launcher.data.IconGlass
 // Painted once per size into a bitmap, so a frame only draws that.
 class GlassPillDrawable(
     private val glass: IconGlass,
-    private val radius: Float
+    private val radius: Float,
+    // What Custom glass draws with (CustomGlass.from).
+    private val customGlass: CustomGlass
 ) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -45,8 +48,8 @@ class GlassPillDrawable(
             val corner = radius.coerceAtMost(minOf(width, height) / 2f)
             addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), corner, corner, Path.Direction.CW)
         }
-        canvas.withClip(path) { painter.drawPane(this, glass, Color.WHITE, width, height) }
-        painter.drawEdge(canvas, path, glass, width, height)
+        canvas.withClip(path) { painter.drawPane(this, glass, Color.WHITE, width, height, customGlass) }
+        painter.drawEdge(canvas, path, glass, width, height, customGlass)
         return bitmap
     }
 

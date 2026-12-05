@@ -2,6 +2,7 @@ package com.supernova.launcher.onboarding
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import com.supernova.launcher.data.CustomGlass
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.IconRenderer
@@ -26,6 +27,7 @@ internal class PreviewIcons(context: Context, private val source: (component: St
         val shape: IconShape,
         val custom: String,
         val glass: IconGlass,
+        val customGlass: CustomGlass,
         val reshape: ReshapeLegacy,
         val shadow: Boolean
     )
@@ -56,6 +58,7 @@ internal class PreviewIcons(context: Context, private val source: (component: St
         // Onboarding never changes it, so the look leaves it out.
         renderer.normalizeSize = prefs.iconNormalization
         renderer.shadow = look.shadow
+        renderer.customGlass = look.customGlass
         val custom = CustomShapeSpec.decode(look.custom)
         for (component in components) {
             if (!keepGoing()) return
@@ -75,6 +78,7 @@ internal class PreviewIcons(context: Context, private val source: (component: St
     }
 
     private fun lookOf(prefs: LauncherPrefs) = Look(
-        prefs.iconShape, prefs.iconShapeCustom, prefs.iconGlass, ReshapeLegacy.fromPrefs(prefs), prefs.iconShadow
+        prefs.iconShape, prefs.iconShapeCustom, prefs.iconGlass, CustomGlass.from(prefs),
+        ReshapeLegacy.fromPrefs(prefs), prefs.iconShadow
     )
 }

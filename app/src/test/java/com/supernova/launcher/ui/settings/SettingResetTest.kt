@@ -157,4 +157,19 @@ class SettingResetTest {
 
         assertTrue(SettingReset.atDefault(plain, LauncherPrefs(), defaults))
     }
+
+    // A switch kept beside the settings (Keep hidden apps out of history,
+    // #105) reads its own value whatever settings it is given: its default
+    // is the one it carries, so a long press on it turned on turns it off.
+    @Test
+    fun aSwitchKeptOutsideResetsToItsOwnDefault() {
+        var on = true
+        val outside = SettingItem.Toggle(20, get = { on }, set = { on = it }).keptOutside(false)
+
+        assertTrue(SettingReset.resettable(outside))
+        assertFalse(SettingReset.atDefault(outside, defaults, defaults))
+        SettingReset.reset(outside, defaults)
+        assertFalse(on)
+        assertTrue(SettingReset.atDefault(outside, defaults, defaults))
+    }
 }

@@ -763,6 +763,14 @@ class SettingsActivity : AppCompatActivity() {
             showCrashLog = ::showCrashLog,
             localDataAmount = { localData[it] },
             clearLocalData = ::confirmClearLocalData,
+            clearUsageHistory = ::confirmClearUsageHistory,
+            keepHiddenOutOfUsage = viewModel::keepHiddenOutOfUsage,
+            // Kept beside the settings, so no settings change redraws the
+            // rows: a reset or its Undo redraws them here.
+            setKeepHiddenOutOfUsage = { on ->
+                viewModel.setKeepHiddenOutOfUsage(on)
+                adapter.updatePrefs(viewModel.state.value.prefs)
+            },
             onBadgesEnabled = {
                 com.supernova.launcher.ui.PermissionPrompts
                     .explainNotificationAccess(this, R.string.notification_access_badges)
@@ -2877,17 +2885,42 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.data_nothing_to_clear, Toast.LENGTH_SHORT).show()
             return
         }
-        val message = getString(com.supernova.launcher.ui.settings.DataPrivacy.clearMessage(kind)) +
-            "\n\n" + getString(R.string.data_clear_keeps)
+        confirmClear(
+            com.supernova.launcher.ui.settings.DataPrivacy.title(kind),
+            com.supernova.launcher.ui.settings.DataPrivacy.clearMessage(kind)
+        ) { viewModel.clearLocalData(kind) }
+    }
+
+    // Clear usage history (#105): launch counts, recent apps and recent
+    // searches in one go, confirmed as each one's own Clear is.
+    private fun confirmClearUsageHistory() {
+        val usage = com.supernova.launcher.ui.settings.DataPrivacy.usage
+        if (usage.all { localData[it]?.isEmpty == true }) {
+            Toast.makeText(this, R.string.data_nothing_to_clear, Toast.LENGTH_SHORT).show()
+            return
+        }
+        confirmClear(R.string.data_clear_usage_history, R.string.data_clear_usage_history_message) {
+            viewModel.clearUsageHistory()
+        }
+    }
+
+    // The Clear dialog: what goes and that the layout and settings stay,
+    // then the clear, said done or not.
+    private fun confirmClear(
+        @androidx.annotation.StringRes title: Int,
+        @androidx.annotation.StringRes clearMessage: Int,
+        clear: suspend () -> Boolean
+    ) {
+        val message = getString(clearMessage) + "\n\n" + getString(R.string.data_clear_keeps)
         MaterialAlertDialogBuilder(this)
-            .setTitle(com.supernova.launcher.ui.settings.DataPrivacy.title(kind))
+            .setTitle(title)
             .setMessage(message)
             .setPositiveButton(R.string.data_clear) { _, _ ->
                 lifecycleScope.launch {
                     // Seen through if the screen is recreated part way, as a
                     // backup's delete is.
                     val cleared = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                        runLogged("clear data kept on the phone") { viewModel.clearLocalData(kind) }.getOrDefault(false)
+                        runLogged("clear data kept on the phone") { clear() }.getOrDefault(false)
                     }
                     if (isFinishing || isDestroyed) return@launch
                     Toast.makeText(

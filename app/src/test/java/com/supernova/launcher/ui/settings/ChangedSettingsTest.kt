@@ -136,4 +136,19 @@ class ChangedSettingsTest {
 
         assertTrue(changes(defaults.copy(dockEnabled = !defaults.dockEnabled), SettingsSection(1, listOf(broken))).isEmpty())
     }
+
+    // A switch kept beside the settings (#105) is changed when its own value
+    // differs from the default it carries, whatever the settings hold.
+    @Test
+    fun aSwitchKeptOutsideIsJudgedAgainstItsOwnDefault() {
+        var on = false
+        val outside = SettingItem.Toggle(21, get = { on }, set = {}).keptOutside(false)
+        val page = SettingsSection(1, listOf(outside))
+
+        assertTrue(changes(defaults, page).isEmpty())
+        on = true
+        val changed = changes(defaults, page).single()
+        assertEquals("On", changed.now)
+        assertEquals("Off", changed.default)
+    }
 }

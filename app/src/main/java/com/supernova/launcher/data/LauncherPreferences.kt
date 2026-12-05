@@ -341,6 +341,16 @@ class LauncherPreferences(private val context: Context) {
         context.supernovaUsageStore.edit { UsageData.clear(it, kind) }
     }
 
+    // Clear usage history (#105): every usage kind in one write.
+    suspend fun clearUsageHistory() {
+        context.supernovaUsageStore.edit { UsageData.clearAll(it) }
+    }
+
+    // The launch counts and recent apps of the app keys `drop` picks go.
+    suspend fun forgetLaunches(drop: (String) -> Boolean) {
+        context.supernovaUsageStore.edit { UsageData.forget(it, drop) }
+    }
+
     private fun decodeRecents(raw: String?): List<String> =
         raw.orEmpty().split('\n').filter { it.isNotBlank() }
 

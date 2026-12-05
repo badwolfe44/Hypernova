@@ -47,6 +47,7 @@ import com.supernova.launcher.data.PrefSpec
 import com.supernova.launcher.data.PrivateSpace
 import com.supernova.launcher.data.RestoreMark
 import com.supernova.launcher.data.TabFolders
+import com.supernova.launcher.data.UsagePrivacy
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.data.imports.BackupFiles
 import com.supernova.launcher.data.imports.LayoutConverter
@@ -535,6 +536,7 @@ class LauncherViewModel(
         privateSpaceFlow.value = catalog.privateSpace()
         pausedWorkFlow.value = catalog.pausedWorkProfiles()
         appsFlow.value = apps
+        viewModelScope.launch(Dispatchers.IO) { forgetUnkeptUsage() }
         // Before the list is saved: a layout restored to this phone is told
         // by there being none yet (RestoreMark).
         pruneUninstalled(apps)
@@ -1465,7 +1467,13 @@ class LauncherViewModel(
 
     fun setScrollEffect(effect: ScrollEffect) = persist { preferences.set(Pref.scrollEffect, effect) }
 
-    fun setAppHidden(app: LaunchableApp, hidden: Boolean) = persist { preferences.setAppHidden(hiddenKey(app), hidden) }
+    // An app hidden while Keep hidden apps out of history is on (#105) has
+    // its launch counts and recent entry forgotten as well.
+    fun setAppHidden(app: LaunchableApp, hidden: Boolean) = persist {
+        val key = hiddenKey(app)
+        preferences.setAppHidden(key, hidden)
+        if (hidden && usagePrivacy.keepHiddenOut) preferences.forgetLaunches { it == key }
+    }
 
     fun isAppHidden(app: LaunchableApp): Boolean = hiddenKey(app) in state.value.prefs.hiddenApps
 
@@ -1682,9 +1690,48 @@ class LauncherViewModel(
 
     // Private space apps are not counted: the usage store stays readable (and
     // in backups) while the space is locked, which would give them away.
+    // Hidden apps aren't either while Data and privacy's Keep hidden apps
+    // out of history is on (#105).
     fun noteLaunch(app: LaunchableApp) {
         if (app.privateSpace) return
-        persist { preferences.recordLaunch(hiddenKey(app)) }
+        val hidden = isAppHidden(app)
+        persist {
+            if (UsagePrivacy.records(app.privateSpace, hidden, usagePrivacy.keepHiddenOut)) {
+                preferences.recordLaunch(hiddenKey(app))
+            }
+        }
+    }
+
+    private val usagePrivacy by lazy { UsagePrivacy(getApplication()) }
+
+    fun keepHiddenOutOfUsage(): Boolean = usagePrivacy.keepHiddenOut
+
+    // Turned on, what was kept of the hidden apps goes as well.
+    fun setKeepHiddenOutOfUsage(on: Boolean) {
+        usagePrivacy.keepHiddenOut = on
+        if (!on) return
+        val hidden = state.value.prefs.hiddenApps
+        persist { preferences.forgetLaunches { it in hidden } }
+    }
+
+    // Data and privacy > Clear usage history (#105): launch counts, recent
+    // apps and recent searches in one go.
+    suspend fun clearUsageHistory(): Boolean = withContext(Dispatchers.IO) {
+        preferences.clearUsageHistory()
+        true
+    }
+
+    // At start, what the usage history shouldn't hold: the private space's
+    // launches from before they stopped being recorded (B135), and the
+    // hidden apps' while Keep hidden apps out of history is on (#105).
+    private suspend fun forgetUnkeptUsage() {
+        val privateSerial = privateSpaceFlow.value?.userSerial
+        val keepHiddenOut = usagePrivacy.keepHiddenOut
+        if (privateSerial == null && !keepHiddenOut) return
+        val hidden = preferences.snapshot().hiddenApps
+        com.supernova.launcher.runLogged("forget usage history that is not kept") {
+            preferences.forgetLaunches { UsagePrivacy.forgets(it, privateSerial, hidden, keepHiddenOut) }
+        }
     }
 
     fun personalApps(): List<LaunchableApp> = visibleApps().filterNot { it.work }

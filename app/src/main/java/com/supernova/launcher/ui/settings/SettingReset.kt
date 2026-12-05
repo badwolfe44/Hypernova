@@ -53,6 +53,7 @@ object SettingReset {
 
     private fun defaultOf(row: SettingItem, defaults: LauncherPrefs): Any? = when (row) {
         is SettingItem.Row -> row.held?.defaultIn(defaults)
+        is SettingItem.Toggle -> row.outsideDefault ?: valueOf(row, defaults)
         else -> valueOf(row, defaults)
     }
 }

@@ -109,6 +109,15 @@ sealed class SettingItem {
             private set
 
         fun lockedWhen(locked: (LauncherPrefs) -> Boolean): Toggle = apply { lockedBy = locked }
+
+        // A switch kept beside the settings (Data and privacy's Keep hidden
+        // apps out of history, #105) reads its own value whatever settings
+        // it is given, so a fresh install's can't say its default: it is
+        // given here. Null for a switch on a setting.
+        var outsideDefault: Boolean? = null
+            private set
+
+        fun keptOutside(default: Boolean): Toggle = apply { outsideDefault = default }
     }
 
     class Slider(

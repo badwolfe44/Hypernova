@@ -946,6 +946,11 @@
     <string name="data_cleared">Cleared</string>
     <string name="data_clear_failed">Couldn\'t clear all of it</string>
     <string name="data_nothing_to_clear">Nothing to clear</string>
+    <string name="data_clear_usage_history">Clear usage history</string>
+    <string name="data_clear_usage_history_summary">Launch counts, recent apps and recent searches, all at once</string>
+    <string name="data_clear_usage_history_message">Most opened and Recently used sorting start again, and the search window forgets what you searched for.</string>
+    <string name="data_keep_hidden_out">Keep hidden apps out of history</string>
+    <string name="data_keep_hidden_out_summary">Opening a hidden app isn\'t counted or listed as recent, and what was kept of hidden apps is forgotten. Private space apps are never kept.</string>
     <string name="about_license_text">Supernova is free software, released under the GNU Affero General Public License v3.0. You may redistribute and modify it under the terms of that license; it comes with no warranty. The full text ships in the LICENSE file of the source repository.</string>
     <string name="section_home_subtitle">Grid, icons, labels and pages</string>
     <string name="section_dock_subtitle">Icons, background and pages</string>

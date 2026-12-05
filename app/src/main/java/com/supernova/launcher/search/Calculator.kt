@@ -223,14 +223,19 @@ object Calculator {
                 }
                 c == '(' -> { tokens.add(Token.Open); i++ }
                 c == ')' -> { tokens.add(Token.Close); i++ }
-                // One rule for '%': straight before a number ("15 % 8",
-                // "15%8") it is the remainder; anywhere else ("15%",
-                // "200*15%", "15% of 80") it is a percent sign.
+                // One rule for '%': straight before an operand it is the
+                // remainder: a number ("15 % 8", "15%8"), a bracket
+                // ("17 % (5)") or a minus glued to either ("15 % -8"). Anywhere
+                // else ("15%", "200*15%", "15% of 80", "15% - 8") it is a
+                // percent sign.
                 c == '%' -> {
                     i++
                     var next = i
                     while (next < text.length && text[next] == ' ') next++
-                    val beforeNumber = next < text.length && (text[next].isDigit() || text[next] == '.')
+                    fun startsOperand(at: Int) =
+                        at < text.length && (text[at].isDigit() || text[at] == '.' || text[at] == '(')
+                    val beforeNumber = startsOperand(next) ||
+                        (next < text.length && text[next] == '-' && startsOperand(next + 1))
                     tokens.add(if (beforeNumber) Token.Op('%') else Token.Percent)
                 }
                 // "15% of 80": "of" after a percent multiplies.

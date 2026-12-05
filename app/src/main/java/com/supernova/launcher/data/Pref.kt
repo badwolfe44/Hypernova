@@ -339,6 +339,7 @@ object Pref {
     val homeButtonAction = text("home_button_action")
     val homeButtonOnMainPage = bool("home_button_on_main_page")
     val homeReturnToDefaultPage = bool("home_return_to_default_page")
+    val backButtonAction = text("back_button_action")
     val searchBarConfig = text("search_bar_config")
     val popupNotifications = bool("popup_notifications")
     val popupCardBg = bool("popup_card_bg")

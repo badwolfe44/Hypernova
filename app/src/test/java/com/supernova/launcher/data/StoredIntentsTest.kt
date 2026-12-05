@@ -121,4 +121,16 @@ class StoredIntentsTest {
         val clean = LauncherPrefs()
         assertSame(clean, StoredIntents.prefsWithoutDirectCalls(clean))
     }
+
+    @Test
+    fun `a Back button binding from a backup dials instead of calling`() {
+        val binding = com.supernova.launcher.gesture.GestureBinding(
+            com.supernova.launcher.gesture.GestureAction.LAUNCH_INTENT, call, "Call"
+        )
+        val back = com.supernova.launcher.gesture.GestureDefaults.encodeBinding(binding)
+        val fixed = StoredIntents.prefsWithoutDirectCalls(LauncherPrefs(backButtonAction = back))
+        val backBinding = com.supernova.launcher.gesture.GestureDefaults.decodeBinding(fixed.backButtonAction)
+        assertFalse(StoredIntents.isDirectCall(backBinding.payload!!))
+        assertTrue(backBinding.payload!!.contains(";action=android.intent.action.DIAL;"))
+    }
 }

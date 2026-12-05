@@ -526,6 +526,10 @@ data class LauncherPrefs(
     // On (the default): Home from an app, from recents or the screen turning
     // off goes to the default page. Off keeps the page the user left (#317).
     val homeReturnToDefaultPage: Boolean = true,
+    // Back pressed on an idle home screen (nothing open for it to close):
+    // the action it runs (BackButtonAction), stored as the Home button's is.
+    // "NONE" by default, so Back does nothing there, as it always did (#59).
+    val backButtonAction: String = "NONE",
     // Desktop/drawer search bar configuration as one JSON document (see
     // ui/SearchBarConfig); "" = defaults (no desktop bar, local drawer filter).
     val searchBarConfig: String = "",

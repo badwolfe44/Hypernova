@@ -901,6 +901,7 @@
     <string name="style_opacity">Opacity</string>
     <string name="labs">Labs</string>
     <string name="group_home_button">Home button</string>
+    <string name="group_back_button">Back button</string>
     <string name="group_gesture_presets">Presets</string>
     <string name="nova_gestures">Nova-style gestures</string>
     <string name="nova_gestures_subtitle">Set the gestures and the Home button like Nova Launcher\'s defaults</string>
@@ -980,6 +981,7 @@
     <string name="search_history">Search history</string>
     <string name="search_history_summary">Keeps your searches under Recent searches. Nothing new is kept while Private keyboard mode is on</string>
     <string name="home_button_action">Home button action</string>
+    <string name="back_button_action">Back button action</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="desktop_search_bar">Desktop search bar</string>
     <string name="search_bar_placement">Placement</string>

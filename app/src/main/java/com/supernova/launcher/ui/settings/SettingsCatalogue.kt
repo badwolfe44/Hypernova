@@ -27,6 +27,7 @@ import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.BackButtonAction
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.search.WebProvider
 import com.supernova.launcher.ui.DrawerSort
@@ -90,6 +91,7 @@ object SettingsCatalogue {
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
         val editHomeButton: () -> Unit = {},
+        val editBackButton: () -> Unit = {},
         val pickLockMethod: () -> Unit = {},
         // Gestures page: confirm, then set every gesture like Nova's defaults.
         val applyNovaGestures: () -> Unit = {},
@@ -2143,6 +2145,14 @@ object SettingsCatalogue {
                     get = { it.homeReturnToDefaultPage },
                     set = { viewModel.set(Pref.homeReturnToDefaultPage, it) },
                     subtitle = R.string.home_return_default_page_summary
+                ),
+                // The Back button pressed on the home screen with nothing
+                // open for it to close (#59). None by default.
+                SettingItem.Header(R.string.group_back_button),
+                SettingItem.Row(
+                    R.string.back_button_action,
+                    subtitle = { bindingLabel(context, BackButtonAction.effective(it.backButtonAction)) },
+                    onClick = { actions.editBackButton() }
                 ),
                 SettingItem.Header(R.string.action_lock_screen),
                 SettingItem.Row(

@@ -101,11 +101,11 @@ internal object StoredIntents {
     private fun holdsDirectCall(card: FeedCard): Boolean =
         (listOfNotNull(card.featuredTarget) + card.actions.map { it.target }).any(::isDirectCall)
 
-    // A backup's settings: the gesture bindings and the Home button's, whose
-    // Launch shortcut payload is a stored intent (B134). Each binding is
-    // read as the launcher reads it: its field escaping turns a '%' in the
-    // payload into "%25", which hid an escaped call action from a match on
-    // the stored text. Only a binding that changes is written back.
+    // A backup's settings: the gesture bindings, the Home button's and the
+    // Back button's, whose Launch shortcut payload is a stored intent (B134).
+    // Each binding is read as the launcher reads it: its field escaping turns
+    // a '%' in the payload into "%25", which hid an escaped call action from
+    // a match on the stored text. Only a binding that changes is written back.
     fun prefsWithoutDirectCalls(prefs: LauncherPrefs): LauncherPrefs {
         val gestures = prefs.gestureBindings.mapTo(LinkedHashSet()) { entry ->
             val parts = entry.split(':', limit = 2)
@@ -119,10 +119,14 @@ internal object StoredIntents {
         }
         val home = bindingDialled(prefs.homeButtonAction)
             ?.let(com.supernova.launcher.gesture.GestureDefaults::encodeBinding) ?: prefs.homeButtonAction
-        return if (gestures == prefs.gestureBindings && home == prefs.homeButtonAction) {
+        val back = bindingDialled(prefs.backButtonAction)
+            ?.let(com.supernova.launcher.gesture.GestureDefaults::encodeBinding) ?: prefs.backButtonAction
+        return if (gestures == prefs.gestureBindings && home == prefs.homeButtonAction &&
+            back == prefs.backButtonAction
+        ) {
             prefs
         } else {
-            prefs.copy(gestureBindings = gestures, homeButtonAction = home)
+            prefs.copy(gestureBindings = gestures, homeButtonAction = home, backButtonAction = back)
         }
     }
 

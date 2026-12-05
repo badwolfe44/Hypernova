@@ -103,6 +103,11 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
         // changes at all.
         fun landscape(): Boolean
 
+        // How wide a side dock's column stands (ItemIcons.sideDockColumn):
+        // part of a page's signature because a home folder's preview picks
+        // its members by the columns its window has beside it.
+        fun sideDockColumn(prefs: LauncherPrefs): Int = 0
+
         // The item whose drop is still settling in the drag layer: a rebind
         // that lands mid-flight adds its view hidden, so the item is not seen
         // twice, and the layer shows it once the picture has arrived.
@@ -397,7 +402,7 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             "${prefs.iconSwipeIndicator}|" +
             // A rotation changes the padding and the cell arithmetic below,
             // and nothing in the prefs announces it.
-            "${host.landscape()}|" +
+            "${host.landscape()}|${host.sideDockColumn(prefs)}|" +
             "${prefs.folderPreviewStyle}|${prefs.badgeColor},${prefs.badgePosition},${prefs.badgeScale}|" +
             // Folder icon appearance: the dock's signature takes every pref,
             // and without these a page kept its old plates until a restart.

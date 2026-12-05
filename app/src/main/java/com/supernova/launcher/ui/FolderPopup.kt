@@ -84,7 +84,12 @@ class FolderPopup(private val context: Context) {
         // standing beside it) that the card keeps beside, never over: a
         // folder opened from the column or the page opens next to it. Null
         // where there is no side dock.
-        keepBesideScreenX: IntRange? = null
+        keepBesideScreenX: IntRange? = null,
+        // The width of that column (and pill) the landscape columns leave
+        // out. A home folder's comes from the settings, as its icon's
+        // preview has it (ItemIcons), so the two pick by the same columns;
+        // by default, the span's own width.
+        dockColumnWidth: Int = keepBesideScreenX?.let { it.last + 1 - it.first } ?: 0
     ): PopupWindow {
         // A drawer folder can be opened with the drawer's search keyboard up;
         // the card takes focus and would drop it a step late otherwise.
@@ -130,13 +135,32 @@ class FolderPopup(private val context: Context) {
         val immersive = mode == FolderMode.IMMERSIVE
         val metrics = context.resources.displayMetrics
         // Beside a side dock the card has the width the column leaves.
-        val besideDock = keepBesideScreenX?.let { it.last + 1 - it.first + context.dp(DOCK_GAP_DP) } ?: 0
+        val besideDock = dockReserve(context, dockColumnWidth)
         val columns = columnsFor(context, members.size, columnsOverride, immersive, adapter.iconScale, besideDock)
 
         // Cells are wide enough for a typical label at 12sp, and the grid
         // width is fixed so GridLayoutManager centres each tile in its span
         // instead of packing wrap_content tiles against the left edge.
+        // Beside a side dock it is held to the room actually left there: the
+        // screen's width counts the bars, and the column stands inside them
+        // and its own margin, so the reserve alone left a wide card running
+        // over a right-hand column.
+        val screenLeft = IntArray(2).also(anchor.rootView::getLocationOnScreen)[0]
+        val roomBesideDock = keepBesideScreenX?.let { span ->
+            val bars = ViewCompat.getRootWindowInsets(anchor)?.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val edgeMargin = if (immersive) 0 else context.dp(CARD_MARGIN_DP)
+            roomBeside(
+                span.first, span.last + 1,
+                screenLeft + (bars?.left ?: 0) + edgeMargin,
+                screenLeft + anchor.rootView.width - (bars?.right ?: 0) - edgeMargin,
+                context.dp(DOCK_GAP_DP)
+            ) - binding.folderCard.paddingLeft - binding.folderCard.paddingRight
+        }
         val gridWidth = gridWidthPx(context, columns, adapter.iconScale, besideDock)
+            .let { width -> if (roomBesideDock == null) width else min(width, roomBesideDock) }
+            .coerceAtLeast(columns)
         val rowsNeeded = ceil(members.size / columns.toFloat()).toInt().coerceAtLeast(1)
         // Window folders cap at ~60% of the screen so long folders scroll;
         // immersive gets most of the height. Over the dock, no more than
@@ -157,7 +181,6 @@ class FolderPopup(private val context: Context) {
             screenTop + anchor.rootView.height - y + context.dp(DOCK_GAP_DP)
         } ?: 0
         // And beside a side dock, in what the column leaves of the width.
-        val screenLeft = IntArray(2).also(anchor.rootView::getLocationOnScreen)[0]
         val sideClearance = keepBesideScreenX?.let { span ->
             sidePadding(
                 span.first - screenLeft, span.last + 1 - screenLeft, anchor.rootView.width, context.dp(DOCK_GAP_DP)
@@ -562,7 +585,7 @@ class FolderPopup(private val context: Context) {
         // size needs, held inside the screen. The settings preview draws
         // its window at this width too.
         // reservedWidth: what a side dock's column takes of the width, which
-        // the grid leaves to it.
+        // the grid leaves to it (dockReserve).
         fun gridWidthPx(context: Context, columns: Int, iconScale: Float, reservedWidth: Int = 0): Int =
             min(
                 columns * cellWidthPx(context, iconScale),
@@ -611,21 +634,44 @@ class FolderPopup(private val context: Context) {
         fun visibleRowsFor(rowsNeeded: Int, fitInRoom: Int, rowsLimit: Int): Int =
             minOf(rowsNeeded, fitInRoom, if (rowsLimit > 0) rowsLimit else Int.MAX_VALUE).coerceAtLeast(1)
 
+        // What a side dock's column `columnWidth` wide (its pill included)
+        // takes of a folder window's width: the column and the gap the card
+        // keeps from it. The folder icons' previews leave out the same.
+        fun dockReserve(context: Context, columnWidth: Int): Int =
+            if (columnWidth > 0) columnWidth + context.dp(DOCK_GAP_DP) else 0
+
+        // The width a card has beside a side dock whose column runs from
+        // columnLeft to columnRight, in a window whose room (inside its bars
+        // and margins) runs from roomLeft to roomRight: the room on the
+        // page's side of the column, a gap clear of it. The column's side is
+        // the half its middle is in, as windowLeft has it.
+        fun roomBeside(columnLeft: Int, columnRight: Int, roomLeft: Int, roomRight: Int, gap: Int): Int =
+            if (columnLeft + columnRight < roomLeft + roomRight) {
+                roomRight - (columnRight + gap)
+            } else {
+                (columnLeft - gap) - roomLeft
+            }
+
         // A window card's left edge: centredLeft (over its icon) held inside
         // the window's margins and, beside a side dock whose column spans
         // `clear` (window x), on the page's side of it, a gap clear. The
         // column's side is the half of the window its middle is in. A card
-        // too wide for the room keeps to its start.
+        // too wide for the room keeps clear of the column all the same and
+        // runs over the far margin instead, as far as the window's edge (the
+        // grid is held to the room, so it fits there); with no column, or
+        // one on the left, it keeps to its start.
         fun windowLeft(centredLeft: Int, cardWidth: Int, rootWidth: Int, margin: Int, gap: Int, clear: IntRange?): Int {
             var start = margin
             var end = rootWidth - margin
+            val columnRight = clear != null && clear.first + clear.last + 1 >= rootWidth
             if (clear != null) {
-                if (clear.first + clear.last + 1 < rootWidth) {
+                if (!columnRight) {
                     start = maxOf(start, clear.last + 1 + gap)
                 } else {
                     end = minOf(end, clear.first - gap)
                 }
             }
+            if (columnRight && end - cardWidth < start) return (end - cardWidth).coerceAtLeast(0)
             return centredLeft.coerceIn(start, (end - cardWidth).coerceAtLeast(start))
         }
 

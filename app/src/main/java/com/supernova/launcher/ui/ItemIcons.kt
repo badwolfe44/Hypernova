@@ -29,6 +29,12 @@ import com.supernova.launcher.ui.theme.SurfaceId
 // the settings as they stand at each call.
 class ItemIcons(private val context: Context, private val viewModel: LauncherViewModel) {
 
+    // The width a side dock's column (and the search pill beside it) takes
+    // from a home folder's window, which can lower its landscape columns
+    // (FolderPopup's dockColumnWidth): a home folder's preview picks its
+    // members by the same columns. The launcher sets it; 0 elsewhere.
+    var sideDockColumn: (LauncherPrefs) -> Int = { 0 }
+
     // Dynamic badges' pictures, rendered once per notification.
     private val badgeFaces by lazy { BadgeFaces(context.applicationContext) }
 
@@ -161,7 +167,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         )
             ?.let { return it }
         val late = onLate?.let { LateIcons() }
-        val memberIcons = previewMembers(viewModel.folderMembers(folder.id)).mapNotNull { member ->
+        val memberIcons = previewMembers(viewModel.folderMembers(folder.id), home = true).mapNotNull { member ->
             if (member.itemType == ItemType.FOLDER) {
                 return@mapNotNull innerFolderIcon(member, onLate, late)
             }
@@ -178,7 +184,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         customFolderIcon(
             folder.iconBase64, folder.customIconPack, folder.customIconName, folder.iconRaw, isFolder = true
         ) ?: composedFolderIcon(
-            previewMembers(viewModel.folderMembers(folder.id)).mapNotNull { member ->
+            previewMembers(viewModel.folderMembers(folder.id), home = true).mapNotNull { member ->
                 if (member.itemType == ItemType.FOLDER) {
                     emptySlot()
                 } else {
@@ -253,7 +259,8 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         customFolderIcon(group.iconBase64, group.iconPack, group.iconName, group.iconRaw, isFolder = true)
             ?: composedFolderIcon(
                 previewMembers(
-                    if (nested) viewModel.drawerFolderContents(group, members) else members.map(GroupPick::App)
+                    if (nested) viewModel.drawerFolderContents(group, members) else members.map(GroupPick::App),
+                    home = false
                 ).mapNotNull { pick ->
                     when (pick) {
                         is GroupPick.App -> PausedIcon.of(
@@ -275,12 +282,15 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
 
     // The members a folder's preview draws: the window's own order, picked
     // as the window lays them out (FolderPreviewPick). The dense styles
-    // (3x3, dense ring) show up to nine.
-    private fun <T> previewMembers(members: List<T>): List<T> {
+    // (3x3, dense ring) show up to nine. A home folder's window leaves a
+    // side dock's column out of its width; a drawer folder's, opened over
+    // the drawer, does not.
+    private fun <T> previewMembers(members: List<T>, home: Boolean): List<T> {
         val prefs = viewModel.state.value.prefs
         val columns = FolderPopup.columnsFor(
             context, members.size, prefs.folderColumns, prefs.folderMode == FolderMode.IMMERSIVE,
-            if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale
+            if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale,
+            if (home) FolderPopup.dockReserve(context, sideDockColumn(prefs)) else 0
         )
         return FolderPreviewPick.shown(
             members, columns, prefs.folderPreviewStyle, prefs.folderPrioritizeFirst, PREVIEW_MEMBERS

@@ -1814,12 +1814,35 @@ class LiveDragController(
         binding.dropAppInfo.visibility = if (app != null) View.VISIBLE else View.GONE
         binding.dropUninstall.visibility =
             if (app != null && isUninstallable(app)) View.VISIBLE else View.GONE
+        fitDropZones()
         binding.dropTargetBar.animate().cancel()
         if (Animations.enabled(prefs)) {
             binding.dropTargetBar.animate().alpha(1f).setDuration(150).start()
         } else {
             binding.dropTargetBar.alpha = 1f
         }
+    }
+
+    // All four zones at full side padding can outgrow a narrow screen or
+    // large text, and the bar's LinearLayout then hands the last zone
+    // (Uninstall) only what is left, down to a sliver. Trim every visible
+    // zone's side padding evenly until the row fits the bar's room.
+    private fun fitDropZones() {
+        val zones = listOf(binding.dropRemove, binding.dropEdit, binding.dropAppInfo, binding.dropUninstall)
+            .filter { it.isVisible }
+        val content = zones.sumOf { zone ->
+            val text = kotlin.math.ceil(android.text.Layout.getDesiredWidth(zone.text, zone.paint)).toInt()
+            max(text, zone.compoundDrawables[1]?.intrinsicWidth ?: 0)
+        }
+        val res = context.resources
+        val side = dropZoneSidePadding(
+            room = (binding.dropTargetBar.parent as? View)?.width ?: 0,
+            content = content,
+            zones = zones.size,
+            full = res.getDimensionPixelSize(R.dimen.space_ml),
+            least = res.getDimensionPixelSize(R.dimen.space_xs),
+        )
+        zones.forEach { it.setPadding(side, it.paddingTop, side, it.paddingBottom) }
     }
 
     private fun hideDropTargetBar() {
@@ -1882,6 +1905,14 @@ class LiveDragController(
 internal fun editableByDrop(item: LauncherItem): Boolean =
     (item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT) &&
         (item.container == ContainerType.WORKSPACE || item.container == ContainerType.DOCK)
+
+// Side padding (each side) for every visible drop-bar zone: the full step
+// while the zones fit the room, trimmed evenly when they don't, but never
+// below least. An unknown room (not laid out yet) keeps the full step.
+internal fun dropZoneSidePadding(room: Int, content: Int, zones: Int, full: Int, least: Int): Int {
+    if (room <= 0 || zones <= 0) return full
+    return ((room - content) / (2 * zones)).coerceIn(least, full)
+}
 
 internal fun clampAnchor(cell: Int, span: Int, count: Int): Int =
         cell.coerceIn(0, (count - span).coerceAtLeast(0))

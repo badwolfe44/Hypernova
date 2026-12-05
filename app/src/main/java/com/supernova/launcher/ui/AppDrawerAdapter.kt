@@ -103,6 +103,9 @@ class AppDrawerAdapter(
     // Where the section's header sits in the list; -1 without one.
     fun privateSectionPosition(): Int = displayItems.indexOf(PrivateHeaderItem)
 
+    // Whether the list starts with its header row.
+    fun hasHeader(): Boolean = displayItems.firstOrNull() === HeaderItem
+
     private val allEntries = mutableListOf<Entry>()
     private val folderEntries = mutableListOf<FolderEntry>()
     private var foldersFirst = true

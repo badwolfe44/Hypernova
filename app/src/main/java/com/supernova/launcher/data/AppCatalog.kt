@@ -606,14 +606,17 @@ class AppCatalog(
         dominantColors.clear()
     }
 
-    // Labs' Reload app list (#112): Clear icon cache's clear, and with it
-    // what the last listing left (each activity's info, the date icons an
-    // app ships), so every icon is drawn from the app as it is now. Until
-    // the listing that follows, a render asks the system for its activity.
-    fun forgetApps() = synchronized(renderLock) {
+    // Labs' Reload app list (#112): every app listed afresh (each activity's
+    // info) and asked again for the date icons it ships, then Clear icon
+    // cache's clear, so every icon is drawn from the app as it is now. Off
+    // the main thread and outside the render lock: the old answers stand
+    // until the new ones replace them, never emptied, so an icon a screen
+    // renders on the main thread meanwhile (search, a folder) costs no
+    // binder call or read of an app's package file.
+    fun forgetApps() {
+        listLaunchableApps()
+        dynamicIcons.reread(activityInfoByKey.values)
         clearIconCache()
-        activityInfoByKey = emptyMap()
-        dynamicIcons.forgetAll()
     }
 
     fun applyIconShape(shape: IconShape, custom: CustomShapeSpec? = null) = synchronized(renderLock) {

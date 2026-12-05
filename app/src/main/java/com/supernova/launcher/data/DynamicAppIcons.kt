@@ -36,22 +36,31 @@ class DynamicAppIcons(private val pm: PackageManager, private val iconDensity: I
         arrays.keys.filter { it.startsWith("$packageName/") }.forEach(arrays::remove)
     }
 
-    // Labs' Reload app list: every app is asked again.
-    fun forgetAll() = arrays.clear()
+    // Labs' Reload app list: these apps asked again, each answer put in
+    // place of the old one as it comes. Off the main thread: until an app's
+    // turn, a render finds its old answer rather than asking on its own
+    // thread, which costs a binder call and, for most apps, reading their
+    // package file.
+    fun reread(infos: Collection<LauncherActivityInfo>) {
+        for (info in infos) arrays[keyOf(info)] = lookup(info)
+    }
 
-    private fun arrayId(info: LauncherActivityInfo): Int {
+    private fun arrayId(info: LauncherActivityInfo): Int = arrays.getOrPut(keyOf(info)) { lookup(info) }
+
+    // Per user: an app installed only in another profile isn't visible to
+    // getActivityInfo, which answered for the first profile asked (B88).
+    private fun keyOf(info: LauncherActivityInfo): String =
+        "${info.componentName.flattenToString()}@${info.user.hashCode()}"
+
+    private fun lookup(info: LauncherActivityInfo): Int {
         val component = info.componentName
-        // Per user: an app installed only in another profile isn't visible to
-        // getActivityInfo, which answered for the first profile asked (B88).
-        return arrays.getOrPut("${component.flattenToString()}@${info.user.hashCode()}") {
-            val key = component.packageName + META_SUFFIX
-            runCatching {
-                pm.getActivityInfo(component, PackageManager.GET_META_DATA).metaData?.getInt(key, 0)
-            }.getOrNull()?.takeIf { it != 0 }
-                ?: info.applicationInfo.metaData?.getInt(key, 0)?.takeIf { it != 0 }
-                ?: archiveMetaData(info, key)
-                ?: 0
-        }
+        val key = component.packageName + META_SUFFIX
+        return runCatching {
+            pm.getActivityInfo(component, PackageManager.GET_META_DATA).metaData?.getInt(key, 0)
+        }.getOrNull()?.takeIf { it != 0 }
+            ?: info.applicationInfo.metaData?.getInt(key, 0)?.takeIf { it != 0 }
+            ?: archiveMetaData(info, key)
+            ?: 0
     }
 
     // The activity's meta-data read from the app's own package file, which

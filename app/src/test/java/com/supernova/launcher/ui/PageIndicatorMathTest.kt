@@ -63,4 +63,36 @@ class PageIndicatorMathTest {
         assertEquals(600f, PageIndicatorMath.lineLeft(2f, 3, 900f), delta)
         assertEquals(0f, PageIndicatorMath.lineLeft(0f, 1, 900f), delta)
     }
+    @Test
+    fun aPagedFolderCountsAPagePerViewportWidth() {
+        // Three pages 300 wide: the last starts at 600, the range is 900.
+        assertEquals(3, PageIndicatorMath.folderPageCount(900, 300))
+        assertEquals(1, PageIndicatorMath.folderPageCount(300, 300))
+        // Not laid out yet: one page, so no dots.
+        assertEquals(1, PageIndicatorMath.folderPageCount(0, 0))
+        assertEquals(1, PageIndicatorMath.folderPageCount(0, 300))
+    }
+
+    @Test
+    fun aPagedFolderIsWhereItsOffsetSaysLeftToRight() {
+        assertEquals(0f, PageIndicatorMath.folderScroll(0, 900, 300, rtl = false), delta)
+        assertEquals(1.5f, PageIndicatorMath.folderScroll(450, 900, 300, rtl = false), delta)
+        assertEquals(2f, PageIndicatorMath.folderScroll(600, 900, 300, rtl = false), delta)
+    }
+
+    @Test
+    fun rightToLeftAPagedFolderCountsBackFromTheFarEnd() {
+        // The first page is the rightmost, at the end of the on-screen range.
+        assertEquals(0f, PageIndicatorMath.folderScroll(600, 900, 300, rtl = true), delta)
+        assertEquals(0.5f, PageIndicatorMath.folderScroll(450, 900, 300, rtl = true), delta)
+        assertEquals(2f, PageIndicatorMath.folderScroll(0, 900, 300, rtl = true), delta)
+    }
+
+    @Test
+    fun aPagedFolderPositionStaysOnItsPages() {
+        // An overscrolled or stale offset never puts the dot off either end.
+        assertEquals(2f, PageIndicatorMath.folderScroll(700, 900, 300, rtl = false), delta)
+        assertEquals(0f, PageIndicatorMath.folderScroll(-20, 900, 300, rtl = false), delta)
+        assertEquals(0f, PageIndicatorMath.folderScroll(0, 0, 0, rtl = false), delta)
+    }
 }

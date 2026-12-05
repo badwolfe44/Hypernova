@@ -77,4 +77,21 @@ internal object PageIndicatorMath {
         val segment = width / pageCount
         return wrapped(scroll, pageCount) / (pageCount - 1) * (width - segment)
     }
+
+    // A horizontally paged folder's page count, from its grid's scroll range
+    // and one page's width (the extent): the range is every page but the
+    // last's start plus a page, so whole pages divide it evenly.
+    fun folderPageCount(range: Int, extent: Int): Int =
+        if (extent <= 0) 1 else ((range + extent / 2) / extent).coerceAtLeast(1)
+
+    // Where a paged folder is, in pages from its first, for the scroll offset
+    // the grid hands out. That offset is on screen: right to left the first
+    // page is the rightmost, at the far end of the range, so it is counted
+    // back from there.
+    fun folderScroll(offset: Int, range: Int, extent: Int, rtl: Boolean): Float {
+        if (extent <= 0) return 0f
+        val max = (range - extent).coerceAtLeast(0)
+        val along = (if (rtl) max - offset else offset).coerceIn(0, max)
+        return along / extent.toFloat()
+    }
 }

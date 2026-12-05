@@ -29,6 +29,15 @@
             android:layout_weight="1"
             tools:ignore="InefficientWeight" />
 
+        <!-- A horizontally paged folder's page dots, under its grid when it
+             has more than one page. -->
+        <com.supernova.launcher.ui.PageIndicatorView
+            android:id="@+id/folderPageIndicator"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <!-- The title sits under the grid, at the foot of the card. -->
         <LinearLayout
             android:layout_width="match_parent"

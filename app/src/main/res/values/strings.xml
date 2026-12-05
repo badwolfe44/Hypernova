@@ -155,6 +155,8 @@
     <string name="drawer_grid">Drawer grid</string>
     <string name="drawer_grid_value">%1$s × %2$s</string>
     <string name="drawer_grid_rows_note">Rows share out the drawer\'s height; Auto keeps rows close together</string>
+    <string name="drawer_grid_landscape">Drawer grid in landscape</string>
+    <string name="drawer_grid_follow_portrait">Same as portrait</string>
     <string name="drawer_auto_keyboard">Show keyboard when opened</string>
     <string name="drawer_open_trigger">Open app drawer</string>
     <string name="drawer_open_swipe">Swipe</string>

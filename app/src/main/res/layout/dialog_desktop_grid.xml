@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The grid dialog: the grid drawn to scale in a phone-shaped box, then
      a row per count with its minus and plus on the steppers' light circles,
-     and the subgrid option (the desktop's only). The rows reach the
+     and the subgrid option (the desktop's; the drawer's landscape grid
+     relabels it as its Same as portrait switch). The rows reach the
      dialog's sides; their text keeps its 24dp inset. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -151,6 +152,7 @@
             android:paddingEnd="@dimen/space_sm">
     
             <TextView
+                android:id="@+id/subgridLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"

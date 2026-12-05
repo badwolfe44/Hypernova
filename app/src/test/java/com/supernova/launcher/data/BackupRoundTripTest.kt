@@ -58,6 +58,8 @@ class BackupRoundTripTest {
         gestureBindings = setOf("SWIPE_UP:OPEN_SETTINGS", "DOUBLE_TAP:LOCK_SCREEN"),
         drawerGroups = setOf("Games|0/com.a/com.a.Main"),
         drawerRows = 4,
+        drawerColumnsLandscape = 7,
+        drawerRowsLandscape = 0,
         drawerAutoKeyboard = true,
         drawerTabBar = DrawerTabBar.BOTTOM,
         drawerFrequentRow = true,
@@ -299,6 +301,26 @@ class BackupRoundTripTest {
         assertEquals(true, decoded.prefs.searchAddresses)
         assertEquals(com.supernova.launcher.ui.DockShadow.FOLLOW, decoded.prefs.dockShadow)
         assertEquals(false, decoded.prefs.pureBlack)
+        assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerColumnsLandscape)
+        assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerRowsLandscape)
+    }
+
+    // The drawer's landscape grid came later: a store or backup without it
+    // follows the portrait grid, and Auto (0) survives a round trip as Auto.
+    @Test
+    fun drawerLandscapeGridMissingFollowsPortrait() {
+        val store = mutablePreferencesOf(Pref.drawerColumns.key to 5, Pref.drawerRows.key to 6)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(DrawerGridOrientation.FOLLOW, prefs.drawerColumnsLandscape)
+        assertEquals(DrawerGridOrientation.FOLLOW, prefs.drawerRowsLandscape)
+        assertEquals(5, DrawerGridOrientation.columns(prefs, landscape = true))
+        assertEquals(6, DrawerGridOrientation.rows(prefs, landscape = true))
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(drawerColumnsLandscape = 0, drawerRowsLandscape = 3))
+        val back = LauncherPreferences.decode(target)
+        assertEquals(0, back.drawerColumnsLandscape)
+        assertEquals(3, back.drawerRowsLandscape)
     }
 
     // The top row's own order was retired (#164): a backup or store that

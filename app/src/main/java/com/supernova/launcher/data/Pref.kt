@@ -203,6 +203,9 @@ object Pref {
     val drawerStyle = choice("drawer_style", DrawerStyle.entries)
     val drawerColumns = int("drawer_columns", 0..GridLimits.DRAWER_COLUMNS_BIG)
     val drawerRows = int("drawer_rows", 0..GridLimits.DRAWER_ROWS_BIG)
+    val drawerColumnsLandscape =
+        int("drawer_columns_landscape", DrawerGridOrientation.FOLLOW..GridLimits.DRAWER_COLUMNS_BIG)
+    val drawerRowsLandscape = int("drawer_rows_landscape", DrawerGridOrientation.FOLLOW..GridLimits.DRAWER_ROWS_BIG)
     val drawerAutoKeyboard = bool("drawer_auto_keyboard")
     val drawerInfiniteScroll = bool("drawer_infinite_scroll")
     val drawerPageEffect = choice("drawer_page_effect", ScrollEffect.entries)

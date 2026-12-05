@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.tabs.TabLayout
 import com.supernova.launcher.R
+import com.supernova.launcher.data.DrawerGridOrientation
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.IconThread
 import com.supernova.launcher.data.LaunchableApp
@@ -2611,6 +2612,7 @@ class DrawerController(
     private fun applyStyle(prefs: LauncherPrefs) {
         val key = listOf(
             prefs.drawerStyle, prefs.drawerColumns, prefs.drawerRows,
+            prefs.drawerColumnsLandscape, prefs.drawerRowsLandscape,
             prefs.drawerBgOpacity,
             prefs.drawerFastScroller, prefs.drawerBgColor,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
@@ -2819,7 +2821,7 @@ class DrawerController(
                 adapter.prefillPool(recycler, columns)
                 refreshGridRows(prefs)
                 // Before the first layout there is no height to share out.
-                if (prefs.drawerRows > 0 && recycler.height == 0) {
+                if (gridRows(prefs) > 0 && recycler.height == 0) {
                     recycler.doOnLayout { refreshGridRows(viewModel.state.value.prefs) }
                 }
                 recycler.layoutManager = DrawerLayoutManager(context, columns).apply {
@@ -2919,7 +2921,8 @@ class DrawerController(
     // count: honouring it literally in landscape stretches four columns over
     // a window twice as wide, so it is scaled to keep the cell the same size
     // it has in portrait. With no count set, both orientations derive from
-    // the available width and land there anyway.
+    // the available width and land there anyway. Landscape's own count
+    // (DrawerGridOrientation), once set, is taken as it is.
     private fun columnCount(prefs: LauncherPrefs): Int {
         val metrics = context.resources.displayMetrics
         // The automatic cell grows with the icon it has to hold, and starts
@@ -2928,8 +2931,11 @@ class DrawerController(
         val baseCellDp = if (com.supernova.launcher.data.DeviceProfile.isWide(context)) WIDE_CELL_DP else MIN_CELL_DP
         val minCellPx = (metrics.density * baseCellDp * iconScale(prefs).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
         val width = gridWidthPx(padded = false)
-        if (prefs.drawerColumns <= 0) return (width / minCellPx).coerceAtLeast(3)
-        if (!isLandscape()) return prefs.drawerColumns
+        val landscape = isLandscape()
+        val own = DrawerGridOrientation.landscapeColumns(prefs)?.takeIf { landscape }
+        val asked = own ?: prefs.drawerColumns
+        if (asked <= 0) return (width / minCellPx).coerceAtLeast(3)
+        if (!landscape || own != null) return asked
         // The portrait window is the short edge of this display, minus the
         // side insets the sheet is already clear of.
         val portraitWidth = minOf(metrics.widthPixels, metrics.heightPixels)
@@ -3217,7 +3223,7 @@ class DrawerController(
     private fun refreshGridRows(prefs: LauncherPrefs) {
         if (currentStyle != DrawerStyle.VERTICAL_GRID) return
         val recycler = binding.drawerRecycler
-        val rows = prefs.drawerRows
+        val rows = gridRows(prefs)
         val height = gridRowsHeight()
         if (height > 0) IconFitRoom.drawerHeightPx = height
         val measured = if (rows > 0 && height > 0) adapter.measureTile(recycler) else null
@@ -3271,13 +3277,16 @@ class DrawerController(
         }
     }
 
+    // The row setting for the current orientation (DrawerGridOrientation).
+    private fun gridRows(prefs: LauncherPrefs): Int = DrawerGridOrientation.rows(prefs, isLandscape())
+
     private fun pageRows(prefs: LauncherPrefs): Int {
         val pager = binding.drawerPager
         // Or the count runs a row past the page.
         val rowHeight = minTileHeightPx(prefs)
         // The pager's bottom padding keeps the navigation bar's strip.
         val fits = ((pager.height - pager.paddingTop - pager.paddingBottom) / rowHeight).coerceAtLeast(2)
-        return prefs.drawerRows.takeIf { it > 0 }
+        return gridRows(prefs).takeIf { it > 0 }
             ?.let { if (isLandscape()) minOf(it, fits) else it }
             ?: fits.coerceAtLeast(3)
     }

@@ -32,6 +32,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.data.CornerCut
 import com.supernova.launcher.data.CustomIcons
 import com.supernova.launcher.data.CustomShapeSpec
+import com.supernova.launcher.data.DrawerGridOrientation
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.data.IconShape
@@ -582,7 +583,8 @@ class SettingsActivity : AppCompatActivity() {
             },
             pickDesktopGrid = ::showDesktopGridDialog,
             editSearchChips = ::showSearchChipsEditor,
-            pickDrawerGrid = ::showDrawerGridDialog,
+            pickDrawerGrid = { showDrawerGridDialog() },
+            pickDrawerGridLandscape = { showDrawerGridDialog(landscape = true) },
             editFolderIcon = ::showFolderIconEditor,
             editBadgedApps = ::showBadgedAppsPicker,
             postTestBadge = ::postTestBadge,
@@ -1824,14 +1826,24 @@ class SettingsActivity : AppCompatActivity() {
 
     // The drawer twin of the desktop grid dialog, on the same layout: rows
     // and columns step down to 0 = Auto (both apply to the two grid styles); the subgrid switch has no drawer meaning
-    // and hides. Only OK commits.
-    private fun showDrawerGridDialog() {
+    // and hides. Only OK commits. For landscape (DrawerGridOrientation) the
+    // box turns on its side and the subgrid row becomes Same as portrait:
+    // on, the steppers rest on the portrait grid and OK stores FOLLOW; off,
+    // they start from the portrait grid.
+    private fun showDrawerGridDialog(landscape: Boolean = false) {
         val dialogBinding = DialogDesktopGridBinding.inflate(layoutInflater)
         val prefs = viewModel.state.value.prefs
-        var rows = prefs.drawerRows
-        var cols = prefs.drawerColumns
+        var follow = landscape && DrawerGridOrientation.followsPortrait(prefs)
+        var rows = DrawerGridOrientation.rows(prefs, landscape)
+        var cols = DrawerGridOrientation.columns(prefs, landscape)
         dialogBinding.gridPreview.cellColor = (0x30 shl 24) or (getColor(R.color.textPrimary) and 0xFFFFFF)
-        dialogBinding.subgridRow.visibility = View.GONE
+        dialogBinding.subgridRow.visibility = if (landscape) View.VISIBLE else View.GONE
+        dialogBinding.subgridLabel.setText(R.string.drawer_grid_follow_portrait)
+        if (landscape) {
+            (dialogBinding.gridPreview.parent as View).layoutParams.let { box ->
+                box.width = box.height.also { box.height = box.width }
+            }
+        }
         val auto = getString(R.string.drawer_columns_auto)
 
         fun refresh() {
@@ -1839,13 +1851,17 @@ class SettingsActivity : AppCompatActivity() {
             dialogBinding.colsValue.text = cols.takeIf { it > 0 }?.toString() ?: auto
             // Preview the effective grid; Auto renders a representative one.
             dialogBinding.gridPreview.set(
-                rows.takeIf { it > 0 } ?: 6,
-                cols.takeIf { it > 0 } ?: 4
+                rows.takeIf { it > 0 } ?: if (landscape) 3 else 6,
+                cols.takeIf { it > 0 } ?: if (landscape) 8 else 4
             )
+            dialogBinding.subgridCheck.isChecked = follow
+            listOf(dialogBinding.rowsUp, dialogBinding.rowsDown, dialogBinding.colsUp, dialogBinding.colsDown)
+                .forEach { it.isEnabled = !follow; it.alpha = if (follow) 0.4f else 1f }
         }
-        val mostRows = maxOf(com.supernova.launcher.data.GridLimits.drawerRows(prefs), prefs.drawerRows)
-        val mostCols = maxOf(com.supernova.launcher.data.GridLimits.drawerColumns(prefs), prefs.drawerColumns)
+        val mostRows = maxOf(com.supernova.launcher.data.GridLimits.drawerRows(prefs), rows)
+        val mostCols = maxOf(com.supernova.launcher.data.GridLimits.drawerColumns(prefs), cols)
         fun nudge(current: Int, delta: Int, most: Int, set: (Int) -> Unit): Boolean {
+            if (follow) return false
             val target = (current + delta).coerceIn(0, most)
             if (target == current) return false
             set(target)
@@ -1856,15 +1872,28 @@ class SettingsActivity : AppCompatActivity() {
         Steppers.hold(dialogBinding.rowsDown, { nudge(rows, -1, mostRows) { rows = it } })
         Steppers.hold(dialogBinding.colsUp, { nudge(cols, 1, mostCols) { cols = it } })
         Steppers.hold(dialogBinding.colsDown, { nudge(cols, -1, mostCols) { cols = it } })
+        dialogBinding.subgridToggle.setOnClickListener {
+            follow = !follow
+            if (follow) {
+                rows = prefs.drawerRows
+                cols = prefs.drawerColumns
+            }
+            refresh()
+        }
         refresh()
 
         MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.drawer_grid)
+            .setTitle(if (landscape) R.string.drawer_grid_landscape else R.string.drawer_grid)
             .setMessage(R.string.drawer_grid_rows_note)
             .setView(dialogBinding.root)
             .setPositiveButton(R.string.ok) { _, _ ->
-                viewModel.set(Pref.drawerRows, rows)
-                viewModel.set(Pref.drawerColumns, cols)
+                if (landscape) {
+                    viewModel.set(Pref.drawerRowsLandscape, if (follow) DrawerGridOrientation.FOLLOW else rows)
+                    viewModel.set(Pref.drawerColumnsLandscape, if (follow) DrawerGridOrientation.FOLLOW else cols)
+                } else {
+                    viewModel.set(Pref.drawerRows, rows)
+                    viewModel.set(Pref.drawerColumns, cols)
+                }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

@@ -902,6 +902,14 @@
     <string name="color_shade">Shade</string>
     <string name="color_hex">Hex</string>
     <string name="color_recent">Recent</string>
+    <string name="color_pinned">Pinned</string>
+    <string name="color_pin_hint">Touch and hold a color to pin it, so newer colors never push it out of Recent. Touch and hold a pinned one to unpin it.</string>
+    <string name="color_pin">Pin</string>
+    <string name="color_unpin">Unpin</string>
+    <plurals name="color_pins_full">
+        <item quantity="one">Only %1$d color can be pinned. Unpin it first.</item>
+        <item quantity="other">Up to %1$d colors can be pinned. Unpin one first.</item>
+    </plurals>
     <string name="custom_color_title">Custom color</string>
     <string name="dock_padding_h">Horizontal padding</string>
     <string name="dock_padding_v">Vertical padding</string>
@@ -1070,6 +1078,13 @@
     <string name="style_role_neutral">Neutral</string>
     <string name="style_role_neutral_variant">Neutral variant</string>
     <string name="style_opacity">Opacity</string>
+    <string name="style_copy_to">Copy to…</string>
+    <string name="style_copy_title">Copy the colors and opacity of %1$s to</string>
+    <string name="style_copy_apply">Copy</string>
+    <plurals name="style_copy_done">
+        <item quantity="one">Copied to %1$d surface</item>
+        <item quantity="other">Copied to %1$d surfaces</item>
+    </plurals>
     <string name="labs">Labs</string>
     <string name="group_home_button">Home button</string>
     <string name="group_back_button">Back button</string>

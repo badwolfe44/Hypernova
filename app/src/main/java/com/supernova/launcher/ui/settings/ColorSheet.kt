@@ -7,11 +7,14 @@ import android.widget.SeekBar
 import androidx.annotation.StringRes
 import androidx.core.graphics.toColorInt
 import com.supernova.launcher.R
+import com.supernova.launcher.data.Pref
 import com.supernova.launcher.databinding.SheetStylePickerBinding
+import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Sheets
 import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.theme.ColorSpec
+import com.supernova.launcher.ui.theme.StyleConfig
 import com.supernova.launcher.ui.theme.SurfaceShapes
 import com.supernova.launcher.ui.theme.TonalPalette
 import java.util.Locale
@@ -21,6 +24,8 @@ import java.util.Locale
 // Every change goes to onPick at once; the caller decides when it is saved.
 class ColorSheet(
     private val context: Context,
+    // For the custom colors' pins, kept with the style settings.
+    viewModel: LauncherViewModel,
     private val palette: TonalPalette,
     private val defaultColor: Int
 ) {
@@ -34,7 +39,14 @@ class ColorSheet(
     // Picking a color shows it solid, as the fixed list did, until the slider moves.
     private var opacityMoved = false
     private var onPick: (String) -> Unit = {}
-    private val custom = CustomColorRows(context, binding.customRows) { picked, alpha ->
+    private val custom = CustomColorRows(
+        context, binding.customRows,
+        PinnedColors.of(StyleConfig.decode(viewModel.state.value.prefs.styleConfig)),
+        { pins ->
+            val config = StyleConfig.decode(viewModel.state.value.prefs.styleConfig)
+            viewModel.set(Pref.styleConfig, PinnedColors.into(config, pins).encode())
+        }
+    ) { picked, alpha ->
         rgb = picked
         when {
             alpha != null -> { opacity = percent(alpha shl ALPHA_SHIFT); opacityMoved = true }

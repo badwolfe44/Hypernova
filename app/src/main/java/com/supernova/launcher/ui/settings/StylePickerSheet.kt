@@ -18,6 +18,7 @@ import com.supernova.launcher.databinding.SheetStylePickerBinding
 import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.dp
+import com.supernova.launcher.ui.showTracked
 import com.supernova.launcher.ui.textSizeOf
 import com.supernova.launcher.ui.theme.AccentColor
 import com.supernova.launcher.ui.theme.ColorSpec
@@ -47,10 +48,7 @@ object StylePickerSheet {
     private enum class Slot { SURFACE, TEXT, ACCENT }
 
     // The home bar's opacity is on its own page, with its radius.
-    private val OPACITY_SURFACES = setOf(
-        SurfaceId.DRAWER, SurfaceId.DOCK, SurfaceId.FOLDER, SurfaceId.DRAWER_SEARCH_BAR, SurfaceId.HOME,
-        SurfaceId.CARDS, SurfaceId.FEED
-    )
+    private val OPACITY_SURFACES = SurfaceStyleCopy.OPACITY_SURFACES
 
     private val BAR_SURFACES = setOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR, SurfaceId.FEED_SEARCH_BAR)
 
@@ -298,7 +296,13 @@ object StylePickerSheet {
 
         // A color from the sliders or the hex field goes in as a fixed one;
         // an AARRGGBB hex sets the surface's opacity as well.
-        custom = CustomColorRows(context, binding.customRows) { rgb, alpha ->
+        // Pins go into the config this sheet writes whole, so its next
+        // save keeps them.
+        custom = CustomColorRows(context, binding.customRows, PinnedColors.of(config), { pins ->
+            binding.root.removeCallbacks(persistLater)
+            config = PinnedColors.into(config, pins)
+            persist()
+        }) { rgb, alpha ->
             onPick(ColorSpec(fixed = String.format(java.util.Locale.ROOT, "#%08X", rgb or OPAQUE)), fromCustom = true)
             if (alpha != null && slot == Slot.SURFACE && binding.opacityRow.isVisible) {
                 val percent = (alpha * 100 / 255).coerceAtLeast(binding.opacitySeek.min)
@@ -311,6 +315,66 @@ object StylePickerSheet {
             if (binding.root.removeCallbacks(persistLater)) persist()
             custom.remember()
             onDismiss()
+        }
+
+        // Copy to (#95): this surface's colors and opacity on the surfaces
+        // ticked, with an Undo that puts back just those. The config held
+        // here is the one later edits write whole, so it takes the copy too.
+        fun applyCopy(targets: List<SurfaceId>) {
+            binding.root.removeCallbacks(persistLater)
+            val live = viewModel.state.value.prefs
+            // The slider stands in for an opacity write still on its way.
+            val shown = if (SurfaceOpacity.handles(surfaceId) && binding.opacityRow.isVisible) {
+                SurfaceOpacity.preview(live, surfaceId, binding.opacitySeek.progress)
+            } else {
+                live
+            }
+            val before = shown.copy(styleConfig = config.with(surfaceId, style).encode())
+            val after = SurfaceStyleCopy.copied(before, surfaceId, targets)
+            fun write(next: com.supernova.launcher.data.LauncherPrefs) {
+                config = StyleConfig.decode(next.styleConfig)
+                viewModel.setAll(
+                    listOf(com.supernova.launcher.data.PrefWrite(Pref.styleConfig, next.styleConfig)) +
+                        targets.filter(SurfaceOpacity::handles).map {
+                            if (it == SurfaceId.DOCK) {
+                                com.supernova.launcher.data.PrefWrite(Pref.dockBgOpacity, next.dockBgOpacity)
+                            } else {
+                                com.supernova.launcher.data.PrefWrite(Pref.drawerBgOpacity, next.drawerBgOpacity)
+                            }
+                        }
+                )
+            }
+            write(after)
+            com.google.android.material.snackbar.Snackbar
+                .make(
+                    binding.root,
+                    context.resources.getQuantityString(R.plurals.style_copy_done, targets.size, targets.size),
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                )
+                .setAction(R.string.undo) {
+                    binding.root.removeCallbacks(persistLater)
+                    val now = viewModel.state.value.prefs.copy(styleConfig = config.with(surfaceId, style).encode())
+                    write(SurfaceStyleCopy.undone(now, before, targets))
+                }
+                .show()
+        }
+
+        binding.styleCopy.visibility = android.view.View.VISIBLE
+        binding.styleCopy.contentDescription =
+            context.getString(R.string.style_copy_title, context.getString(EnumLabels.of(surfaceId)))
+        binding.styleCopy.setOnClickListener {
+            val choices = SurfaceStyleCopy.targets(surfaceId)
+            val checked = BooleanArray(choices.size)
+            val labels = choices.map { context.getString(EnumLabels.of(it)) }.toTypedArray()
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                .setTitle(context.getString(R.string.style_copy_title, context.getString(EnumLabels.of(surfaceId))))
+                .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+                .setPositiveButton(R.string.style_copy_apply) { _, _ ->
+                    val targets = choices.filterIndexed { index, _ -> checked[index] }
+                    if (targets.isNotEmpty()) applyCopy(targets)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .showTracked()
         }
 
         if (surfaceId in OPACITY_SURFACES) {

@@ -54,15 +54,22 @@ data class SurfaceStyle(
 // rendering exactly.
 @Serializable
 data class StyleConfig(
-    val surfaces: Map<SurfaceId, SurfaceStyle> = emptyMap()
+    val surfaces: Map<SurfaceId, SurfaceStyle> = emptyMap(),
+    // The colour picker's pinned custom colours (#95, ui/settings/
+    // PinnedColors), "#RRGGBB", oldest pin first. Kept in this document, and
+    // so in backups with it, as LauncherPrefs has no room left for another
+    // field (a JVM method takes at most 255 arguments). Missing = none.
+    val pinnedColors: List<String> = emptyList()
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
 
+    // Another surface's style, the pins and every other surface kept.
     fun with(id: SurfaceId, style: SurfaceStyle): StyleConfig =
-        if (style.isEmpty()) StyleConfig(surfaces - id) else StyleConfig(surfaces + (id to style))
+        if (style.isEmpty()) copy(surfaces = surfaces - id) else copy(surfaces = surfaces + (id to style))
 
-    fun encode(): String = if (surfaces.isEmpty()) "" else json.encodeToString(serializer(), this)
+    fun encode(): String =
+        if (surfaces.isEmpty() && pinnedColors.isEmpty()) "" else json.encodeToString(serializer(), this)
 
     companion object {
         private val json = Json {

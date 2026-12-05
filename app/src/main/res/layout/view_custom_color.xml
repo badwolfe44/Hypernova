@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Custom color, under the Fixed colors row of the style and color sheets:
-     a hue slider under the section's label, a Shade slider, a hex field and the last few
-     custom colors. Every change applies as it is made. -->
+     a hue slider under the section's label, a Shade slider, a hex field, the pinned colors
+     and the last few custom colors. Every change applies as it is made. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -70,6 +70,32 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_xs" />
 
+    <!-- Pinned colors (#95), up to ten, so a row that scrolls. -->
+    <TextView
+        android:id="@+id/customPinnedLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_md"
+        android:text="@string/color_pinned"
+        android:textColor="@color/textSecondary"
+        android:textSize="@dimen/text_secondary"
+        android:visibility="gone" />
+
+    <HorizontalScrollView
+        android:id="@+id/customPinnedScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/customPinnedRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <TextView
         android:id="@+id/customRecentLabel"
         android:layout_width="wrap_content"
@@ -85,4 +111,14 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_sm"
         android:orientation="horizontal" />
+
+    <TextView
+        android:id="@+id/customPinHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:text="@string/color_pin_hint"
+        android:textColor="@color/textSecondary"
+        android:textSize="@dimen/text_secondary"
+        android:visibility="gone" />
 </LinearLayout>

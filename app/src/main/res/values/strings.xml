@@ -342,6 +342,10 @@
     <string name="icon_photo">Photo</string>
     <!-- The icon picker's source listing every installed app's own icon. -->
     <string name="icon_source_apps">App icons</string>
+    <!-- The icon picker's row of the icons picked lately, and its way back
+         to the source list from the grid it opened on (#102). -->
+    <string name="icon_picker_recent">Recent</string>
+    <string name="icon_picker_all_sources">All sources</string>
     <string name="photo_from_gallery">Photo from gallery</string>
     <string name="photo_from_files">Photo from files</string>
     <string name="photo_load_failed">Couldn\'t load that image</string>

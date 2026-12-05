@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A heading across the icon picker's grid: Recent, then the source's own
+     icons (#102). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SheetSectionLabel"
+    android:accessibilityHeading="true"
+    android:paddingHorizontal="@dimen/space_xs" />

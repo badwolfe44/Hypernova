@@ -466,6 +466,18 @@
     <string name="auto_backups">Automatic backups</string>
     <string name="no_auto_backups">No automatic backups yet</string>
     <string name="auto_backups_latest">Latest %1$s</string>
+    <string name="auto_backup_create_now">Create restore point now</string>
+    <string name="auto_backup_created">Restore point created</string>
+    <string name="auto_backup_create_failed">Couldn\'t create a restore point</string>
+    <string name="auto_backup_details">%1$s\n%2$s, %3$s</string>
+    <plurals name="auto_backup_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="auto_backup_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
     <string name="scheduled_export">Scheduled export</string>
     <string name="scheduled_export_description">A backup saved into a folder you choose, once a day or once a week, when you go back to the home screen</string>
     <string name="scheduled_export_off">Off</string>

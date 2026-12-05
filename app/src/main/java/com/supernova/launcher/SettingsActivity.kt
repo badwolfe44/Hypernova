@@ -2205,56 +2205,127 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     // afterDelete: reopened once an entry was deleted, so the list shows
-    // what is left; an emptied list just closes, the toast said why.
+    // what is left; an emptied list just closes, the toast said why. With
+    // none yet the list still opens, on Create restore point now alone.
     private fun showAutoBackups(afterDelete: Boolean = false) {
         lifecycleScope.launch {
-            val backups = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { viewModel.autoBackups() }
+            // Each file is read for its counts off the main thread.
+            val backups = viewModel.autoBackupEntries()
             if (isFinishing || isDestroyed) return@launch
-            if (backups.isEmpty()) {
-                if (!afterDelete) Toast.makeText(this@SettingsActivity, R.string.no_auto_backups, Toast.LENGTH_SHORT).show()
-                return@launch
-            }
+            if (backups.isEmpty() && afterDelete) return@launch
             showAutoBackups(backups)
         }
     }
 
-    private fun showAutoBackups(backups: List<java.io.File>) {
+    // Create restore point now heads the list; each snapshot below it reads
+    // as its date, then how many items and pages it holds.
+    private fun showAutoBackups(backups: List<com.supernova.launcher.data.AutoBackupEntry>) {
         val format = java.text.DateFormat.getDateTimeInstance()
-        val labels = backups.map { file ->
-            val stamp = com.supernova.launcher.data.autoBackupStamp(file.name)
-            if (stamp != null) format.format(java.util.Date(stamp)) else file.name
-        }.toTypedArray()
+        val dates = backups.map { entry ->
+            val stamp = com.supernova.launcher.data.autoBackupStamp(entry.file.name)
+            if (stamp != null) format.format(java.util.Date(stamp)) else entry.file.name
+        }
+        val labels = backups.mapIndexed { index, entry ->
+            val counts = entry.counts ?: return@mapIndexed dates[index]
+            getString(
+                R.string.auto_backup_details,
+                dates[index],
+                resources.getQuantityString(R.plurals.auto_backup_items, counts.items, counts.items),
+                resources.getQuantityString(R.plurals.auto_backup_pages, counts.pages, counts.pages)
+            )
+        }
 
-        showChoice(R.string.auto_backups, labels, -1) { which ->
+        showChoice(R.string.auto_backups, listOf(getString(R.string.auto_backup_create_now)) + labels, -1) { picked ->
+            if (picked == 0) {
+                createRestorePoint()
+                return@showChoice
+            }
+            val which = picked - 1
             MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.restore_backup_q)
-                .setMessage(labels[which])
-                .setNeutralButton(R.string.delete_backup) { _, _ -> confirmDeleteAutoBackup(backups[which], labels[which]) }
-                .setPositiveButton(R.string.restore) { _, _ ->
-                    lifecycleScope.launch {
-                        // Seen through if the screen is recreated part way (a
-                        // rotation), as an import from a file is (B100).
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                            runLogged("restore automatic backup") { viewModel.restoreAutoBackup(backups[which]) }
-                        }
-                            .onSuccess {
-                                Toast.makeText(
-                                    this@SettingsActivity,
-                                    it.summary(resources),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            .onFailure {
-                                Toast.makeText(
-                                    this@SettingsActivity,
-                                    getString(R.string.backup_import_failed, it.message ?: "unknown"),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
+                .setTitle(labels[which])
+                .setItems(
+                    arrayOf(getString(R.string.restore), getString(R.string.share_backup), getString(R.string.delete_backup))
+                ) { _, action ->
+                    when (action) {
+                        0 -> confirmRestoreAutoBackup(backups[which].file, labels[which])
+                        1 -> shareAutoBackup(backups[which].file)
+                        else -> confirmDeleteAutoBackup(backups[which].file, dates[which])
                     }
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
+        }
+    }
+
+    // A snapshot taken now, into the same rolling set as the automatic ones
+    // (the oldest goes once it holds five); the list reopens with it on top.
+    private fun createRestorePoint() {
+        lifecycleScope.launch {
+            val created = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                runLogged("create restore point") { viewModel.createRestorePoint() }.getOrDefault(false)
+            }
+            if (isFinishing || isDestroyed) return@launch
+            Toast.makeText(
+                this@SettingsActivity,
+                if (created) R.string.auto_backup_created else R.string.auto_backup_create_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+            // The row's "Latest" date follows.
+            render()
+            if (created) showAutoBackups()
+        }
+    }
+
+    private fun confirmRestoreAutoBackup(file: java.io.File, label: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.restore_backup_q)
+            .setMessage(label)
+            .setPositiveButton(R.string.restore) { _, _ ->
+                lifecycleScope.launch {
+                    // Seen through if the screen is recreated part way (a
+                    // rotation), as an import from a file is (B100).
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        runLogged("restore automatic backup") { viewModel.restoreAutoBackup(file) }
+                    }
+                        .onSuccess {
+                            Toast.makeText(
+                                this@SettingsActivity,
+                                it.summary(resources),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        .onFailure {
+                            Toast.makeText(
+                                this@SettingsActivity,
+                                getString(R.string.backup_import_failed, it.message ?: "unknown"),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // One automatic backup shared as it is: a copy staged in cacheDir/share,
+    // the only path the manifest FileProvider exposes, as Share backup does.
+    // It is a backup file like any export, so Import reads it back.
+    private fun shareAutoBackup(file: java.io.File) {
+        lifecycleScope.launch {
+            runLogged("share automatic backup") {
+                val staged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
+                    val stamp = com.supernova.launcher.data.autoBackupStamp(file.name) ?: System.currentTimeMillis()
+                    file.copyTo(java.io.File(dir, "backup-$stamp.json"), overwrite = true)
+                }
+                sendBackupFile(staged)
+            }.onFailure {
+                Toast.makeText(
+                    this@SettingsActivity,
+                    getString(R.string.backup_export_failed, it.message ?: "unknown"),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -2292,14 +2363,7 @@ class SettingsActivity : AppCompatActivity() {
                 val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
                 val file = java.io.File(dir, "backup-${System.currentTimeMillis()}.json")
                 file.writeText(payload)
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@SettingsActivity, "$packageName.fileprovider", file
-                )
-                val send = Intent(Intent.ACTION_SEND)
-                    .setType("application/json")
-                    .putExtra(Intent.EXTRA_STREAM, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                startActivity(Intent.createChooser(send, getString(R.string.share_backup)))
+                sendBackupFile(file)
             }.onFailure {
                 Toast.makeText(
                     this@SettingsActivity,
@@ -2308,6 +2372,16 @@ class SettingsActivity : AppCompatActivity() {
                 ).show()
             }
         }
+    }
+
+    // A backup file under cacheDir/share, offered through a chooser.
+    private fun sendBackupFile(file: java.io.File) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, getString(R.string.share_backup)))
     }
 
     // About > Crash log. Nothing to share: say so. Otherwise share it as a

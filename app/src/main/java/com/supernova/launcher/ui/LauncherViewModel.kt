@@ -2103,6 +2103,14 @@ class LauncherViewModel(
 
     suspend fun deleteAutoBackup(file: java.io.File): Boolean = repository.deleteAutoBackup(file)
 
+    internal suspend fun autoBackupEntries(): List<com.supernova.launcher.data.AutoBackupEntry> =
+        repository.autoBackupEntries()
+
+    // Automatic backups > Create restore point now: a snapshot of the layout
+    // and settings as they are, in the same rolling set, even when nothing
+    // changed since the newest. Whether it was written.
+    suspend fun createRestorePoint(): Boolean = repository.writeAutoBackup(state.value.prefs)
+
     // Settings > Data and privacy, all off the main thread: what each kind
     // amounts to, and clearing one. Nothing here reaches the layout or a
     // setting.

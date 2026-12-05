@@ -61,7 +61,8 @@ class PinnedResolver(
     private val shortcuts: (packageName: String, userSerial: Long) -> List<ShortcutInfo>?,
     private val shortcutIcon: (ShortcutInfo) -> Drawable?,
     private val searchableApps: () -> List<LaunchableApp>,
-    private val installed: (packageName: String, userSerial: Long) -> Boolean,
+    // True only when the phone says the app is uninstalled for that user.
+    private val uninstalled: (packageName: String, userSerial: Long) -> Boolean,
     // A profile whose rows search doesn't show now (the private space,
     // a paused work profile).
     private val profileHidden: (Long) -> Boolean
@@ -85,7 +86,7 @@ class PinnedResolver(
                     if (profileHidden(pin.userSerial)) continue
                     val app = apps.firstOrNull { it.packageName == pin.packageName && it.userSerial == pin.userSerial }
                     if (app == null) {
-                        if (!installed(pin.packageName, pin.userSerial)) gone.add(pin)
+                        if (uninstalled(pin.packageName, pin.userSerial)) gone.add(pin)
                         continue
                     }
                     val list = published.getOrPut(pin.packageName to pin.userSerial) {

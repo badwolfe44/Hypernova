@@ -62,32 +62,35 @@ object AccessibleMoves {
 
     // A desktop widget's page moves. Its cell steps and resizes are its
     // frame's (ui/ItemMoveActions); these take it to the page before or
-    // after, left out past the first and last page.
-    fun widgetPageMoves(model: LauncherModel, widget: LauncherItem): List<Move> =
-        if (widget.itemType != ItemType.WIDGET || widget.container != ContainerType.WORKSPACE) {
-            emptyList()
-        } else {
-            listOfNotNull(
-                Move.PREVIOUS_PAGE.takeIf { widget.page > 0 },
-                Move.NEXT_PAGE.takeIf { widget.page < pages(model) - 1 }
-            )
-        }
+    // after the one it is shown on, left out past the first and last page.
+    // A grid change can show a widget on a later page than its stored one
+    // (WorkspaceGeometry.fitted), so the page is the shown one.
+    fun widgetPageMoves(model: LauncherModel, widget: LauncherItem, grid: Grid): List<Move> {
+        if (widget.itemType != ItemType.WIDGET || widget.container != ContainerType.WORKSPACE) return emptyList()
+        val shownModel = WorkspaceGeometry.fitted(model, grid.cols, grid.rows)
+        val shown = shownModel.items.firstOrNull { it.id == widget.id } ?: return emptyList()
+        return listOfNotNull(
+            Move.PREVIOUS_PAGE.takeIf { shown.page > 0 },
+            Move.NEXT_PAGE.takeIf { shown.page < pages(shownModel) - 1 }
+        )
+    }
 
     // Where a page move puts a widget, at the size it has now: the first
     // spot on that page with room for it (a half cell counted as a whole one
     // in the search), or null when the page has none.
     fun widgetTarget(model: LauncherModel, widget: LauncherItem, move: Move, grid: Grid): WidgetSpot? {
-        if (move !in widgetPageMoves(model, widget)) return null
-        val page = if (move == Move.PREVIOUS_PAGE) widget.page - 1 else widget.page + 1
+        if (move !in widgetPageMoves(model, widget, grid)) return null
         val shown = WorkspaceGeometry.fitted(model, grid.cols, grid.rows).items
             .firstOrNull { it.id == widget.id } ?: return null
+        val page = if (move == Move.PREVIOUS_PAGE) shown.page - 1 else shown.page + 1
         val rect = WorkspaceGeometry.itemRect(shown, grid.cols, grid.rows)
         val width = rect.right - rect.left
         val height = rect.bottom - rect.top
         val spanX = ceil(width).toInt().coerceIn(1, grid.cols)
         val spanY = ceil(height).toInt().coerceIn(1, grid.rows)
-        val (cellX, cellY) = WorkspaceGeometry.findFreeCell(model, page, spanX, spanY, grid.cols, grid.rows)
-            ?: return null
+        val (cellX, cellY) = WorkspaceGeometry.findFreeCell(
+            model, page, spanX, spanY, grid.cols, grid.rows, excludeIds = setOf(widget.id)
+        ) ?: return null
         return WidgetSpot(
             page,
             WorkspaceGeometry.CellRect(cellX.toFloat(), cellY.toFloat(), cellX + width, cellY + height)

@@ -127,7 +127,7 @@ class ItemMoveActions(private val host: Host) {
 
     private fun widgetPageMoves(itemId: String): List<Move> {
         val state = host.state()
-        return movable(state, itemId)?.let { AccessibleMoves.widgetPageMoves(state.model, it) }.orEmpty()
+        return movable(state, itemId)?.let { AccessibleMoves.widgetPageMoves(state.model, it, grid(state)) }.orEmpty()
     }
 
     // Says the page it went to, as the widget leaves the one in view.

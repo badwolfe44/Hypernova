@@ -1120,7 +1120,13 @@
 
     <!-- Phase 6: drag UX -->
     <string name="dock_side_landscape">Side dock in landscape</string>
-    <string name="dock_side_landscape_summary">On a phone turned sideways, the dock stands as a column along the bottom edge of the phone</string>
+    <string name="dock_side_landscape_summary">On a phone turned sideways, the dock stands as a column at the side of the screen</string>
+    <string name="dock_side_edge">Side dock edge</string>
+    <string name="dock_side_edge_nav_bar">Follow the navigation bar</string>
+    <string name="dock_side_edge_left">Left</string>
+    <string name="dock_side_edge_right">Right</string>
+    <string name="dock_side_large_portrait">Side dock in portrait</string>
+    <string name="dock_side_large_portrait_summary">On this large screen held upright, the dock stands as a column too. Following the navigation bar, it stands on the right</string>
     <string name="drop_targets">Drag drop targets</string>
     <string name="drop_targets_summary">Remove, Edit, App info and Uninstall at the top while dragging</string>
     <string name="drop_targets_zoom">Zoom out while dragging</string>

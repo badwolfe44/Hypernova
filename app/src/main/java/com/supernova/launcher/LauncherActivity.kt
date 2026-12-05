@@ -2549,7 +2549,7 @@ class LauncherActivity :
     // usual row (SideDock).
     private fun sideDockEdge(prefs: LauncherPrefs): Int = com.supernova.launcher.ui.SideDock.edge(
         isLandscape, com.supernova.launcher.data.DeviceProfile.isWide(this), prefs.dockEnabled,
-        prefs.dockSideLandscape, displayRotation()
+        prefs.dockSideLandscape, displayRotation(), prefs.dockSideEdge, prefs.dockSideLargePortrait
     )
 
     // A side dock's width: a tight icon column (label and all) with the

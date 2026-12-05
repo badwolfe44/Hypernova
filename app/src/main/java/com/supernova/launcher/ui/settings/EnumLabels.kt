@@ -442,4 +442,11 @@ object EnumLabels {
         DrawerOpenMode.ICON -> R.string.drawer_open_icon
         DrawerOpenMode.OTHER -> R.string.drawer_open_other
     }
+
+    @StringRes
+    fun of(edge: com.supernova.launcher.ui.SideDockEdge): Int = when (edge) {
+        com.supernova.launcher.ui.SideDockEdge.NAV_BAR -> R.string.dock_side_edge_nav_bar
+        com.supernova.launcher.ui.SideDockEdge.LEFT -> R.string.dock_side_edge_left
+        com.supernova.launcher.ui.SideDockEdge.RIGHT -> R.string.dock_side_edge_right
+    }
 }

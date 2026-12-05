@@ -124,6 +124,8 @@ class BackupRoundTripTest {
         popupItemsHome = "PLAY_STORE,CLOSE_APP",
         popupItemsDrawer = "NONE",
         dockSideLandscape = true,
+        dockSideEdge = com.supernova.launcher.ui.SideDockEdge.LEFT,
+        dockSideLargePortrait = true,
         dropTargets = true,
         dropTargetsZoom = true,
         dragWiggle = false,
@@ -315,6 +317,8 @@ class BackupRoundTripTest {
         assertEquals(com.supernova.launcher.search.CalendarSearchRange.MONTH, decoded.prefs.searchCalendarRange)
         assertEquals(emptySet<String>(), decoded.prefs.searchCalendarExcluded)
         assertEquals(emptySet<String>(), decoded.prefs.feedPhotosAlbums)
+        assertEquals(com.supernova.launcher.ui.SideDockEdge.NAV_BAR, decoded.prefs.dockSideEdge)
+        assertEquals(false, decoded.prefs.dockSideLargePortrait)
     }
 
     // Latest photos' albums came later: a store without the key shows every

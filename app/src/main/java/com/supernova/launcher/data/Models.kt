@@ -466,6 +466,12 @@ data class LauncherPrefs(
     // A phone on its side stands the dock up as a column at its bottom
     // edge (SideDock). Off: the dock stays a row under the page, as it was.
     val dockSideLandscape: Boolean = false,
+    // The edge the side dock stands on: following the navigation bar (the
+    // phone's bottom), as it always did, or pinned left or right.
+    val dockSideEdge: com.supernova.launcher.ui.SideDockEdge = com.supernova.launcher.ui.SideDockEdge.NAV_BAR,
+    // A large screen (smallest width 600dp and up) held upright stands its
+    // dock up as a column too. Off: its dock stays a row, as it was.
+    val dockSideLargePortrait: Boolean = false,
     val dockOverlay: Boolean = false,
     val dockAutoClose: Boolean = false,
     val dockRememberPosition: Boolean = false,

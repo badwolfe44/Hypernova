@@ -125,7 +125,7 @@ class CalendarCardSource(
     private fun queryUpcoming(): List<Event> {
         val now = System.currentTimeMillis()
         val opts = options()
-        val end = now + CalendarCardPick.windowMs(opts.days)
+        val end = CalendarCardPick.windowEnd(now, opts.days)
         return runLogged("read calendar events") {
             val projection = arrayOf(
                 CalendarContract.Instances.EVENT_ID,
@@ -135,11 +135,13 @@ class CalendarCardSource(
                 CalendarContract.Instances.END,
                 CalendarContract.Instances.SELF_ATTENDEE_STATUS
             )
-            // A day wider than the window at the front: an all-day event is
+            // A day wider than the window at each side: an all-day event is
             // stored as its UTC day, which west of UTC ends while the local
-            // day still has hours to go. Each instance is then kept by when
-            // it ends here.
-            CalendarContract.Instances.query(context.contentResolver, projection, now - DAY_MS, end)
+            // day still has hours to go, and east of UTC begins after the
+            // local day has. Each instance is then kept by when it ends and
+            // begins here, so an all-day event a day past the window (whose
+            // UTC midnight is inside it, west of UTC) stays off the card.
+            CalendarContract.Instances.query(context.contentResolver, projection, now - DAY_MS, end + DAY_MS)
                 ?.use { cursor ->
                     val instances = ArrayList<CalendarCardPick.Instance>()
                     while (cursor.moveToNext()) {
@@ -165,7 +167,7 @@ class CalendarCardSource(
                             )
                         )
                     }
-                    CalendarCardPick.pick(instances, now, opts.events, opts.hideDeclined)
+                    CalendarCardPick.pick(instances, now, opts.events, opts.hideDeclined, until = end)
                 }
         }.getOrNull().orEmpty()
     }

@@ -1,6 +1,8 @@
 package com.supernova.launcher.feed
 
 import android.provider.CalendarContract
+import java.time.Instant
+import java.time.ZoneId
 
 // Which of the calendar's instances the feed's card shows (#87): those not
 // yet over, soonest first, as many as Events shown says, and - with Hide
@@ -17,15 +19,29 @@ object CalendarCardPick {
         val selfStatus: Int
     )
 
-    private const val DAY_MS = 24L * 60 * 60 * 1000
+    // Where the card's look-ahead ends, for Days ahead (a week until
+    // changed): the same clock time that many calendar days on in the
+    // phone's zone, so a clock change in between neither shortens nor
+    // stretches it past the last day.
+    fun windowEnd(now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): Long =
+        Instant.ofEpochMilli(now).atZone(zone)
+            .plusDays(days.coerceIn(1, com.supernova.launcher.data.Pref.FEED_CALENDAR_DAYS_MAX).toLong())
+            .toInstant().toEpochMilli()
 
-    // How far ahead the query looks, for Days ahead; a week until changed.
-    fun windowMs(days: Int): Long =
-        days.coerceIn(1, com.supernova.launcher.data.Pref.FEED_CALENDAR_DAYS_MAX) * DAY_MS
-
-    fun pick(instances: List<Instance>, now: Long, maxEvents: Int, hideDeclined: Boolean): List<CalendarCardSource.Event> =
+    // Kept are instances that begin, as shown here, before the window's end
+    // (until). The provider matches an all-day event by its UTC day, so
+    // west of UTC it hands over one whose local date is a day past the
+    // window, and east of UTC it needs a wider query to give the last day's.
+    fun pick(
+        instances: List<Instance>,
+        now: Long,
+        maxEvents: Int,
+        hideDeclined: Boolean,
+        until: Long = Long.MAX_VALUE
+    ): List<CalendarCardSource.Event> =
         instances.asSequence()
             .filter { it.localEnd > now }
+            .filter { it.event.beginMs < until }
             .filterNot { hideDeclined && it.selfStatus == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED }
             .map { it.event }
             .sortedBy { it.beginMs }

@@ -37,6 +37,19 @@ internal object OnboardingChoices {
 
     fun shapeWrites(shape: IconShape): List<PrefWrite<*>> = listOf(PrefWrite(Pref.iconShape, shape))
 
+    // The icon pack row on the Finish step: System (no pack, the setting's
+    // empty value) first, then each installed pack in the order found. No
+    // row at all while no pack is installed.
+    fun iconPackOptions(installed: List<String>): List<String> {
+        val packs = installed.filter { it.isNotEmpty() }.distinct()
+        return if (packs.isEmpty()) emptyList() else listOf(NO_ICON_PACK) + packs
+    }
+
+    // The pack written as the icon pack setting writes it.
+    fun iconPackWrites(pack: String): List<PrefWrite<*>> = listOf(PrefWrite(Pref.iconPack, pack))
+
+    const val NO_ICON_PACK = ""
+
     // The icon finish: themed icons, or one of the glass styles.
     enum class Finish(val labelRes: Int, val themed: Boolean, val glass: IconGlass) {
         ORIGINAL(R.string.onboarding_finish_original, themed = false, glass = IconGlass.OFF),

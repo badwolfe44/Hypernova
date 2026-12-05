@@ -1571,6 +1571,7 @@
     <string name="onboarding_finish_summary">Glass lets your wallpaper show through.</string>
     <string name="onboarding_finish_original">Original</string>
     <string name="onboarding_finish_tinted">Tinted</string>
+    <string name="onboarding_pack_system">System</string>
     <string name="onboarding_density_title">How much fits on a page?</string>
     <string name="onboarding_density_summary">Fewer, bigger icons or more, smaller ones.</string>
     <string name="onboarding_density_roomy">Roomy</string>

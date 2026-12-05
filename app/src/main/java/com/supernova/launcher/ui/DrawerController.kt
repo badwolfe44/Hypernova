@@ -185,6 +185,8 @@ class DrawerController(
     // as the drawer opening.
     private var suppressExpandCallback = false
     private var selectedTab: Any? = null
+    // Where each tab was left, so going back to one finds it there.
+    private val tabScroll = DrawerTabScroll()
     // With the All tab hidden, the default tab's tag (DrawerTopRows): it
     // takes All's top rows while Top rows on default tab is on.
     private var topRowsStandIn: Any? = null
@@ -427,7 +429,19 @@ class DrawerController(
         val content = tabContent(tab, prefs)
         adapter.emptyState = content.emptyState
         adapter.submit(content.apps, content.folders, prefs.drawerFoldersFirst, listOrder(prefs), replace = true)
-        peek.scrollToPosition(0)
+        // Where the tab was left, as picking it will show it. The peek's
+        // header may be room in its padding rather than a row, so the
+        // offset is from the list's own top.
+        val spot = tabScroll.spotFor(tab)?.takeIf { it.item >= 0 }
+        val peekManager = peek.layoutManager as? DrawerLayoutManager
+        if (spot == null || peekManager == null) {
+            peek.scrollToPosition(0)
+        } else {
+            peekManager.scrollToPositionWithOffset(
+                DrawerTabScroll.positionOf(spot.item, adapter.hasHeader(), adapter.itemCount),
+                spot.offset + list.paddingTop - peek.paddingTop
+            )
+        }
     }
 
     // The bar's indicator slides with the swipe, as a pager's tabs do, and
@@ -1094,12 +1108,14 @@ class DrawerController(
                     return
                 }
                 if (showsTopRows(selectedTab)) snapshotAllHeader()
+                saveTabSpot()
                 selectedTab = tab.tag
-                // Another tab's list replaces this one outright, from its top.
+                // Another tab's list replaces this one outright.
                 submit(replace = true)
-                // From its first page too, when the drawer is paged: the
-                // pager kept the last tab's position.
-                scrollToStart()
+                // Where that tab was left, else from its top (and its first
+                // page when the drawer is paged: the pager kept the last
+                // tab's position).
+                showTabSpot()
                 // submit() has cut the pages; only a query filters again.
                 val query = binding.drawerSearch.text?.toString().orEmpty()
                 if (query.isNotEmpty()) {
@@ -1223,8 +1239,12 @@ class DrawerController(
         // By default the drawer reopens at the top; the remember pref keeps the
         // previous scroll (the sheet is only hidden, never torn down).
         // The tab too: without remember the drawer opens on the default tab.
+        // Where each tab was left goes with it: those are kept only while
+        // the drawer stays open, or as long as the remember pref keeps the
+        // drawer's own place.
         if (!prefs.drawerRememberPosition) {
             showDefaultTab(prefs)
+            tabScroll.clear()
             scrollToStart()
         }
     }
@@ -1236,7 +1256,52 @@ class DrawerController(
         val prefs = viewModel.state.value.prefs
         if (prefs.drawerRememberPosition) return
         showDefaultTab(prefs)
+        tabScroll.clear()
         scrollToStart()
+    }
+
+    // Notes where the tab showing was left, before another replaces it. Not
+    // while a query filters the list: that place is in the matches.
+    private fun saveTabSpot() {
+        if (searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true) return
+        val list = binding.drawerRecycler
+        val manager = list.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return
+        val first = manager.findFirstVisibleItemPosition()
+        val item = if (first == RecyclerView.NO_POSITION) 0 else DrawerTabScroll.itemOf(first, adapter.hasHeader())
+        val offset = if (first == RecyclerView.NO_POSITION) 0 else {
+            manager.findViewByPosition(first)?.top?.minus(list.paddingTop) ?: 0
+        }
+        val page = if (currentStyle == DrawerStyle.PAGED_GRID) {
+            DrawerTabScroll.pageOf(binding.drawerPager.currentItem, pagerAdapter.pages.size, pagerAdapter.infinite)
+        } else {
+            0
+        }
+        tabScroll.save(selectedTab, DrawerTabScroll.Spot(item, offset, page))
+    }
+
+    // The tab just picked where it was left, else from its start. A query
+    // filtering the list starts it from the top of the matches.
+    private fun showTabSpot() {
+        val spot = tabScroll.spotFor(selectedTab)
+        if (spot == null || searchingExternally || binding.drawerSearch.text?.isNotEmpty() == true) {
+            scrollToStart()
+            return
+        }
+        val list = binding.drawerRecycler
+        val manager = list.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+        val header = adapter.hasHeader()
+        if (manager == null || adapter.itemCount == 0 || (spot.item < 0 && !header)) {
+            list.scrollToPosition(0)
+        } else {
+            manager.scrollToPositionWithOffset(
+                DrawerTabScroll.positionOf(spot.item, header, adapter.itemCount), spot.offset
+            )
+        }
+        if (currentStyle != DrawerStyle.PAGED_GRID) return
+        val pages = pagerAdapter.pages.size
+        if (pages == 0) return
+        val target = DrawerTabScroll.pagerItemFor(spot.page, pages, pagerAdapter.firstPosition())
+        if (binding.drawerPager.currentItem != target) binding.drawerPager.setCurrentItem(target, false)
     }
 
     // The list's top, and the paged style's first page: its pages are a
@@ -2834,6 +2899,8 @@ class DrawerController(
 
         val sameStyle = currentStyle == prefs.drawerStyle
         currentStyle = prefs.drawerStyle
+        // A tab's place in one style means nothing in another.
+        if (!sameStyle) tabScroll.clear()
         val recycler = binding.drawerRecycler
         // Where the list stood, put back on the new layout manager below: a
         // rotation, an insets change or new wallpaper colours restyle the

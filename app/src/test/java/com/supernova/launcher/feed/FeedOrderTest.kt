@@ -52,6 +52,39 @@ class FeedOrderTest {
     }
 
     @Test
+    fun stepsHideWhatDoesNotApply() {
+        val movable = listOf("a", MEDIA, "b")
+        assertEquals(listOf(FeedOrder.Step.DOWN), FeedOrder.steps(movable, "a"))
+        assertEquals(
+            listOf(FeedOrder.Step.UP, FeedOrder.Step.DOWN, FeedOrder.Step.TOP),
+            FeedOrder.steps(movable, MEDIA)
+        )
+        assertEquals(listOf(FeedOrder.Step.UP, FeedOrder.Step.TOP), FeedOrder.steps(movable, "b"))
+        assertEquals(emptyList<FeedOrder.Step>(), FeedOrder.steps(listOf("a"), "a"))
+        assertEquals(emptyList<FeedOrder.Step>(), FeedOrder.steps(movable, "gone"))
+    }
+
+    @Test
+    fun stepTargetsPlaceTheCardNextToItsNeighbourOrFirst() {
+        val movable = listOf("a", "b", "c")
+        assertEquals("a" to false, FeedOrder.stepTarget(movable, "b", FeedOrder.Step.UP))
+        assertEquals("c" to true, FeedOrder.stepTarget(movable, "b", FeedOrder.Step.DOWN))
+        assertEquals("a" to false, FeedOrder.stepTarget(movable, "c", FeedOrder.Step.TOP))
+        assertNull(FeedOrder.stepTarget(movable, "a", FeedOrder.Step.UP))
+        assertNull(FeedOrder.stepTarget(movable, "a", FeedOrder.Step.TOP))
+        assertNull(FeedOrder.stepTarget(movable, "c", FeedOrder.Step.DOWN))
+    }
+
+    @Test
+    fun moveToTopKeepsHiddenCardsInTheirPlaces() {
+        // The full order holds a hidden built-in (CALENDAR) ahead of the
+        // cards shown; Move to top puts "c" before the first card shown.
+        val order = listOf(CALENDAR, "a", "b", "c")
+        val (target, after) = FeedOrder.stepTarget(listOf("a", "b", "c"), "c", FeedOrder.Step.TOP)!!
+        assertEquals(listOf(CALENDAR, "c", "a", "b"), FeedOrder.move(order, "c", target, after))
+    }
+
+    @Test
     fun layoutKeepsTheStoredOrderWithBuiltInsAmongIt() {
         val plain = FeedCard(id = "plain")
         val other = FeedCard(id = "other")

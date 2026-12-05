@@ -6,6 +6,7 @@ import android.widget.LinearLayout
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.chip.Chip
 import com.supernova.launcher.R
+import com.supernova.launcher.data.AppKeywords
 import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.IconShape
@@ -45,6 +46,7 @@ internal class AppEditDraft(
     private val accent = ThemeEngine.accentColor(context, prefs.accentColor)
     private val swatches = mutableListOf<Pair<IconShape?, ShapeSwatchView>>()
     private var savedEdit: AppOverride? = null
+    private var savedKeywords: String? = null
     private var previewJob: Job? = null
 
     // The name field holds at most label_max_length characters, so a longer
@@ -89,6 +91,10 @@ internal class AppEditDraft(
 
     val typedLabel: String get() = binding.editLabel.text?.toString().orEmpty().trim()
 
+    // The app's search keywords (#116) as Save would store them; null for
+    // none, and always for an item whose sheet has no keywords field.
+    fun keywords(): String? = AppKeywords.normalize(binding.editKeywords.text?.toString())
+
     // Wires the live parts; call once the name field and switch hold the
     // saved values.
     fun bind() {
@@ -96,7 +102,9 @@ internal class AppEditDraft(
         bindShapes()
         binding.editLabel.doAfterTextChanged { refresh() }
         binding.hideLabelSwitch.setOnCheckedChangeListener { _, _ -> refresh() }
+        binding.editKeywords.doAfterTextChanged { refresh() }
         savedEdit = edit()
+        savedKeywords = keywords()
         refresh()
     }
 
@@ -146,6 +154,7 @@ internal class AppEditDraft(
                 ?.let { add(context.getString(R.string.edit_change_icon, it)) }
             VARIANT_NAMES[variant]?.let { add(context.getString(it)) }
             shape?.let { add(shapeLabel(IconShape.fromName(it))) }
+            if (keywords() != null) add(context.getString(R.string.edit_change_keywords))
         }
         val group = binding.previewChanges
         group.removeAllViews()
@@ -167,7 +176,7 @@ internal class AppEditDraft(
     }
 
     // Save counts what changed since the sheet opened: name, hidden name,
-    // icon, style, shape.
+    // icon, style, shape, search keywords.
     private fun renderSave() {
         val before = savedEdit ?: return
         val now = edit()
@@ -177,7 +186,8 @@ internal class AppEditDraft(
             now.iconPackPackage != before.iconPackPackage || now.iconDrawableName != before.iconDrawableName ||
                 now.iconBase64 != before.iconBase64,
             now.iconVariant != before.iconVariant,
-            now.iconShape != before.iconShape
+            now.iconShape != before.iconShape,
+            keywords() != savedKeywords
         ).count { it }
         binding.saveButton.text = if (count == 0) {
             context.getString(R.string.save)

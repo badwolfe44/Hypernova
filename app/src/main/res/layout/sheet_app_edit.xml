@@ -462,6 +462,31 @@
                     android:id="@+id/smartCategoryValue"
                     style="@style/SheetRowValue" />
             </LinearLayout>
+
+            <!-- Extra words that find the app in search, comma-separated
+                 (#116). Only for an app; like the smart folder they are the
+                 app's, whichever copy's sheet set them. -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/editKeywordsLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_ml"
+                android:layout_marginTop="@dimen/space_sm"
+                android:layout_marginBottom="@dimen/space_sm"
+                android:hint="@string/edit_search_keywords"
+                android:visibility="gone"
+                app:expandedHintEnabled="false"
+                app:helperText="@string/edit_search_keywords_hint"
+                app:placeholderText="@string/edit_search_keywords_example">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editKeywords"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:maxLength="@integer/keywords_max_length"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

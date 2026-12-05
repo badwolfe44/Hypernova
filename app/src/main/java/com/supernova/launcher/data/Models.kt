@@ -148,12 +148,16 @@ data class AppOverride(
     val iconBase64: String? = null,
     // Per-app icon variant when no explicit icon is set: THEMED (system
     // monochrome) or ORIGINAL (the app's own icon, unshaped); null = default.
-    val iconVariant: String? = null
+    val iconVariant: String? = null,
+    // Drawer entries only (#116): extra words that find the app in search
+    // and the drawer's search, comma-separated as typed (AppKeywords); null
+    // = none, as on every override saved before it.
+    val searchKeywords: String? = null
 ) {
     fun isEmpty(): Boolean =
         customLabel == null && !hideLabel && iconShape == null &&
             iconPackPackage == null && iconDrawableName == null && iconBase64 == null &&
-            iconVariant == null
+            iconVariant == null && searchKeywords == null
 }
 
 const val CURRENT_MODEL_VERSION = 6
@@ -896,7 +900,11 @@ data class LaunchableApp(
     val privateSpace: Boolean = false,
     // In a work profile: the drawer's Work tab. A clone profile's apps
     // (dual apps) are not work apps and stay on the personal list.
-    val work: Boolean = false
+    val work: Boolean = false,
+    // Resolved from the app's override (searchKeywords, #116) like
+    // hideLabel; never written to the list cache.
+    @kotlinx.serialization.Transient
+    val keywords: List<String> = emptyList()
 )
 
 data class PrivateSpace(

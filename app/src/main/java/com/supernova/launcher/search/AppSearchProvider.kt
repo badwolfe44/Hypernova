@@ -31,11 +31,22 @@ class AppSearchProvider(
                     .then(com.supernova.launcher.data.LabelOrder.by { it.first.label })
             )
             .map { (app, match) -> SearchResult.App(app, match.ranges) }
-        if (!matchesPackages(trimmed)) return byName.take(MAX_RESULTS)
-        // Found by package name alone, after every app found by its name: the
-        // ones launched most first, then by name. Nothing of the name to
-        // embolden; the window shows the package name instead.
+        // Found by one of its search keywords (#116) and not its name: just
+        // after every app found by its name, the ones launched most first,
+        // then by name. Nothing of the name to embolden.
         val named = byName.mapTo(HashSet()) { it.app }
+        val byKeyword = all
+            .filter { it !in named && it.keywords.isNotEmpty() && AppMatcher.matchesKeyword(it.keywords, trimmed) }
+            .sortedWith(
+                compareByDescending<LaunchableApp> { counts[countKey(it)] ?: 0 }
+                    .then(com.supernova.launcher.data.LabelOrder.by { it.label })
+            )
+            .map { SearchResult.App(it) }
+        named += byKeyword.map { it.app }
+        if (!matchesPackages(trimmed)) return (byName + byKeyword).take(MAX_RESULTS)
+        // Found by package name alone, after every app found by its name or a
+        // keyword: the ones launched most first, then by name. Nothing of the
+        // name to embolden; the window shows the package name instead.
         val byPackage = all
             .filter { it !in named && it.packageName.lowercase().contains(trimmed) }
             .sortedWith(
@@ -43,7 +54,7 @@ class AppSearchProvider(
                     .then(com.supernova.launcher.data.LabelOrder.by { it.label })
             )
             .map { SearchResult.App(it, byPackage = true) }
-        return (byName + byPackage).take(MAX_RESULTS)
+        return (byName + byKeyword + byPackage).take(MAX_RESULTS)
     }
 
     companion object {

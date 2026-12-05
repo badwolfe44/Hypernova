@@ -9,9 +9,17 @@ object IconPackCoverage {
         // Every app counted, each once.
         val total: Int,
         // Those the pack has no icon for, A-Z as the drawer lists them.
-        val missing: List<LaunchableApp>
+        val missing: List<LaunchableApp>,
+        // Every profile's copy of each listed app, by component.
+        private val copies: Map<String, List<LaunchableApp>> = emptyMap()
     ) {
         val covered: Int get() = total - missing.size
+
+        // The copies one listed row stands for: a work profile's copy is
+        // merged into the personal one's row, so an icon picked there is
+        // saved for both (an app's own icon is kept per profile).
+        fun copiesOf(app: LaunchableApp): List<LaunchableApp> =
+            copies[component(app)]?.takeIf { it.isNotEmpty() } ?: listOf(app)
     }
 
     // An app is covered when the pack would draw it as the applied pack
@@ -27,14 +35,17 @@ object IconPackCoverage {
         calendars: Set<String>,
         hasDrawable: (String) -> Boolean
     ): Result {
-        val counted = apps.distinctBy { "${it.packageName}/${it.className}" }
+        val counted = apps.distinctBy(::component)
         val missing = counted.filterNot { app ->
-            val component = "${app.packageName}/${app.className}"
+            val component = component(app)
             component in calendars ||
                 drawableFor(entries[app.packageName].orEmpty(), component)?.let(hasDrawable) == true
         }
-        return Result(counted.size, missing)
+        val listed = missing.mapTo(HashSet(), ::component)
+        return Result(counted.size, missing, apps.filter { component(it) in listed }.groupBy(::component))
     }
+
+    private fun component(app: LaunchableApp) = "${app.packageName}/${app.className}"
 
     // The drawable a loaded pack would use: the component's own entry (the
     // last, as a later line of the appfilter replaces an earlier one), else

@@ -71,6 +71,19 @@ class IconPackCoverageTest {
     }
 
     @Test
+    fun aMergedRowStandsForEveryProfilesCopy() {
+        // One row for both copies, so an icon picked there reaches both.
+        val personal = app("com.example.notes", "com.example.notes.Main", serial = 0L)
+        val work = app("com.example.notes", "com.example.notes.Main", serial = 10L)
+        val chrome = app("com.android.chrome", "com.google.android.apps.chrome.Main")
+        val result = coverage(listOf(personal, chrome, work))
+        assertEquals(listOf(personal, work), result.copiesOf(result.missing.single()))
+        // An app the count never saw is its own only copy.
+        val other = app("com.example.other", "com.example.other.Main")
+        assertEquals(listOf(other), result.copiesOf(other))
+    }
+
+    @Test
     fun noAppsIsNothingMissing() {
         val result = coverage(emptyList())
         assertEquals(0, result.total)

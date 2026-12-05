@@ -11,6 +11,7 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.IconPackCoverage
+import com.supernova.launcher.data.IconThread
 import com.supernova.launcher.data.LaunchableApp
 import kotlinx.coroutines.CoroutineScope
 
@@ -35,8 +36,8 @@ object PackCoverageList {
         val packLabel = viewModel.appCatalog().iconPackLabel(packPackage)
         MaterialAlertDialogBuilder(context)
             .setTitle(context.getString(R.string.icon_pack_missing_title, packLabel))
-            .setAdapter(Rows(context, viewModel, missing)) { _, which ->
-                pickFor(context, scope, viewModel, packPackage, missing[which])
+            .setAdapter(Rows(context, viewModel, coverage)) { _, which ->
+                pickFor(context, scope, viewModel, packPackage, missing[which], coverage.copiesOf(missing[which]))
             }
             .setNegativeButton(R.string.ok, null)
             .showTracked()
@@ -47,12 +48,18 @@ object PackCoverageList {
         scope: CoroutineScope,
         viewModel: LauncherViewModel,
         packPackage: String,
-        app: LaunchableApp
+        app: LaunchableApp,
+        copies: List<LaunchableApp>
     ) {
         IconPickerSheet.showPack(context, scope, viewModel, packPackage, app) { pack, name ->
             if (pack == null || name == null) return@showPack
-            // As Edit saves a pack icon: it replaces any photo.
-            viewModel.setAppOverride(app) { it.copy(iconPackPackage = pack, iconDrawableName = name, iconBase64 = null) }
+            // As Edit saves a pack icon: it replaces any photo. Saved for
+            // every profile's copy the row stands for, not just this one.
+            copies.forEach { copy ->
+                viewModel.setAppOverride(copy) {
+                    it.copy(iconPackPackage = pack, iconDrawableName = name, iconBase64 = null)
+                }
+            }
             Toast.makeText(context, context.getString(R.string.icon_pack_missing_saved, app.label), Toast.LENGTH_SHORT)
                 .show()
         }
@@ -61,8 +68,10 @@ object PackCoverageList {
     private class Rows(
         private val context: Context,
         private val viewModel: LauncherViewModel,
-        private val apps: List<LaunchableApp>
+        private val coverage: IconPackCoverage.Result
     ) : BaseAdapter() {
+        private val apps = coverage.missing
+
         override fun getCount() = apps.size
         override fun getItem(position: Int) = apps[position]
         override fun getItemId(position: Int) = position.toLong()
@@ -70,13 +79,32 @@ object PackCoverageList {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val row = convertView ?: LayoutInflater.from(context).inflate(R.layout.row_pack_missing, parent, false)
             val app = apps[position]
-            row.findViewById<ImageView>(R.id.missingIcon).setImageDrawable(viewModel.appCatalog().iconFor(app))
+            bindIcon(row.findViewById(R.id.missingIcon), app)
             row.findViewById<TextView>(R.id.missingLabel).text = app.label
             // An icon picked in Edit, from any pack or a photo, already
-            // stands in for the missing one.
-            val own = viewModel.overrideFor(app).let { it.iconDrawableName != null || it.iconBase64 != null }
+            // stands in for the missing one - on every profile's copy.
+            val own = coverage.copiesOf(app).all { copy ->
+                viewModel.overrideFor(copy).let { it.iconDrawableName != null || it.iconBase64 != null }
+            }
             row.findViewById<View>(R.id.missingNote).visibility = if (own) View.VISIBLE else View.GONE
             return row
+        }
+
+        // As the drawer binds (AppDrawerAdapter.bindIcon): a cached icon at
+        // once, a missing one rendered on the icon thread, never here.
+        private fun bindIcon(view: ImageView, app: LaunchableApp) {
+            val catalog = viewModel.appCatalog()
+            val key = "${app.userSerial}/${app.packageName}/${app.className}"
+            val cached = catalog.cachedIcon(app)
+            view.setTag(R.id.tag_icon_app, key)
+            if (cached != null) {
+                view.setImageDrawable(cached)
+                return
+            }
+            view.setImageDrawable(null)
+            IconThread.render(catalog, app) { icon ->
+                if (view.getTag(R.id.tag_icon_app) == key) view.setImageDrawable(catalog.cachedIcon(app) ?: icon)
+            }
         }
     }
 }

@@ -74,6 +74,16 @@ class PageIndicatorMathTest {
     }
 
     @Test
+    fun aPagedFolderKnowsItsPagesBeforeLayout() {
+        // 7 rows of apps, 3 a page: two full pages and one more row.
+        assertEquals(3, PageIndicatorMath.folderPagesFor(7, 3))
+        assertEquals(2, PageIndicatorMath.folderPagesFor(6, 3))
+        // Every row fits: one page, so no dots.
+        assertEquals(1, PageIndicatorMath.folderPagesFor(3, 3))
+        assertEquals(1, PageIndicatorMath.folderPagesFor(1, 0))
+    }
+
+    @Test
     fun aPagedFolderIsWhereItsOffsetSaysLeftToRight() {
         assertEquals(0f, PageIndicatorMath.folderScroll(0, 900, 300, rtl = false), delta)
         assertEquals(1.5f, PageIndicatorMath.folderScroll(450, 900, 300, rtl = false), delta)

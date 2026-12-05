@@ -181,7 +181,10 @@ class FolderPopup(private val context: Context) {
                     height = visibleRows * cellHeight
                 }
                 attachColumnPaging(binding.folderGrid, gridWidth, smooth = animate)
-                attachPageDots(binding.folderGrid, adapter, binding.folderPageIndicator, text, if (animate) speed else 0f)
+                attachPageDots(
+                    binding.folderGrid, adapter, binding.folderPageIndicator, text, if (animate) speed else 0f,
+                    PageIndicatorMath.folderPagesFor(rowsNeeded, visibleRows)
+                )
             }
         }
 
@@ -472,8 +475,14 @@ class FolderPopup(private val context: Context) {
         adapter: FolderMemberAdapter,
         dots: PageIndicatorView,
         color: Int,
-        motion: Float
+        motion: Float,
+        pages: Int
     ) {
+        // Shown or not before the first measure: turned on from the grid's
+        // first layout, the strip came after the card had been measured and
+        // placed, so a WINDOW card over the dock sat its height lower than
+        // its clamp allows.
+        dots.configure(IndicatorStyle.DOTS, pages, false, color, motion)
         fun update() {
             val extent = grid.computeHorizontalScrollExtent()
             if (extent <= 0) return

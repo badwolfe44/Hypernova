@@ -60,4 +60,14 @@ class RestorePartsTest {
         // Layout only: the current settings, but for the backup's grid.
         assertEquals(current, RestoreParts.withGrid(RestoreParts.LAYOUT.prefs(backup, current), current))
     }
+
+    @Test
+    fun `the grid keys are the settings withGrid carries`() {
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        fun encoded(prefs: LauncherPrefs) =
+            json.encodeToJsonElement(LauncherPrefs.serializer(), prefs) as kotlinx.serialization.json.JsonObject
+        val from = encoded(current)
+        val to = encoded(RestoreParts.withGrid(current, backup))
+        assertEquals(RestoreParts.GRID_KEYS, from.keys.filter { from[it] != to[it] }.toSet())
+    }
 }

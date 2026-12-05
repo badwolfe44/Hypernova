@@ -155,41 +155,48 @@ class BackupTransfer(
 
     private fun confirm(pending: Pair<PickedBackup, String?>) {
         val (picked, name) = pending
-        val summary = when (picked) {
-            is PickedBackup.Other -> picked.summary?.let(::summaryText)
-            is PickedBackup.Own -> picked.preview?.let(::previewText)
-        }
+        val model = viewModel()
         // Supernova's own backup can bring back its layout, its settings or
-        // both (#110); another launcher's brings its home screen alone.
-        var parts = RestoreParts.BOTH
-        fun message(): String {
+        // both (#110); another launcher's brings its home screen alone. The
+        // choice is kept with the pick, so a recreate asks again with it.
+        var parts = model.pendingImportParts?.takeIf { it.first === pending }?.second ?: RestoreParts.BOTH
+        // What the restore of these parts holds to range is named, not all
+        // the file's (#104).
+        fun message(shown: RestoreParts): String {
+            val summary = when (picked) {
+                is PickedBackup.Other -> picked.summary?.let(::summaryText)
+                is PickedBackup.Own -> picked.preview?.let { previewText(it, shown) }
+            }
             val effect = activity.getString(
-                if (picked is PickedBackup.Own) RestorePartsChoice.effect(parts) else R.string.import_confirm_other
+                if (picked is PickedBackup.Own) RestorePartsChoice.effect(shown) else R.string.import_confirm_other
             )
             return listOfNotNull(name, summary, effect).joinToString("\n\n")
         }
+        // Each answer clears only the pick this dialog showed: a second
+        // pick read while it was up waits, and is asked about as it closes,
+        // rather than being cleared with the first.
+        fun answered() {
+            model.pendingImport.compareAndSet(pending, null)
+            if (model.pendingImportParts?.first === pending) model.pendingImportParts = null
+        }
+        val builder = MaterialAlertDialogBuilder(activity).setTitle(R.string.restore_backup_q)
+        if (picked is PickedBackup.Own) {
+            builder.setView(RestorePartsChoice.view(builder.context, parts, ::message) { chosen ->
+                parts = chosen
+                model.pendingImportParts = pending to chosen
+            })
+        } else {
+            builder.setMessage(message(parts))
+        }
         // A dismissal that comes with the screen going is no answer: only
         // Restore, Cancel or a cancel by Back clear the pick.
-        confirmDialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.restore_backup_q)
-            .setMessage(message())
-            .apply {
-                if (picked is PickedBackup.Own) {
-                    setView(RestorePartsChoice.view(activity, parts) { chosen ->
-                        parts = chosen
-                        confirmDialog?.setMessage(message())
-                    })
-                }
-            }
-            // Each answer clears only the pick this dialog showed: a second
-            // pick read while it was up waits, and is asked about as it
-            // closes, rather than being cleared with the first.
+        confirmDialog = builder
             .setPositiveButton(R.string.restore) { _, _ ->
-                viewModel().pendingImport.compareAndSet(pending, null)
+                answered()
                 restore(picked, parts)
             }
-            .setNegativeButton(R.string.cancel) { _, _ -> viewModel().pendingImport.compareAndSet(pending, null) }
-            .setOnCancelListener { viewModel().pendingImport.compareAndSet(pending, null) }
+            .setNegativeButton(R.string.cancel) { _, _ -> answered() }
+            .setOnCancelListener { answered() }
             .setOnDismissListener {
                 confirmDialog = null
                 val next = viewModel().pendingImport.value
@@ -235,7 +242,7 @@ class BackupTransfer(
     // What Supernova's own backup holds (#104): its icons, folders, widgets
     // and pages, its settings, when it was saved, and what of it the
     // restore holds to range.
-    private fun previewText(preview: BackupPreview): String {
+    private fun previewText(preview: BackupPreview, parts: RestoreParts): String {
         val res = activity.resources
         val counts = res.getString(
             R.string.import_summary_counts,
@@ -256,7 +263,7 @@ class BackupTransfer(
             res.getString(R.string.backup_preview_version, preview.layoutVersion)
         }
         val newer = if (preview.newer) res.getString(R.string.backup_preview_newer) else null
-        val adjusted = preview.adjustments.takeIf { it.isNotEmpty() }?.let { list ->
+        val adjusted = preview.adjustmentsFor(parts).takeIf { it.isNotEmpty() }?.let { list ->
             (listOf(res.getString(R.string.backup_preview_adjusted)) + list.map(::adjustmentText)).joinToString("\n")
         }
         return listOfNotNull("$counts $settings", saved, newer, adjusted).joinToString("\n\n")

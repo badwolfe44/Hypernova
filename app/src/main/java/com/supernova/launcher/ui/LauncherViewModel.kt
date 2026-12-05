@@ -1335,6 +1335,14 @@ class LauncherViewModel(
     // leaves the first run on its welcome page after a restore (B27).
     internal val pendingImport =
         MutableStateFlow<Pair<com.supernova.launcher.data.imports.PickedBackup, String?>?>(null)
+
+    // What the waiting pick is to bring back, as last chosen in its dialog
+    // (#110), with the pick it was chosen for: a recreate asks again with
+    // the same choice, not Home screen and settings.
+    internal var pendingImportParts: Pair<
+        Pair<com.supernova.launcher.data.imports.PickedBackup, String?>,
+        com.supernova.launcher.data.RestoreParts
+        >? = null
     val importDone = MutableStateFlow(false)
 
     // Save APK's source while the save picker is up: kept here, not in the

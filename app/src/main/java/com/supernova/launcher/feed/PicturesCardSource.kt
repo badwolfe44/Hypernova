@@ -37,11 +37,14 @@ class PicturesCardSource(
         // picked, which this card's own (photos or screenshots) query can't
         // tell when it comes back empty.
         // `filtered`: the Photos card is limited to chosen albums.
+        // `album`: the folder the header opens in the gallery, null for the
+        // gallery app itself (PicturesQuery.albumToOpen).
         data class Pictures(
             val pictures: List<Picture>,
             val partial: Boolean = false,
             val anyChosen: Boolean = true,
-            val filtered: Boolean = false
+            val filtered: Boolean = false,
+            val album: Long? = null
         ) : PicturesState()
     }
 
@@ -84,10 +87,11 @@ class PicturesCardSource(
         queryJob?.cancel()
         val chosen = if (kind == PicturesQuery.Kind.PHOTOS) albums() else emptySet()
         queryJob = scope.launch {
-            val pictures = withContext(Dispatchers.IO) { queryLatest(chosen) }
+            val (pictures, newestBucket) = withContext(Dispatchers.IO) { queryLatest(chosen) }
             val partial = PicturesQuery.hasPartialAccessOnly(context)
             val anyChosen = !partial || pictures.isNotEmpty() || withContext(Dispatchers.IO) { anyReadable() }
-            if (shown) state.value = PicturesState.Pictures(pictures, partial, anyChosen, chosen.isNotEmpty())
+            val album = PicturesQuery.albumToOpen(kind, chosen, newestBucket)
+            if (shown) state.value = PicturesState.Pictures(pictures, partial, anyChosen, chosen.isNotEmpty(), album)
         }
     }
 
@@ -99,7 +103,8 @@ class PicturesCardSource(
         )?.use { it.moveToFirst() } ?: false
     }.getOrDefault(true)
 
-    private fun queryLatest(albums: Set<String>): List<Picture> = runLogged("read latest pictures") {
+    // The newest pictures, with the folder id of the first (null for none).
+    private fun queryLatest(albums: Set<String>): Pair<List<Picture>, Long?> = runLogged("read latest pictures") {
         val args = Bundle().apply {
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, PicturesQuery.selection(kind, albums))
             putStringArray(
@@ -112,16 +117,19 @@ class PicturesCardSource(
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.ImageColumns.ORIENTATION,
-            MediaStore.Images.Media.DATE_MODIFIED
+            MediaStore.Images.Media.DATE_MODIFIED,
+            PicturesQuery.BUCKET_COLUMN
         )
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, args, null
         )?.use { cursor ->
             val before = kept
             val now = LinkedHashMap<Long, Pair<Long, Picture>>()
+            var newestBucket: Long? = null
             while (cursor.moveToNext() && now.size < PicturesQuery.MAX_PICTURES) {
                 val id = cursor.getLong(0)
                 val modified = cursor.getLong(2)
+                if (now.isEmpty() && !cursor.isNull(3)) newestBucket = cursor.getLong(3)
                 val picture = before[id]?.takeIf { it.first == modified }?.second
                     ?: Picture(
                         ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id),
@@ -131,9 +139,9 @@ class PicturesCardSource(
             }
             // A picture whose thumbnail failed is tried again next time.
             kept = now.filterValues { it.second.thumbnail != null }
-            now.values.map { it.second }
+            now.values.map { it.second } to newestBucket
         }
-    }.getOrNull().orEmpty()
+    }.getOrNull() ?: (emptyList<Picture>() to null)
 
     // Small and upright, off the main thread. From Android 10 MediaStore's
     // own thumbnail, already turned the way the photo was taken; before

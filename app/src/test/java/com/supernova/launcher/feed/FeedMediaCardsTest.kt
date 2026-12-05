@@ -46,6 +46,20 @@ class FeedMediaCardsTest {
         )
     }
 
+    // A card's header opens its album when it is one: Screenshots always,
+    // Photos only when limited to a single album. Every album, several, or
+    // no picture shown yet opens the gallery app itself.
+    @Test
+    fun headerOpensTheAlbumOnlyWhenTheCardIsOne() {
+        assertEquals(42L, PicturesQuery.albumToOpen(PicturesQuery.Kind.SCREENSHOTS, emptyList(), 42L))
+        assertEquals(42L, PicturesQuery.albumToOpen(PicturesQuery.Kind.SCREENSHOTS, listOf("Camera", "Art"), 42L))
+        assertEquals(7L, PicturesQuery.albumToOpen(PicturesQuery.Kind.PHOTOS, listOf("Camera"), 7L))
+        assertNull(PicturesQuery.albumToOpen(PicturesQuery.Kind.PHOTOS, emptyList(), 7L))
+        assertNull(PicturesQuery.albumToOpen(PicturesQuery.Kind.PHOTOS, listOf("Camera", "Art"), 7L))
+        assertNull(PicturesQuery.albumToOpen(PicturesQuery.Kind.SCREENSHOTS, emptyList(), null))
+        assertNull(PicturesQuery.albumToOpen(PicturesQuery.Kind.PHOTOS, listOf("Camera"), null))
+    }
+
     // The checklist lists each folder once with its count, by name, leaving
     // out Screenshots and pictures with no folder.
     @Test

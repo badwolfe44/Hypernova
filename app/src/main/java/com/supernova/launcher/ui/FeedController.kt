@@ -85,6 +85,10 @@ class FeedController(
 
         fun openPicture(uri: android.net.Uri)
 
+        // A pictures card's header: the gallery at this album (a folder id),
+        // or the gallery app itself for null.
+        fun openGallery(album: Long?)
+
         // An app from the Games card or the Frequently used apps row.
         fun launchApp(app: com.supernova.launcher.data.LaunchableApp, anchor: View)
 
@@ -129,6 +133,7 @@ class FeedController(
             onOpenContact = { contact, view -> host.openContact(contact, view) },
             onGrantPictures = { host.requestPicturesPermission() },
             onOpenPicture = { uri -> host.openPicture(uri) },
+            onOpenGallery = { album -> host.openGallery(album) },
             onLaunchGame = { app, view -> host.launchApp(app, view) },
             onLaunchShortcut = { pill, view -> host.launchShortcut(pill, view) },
             onShortcutLongPress = { pill, view -> host.longPressShortcut(pill, view) },

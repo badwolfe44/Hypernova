@@ -12,6 +12,8 @@ import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isNotEmpty
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
@@ -49,6 +51,9 @@ class FeedAdapter(
         val onOpenContact: (ContactsCardSource.Starred, View) -> Unit,
         val onGrantPictures: () -> Unit,
         val onOpenPicture: (android.net.Uri) -> Unit,
+        // A pictures card's header: the gallery at this album (a folder
+        // id), or the gallery app itself for null.
+        val onOpenGallery: (Long?) -> Unit,
         val onLaunchGame: (LaunchableApp, View) -> Unit,
         val onLaunchShortcut: (SuggestedShortcuts.Pill, View) -> Unit,
         // A shortcut entry held (the card's or the strip's): its menu and a
@@ -328,6 +333,16 @@ class FeedAdapter(
                 if (key == FeedOrder.SCREENSHOTS) R.string.feed_screenshots_title else R.string.feed_photos_title
             )
             binding.picturesHeader.setTextColor(accentColor)
+            // The header opens the whole album in the gallery: the card's
+            // own folder once it is known, else the gallery app.
+            val album = (state as? PicturesCardSource.PicturesState.Pictures)?.album
+            binding.picturesHeader.setOnClickListener { callbacks.onOpenGallery(album) }
+            ViewCompat.replaceAccessibilityAction(
+                binding.picturesHeader,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                binding.root.context.getString(R.string.feed_pictures_open_gallery),
+                null
+            )
             binding.picturesRow.removeAllViews()
             // A fixed number of slots, so a picture or two keep the size of a full row's.
             binding.picturesRow.weightSum = com.supernova.launcher.feed.PicturesQuery.MAX_PICTURES.toFloat()

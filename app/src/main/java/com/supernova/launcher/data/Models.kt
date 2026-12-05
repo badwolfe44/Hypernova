@@ -127,7 +127,14 @@ data class LauncherItem(
     // the item ahead of the app. It stays in its place, greyed, and comes
     // alive when the app is installed (Placeholders). False on every item
     // saved before it.
-    val placeholder: Boolean = false
+    val placeholder: Boolean = false,
+    // Folders only, folder covers (#127), both read only while Swipe to open
+    // folder is on (FolderCover). coverId: the member a tap opens, picked in
+    // Edit; null, or a member no longer in the folder, is its first app, as
+    // before. showCover: the folder wears that app's icon and name in place
+    // of its preview. Null and false on every folder saved before them.
+    val coverId: String? = null,
+    val showCover: Boolean = false
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the

@@ -6289,28 +6289,46 @@ class LauncherActivity :
     // nothing yet), rendered on the icon thread, and `onLate` runs on the
     // main thread once it is in. A bind used to render it right there.
     private fun itemIcon(item: LauncherItem, onLate: () -> Unit): android.graphics.drawable.Drawable? {
-        val app = item.toLaunchableApp()
         val shown = lastItemIcons[item.id]
         val fresh = when (item.itemType) {
-            ItemType.FOLDER -> itemIcons.folderPreviewDrawable(item, onLate, pendingAsNull = shown != null)
-            ItemType.WIDGET -> getDrawable(R.drawable.ic_widget)
-            // A placeholder's app isn't there to draw from (#103).
-            ItemType.APP -> when {
-                item.placeholder -> itemIcons.placeholderIcon(item)
-                app == null -> getDrawable(R.drawable.ic_supernova)
-                else -> appItemIcon(item, app, onLate)
+            // A folder cover (#127) wears its cover app's icon, at the
+            // folder's own size.
+            ItemType.FOLDER -> when (val face = viewModel.folderFace(item)) {
+                null -> itemIcons.folderPreviewDrawable(item, onLate, pendingAsNull = shown != null)
+                else -> PausedIcon.of(leafIcon(face, onLate, item.isLargeIcon), viewModel.state.value, face)
             }
-            ItemType.SHORTCUT -> when (val look = itemIcons.shortcutLook(item, onLate)) {
-                null -> null
-                else -> look.icon
-                    ?: (if (item.placeholder) itemIcons.placeholderIcon(item) else null)
-                    ?: app?.let { appItemIcon(item, it, onLate) } ?: getDrawable(R.drawable.ic_supernova)
-            }
+            else -> leafIcon(item, onLate, item.isLargeIcon)
         }
         // While a late icon renders, the item keeps the picture it last
         // showed: a page built again blanked its icons until they came
         // back, which read as the home screen reloading (#292).
         return badgedItemIcon(item, fresh?.also { lastItemIcons[item.id] = it } ?: shown)
+    }
+
+    // An app's, shortcut's or widget's own icon on the home screen or the
+    // dock, or a folder cover's (#127); null while an app's renders.
+    private fun leafIcon(
+        item: LauncherItem,
+        onLate: () -> Unit,
+        large: Boolean
+    ): android.graphics.drawable.Drawable? {
+        val app = item.toLaunchableApp()
+        return when (item.itemType) {
+            ItemType.FOLDER -> null
+            ItemType.WIDGET -> getDrawable(R.drawable.ic_widget)
+            // A placeholder's app isn't there to draw from (#103).
+            ItemType.APP -> when {
+                item.placeholder -> itemIcons.placeholderIcon(item)
+                app == null -> getDrawable(R.drawable.ic_supernova)
+                else -> appItemIcon(item, app, onLate, large)
+            }
+            ItemType.SHORTCUT -> when (val look = itemIcons.shortcutLook(item, onLate)) {
+                null -> null
+                else -> look.icon
+                    ?: (if (item.placeholder) itemIcons.placeholderIcon(item) else null)
+                    ?: app?.let { appItemIcon(item, it, onLate, large) } ?: getDrawable(R.drawable.ic_supernova)
+            }
+        }
     }
 
     // Load all home pages at start (#115), once the first frame is drawn:
@@ -6361,7 +6379,7 @@ class LauncherActivity :
     private var thumbFolderSession = 0
 
     private fun thumbnailIcon(item: LauncherItem, onLate: () -> Unit): android.graphics.drawable.Drawable? {
-        val custom = item.itemType == ItemType.FOLDER &&
+        val custom = item.itemType == ItemType.FOLDER && viewModel.folderFace(item) == null &&
             (!item.iconBase64.isNullOrEmpty() || (item.customIconPack != null && item.customIconName != null))
         if (!custom) return itemIcon(item, onLate)
         val key = listOf(item.iconBase64, item.customIconPack, item.customIconName, item.iconRaw)
@@ -6415,10 +6433,10 @@ class LauncherActivity :
     private fun appItemIcon(
         item: LauncherItem,
         app: LaunchableApp,
-        onLate: () -> Unit
+        onLate: () -> Unit,
+        large: Boolean = item.isLargeIcon
     ): android.graphics.drawable.Drawable? {
         val catalog = viewModel.appCatalog()
-        val large = item.isLargeIcon
         return catalog.cachedIcon(app, item.appEdit, large) ?: run {
             com.supernova.launcher.data.IconThread.renderAll(
                 listOf { catalog.iconFor(app, item.appEdit, large) }, onLate
@@ -6473,7 +6491,10 @@ class LauncherActivity :
             val box = desktopIconBoxPx(prefs) * iconSpan(item)
             iconBinding.icon.updateLayoutParams { width = box; height = box }
         }
-        val displayLabel = override?.customLabel ?: item.label
+        // A folder cover (#127) wears its cover app's name.
+        val face = viewModel.folderFace(item)
+        val displayLabel = face?.let { viewModel.overrideFor(it)?.customLabel ?: it.label }
+            ?: override?.customLabel ?: item.label
         iconBinding.label.text = displayLabel
         LabelStyler.apply(
             iconBinding.label, prefs, onWallpaper = true,
@@ -6728,10 +6749,11 @@ class LauncherActivity :
         }
     }
 
-    // A swipe-to-open folder's tap: the first app its window shows, launched
-    // from the folder's icon. A folder with nothing to launch opens instead.
+    // A swipe-to-open folder's tap: its cover (#127), the app picked in its
+    // Edit or else the first one its window shows, launched from the
+    // folder's icon. A folder with nothing to launch opens instead.
     private fun launchFolderFirstItem(folder: LauncherItem, anchor: View) {
-        val first = viewModel.folderFirstMember(folder.id)
+        val first = viewModel.folderCoverMember(folder)
         if (first == null) {
             showFolderPopup(anchor, folder)
             return

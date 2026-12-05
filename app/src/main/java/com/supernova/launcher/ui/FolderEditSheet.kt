@@ -4,8 +4,10 @@ import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.DrawerGroup
+import com.supernova.launcher.data.FolderCover
 import com.supernova.launcher.data.GalleryIconCodec
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
@@ -17,8 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // A placed folder's Edit sheet (a launcher action's too): name, icon
-// (and Reshape, for a custom one), Keep sorted A to Z, Swipe to open folder,
-// and the swipe up and down actions. It is the app Edit sheet's layout with the app-only rows
+// (and Reshape, for a custom one), Keep sorted A to Z, Swipe to open folder
+// with its cover app and Show cover app (#127), and the swipe up and down
+// actions. It is the app Edit sheet's layout with the app-only rows
 // hidden. Name, icon and Reshape commit with Save, like the app sheet's
 // fields; the swipe switch and actions commit at once, as the app sheet's
 // swipe rows do.
@@ -76,6 +79,41 @@ object FolderEditSheet {
         binding.swipeDownRow.visibility = swipeRows
         binding.swipeToOpenSwitch.isChecked = swipeToOpen
         renderSwipes()
+        // Folder covers (#127): the app a tap opens and whether the folder
+        // wears it, shown while the folder opens on a swipe. Both commit at
+        // once, as the swipe switch does.
+        var coverId = (live() ?: folder).coverId
+        fun renderCover() {
+            val rows = if (isFolder && swipeToOpen) swipeRows else View.GONE
+            binding.coverAppRow.visibility = rows
+            binding.showCoverRow.visibility = rows
+            val picked = FolderCover.choices(viewModel.folderMembers(folder.id)).firstOrNull { it.id == coverId }
+            binding.coverAppValue.text = picked?.let { memberLabel(viewModel, it) }
+                ?: context.getString(R.string.folder_cover_first)
+        }
+        binding.showCoverSwitch.isChecked = (live() ?: folder).showCover
+        renderCover()
+        binding.coverAppRow.setOnClickListener {
+            val choices = FolderCover.choices(viewModel.folderMembers(folder.id))
+            val labels = listOf(context.getString(R.string.folder_cover_first)) +
+                choices.map { memberLabel(viewModel, it) }
+            // First app is the first place; a pick gone from the folder is it too.
+            val checked = choices.indexOfFirst { it.id == coverId } + 1
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.folder_cover_app)
+                .setSingleChoiceItems(labels.toTypedArray(), checked) { picker, which ->
+                    picker.dismiss()
+                    coverId = choices.getOrNull(which - 1)?.id
+                    viewModel.setFolderCover(folder.id, coverId)
+                    renderCover()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .showTracked()
+        }
+        binding.showCoverRow.setOnClickListener { binding.showCoverSwitch.toggle() }
+        binding.showCoverSwitch.setOnCheckedChangeListener { _, checked ->
+            viewModel.setFolderShowCover(folder.id, checked)
+        }
         // Keep sorted A to Z changes the folder's order, so a locked desktop
         // hides it with the swipe rows. It commits at once, as they do.
         binding.keepSortedRow.visibility = if (isFolder) swipeRows else View.GONE
@@ -89,6 +127,7 @@ object FolderEditSheet {
             swipeToOpen = checked
             viewModel.setFolderSwipeToOpen(folder.id, checked)
             renderSwipes()
+            renderCover()
         }
         binding.swipeUpRow.setOnClickListener {
             onEditSwipe(false) { picked -> upLabel = picked; renderSwipes() }
@@ -229,6 +268,10 @@ object FolderEditSheet {
             }
         }
     }
+
+    // A folder member's name as its icon shows it: its own edit's, else its label.
+    private fun memberLabel(viewModel: LauncherViewModel, member: LauncherItem): String =
+        viewModel.overrideFor(member)?.customLabel ?: member.label
 
     // A home or dock folder's apps in its own order; shortcuts and a
     // launcher action have no app icon to offer.

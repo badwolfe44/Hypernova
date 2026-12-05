@@ -1037,11 +1037,25 @@ class LauncherViewModel(
     fun folderLeaves(folderId: String): List<LauncherItem> =
         com.supernova.launcher.data.NestedFolders.leaves(state.value.model.items, folderId)
 
-    // The app a swipe-to-open folder's tap launches: the first one its window
-    // shows.
-    fun folderFirstMember(folderId: String): LauncherItem? = folderMembers(folderId).firstOrNull()
+    // The app a swipe-to-open folder's tap launches: its cover (#127), the
+    // one picked in its Edit, else the first one its window shows.
+    fun folderCoverMember(folder: LauncherItem): LauncherItem? =
+        com.supernova.launcher.data.FolderCover.cover(folder, folderMembers(folder.id))
+
+    // The member whose icon and name the folder shows in place of its
+    // preview, or null (FolderCover.face).
+    fun folderFace(folder: LauncherItem): LauncherItem? =
+        if (folder.itemType != ItemType.FOLDER || !folder.showCover) {
+            null
+        } else {
+            com.supernova.launcher.data.FolderCover.face(folder, folderMembers(folder.id))
+        }
 
     fun setFolderSwipeToOpen(folderId: String, on: Boolean) = persist { repository.setFolderSwipeToOpen(folderId, on) }
+
+    fun setFolderCover(folderId: String, coverId: String?) = persist { repository.setFolderCover(folderId, coverId) }
+
+    fun setFolderShowCover(folderId: String, on: Boolean) = persist { repository.setFolderShowCover(folderId, on) }
 
     // What overlaps a placed item from below and above on its page.
     fun stacking(item: LauncherItem): WorkspaceGeometry.Stacking {

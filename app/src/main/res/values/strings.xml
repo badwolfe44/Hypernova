@@ -562,6 +562,10 @@
         <item quantity="one">%1$d app is not installed here: %2$s. Its icons stay greyed until it is installed.</item>
         <item quantity="other">%1$d apps are not installed here: %2$s. Their icons stay greyed until they are installed.</item>
     </plurals>
+    <plurals name="import_summary_missing_widgets">
+        <item quantity="one">The widgets of %1$d app that is not installed here will be left out: %2$s.</item>
+        <item quantity="other">The widgets of %1$d apps that are not installed here will be left out: %2$s.</item>
+    </plurals>
     <plurals name="import_summary_more">
         <item quantity="one">%1$s and %2$d more</item>
         <item quantity="other">%1$s and %2$d more</item>

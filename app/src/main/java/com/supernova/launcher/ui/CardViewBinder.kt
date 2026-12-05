@@ -50,7 +50,14 @@ class CardViewBinder(
         val onOpenPlace: ((com.supernova.launcher.feed.CardPlace, View) -> Unit)? = null,
         // A countdowns card's date tapped: edit or delete it. Null for none
         // (the editor's preview).
-        val onCountdown: ((FeedCard, com.supernova.launcher.feed.CardCountdown) -> Unit)? = null
+        val onCountdown: ((FeedCard, com.supernova.launcher.feed.CardCountdown) -> Unit)? = null,
+        // A notes card's note tapped: open it in the note sheet. Null for
+        // none (the editor's preview).
+        val onNote: ((FeedCard) -> Unit)? = null,
+        // A notes card's checklist item ticked or unticked on the card: its
+        // place in the stored list, and the item as shown. Null for none
+        // (the editor's preview), where the boxes only show.
+        val onNoteTick: ((FeedCard, Int, com.supernova.launcher.feed.CardCheckItem) -> Unit)? = null
     )
 
     // The room one card has on this surface (the list's whole box and its
@@ -312,6 +319,15 @@ class CardViewBinder(
                 )
                 true
             }
+            FeaturedType.NOTES -> {
+                container.addView(
+                    notesView(context, card),
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+                true
+            }
             null -> false
         }
         container.visibility = if (shown) View.VISIBLE else View.GONE
@@ -464,6 +480,66 @@ class CardViewBinder(
         return list
     }
 
+    // A notes card: the note, then its checklist, each item a tick box that
+    // ticks on the card itself (a ticked one struck through and dimmed). A
+    // tap on the note opens it in the note sheet; with nothing written yet
+    // a dim line asks for one. Edit note and Clear ticked items are in the
+    // card's menu.
+    private fun notesView(context: Context, card: FeedCard): View {
+        val note = com.supernova.launcher.feed.CardNotes.of(card)
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val dim = (PLACE_SECONDARY_ALPHA shl 24) or (textColor and 0xFFFFFF)
+        val onNote = callbacks.onNote
+        val text = note.text.trimEnd()
+        val blank = com.supernova.launcher.feed.CardNotes.isBlank(note)
+        if (text.isNotBlank() || blank) {
+            list.addView(
+                TextView(context).apply {
+                    if (blank) {
+                        setText(R.string.card_notes_empty)
+                        setTextColor(dim)
+                    } else {
+                        this.text = text
+                        setTextColor(textColor)
+                    }
+                    textSizeOf(R.dimen.text_body)
+                    maxLines = NOTE_MAX_LINES
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    minHeight = context.dp(PLACE_ROW_MIN_DP)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+                    if (onNote != null) {
+                        foreground = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ripple_icon)
+                        setOnClickListener { onNote(card) }
+                    }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        val onTick = callbacks.onNoteTick
+        com.supernova.launcher.feed.CardNotes.shownItems(note).forEach { (index, item) ->
+            list.addView(
+                android.widget.CheckBox(context).apply {
+                    this.text = item.text.trim()
+                    isChecked = item.done
+                    setTextColor(if (item.done) dim else textColor)
+                    textSizeOf(R.dimen.text_body)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(textColor)
+                    minHeight = context.dp(PLACE_ROW_MIN_DP)
+                    if (item.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                    if (onTick != null) {
+                        setOnClickListener { onTick(card, index, item) }
+                    } else {
+                        isClickable = false
+                        isFocusable = false
+                    }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        return list
+    }
+
     private fun bindActions(binding: ItemFeedCustomBinding, card: FeedCard): Boolean {
         val flow = binding.customActions
         flow.removeAllViews()
@@ -471,7 +547,11 @@ class CardViewBinder(
         var count = 0
         card.actions.take(FeedCard.MAX_ACTIONS).forEach { action ->
             val type = FeaturedType.fromName(action.type) ?: return@forEach
-            if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES || type == FeaturedType.COUNTDOWNS) return@forEach
+            if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES || type == FeaturedType.COUNTDOWNS ||
+                type == FeaturedType.NOTES
+            ) {
+                return@forEach
+            }
             val label = action.label.ifBlank {
                 callbacks.labelForTarget(action.target)
                     ?: com.supernova.launcher.data.LaunchTarget.split(action.target).first.substringBefore('/')
@@ -500,6 +580,9 @@ class CardViewBinder(
         private const val PLACE_PIN_DP = 24
         private const val PLACE_PIN_GAP_DP = 14
         private const val PLACE_SECONDARY_ALPHA = 0xB3
+
+        // A notes card's note shows this many lines; the sheet has it all.
+        private const val NOTE_MAX_LINES = 12
 
         // An icon + label pill; also the feed's suggested-shortcut chip, so
         // both read as one family. The fill is a tint of the text color and

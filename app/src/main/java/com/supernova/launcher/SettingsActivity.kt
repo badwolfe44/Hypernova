@@ -645,11 +645,7 @@ class SettingsActivity : AppCompatActivity() {
             },
             pickDesktopGrid = ::showDesktopGridDialog,
             editSearchChips = ::showSearchChipsEditor,
-            editSearchSectionOrder = {
-                com.supernova.launcher.ui.settings.SearchSectionOrderDialog.show(
-                    this@SettingsActivity, viewModel.state.value.prefs.searchSectionOrder
-                ) { viewModel.set(Pref.searchSectionOrder, it) }
-            },
+            editSearchSectionOrder = ::showSearchSectionOrder,
             editSearchCalendars = ::showSearchCalendarsEditor,
             pickDrawerGrid = { showDrawerGridDialog() },
             pickDrawerGridLandscape = { showDrawerGridDialog(landscape = true) },
@@ -2827,7 +2823,36 @@ class SettingsActivity : AppCompatActivity() {
             CHECKLIST_BADGED -> showBadgedAppsPicker()
             CHECKLIST_CALENDARS -> showSearchCalendarsEditor()
             CHECKLIST_PHOTO_ALBUMS -> showFeedPhotoAlbums()
+            CHECKLIST_SECTION_ORDER -> showSearchSectionOrder()
             else -> viewModel.openChecklist = null
+        }
+    }
+
+    // Search > Result order (#73). The order being edited waits out a
+    // recreate as a checklist's ticks do (B126): its one key is the order
+    // as it would be stored.
+    private fun showSearchSectionOrder() {
+        val kept = viewModel.openChecklist?.takeIf { it.kind == CHECKLIST_SECTION_ORDER }?.keys?.firstOrNull()
+        val start = com.supernova.launcher.search.SearchSection.decode(
+            kept ?: viewModel.state.value.prefs.searchSectionOrder
+        )
+        fun keep(order: List<com.supernova.launcher.search.SearchSection>) {
+            viewModel.openChecklist = LauncherViewModel.OpenChecklist(
+                CHECKLIST_SECTION_ORDER,
+                listOf(com.supernova.launcher.search.SearchSection.encode(order)),
+                BooleanArray(0)
+            )
+        }
+        keep(start)
+        val dialog = com.supernova.launcher.ui.settings.SearchSectionOrderDialog.show(
+            this, start, ::keep
+        ) { viewModel.set(Pref.searchSectionOrder, it) }
+        // Closed by OK, Reset, Cancel or Back, or with the screen for good:
+        // the order goes. Closed by a recreate, it waits for the next screen.
+        dialog.setOnDismissListener {
+            if (!isChangingConfigurations && viewModel.openChecklist?.kind == CHECKLIST_SECTION_ORDER) {
+                viewModel.openChecklist = null
+            }
         }
     }
 
@@ -3174,6 +3199,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val CHECKLIST_BADGED = "badged_apps"
         private const val CHECKLIST_CALENDARS = "search_calendars"
         private const val CHECKLIST_PHOTO_ALBUMS = "feed_photo_albums"
+        private const val CHECKLIST_SECTION_ORDER = "search_section_order"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"

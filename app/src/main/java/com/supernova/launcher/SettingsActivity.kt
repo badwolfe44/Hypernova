@@ -63,6 +63,7 @@ import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.followLauncherAnimations
+import com.supernova.launcher.ui.settings.ChangedSettings
 import com.supernova.launcher.ui.settings.ColorSheet
 import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.ui.settings.PreviewController
@@ -439,6 +440,10 @@ class SettingsActivity : AppCompatActivity() {
     private var drawerLanding: String? = null
     private var cameFromDrawer = false
 
+    // The page a row of Changed settings led to (the Style tab's title for
+    // it), or 0: Back from that page returns to the list (#90).
+    private var changedLanding = 0
+
     private fun landedFromDrawer(): Boolean =
         cameFromDrawer && onGroupsPage() && groupsPane?.editing == drawerLanding
 
@@ -475,6 +480,9 @@ class SettingsActivity : AppCompatActivity() {
             // Opened from a drawer tab's or folder's menu: back from the
             // page it landed on goes back to the drawer (#247).
             landedFromDrawer() -> finish()
+            // A page Changed settings led to: back to that list, on the
+            // page's group (#90).
+            changedLanding != 0 && changedLanding == shownPageTitle() -> showChanged(changedLanding)
             // The Style tab opened from its row in the list: back to that
             // row, as from any section.
             styleFromList && currentTab == Tab.STYLE && currentSection == null -> {
@@ -488,6 +496,7 @@ class SettingsActivity : AppCompatActivity() {
             else -> {
                 val left = currentSection?.title
                 currentSection = null
+                changedLanding = 0
                 render()
                 // The root list comes back on the section just left.
                 left?.let(::scrollRootTo)
@@ -822,7 +831,8 @@ class SettingsActivity : AppCompatActivity() {
         savedInstanceState?.let { state ->
             currentTab = if (state.getString(STATE_TAB) == Tab.STYLE.name) Tab.STYLE else Tab.SETTINGS
             val sectionTitle = state.getInt(STATE_SECTION, 0)
-            currentSection = sections.firstOrNull { it.title == sectionTitle && sectionTitle != 0 }
+            currentSection = sectionTitled(sectionTitle)
+            changedLanding = state.getInt(STATE_CHANGED_LANDING, 0)
             restoredGroup = state.getString(STATE_GROUP)
             // Where it was on the page, too. The list and the app bar bring
             // back their own scroll, which a first showing of the page would
@@ -918,8 +928,15 @@ class SettingsActivity : AppCompatActivity() {
             binding.rootSearchInput.requestFocus()
             getSystemService(InputMethodManager::class.java)?.showSoftInput(binding.rootSearchInput, 0)
         }
-        binding.tabSettings.setOnClickListener { selectTab(Tab.SETTINGS) }
-        binding.tabStyle.setOnClickListener { selectTab(Tab.STYLE) }
+        // A tab picked by hand ends a visit from Changed settings.
+        binding.tabSettings.setOnClickListener {
+            changedLanding = 0
+            selectTab(Tab.SETTINGS)
+        }
+        binding.tabStyle.setOnClickListener {
+            changedLanding = 0
+            selectTab(Tab.STYLE)
+        }
         // Each pill clips its press ripple to its own rounded shape.
         binding.tabSettings.clipToOutline = true
         binding.tabStyle.clipToOutline = true
@@ -955,7 +972,7 @@ class SettingsActivity : AppCompatActivity() {
                             context = this@SettingsActivity, viewModel = viewModel, actions = actions
                         )
                         if (shownTitle != null) {
-                            currentSection = sections.firstOrNull { it.title == shownTitle }
+                            currentSection = sectionTitled(shownTitle)
                         }
                         // The root's rows capture their section objects, so
                         // it re-renders too: a cold start loads the cards
@@ -1094,6 +1111,7 @@ class SettingsActivity : AppCompatActivity() {
         outState.putBoolean(STATE_SEARCH_ACTIVE, searchActive)
         outState.putBoolean(STATE_STYLE_FROM_LIST, styleFromList)
         outState.putBoolean(STATE_CAME_FROM_DRAWER, cameFromDrawer)
+        outState.putInt(STATE_CHANGED_LANDING, changedLanding)
         drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
         outState.putBoolean(STATE_EXPORT_AFTER_PICK, exportAfterPick)
         outState.putBoolean(STATE_EXPORT_ICONS_AS_SHOWN, exportIconsAsShown)
@@ -1249,7 +1267,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.tabSettings.isSelected = currentTab == Tab.SETTINGS
         binding.tabStyle.isSelected = currentTab == Tab.STYLE
         val section = currentSection
-        backCallback.isEnabled = section != null || searchActive || (styleFromList && currentTab == Tab.STYLE)
+        backCallback.isEnabled = section != null || searchActive || (styleFromList && currentTab == Tab.STYLE) ||
+            (changedLanding != 0 && currentTab == Tab.STYLE)
 
         applyHeader(section)
         showGroupsPane(onGroupsPage())
@@ -1334,6 +1353,8 @@ class SettingsActivity : AppCompatActivity() {
                 add(SettingItem.Header(label))
                 // The Style tab is reachable from the list too: it was looked
                 // for here, among the other sections, and taken for gone.
+                // Changed settings heads the App card, beside Backup (#90).
+                if (label == R.string.settings_group_app) add(changedLink())
                 if (label == R.string.settings_group_customize) {
                     add(
                         SettingItem.SectionLink(
@@ -1374,6 +1395,100 @@ class SettingsActivity : AppCompatActivity() {
                 render()
             }
         )
+
+    private fun changedLink(): SettingItem.SectionLink =
+        SettingItem.SectionLink(
+            R.string.changed_settings,
+            icon = R.drawable.ic_settings_changed,
+            subtitle = { getString(R.string.changed_settings_subtitle) },
+            onClick = { showChanged() }
+        )
+
+    // A page by its title: a catalogue section, or the Changed settings
+    // list, worked out afresh; null for none (0 is the root).
+    private fun sectionTitled(@androidx.annotation.StringRes title: Int): SettingsSection? =
+        if (title == R.string.changed_settings) {
+            changedSection()
+        } else {
+            sections.firstOrNull { it.title == title && title != 0 }
+        }
+
+    // The page on show: a section's title, the Style tab's, or 0 for the root.
+    private fun shownPageTitle(): Int =
+        if (currentTab == Tab.STYLE && currentSection == null) styleSection.title else currentSection?.title ?: 0
+
+    // Changed settings (#90): every row whose setting is not what a fresh
+    // install has, under its page's name, with its value now and its
+    // default. Nothing is stored; it is worked out each time it opens.
+    private fun changedSection(): SettingsSection {
+        val changes = ChangedSettings.of(
+            sections + styleSection, viewModel.state.value.prefs, viewModel.freshSettings()
+        ) { on -> getString(if (on) R.string.mode_on else R.string.mode_off) }
+        val items = buildList<SettingItem> {
+            if (changes.isEmpty()) {
+                add(
+                    SettingItem.Row(
+                        0,
+                        onClick = {},
+                        titleText = getString(R.string.changed_settings_none),
+                        look = SettingItem.RowLook(tappable = false)
+                    )
+                )
+            }
+            changes.groupBy { it.page }.forEach { (page, rows) ->
+                add(SettingItem.Header(page))
+                rows.forEach { change ->
+                    add(
+                        SettingItem.Row(
+                            change.row.title,
+                            subtitle = { prefs -> changeSubtitle(change, change.row.hiddenBy(prefs)) },
+                            onClick = { openChange(change) }
+                        )
+                    )
+                }
+            }
+        }
+        return SettingsSection(R.string.changed_settings, items)
+    }
+
+    // "Off · default On", and for a row a setting hides now, what brings
+    // it back, as the settings search says it.
+    private fun changeSubtitle(change: ChangedSettings.Change, hidden: SettingItem.HiddenBy?): CharSequence? {
+        val value = when {
+            change.now == null -> null
+            change.default == null -> change.now
+            else -> getString(R.string.changed_settings_value, change.now, change.default)
+        }
+        val reason = hidden?.let(::hiddenReason) ?: return value
+        return if (value == null) reason else "$value · $reason"
+    }
+
+    // A changed row's page, landed on with the row flashed; a row a
+    // setting hides leads to that setting, as a search hit does. Back
+    // from there returns to the list.
+    private fun openChange(change: ChangedSettings.Change) {
+        val hidden = change.row.hiddenBy(viewModel.state.value.prefs)
+        val page = hidden?.page?.takeIf { it != 0 } ?: change.page
+        changedLanding = page
+        navigateTo(page, hidden?.setting ?: change.row.title)
+    }
+
+    // Opens Changed settings, made afresh, on the group of the page Back
+    // came from (0 for the top).
+    private fun showChanged(@androidx.annotation.StringRes fromPage: Int = 0) {
+        changedLanding = 0
+        if (currentTab != Tab.SETTINGS) {
+            currentTab = Tab.SETTINGS
+            styleFromList = false
+        }
+        currentSection = changedSection()
+        render()
+        val position = adapter.positionOf(fromPage)
+        if (position > 0) {
+            (binding.settingsRecycler.layoutManager as? LinearLayoutManager)
+                ?.scrollToPositionWithOffset(position, dp(72))
+        }
+    }
 
     // The root list and the Style tab wear the large header: a title that
     // scrolls away over the pinned search pill. A section screen wears the
@@ -1534,12 +1649,17 @@ class SettingsActivity : AppCompatActivity() {
         if (hidden == null) {
             return if (hit.byDescription) "${entry.sectionLabel} · ${entry.description}" else entry.sectionLabel
         }
+        return "${entry.sectionLabel} · ${hiddenReason(hidden)}"
+    }
+
+    // What brings back a row a setting hides: "Needs Show dock on".
+    private fun hiddenReason(hidden: SettingItem.HiddenBy): String {
         val reason = when (hidden.needs) {
             SettingItem.HiddenBy.Needs.ON -> R.string.settings_search_needs_on
             SettingItem.HiddenBy.Needs.OFF -> R.string.settings_search_needs_off
             SettingItem.HiddenBy.Needs.OTHER -> R.string.settings_search_depends_on
         }
-        return "${entry.sectionLabel} · ${getString(reason, getString(hidden.setting))}"
+        return getString(reason, getString(hidden.setting))
     }
 
     private fun setSearchActive(active: Boolean) {
@@ -1615,7 +1735,8 @@ class SettingsActivity : AppCompatActivity() {
         if (tab == currentTab) {
             // Still the Style tab, now not reached from the list: Back must
             // not stay armed for a return that is no longer there (B104).
-            backCallback.isEnabled = currentSection != null || searchActive
+            backCallback.isEnabled = currentSection != null || searchActive ||
+                (changedLanding != 0 && currentTab == Tab.STYLE)
             return
         }
         // A section's search lives in its toolbar, which the other tab
@@ -3416,6 +3537,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val CHECKLIST_SECTION_ORDER = "search_section_order"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
+        private const val STATE_CHANGED_LANDING = "settings_changed_landing"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"
 
         // Grouped pages' cards on a styled Settings surface: how far toward

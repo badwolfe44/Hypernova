@@ -337,6 +337,10 @@ class LauncherActivity :
             override fun announce(message: Int) = announce(getString(message))
 
             override fun announce(message: String) = binding.root.announceForAccessibility(message)
+
+            override fun dialogContext(): android.content.Context = this@LauncherActivity
+
+            override fun overrideFor(item: LauncherItem) = viewModel.overrideFor(item)
         }
     )
     private lateinit var pageDrag: com.supernova.launcher.ui.PageDragController

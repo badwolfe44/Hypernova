@@ -13,6 +13,7 @@ import com.supernova.launcher.R
 import com.supernova.launcher.data.AccessibleMoves
 import com.supernova.launcher.data.AccessibleMoves.Move
 import com.supernova.launcher.data.AccessibleMoves.Place
+import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LauncherItem
@@ -36,6 +37,12 @@ class ItemMoveActions(private val host: Host) {
         fun moveWidgetToPage(itemId: String, page: Int, rect: WorkspaceGeometry.CellRect)
         fun announce(message: Int)
         fun announce(message: String)
+        // The activity, for the Move to list's dialog: a widget's view is
+        // built on the application context, which has no window to show a
+        // dialog in.
+        fun dialogContext(): Context
+        // An icon's rename, the name it is shown and read by.
+        fun overrideFor(item: LauncherItem): AppOverride?
     }
 
     fun attach(view: View, itemId: String) {
@@ -51,7 +58,7 @@ class ItemMoveActions(private val host: Host) {
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
                 if (action == R.id.a11y_move_to_list && hasPlaces(itemId)) {
-                    showMoveTo(host.context, itemId)
+                    showMoveTo(this@ItemMoveActions.host.dialogContext(), itemId)
                     return true
                 }
                 val move = MOVES_BY_ACTION[action] ?: return super.performAccessibilityAction(host, action, args)
@@ -82,7 +89,7 @@ class ItemMoveActions(private val host: Host) {
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
                 if (action == R.id.a11y_move_to_list && hasPlaces(itemId)) {
-                    showMoveTo(host.context, itemId)
+                    showMoveTo(this@ItemMoveActions.host.dialogContext(), itemId)
                     return true
                 }
                 val pageMove = MOVES_BY_ACTION[action]?.takeIf { it in widgetPageMoves(itemId) }
@@ -227,8 +234,9 @@ class ItemMoveActions(private val host: Host) {
             ?: context.getString(R.string.move_to_folder_unnamed)
     }
 
+    // The name the icon shows: its rename first, as the dock draws it.
     private fun nameOf(context: Context, item: LauncherItem): String? =
-        item.label.trim().takeIf { it.isNotEmpty() }
+        (host.overrideFor(item)?.customLabel ?: item.label).trim().takeIf { it.isNotEmpty() }
             ?: context.getString(R.string.folder).takeIf { item.itemType == ItemType.FOLDER }
 
     // Read again at the pick: the layout may have changed under the list.

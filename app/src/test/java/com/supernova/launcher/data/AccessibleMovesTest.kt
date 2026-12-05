@@ -249,4 +249,27 @@ class AccessibleMovesTest {
         val model = LauncherModel(pageCount = 1, items = listOf(icon))
         assertTrue(AccessibleMoves.places(model, icon, noDock).isEmpty())
     }
+
+    @Test
+    fun `a folder the dock doesn't show isn't listed, nor a folder inside it`() {
+        val icon = app("a", 0, 0, 0)
+        val docked = LauncherItem(id = "games", itemType = ItemType.FOLDER, container = ContainerType.DOCK, rank = 1)
+        val inner = LauncherItem(
+            id = "inner", itemType = ItemType.FOLDER, container = ContainerType.FOLDER, folderId = "games"
+        )
+        val past = LauncherItem(id = "past", itemType = ItemType.FOLDER, container = ContainerType.DOCK, rank = 9)
+        val model = LauncherModel(pageCount = 1, items = listOf(icon, docked, inner, past, folder("desk", 0, 1, 0)))
+
+        fun folders(g: AccessibleMoves.Grid) =
+            AccessibleMoves.places(model, icon, g).filterIsInstance<Place.Folder>()
+        // The dock on: its folders and the ones inside them are listed, but
+        // not one in a slot past the dock's last.
+        assertEquals(listOf(Place.Folder("games"), Place.Folder("inner"), Place.Folder("desk")), folders(grid))
+        // The dock off: its items stay but none is shown, so only the
+        // desktop's folder is listed, and a pick of a dock one goes nowhere.
+        val noDock = grid.copy(dockSlots = 0)
+        assertEquals(listOf(Place.Folder("desk")), folders(noDock))
+        assertNull(AccessibleMoves.placeTarget(model, icon, Place.Folder("inner"), noDock))
+        assertEquals(Target.Folder("desk"), AccessibleMoves.placeTarget(model, icon, Place.Folder("desk"), noDock))
+    }
 }

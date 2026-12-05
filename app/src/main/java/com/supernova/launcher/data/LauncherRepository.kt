@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
@@ -1021,6 +1023,16 @@ class LauncherRepository(private val context: Context) {
     fun autoBackups(): List<File> =
         autoBackupDir.listFiles()?.sortedByDescending { it.name }.orEmpty()
 
+    // Settings > Automatic backups: each snapshot with what it holds, newest
+    // first, read off the main thread. Counts are null for a file that
+    // can't be read as a backup.
+    internal suspend fun autoBackupEntries(): List<AutoBackupEntry> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            autoBackups().map { file ->
+                AutoBackupEntry(file, runCatching { autoBackupCounts(file.readText()) }.getOrNull())
+            }
+        }
+
     // Settings > Automatic backups > Delete: one snapshot removed by hand,
     // off the main thread. Only a file in the snapshots folder, so a stale
     // entry can't reach anything else; one rotation already took counts as
@@ -1770,6 +1782,24 @@ class LauncherRepository(private val context: Context) {
 // null for a name that doesn't carry one.
 internal fun autoBackupStamp(name: String): Long? =
     name.removePrefix("layout-").removeSuffix(".json").toLongOrNull()
+
+// What an automatic backup holds, so the list can tell them apart.
+internal data class AutoBackupCounts(val items: Int, val pages: Int)
+
+internal data class AutoBackupEntry(val file: File, val counts: AutoBackupCounts?)
+
+// Read from the backup's JSON as it stands, without decoding the whole
+// payload: every item (those in folders and the dock included, as a
+// restore counts them) and the home pages, clamped as a restore would. Null
+// for text that isn't a launcher backup.
+internal fun autoBackupCounts(raw: String): AutoBackupCounts? = runCatching {
+    Json.parseToJsonElement(raw).jsonObject["model"]?.jsonObject?.let { model ->
+        AutoBackupCounts(
+            items = model["items"]?.jsonArray?.size ?: 0,
+            pages = (model["pageCount"]?.jsonPrimitive?.intOrNull ?: 1).coerceIn(1, LauncherRepository.MAX_PAGES)
+        )
+    }
+}.getOrNull()
 
 // Deletes file when it sits directly in dir. Whether it is gone afterwards.
 internal fun deleteAutoBackupIn(dir: File, file: File): Boolean {

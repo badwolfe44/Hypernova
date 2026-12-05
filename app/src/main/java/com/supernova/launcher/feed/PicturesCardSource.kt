@@ -87,10 +87,10 @@ class PicturesCardSource(
         queryJob?.cancel()
         val chosen = if (kind == PicturesQuery.Kind.PHOTOS) albums() else emptySet()
         queryJob = scope.launch {
-            val (pictures, newestBucket) = withContext(Dispatchers.IO) { queryLatest(chosen) }
+            val (pictures, bucket) = withContext(Dispatchers.IO) { queryLatest(chosen) }
             val partial = PicturesQuery.hasPartialAccessOnly(context)
             val anyChosen = !partial || pictures.isNotEmpty() || withContext(Dispatchers.IO) { anyReadable() }
-            val album = PicturesQuery.albumToOpen(kind, chosen, newestBucket)
+            val album = PicturesQuery.albumToOpen(kind, chosen, bucket)
             if (shown) state.value = PicturesState.Pictures(pictures, partial, anyChosen, chosen.isNotEmpty(), album)
         }
     }
@@ -103,7 +103,8 @@ class PicturesCardSource(
         )?.use { it.moveToFirst() } ?: false
     }.getOrDefault(true)
 
-    // The newest pictures, with the folder id of the first (null for none).
+    // The newest pictures, with the folder id they all share (null for
+    // none, or for pictures from several folders: PicturesQuery.sharedBucket).
     private fun queryLatest(albums: Set<String>): Pair<List<Picture>, Long?> = runLogged("read latest pictures") {
         val args = Bundle().apply {
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, PicturesQuery.selection(kind, albums))
@@ -125,11 +126,11 @@ class PicturesCardSource(
         )?.use { cursor ->
             val before = kept
             val now = LinkedHashMap<Long, Pair<Long, Picture>>()
-            var newestBucket: Long? = null
+            val buckets = ArrayList<Long?>()
             while (cursor.moveToNext() && now.size < PicturesQuery.MAX_PICTURES) {
                 val id = cursor.getLong(0)
                 val modified = cursor.getLong(2)
-                if (now.isEmpty() && !cursor.isNull(3)) newestBucket = cursor.getLong(3)
+                buckets += if (cursor.isNull(3)) null else cursor.getLong(3)
                 val picture = before[id]?.takeIf { it.first == modified }?.second
                     ?: Picture(
                         ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id),
@@ -139,7 +140,7 @@ class PicturesCardSource(
             }
             // A picture whose thumbnail failed is tried again next time.
             kept = now.filterValues { it.second.thumbnail != null }
-            now.values.map { it.second } to newestBucket
+            now.values.map { it.second } to PicturesQuery.sharedBucket(buckets)
         }
     }.getOrNull() ?: (emptyList<Picture>() to null)
 

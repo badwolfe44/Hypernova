@@ -23,12 +23,19 @@ object PicturesQuery {
     // The folder's id, which a gallery opens an album by.
     const val BUCKET_COLUMN = "bucket_id"
 
-    // The album a card's header opens in the gallery, by the folder of the
-    // newest picture the card shows: the Screenshots card's, or the one
-    // album the Photos card is limited to. Null opens the gallery app
-    // itself: Photos over every album or several, or nothing shown yet.
-    fun albumToOpen(kind: Kind, albums: Collection<String>, newestBucket: Long?): Long? =
-        if (kind == Kind.SCREENSHOTS || albums.size == 1) newestBucket else null
+    // The album a card's header opens in the gallery, by the folder the
+    // pictures the card shows are in (`bucket`, from sharedBucket): the
+    // Screenshots card's, or the one album the Photos card is limited to.
+    // Null opens the gallery app itself: Photos over every album or
+    // several, nothing shown yet, or pictures from more than one folder.
+    fun albumToOpen(kind: Kind, albums: Collection<String>, bucket: Long?): Long? =
+        if (kind == Kind.SCREENSHOTS || albums.size == 1) bucket else null
+
+    // The one folder id all these shown pictures share, or null when they
+    // are in several or none is known. The cards match folders by name, so
+    // two folders called "Screenshots" (or "Camera", one on the SD card)
+    // both show, and opening only one of them would leave the others out.
+    fun sharedBucket(buckets: List<Long?>): Long? = buckets.distinct().singleOrNull()
 
     // `albums`: the folders the Photos card is limited to, empty for every
     // one (the Screenshots card ignores them).

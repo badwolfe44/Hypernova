@@ -19,17 +19,28 @@ object SettingReset {
         else -> false
     }
 
-    // Whether the row already has what `defaults` gives it.
+    // Whether the row already has its default.
     fun atDefault(row: SettingItem, prefs: LauncherPrefs, defaults: LauncherPrefs): Boolean =
-        value(row, prefs) == value(row, defaults)
+        valueOf(row, prefs) == defaultOf(row, defaults)
 
-    // Sets the row to what `source` has: the defaults for a reset, the
-    // settings as they were for its Undo.
-    fun takeFrom(row: SettingItem, source: LauncherPrefs) {
+    // Puts the row back to its default.
+    fun reset(row: SettingItem, defaults: LauncherPrefs) = put(row, defaultOf(row, defaults))
+
+    // The row's value in `prefs`: what an Undo puts back (put). A setting
+    // kept outside the settings (Scheduled export's) reads its own.
+    fun valueOf(row: SettingItem, prefs: LauncherPrefs): Any? = when (row) {
+        is SettingItem.Toggle -> row.get(prefs)
+        is SettingItem.Slider -> row.get(prefs)
+        is SettingItem.Row -> row.held?.value?.invoke(prefs)
+        else -> null
+    }
+
+    // Writes `value`, one valueOf gave for the row, through its own setter.
+    fun put(row: SettingItem, value: Any?) {
         when (row) {
-            is SettingItem.Toggle -> row.set(row.get(source))
-            is SettingItem.Slider -> row.set(row.get(source))
-            is SettingItem.Row -> row.held?.takeFrom(source)
+            is SettingItem.Toggle -> (value as? Boolean)?.let(row.set)
+            is SettingItem.Slider -> (value as? Int)?.let(row.set)
+            is SettingItem.Row -> row.held?.put(value)
             else -> Unit
         }
     }
@@ -40,10 +51,8 @@ object SettingReset {
     fun find(pages: List<SettingsSection>, @StringRes page: Int, @StringRes title: Int): SettingItem? =
         pages.firstOrNull { it.title == page }?.items?.firstOrNull { it.title == title && resettable(it) }
 
-    private fun value(row: SettingItem, prefs: LauncherPrefs): Any? = when (row) {
-        is SettingItem.Toggle -> row.get(prefs)
-        is SettingItem.Slider -> row.get(prefs)
-        is SettingItem.Row -> row.held?.value?.invoke(prefs)
-        else -> null
+    private fun defaultOf(row: SettingItem, defaults: LauncherPrefs): Any? = when (row) {
+        is SettingItem.Row -> row.held?.defaultIn(defaults)
+        else -> valueOf(row, defaults)
     }
 }

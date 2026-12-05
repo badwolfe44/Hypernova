@@ -82,12 +82,14 @@ class SettingResetTest {
         )
         stored = before
 
-        listOf(toggle, slider, choice).forEach { SettingReset.takeFrom(it, defaults) }
+        val rows = listOf(toggle, slider, choice)
+        val was = rows.map { SettingReset.valueOf(it, before) }
+        rows.forEach { SettingReset.reset(it, defaults) }
         assertEquals(defaults.dockEnabled, stored.dockEnabled)
         assertEquals(defaults.drawerColumns, stored.drawerColumns)
         assertEquals(defaults.drawerStyle, stored.drawerStyle)
 
-        listOf(toggle, slider, choice).forEach { SettingReset.takeFrom(it, before) }
+        rows.zip(was).forEach { (row, value) -> SettingReset.put(row, value) }
         assertEquals(before, stored)
     }
 
@@ -96,7 +98,7 @@ class SettingResetTest {
         val before = defaults.copy(dockEnabled = !defaults.dockEnabled, drawerColumns = defaults.drawerColumns + 1)
         stored = before
 
-        SettingReset.takeFrom(slider, defaults)
+        SettingReset.reset(slider, defaults)
 
         assertEquals(before.copy(drawerColumns = defaults.drawerColumns), stored)
     }
@@ -112,6 +114,41 @@ class SettingResetTest {
         assertSame(choice, SettingReset.find(pages, 2, 12))
         assertNull(SettingReset.find(pages, 1, 11))
         assertNull(SettingReset.find(pages, 3, 10))
+    }
+
+    // Scheduled export's rows read and write its own state, not the
+    // settings, and give their own default: a changed one is not at its
+    // default, a reset writes that default and its Undo the value it had.
+    @Test
+    fun aSettingKeptOutsideTheSettingsUsesItsOwnDefault() {
+        var outside = 7
+        val keep = SettingItem.Row(17, onClick = {})
+            .holding({ outside }, { outside = it }, default = { 3 })
+
+        assertFalse(SettingReset.atDefault(keep, defaults, defaults))
+        val was = SettingReset.valueOf(keep, defaults)
+        SettingReset.reset(keep, defaults)
+        assertEquals(3, outside)
+        assertTrue(SettingReset.atDefault(keep, defaults, defaults))
+
+        SettingReset.put(keep, was)
+        assertEquals(7, outside)
+    }
+
+    // A row whose pick does more than write (Web search's Custom asks for a
+    // URL) holds a plain setter, so an Undo writes the value back as is.
+    @Test
+    fun anUndoWritesThroughTheHeldSetterNotThePick() {
+        var picked = 0
+        var written: DrawerStyle? = null
+        val row = SettingItem.Row(18, onClick = {})
+            .holding({ it.drawerStyle }) { picked++ }
+            .holding({ it.drawerStyle }) { written = it }
+
+        SettingReset.put(row, otherStyle())
+
+        assertEquals(0, picked)
+        assertEquals(otherStyle(), written)
     }
 
     @Test

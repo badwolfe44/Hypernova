@@ -161,14 +161,30 @@ sealed class SettingItem {
 
         fun onLongPress(action: () -> Unit): Row = apply { onLongClick = action }
 
-        fun <T> holding(value: (LauncherPrefs) -> T, set: (T) -> Unit): Row = apply { held = Held(value, set) }
+        fun <T> holding(value: (LauncherPrefs) -> T, set: (T) -> Unit): Row = holding(value, set, value)
+
+        // As holding, with the setting's default given apart: one kept
+        // outside the settings (Scheduled export's) gives its own.
+        fun <T> holding(
+            value: (LauncherPrefs) -> T,
+            set: (T) -> Unit,
+            default: (LauncherPrefs) -> T
+        ): Row = apply { held = Held(value, set, default) }
     }
 
-    // A row's setting: the value it has in a set of settings, and what
-    // writes one, as a pick from the row does.
-    class Held<T>(val value: (LauncherPrefs) -> T, private val set: (T) -> Unit) {
-        // Sets it to what `source` has.
-        fun takeFrom(source: LauncherPrefs) = set(value(source))
+    // A row's setting: the value it has in a set of settings, its default,
+    // and what writes one, as a pick from the row does.
+    class Held<T>(
+        val value: (LauncherPrefs) -> T,
+        private val set: (T) -> Unit,
+        private val default: (LauncherPrefs) -> T = value
+    ) {
+        // Its default, given a fresh install's settings.
+        fun defaultIn(defaults: LauncherPrefs): T = default(defaults)
+
+        // Writes `value`, one this setting had (value or defaultIn).
+        @Suppress("UNCHECKED_CAST")
+        fun put(value: Any?) = set(value as T)
     }
 
     // How a Row dresses in its card: the icon in its leading tile, 0 for

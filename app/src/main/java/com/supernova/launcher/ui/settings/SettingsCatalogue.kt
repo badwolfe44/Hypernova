@@ -374,7 +374,7 @@ object SettingsCatalogue {
             look = SettingItem.RowLook(
                 R.drawable.ic_style_accent, swatch = { context.getColor(it.accentColor.colorRes) }
             )
-        )
+        ).holding({ it.accentColor }) { viewModel.set(Pref.accentColor, it) }
     }
 
     // The widgets' preset: the accents, then the widget-only presets. An
@@ -429,6 +429,26 @@ object SettingsCatalogue {
                 com.supernova.launcher.widget.WidgetColors.supported() &&
                     (it.widgetColorMode == WidgetColorMode.ACCENT || it.widgetColorMode == WidgetColorMode.CUSTOM)
             }
+        ).holding(
+            // The mode with its accent, or with its colour: what a pick
+            // writes. A long press (#91) puts back the default accent.
+            value = { prefs ->
+                prefs.widgetColorMode to
+                    (if (prefs.widgetColorMode == WidgetColorMode.ACCENT) prefs.widgetColorAccent else prefs.widgetColorCustom)
+            },
+            set = { (mode, color) ->
+                viewModel.setAll(
+                    listOf(
+                        PrefWrite(Pref.widgetColorMode, mode),
+                        if (color is AccentColor) {
+                            PrefWrite(Pref.widgetColorAccent, color)
+                        } else {
+                            PrefWrite(Pref.widgetColorCustom, color as String)
+                        }
+                    )
+                )
+            },
+            default = { WidgetColorMode.ACCENT to it.widgetColorAccent }
         )
     }
 
@@ -457,7 +477,7 @@ object SettingsCatalogue {
             look = SettingItem.RowLook(
                 swatch = { com.supernova.launcher.widget.WidgetColors.parseColor(it.widgetColorCustom) ?: accentOf(it) }
             )
-        )
+        ).holding({ it.widgetColorCustom }) { viewModel.set(Pref.widgetColorCustom, it) }
     }
 
     // A stored colour's curated entry; one not in the list reads as Default.
@@ -1355,7 +1375,7 @@ object SettingsCatalogue {
                         ) { viewModel.set(Pref.drawerDefaultTab, it) }
                     },
                     visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
-                ),
+                ).holding({ it.drawerDefaultTab }) { viewModel.set(Pref.drawerDefaultTab, it) },
                 SettingItem.Toggle(
                     R.string.drawer_hide_all_tab,
                     get = { it.drawerHideAllTab },
@@ -1458,7 +1478,10 @@ object SettingsCatalogue {
                     } else {
                         viewModel.set(Pref.searchWebProvider, it)
                     }
-                },
+                }
+                    // A long press's Undo (#91) puts Custom back as it was,
+                    // its URL kept, with no dialog.
+                    .holding({ it.searchWebProvider }) { viewModel.set(Pref.searchWebProvider, it) },
                 SettingItem.Row(
                     R.string.search_web_custom_url,
                     subtitle = { it.searchWebCustomUrl },
@@ -2577,7 +2600,15 @@ object SettingsCatalogue {
                     current = { actions.scheduledExport().frequency },
                     label = ::exportFrequencyLabel,
                     subtitle = { scheduledExportSummary(context, actions.scheduledExport()) }
-                ) { actions.setExportFrequency(it) }.describedBy(R.string.scheduled_export_description),
+                ) { actions.setExportFrequency(it) }
+                    // Kept outside the settings: a long press (#91) compares
+                    // with, and puts back, a fresh ScheduledExport's.
+                    .holding(
+                        { actions.scheduledExport().frequency },
+                        { actions.setExportFrequency(it) },
+                        default = { com.supernova.launcher.data.ScheduledExport().frequency }
+                    )
+                    .describedBy(R.string.scheduled_export_description),
                 SettingItem.Row(
                     R.string.scheduled_export_folder,
                     subtitle = { _ -> exportFolderText(context, actions.scheduledExport()) },
@@ -2590,7 +2621,11 @@ object SettingsCatalogue {
                     label = {
                         context.resources.getQuantityString(R.plurals.scheduled_export_keep_count, it, it)
                     }
-                ) { actions.setExportKeep(it) },
+                ) { actions.setExportKeep(it) }.holding(
+                    { actions.scheduledExport().keep },
+                    { actions.setExportKeep(it) },
+                    default = { com.supernova.launcher.data.ScheduledExport().keep }
+                ),
                 SettingItem.Row(
                     R.string.scheduled_export_now,
                     subtitle = { scheduledExportStatus(context, actions.scheduledExport()) },

@@ -999,6 +999,11 @@ class LauncherViewModel(
 
     fun moveIntoFolder(itemId: String, folderId: String) = persist { repository.moveItemIntoFolder(itemId, folderId) }
 
+    // A drop inside a folder a drag sprang open, at its place among the
+    // folder's icons.
+    fun dropIntoFolder(item: LauncherItem, folderId: String, index: Int) =
+        persist { repository.dropIntoFolder(item, folderId, index) }
+
     fun applyFolderChecklist(folderId: String, added: List<LaunchableApp>, removedIds: Set<String>) =
         persist { repository.applyFolderChecklist(folderId, added, removedIds) }
 

@@ -148,6 +148,17 @@ class DragLayer @JvmOverloads constructor(
         view.y = fingerRawY - origin[1] - grabY
     }
 
+    // Hides the picture while another window carries the drag (a folder it
+    // sprang open draws its own), and shows it again; it stays in hand
+    // either way. Faded over durationMs, 0 at once.
+    fun showPicture(shown: Boolean, durationMs: Long) {
+        val view = dragView ?: return
+        if (settling) return
+        val alpha = if (shown) 1f else 0f
+        view.animate().alpha(alpha).setDuration(durationMs.coerceAtLeast(0L)).start()
+        if (durationMs <= 0L) view.alpha = alpha
+    }
+
     // The picture's on-screen rect, scale included. Cell maths works from this
     // rather than from the finger, so an item lands where it is seen.
     fun visualRect(): RectF? {

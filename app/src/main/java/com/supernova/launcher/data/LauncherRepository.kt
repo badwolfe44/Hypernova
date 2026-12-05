@@ -426,6 +426,12 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // A drop inside a folder a drag sprang open, at the place it was let go
+    // (FolderDrops). An item new to the layout comes in with its own id.
+    suspend fun dropIntoFolder(item: LauncherItem, folderId: String, index: Int) {
+        mutate { current -> FolderDrops.inserted(current, item, folderId, index) }
+    }
+
     // Select apps' result, in one change: the ticked apps come in as new items
     // (drawer copies), the unticked ones go, and a folder left too small gives
     // way.

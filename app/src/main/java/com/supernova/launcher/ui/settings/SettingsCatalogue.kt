@@ -1866,6 +1866,17 @@ object SettingsCatalogue {
                         }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // How many starred contacts the card shows; eight until changed.
+                add(
+                    SettingItem.Slider(
+                        R.string.feed_contacts_count,
+                        min = 1, max = Pref.FEED_CONTACTS_MAX,
+                        get = { it.feedContactsCount },
+                        set = { viewModel.set(Pref.feedContactsCount, it) },
+                        display = { context.resources.getQuantityString(R.plurals.feed_contacts_count_value, it, it) }
+                    ).hiddenWhen { needsOn(R.string.feed_contacts_title, !it.feedShowContacts) }
+                        .waitsOn(R.string.feed_enabled, feedOff).nested()
+                )
                 add(
                     SettingItem.Toggle(
                         R.string.feed_photos_title,

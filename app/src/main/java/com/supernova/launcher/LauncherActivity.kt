@@ -2087,6 +2087,11 @@ class LauncherActivity :
                     }
                 }
 
+                override fun longPressContact(
+                    contact: com.supernova.launcher.feed.ContactsCardSource.Starred,
+                    anchor: View
+                ) = showStarredContactMenu(contact, anchor)
+
                 override fun requestPicturesPermission() {
                     val permission =
                         com.supernova.launcher.feed.PicturesQuery.permissionFor(android.os.Build.VERSION.SDK_INT)
@@ -4189,6 +4194,47 @@ class LauncherActivity :
         }
         menu.show(anchor, menuTouchX)
         return menu
+    }
+
+    // A starred contact's tile held in the feed (#85): Call and Message on
+    // its default number, as contact search's card has them (#72), plus a
+    // pick of every number when it has more. Call opens the dialer with the
+    // number in it; it places no call by itself.
+    private fun showStarredContactMenu(contact: com.supernova.launcher.feed.ContactsCardSource.Starred, anchor: View) {
+        val actions = com.supernova.launcher.feed.StarredContactActions
+        val number = actions.defaultNumber(contact.numbers)
+        val offered = actions.of(contact.numbers)
+        if (number == null || offered.isEmpty()) {
+            Toast.makeText(this, R.string.contact_no_number, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val contactActions = com.supernova.launcher.ui.ContactActions
+        val menu = newItemPopup()
+        offered.forEach { action ->
+            when (action) {
+                com.supernova.launcher.feed.StarredContactActions.Action.CALL ->
+                    menu.addRow(getString(R.string.contact_call), R.drawable.ic_action_phone) {
+                        contactActions.dial(this, number)
+                    }
+                com.supernova.launcher.feed.StarredContactActions.Action.MESSAGE ->
+                    menu.addRow(getString(R.string.contact_message), R.drawable.ic_action_message) {
+                        contactActions.message(this, number)
+                    }
+                com.supernova.launcher.feed.StarredContactActions.Action.CALL_OTHER ->
+                    menu.addRow(getString(R.string.contact_call_other), R.drawable.ic_action_phone) {
+                        contactActions.chooseNumber(this, contact.displayName, contact.numbers) {
+                            contactActions.dial(this, it)
+                        }
+                    }
+                com.supernova.launcher.feed.StarredContactActions.Action.MESSAGE_OTHER ->
+                    menu.addRow(getString(R.string.contact_message_other), R.drawable.ic_action_message) {
+                        contactActions.chooseNumber(this, contact.displayName, contact.numbers) {
+                            contactActions.message(this, it)
+                        }
+                    }
+            }
+        }
+        menu.show(anchor, menuTouchX)
     }
 
     // An app shortcut long-pressed in search:

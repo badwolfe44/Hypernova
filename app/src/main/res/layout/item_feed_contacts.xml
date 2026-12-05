@@ -15,13 +15,14 @@
         android:textSize="@dimen/text_secondary"
         android:textStyle="bold" />
 
-    <!-- Circular photo/letter tiles are added programmatically (<= 8). -->
-    <LinearLayout
+    <!-- Circular photo/letter tiles are added programmatically, as many as
+         Starred contacts shown says (eight until changed), wrapping onto
+         more lines when they don't fit on one. -->
+    <com.supernova.launcher.ui.FlowLayout
         android:id="@+id/contactsRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_sm"
-        android:orientation="horizontal" />
+        android:layout_marginTop="@dimen/space_sm" />
 
     <TextView
         android:id="@+id/contactsPermissionText"

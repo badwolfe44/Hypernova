@@ -684,6 +684,10 @@
     <string name="contact_call">Call</string>
     <string name="contact_message">Message</string>
     <string name="contact_choose_number">Choose number</string>
+    <!-- A starred contact held in the feed: Call or Message on a number other than the default one. -->
+    <string name="contact_call_other">Call another number</string>
+    <string name="contact_message_other">Message another number</string>
+    <string name="contact_no_number">This contact has no phone number</string>
     <!-- A number in the contact's number chooser: its type (Mobile, Work) and the number. -->
     <string name="contact_number_row">%1$s · %2$s</string>
     <string name="search_contact_cards">Contact card view</string>
@@ -1339,6 +1343,13 @@
     <string name="cards_media_title">Media controls</string>
     <string name="feed_show_calendar">Show upcoming events</string>
     <string name="feed_show_contacts">Show starred contacts</string>
+    <string name="feed_contacts_count">Starred contacts shown</string>
+    <plurals name="feed_contacts_count_value">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
+    <!-- Read out for a held starred-contact tile in the feed. -->
+    <string name="feed_contact_actions">Call or message</string>
     <string name="feed_media_needs_access">Needs notification access</string>
     <string name="feed_media_needs_access_summary">Tap to grant it, so the card can show what’s playing</string>
     <string name="feed_disabled_hint">Enable the feed page in Settings first</string>

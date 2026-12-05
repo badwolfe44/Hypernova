@@ -82,33 +82,9 @@ class ContactSearchProvider(
         return candidates
     }
 
-    // The contact's numbers, the default first (ContactNumbers.ordered). The
-    // provider's rows come in the order they were added, which is what
-    // decides when no number is the default or a primary.
-    private fun phoneNumbers(contactId: Long): List<ContactNumbers.Phone> = runLogged("read contact numbers") {
-        val phones = mutableListOf<ContactNumbers.Phone>()
-        context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            PHONE_PROJECTION,
-            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
-            arrayOf(contactId.toString()),
-            "${ContactsContract.CommonDataKinds.Phone._ID} ASC"
-        )?.use { cursor ->
-            while (cursor.moveToNext()) {
-                phones.add(
-                    ContactNumbers.Phone(
-                        number = cursor.getString(PHONE_NUMBER).orEmpty(),
-                        type = cursor.getInt(PHONE_TYPE),
-                        label = cursor.getString(PHONE_LABEL),
-                        primary = cursor.getInt(PHONE_PRIMARY) != 0,
-                        superPrimary = cursor.getInt(PHONE_SUPER_PRIMARY) != 0,
-                        normalized = cursor.getString(PHONE_NORMALIZED)
-                    )
-                )
-            }
-        }
-        ContactNumbers.ordered(phones)
-    }.getOrNull().orEmpty()
+    // The contact's numbers, the default first (ContactPhoneQuery).
+    private fun phoneNumbers(contactId: Long): List<ContactNumbers.Phone> =
+        ContactPhoneQuery.numbers(context, contactId)
 
     private fun circularPhoto(photoUri: String?): Drawable? {
         photoUri ?: return null
@@ -138,21 +114,6 @@ class ContactSearchProvider(
         private const val COLUMN_NAME = 2
         private const val COLUMN_PHOTO = 3
         private const val COLUMN_STARRED = 4
-
-        private val PHONE_PROJECTION = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.NUMBER,
-            ContactsContract.CommonDataKinds.Phone.TYPE,
-            ContactsContract.CommonDataKinds.Phone.LABEL,
-            ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
-            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY,
-            ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
-        )
-        private const val PHONE_NUMBER = 0
-        private const val PHONE_TYPE = 1
-        private const val PHONE_LABEL = 2
-        private const val PHONE_PRIMARY = 3
-        private const val PHONE_SUPER_PRIMARY = 4
-        private const val PHONE_NORMALIZED = 5
     }
 }
 

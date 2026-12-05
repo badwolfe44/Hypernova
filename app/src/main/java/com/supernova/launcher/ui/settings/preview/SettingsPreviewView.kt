@@ -14,6 +14,7 @@ import androidx.core.graphics.drawable.toDrawable
 import com.supernova.launcher.R
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.BadgeLook
 import com.supernova.launcher.ui.DockBgStyle
@@ -159,6 +160,9 @@ class SettingsPreviewView @JvmOverloads constructor(
         badgeIcon = null
         badgeRaw = null
         swipeIcon = null
+        homeSlots = 0
+        // Icons a stale bind is still rendering find this moved on.
+        bindGeneration++
         keepsLargestIconRoom = kind == PreviewKind.DRAWER || kind == PreviewKind.DOCK
 
         when (kind) {
@@ -240,7 +244,8 @@ class SettingsPreviewView @JvmOverloads constructor(
         // The strip's slots, a little narrower than the cells (the card is
         // inset from the screen's edges), hold the icons too, or neighbours
         // touch.
-        val slot = (strip - 2 * inset).takeIf { it > 0 }?.let { cellSize(it, homeColumns(prefs)) } ?: cell.first
+        val slots = homeSlots.takeIf { it > 0 } ?: homeColumns(prefs)
+        val slot = (strip - 2 * inset).takeIf { it > 0 }?.let { cellSize(it, slots) } ?: cell.first
         val fit = IconFitRoom.desktopFitScale(minOf(cell.first, slot), cell.second, box, dp(HOME_ITEM_PADDING_DP))
         sizeIcons(prefs.iconScale * fit)
         if (fit >= 1f) return
@@ -608,14 +613,29 @@ class SettingsPreviewView @JvmOverloads constructor(
 
     private fun buildHome(prefs: LauncherPrefs, viewModel: LauncherViewModel) {
         val row = newRow()
-        homeSampleApps(viewModel, homeColumns(prefs)).forEach { (app, icon) ->
-            val column = iconColumn(icon, app.label, labelLines = 2)
+        fun addSlot(icon: Drawable, label: CharSequence) {
+            val column = iconColumn(icon, label, labelLines = 2)
             val pad = dp(HOME_ITEM_PADDING_DP)
             column.setPadding(pad, pad, pad, pad)
             // An icon's shadow falls outside its box (fitHomeIcons keeps
             // the box inside the slot); show all of it.
             column.clipToPadding = false
             row.addView(column, slotParams())
+        }
+        // The home page's own first row of icons, a gap where it has one,
+        // as the dock preview shows the real dock; sample apps when the
+        // page has no icons.
+        val own = HomeRowPick.firstRow(viewModel.state.value.model, prefs.gridCols, prefs.gridRows)
+        if (own != null) {
+            homeSlots = own.size
+            val icons = com.supernova.launcher.ui.ItemIcons(context, viewModel)
+            own.forEach { item ->
+                addSlot(0.toDrawable(), item?.let { homeLabel(it, viewModel) }.orEmpty())
+                if (item != null) showHomeIcon(iconViews.last(), item, viewModel, icons)
+            }
+        } else {
+            homeSlots = homeColumns(prefs)
+            homeSampleApps(viewModel, homeSlots).forEach { (app, icon) -> addSlot(icon, app.label) }
         }
         // The edge scrims under everything else, as the home screen has
         // them, at the strip's ends.
@@ -656,6 +676,68 @@ class SettingsPreviewView @JvmOverloads constructor(
     }
 
     private fun homeColumns(prefs: LauncherPrefs): Int = prefs.gridCols.coerceIn(HOME_MIN_COLS, HOME_MAX_COLS)
+
+    // The strip's slots: the grid's columns for the user's own row, the
+    // sample apps' count otherwise. 0 before a Home bind.
+    private var homeSlots = 0
+
+    // Bumped by every bind: an icon that renders late only lands while the
+    // bind that asked for it is still the one shown.
+    private var bindGeneration = 0
+
+    // A home item's name as the home screen shows it (LauncherActivity's
+    // viewForItem): its own name, empty when its label is hidden.
+    private fun homeLabel(item: LauncherItem, viewModel: LauncherViewModel): String {
+        val edit = viewModel.overrideFor(item)
+        if (edit?.hideLabel == true) return ""
+        return edit?.customLabel ?: item.label
+    }
+
+    // An item's icon as the home screen draws it, badge included: from the
+    // icon cache now, or once it has rendered off the main thread, as the
+    // home screen's own late icons come in (LauncherActivity.itemIcon).
+    private fun showHomeIcon(
+        view: ImageView,
+        item: LauncherItem,
+        viewModel: LauncherViewModel,
+        icons: com.supernova.launcher.ui.ItemIcons
+    ) {
+        val generation = bindGeneration
+        val late = { if (generation == bindGeneration) showHomeIcon(view, item, viewModel, icons) }
+        val icon = homeItemIcon(item, viewModel, icons, late)?.copied() ?: return
+        view.setImageDrawable(
+            if (item.itemType == ItemType.FOLDER) {
+                val count = icons.folderBadgeCount(item)
+                if (count > 0) icons.badgeDrawable(icon, count) else icon
+            } else {
+                icons.withBadge(icon, item) ?: icon
+            }
+        )
+    }
+
+    // Cached icons only: a missing one renders on the icon thread and
+    // `onLate` draws it in.
+    private fun homeItemIcon(
+        item: LauncherItem,
+        viewModel: LauncherViewModel,
+        icons: com.supernova.launcher.ui.ItemIcons,
+        onLate: () -> Unit
+    ): Drawable? {
+        val catalog = viewModel.appCatalog()
+        val app = item.packageName?.let { pkg ->
+            item.className?.let { LaunchableApp(pkg, it, item.label, item.userSerial) }
+        }
+        fun appIcon(app: LaunchableApp): Drawable? = catalog.cachedIcon(app, item.appEdit) ?: run {
+            com.supernova.launcher.data.IconThread.renderAll(listOf { catalog.iconFor(app, item.appEdit) }, onLate)
+            null
+        }
+        return when (item.itemType) {
+            ItemType.FOLDER -> icons.folderPreviewDrawable(item, onLate)
+            ItemType.WIDGET -> null
+            ItemType.APP -> app?.let(::appIcon)
+            ItemType.SHORTCUT -> icons.shortcutLook(item, onLate)?.let { look -> look.icon ?: app?.let(::appIcon) }
+        }
+    }
 
     // Resolved once per view: how to recognise the app the phone uses for
     // each everyday role below.

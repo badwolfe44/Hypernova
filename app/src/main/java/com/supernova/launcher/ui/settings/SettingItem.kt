@@ -101,7 +101,15 @@ sealed class SettingItem {
         val titleText: CharSequence? = null,
         val subtitleText: ((LauncherPrefs) -> CharSequence?)? = null,
         val onOpen: (() -> Unit)? = null
-    ) : SettingItem()
+    ) : SettingItem() {
+        // A settings search hit's switch (#92) stands still, greyed, while
+        // this holds: its setting is hidden, greyed or waiting on its own
+        // page. The row's text still opens the page.
+        var lockedBy: (LauncherPrefs) -> Boolean = { false }
+            private set
+
+        fun lockedWhen(locked: (LauncherPrefs) -> Boolean): Toggle = apply { lockedBy = locked }
+    }
 
     class Slider(
         @StringRes override val title: Int,

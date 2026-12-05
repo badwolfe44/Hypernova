@@ -406,6 +406,10 @@
          frontmost drop candidate for its WHOLE bounds, so a full-width padded
          bar silently ate every drop in the top strip that missed a pill
          (margin positions the bar without growing its droppable area). -->
+    <!-- The equal weights only act when the zones overflow the screen even
+         after LiveDragController.fitDropZones trims their side padding: the
+         shortfall is then shared by every zone instead of all coming off the
+         last one. While the row fits, wrap_content widths stand as they are. -->
     <LinearLayout
         android:id="@+id/dropTargetBar"
         android:layout_width="wrap_content"
@@ -422,6 +426,7 @@
             android:id="@+id/dropRemove"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:drawableTop="@drawable/ic_menu_remove_item"
             android:drawablePadding="4dp"
             android:drawableTint="@android:color/white"
@@ -438,6 +443,7 @@
             android:id="@+id/dropEdit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:drawablePadding="4dp"
             android:gravity="center"
             android:paddingHorizontal="@dimen/space_ml"
@@ -454,6 +460,7 @@
             android:id="@+id/dropAppInfo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:drawableTop="@drawable/ic_menu_info"
             android:drawablePadding="4dp"
             android:drawableTint="@android:color/white"
@@ -470,6 +477,7 @@
             android:id="@+id/dropUninstall"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:drawableTop="@drawable/ic_menu_uninstall"
             android:drawablePadding="4dp"
             android:drawableTint="@android:color/white"

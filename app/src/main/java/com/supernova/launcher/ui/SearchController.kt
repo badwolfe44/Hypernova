@@ -425,6 +425,7 @@ class SearchController(
         val immediate = listOf(
             MathSearchProvider(),
             com.supernova.launcher.search.LinkSearchProvider(),
+            com.supernova.launcher.search.ActionSearchProvider(),
             appProvider,
             com.supernova.launcher.search.FolderSearchProvider(folderHits, folderIcon),
             com.supernova.launcher.search.PrivateSpaceSearchProvider(privateSpaceLabel, privateSpaceIcon),
@@ -670,6 +671,14 @@ class SearchController(
         onOpenLink = { url ->
             if (onOpenUri(url, null)) surface.dismiss()
         },
+        // As an event: closed only when an app took it, else a toast.
+        onAction = { action ->
+            if (runAction(action)) {
+                surface.dismiss()
+            } else {
+                Toast.makeText(binding.root.context, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+            }
+        },
         // Closed only when the event opened: with no app to show it, a
         // toast says so and the search stays (B19).
         onEvent = { event ->
@@ -761,6 +770,45 @@ class SearchController(
     // first (#72). They were read with the search, off the main thread.
     private fun chooseContactNumber(contact: SearchResult.Contact, onPick: (String) -> Unit) =
         ContactActions.chooseNumber(binding.root.context, contact.name, contact.phoneNumbers, onPick)
+
+    // A typed number, address, timer or alarm handed to the app for it
+    // (#118). Call opens the dialer with the number filled in, as a
+    // contact's Call does; the timer and the alarm open the clock app to
+    // confirm them. False when no app takes it.
+    private fun runAction(action: SearchResult.Action): Boolean {
+        val match = action.match
+        val number = (match as? com.supernova.launcher.search.TypedActions.Match.Phone)?.number.orEmpty()
+        val intent = when (action.kind) {
+            com.supernova.launcher.search.TypedActions.Kind.CALL ->
+                Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))
+            com.supernova.launcher.search.TypedActions.Kind.MESSAGE ->
+                Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null))
+            com.supernova.launcher.search.TypedActions.Kind.SAVE_CONTACT ->
+                Intent(ContactsContract.Intents.Insert.ACTION)
+                    .setType(ContactsContract.RawContacts.CONTENT_TYPE)
+                    .putExtra(ContactsContract.Intents.Insert.PHONE, number)
+            com.supernova.launcher.search.TypedActions.Kind.EMAIL -> Intent(
+                Intent.ACTION_SENDTO,
+                android.net.Uri.fromParts(
+                    "mailto", (match as? com.supernova.launcher.search.TypedActions.Match.Email)?.address.orEmpty(), null
+                )
+            )
+            com.supernova.launcher.search.TypedActions.Kind.TIMER -> Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                .putExtra(
+                    android.provider.AlarmClock.EXTRA_LENGTH,
+                    (match as? com.supernova.launcher.search.TypedActions.Match.Timer)?.seconds ?: return false
+                )
+                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            com.supernova.launcher.search.TypedActions.Kind.ALARM -> {
+                val alarm = match as? com.supernova.launcher.search.TypedActions.Match.Alarm ?: return false
+                Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(android.provider.AlarmClock.EXTRA_HOUR, alarm.hour)
+                    .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, alarm.minute)
+                    .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            }
+        }
+        return runLogged("search action") { binding.root.context.startActivity(intent) }.isSuccess
+    }
 
     // The event in the calendar app, at the occurrence that matched.
     private fun openEvent(event: SearchResult.Event): Boolean =

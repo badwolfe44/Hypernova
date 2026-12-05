@@ -19,7 +19,7 @@ class SearchSectionTest {
         assertEquals("", LauncherPreferences.decode(emptyPreferences()).searchSectionOrder)
         assertEquals(
             listOf(
-                SearchSection.CALCULATOR, SearchSection.ADDRESS, SearchSection.APPS, SearchSection.CARDS,
+                SearchSection.CALCULATOR, SearchSection.ADDRESS, SearchSection.ACTIONS, SearchSection.APPS, SearchSection.CARDS,
                 SearchSection.FOLDERS, SearchSection.SHORTCUTS, SearchSection.CONTACTS, SearchSection.CALENDAR,
                 SearchSection.WEB
             ),
@@ -53,9 +53,22 @@ class SearchSectionTest {
         val noCalculator = SearchSection.decode("WEB,APPS")
         assertEquals(SearchSection.CALCULATOR, noCalculator.first())
         assertEquals(
-            listOf(SearchSection.CALCULATOR, SearchSection.ADDRESS, SearchSection.WEB, SearchSection.APPS),
-            noCalculator.take(4)
+            listOf(
+                SearchSection.CALCULATOR, SearchSection.ADDRESS, SearchSection.ACTIONS, SearchSection.WEB,
+                SearchSection.APPS
+            ),
+            noCalculator.take(5)
         )
+    }
+
+    // An order saved before the actions group (#118) existed keeps its
+    // groups as they were, with the actions right after the addresses.
+    @Test
+    fun `an order stored before the actions group puts them after the addresses`() {
+        val stored = "WEB,CALENDAR,CONTACTS,SHORTCUTS,FOLDERS,CARDS,APPS,ADDRESS,CALCULATOR"
+        val order = SearchSection.decode(stored)
+        assertEquals(stored.split(","), order.filter { it != SearchSection.ACTIONS }.map { it.name })
+        assertEquals(order.indexOf(SearchSection.ADDRESS) + 1, order.indexOf(SearchSection.ACTIONS))
     }
 
     @Test
@@ -64,8 +77,8 @@ class SearchSectionTest {
         // WEB alone fills back in around it as the default order.
         assertEquals("", SearchSection.encode(listOf(SearchSection.WEB)))
         assertEquals(
-            "CALCULATOR,ADDRESS,WEB,APPS,",
-            SearchSection.encode(listOf(SearchSection.WEB, SearchSection.APPS)).take(28)
+            "CALCULATOR,ADDRESS,ACTIONS,WEB,APPS,",
+            SearchSection.encode(listOf(SearchSection.WEB, SearchSection.APPS)).take(36)
         )
     }
 

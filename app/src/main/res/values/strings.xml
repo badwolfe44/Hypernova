@@ -1366,6 +1366,24 @@
     <string name="search_calculator">Calculator</string>
     <string name="search_addresses">Web and IP addresses</string>
     <string name="search_addresses_summary">A typed address like example.org or 192.168.1.1 can be opened from search; Enter opens it</string>
+    <string name="search_action_call">Call</string>
+    <string name="search_action_message">Message</string>
+    <string name="search_action_save_contact">Save as contact</string>
+    <string name="search_action_email">Compose email</string>
+    <string name="search_action_timer">Set timer</string>
+    <string name="search_action_alarm">Set alarm</string>
+    <plurals name="search_action_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="search_action_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="search_action_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
     <string name="search_hidden_apps">Search hidden apps</string>
     <string name="search_hidden_apps_summary">Hidden apps will appear in search results</string>
     <string name="search_private_keyboard">Private keyboard mode</string>
@@ -1440,6 +1458,7 @@
     <string name="search_section_order_default">Default order</string>
     <string name="search_section_calculator">Calculator</string>
     <string name="search_section_address">Web and IP addresses</string>
+    <string name="search_section_actions">Actions</string>
     <string name="search_section_apps">Apps</string>
     <string name="search_section_cards">Your cards</string>
     <string name="search_section_folders">Folders</string>

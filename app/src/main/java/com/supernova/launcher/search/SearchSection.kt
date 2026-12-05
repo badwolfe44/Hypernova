@@ -3,10 +3,13 @@ package com.supernova.launcher.search
 // The groups the search results list draws, in the order the user puts them
 // in (#73). The constants' own order is the list's order before there was a
 // choice, so an empty setting keeps it. WEB is the web engine's row with
-// the "Search with" providers under it.
+// the "Search with" providers under it. ACTIONS (#118), the rows for a typed
+// number, email address, timer or alarm, came later: an order stored
+// before it has it put back after ADDRESS.
 enum class SearchSection {
     CALCULATOR,
     ADDRESS,
+    ACTIONS,
     APPS,
     CARDS,
     FOLDERS,

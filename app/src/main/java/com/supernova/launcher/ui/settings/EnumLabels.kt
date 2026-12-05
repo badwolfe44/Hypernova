@@ -140,6 +140,7 @@ object EnumLabels {
     fun of(section: com.supernova.launcher.search.SearchSection): Int = when (section) {
         com.supernova.launcher.search.SearchSection.CALCULATOR -> R.string.search_section_calculator
         com.supernova.launcher.search.SearchSection.ADDRESS -> R.string.search_section_address
+        com.supernova.launcher.search.SearchSection.ACTIONS -> R.string.search_section_actions
         com.supernova.launcher.search.SearchSection.APPS -> R.string.search_section_apps
         com.supernova.launcher.search.SearchSection.CARDS -> R.string.search_section_cards
         com.supernova.launcher.search.SearchSection.FOLDERS -> R.string.search_section_folders

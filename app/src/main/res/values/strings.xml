@@ -334,7 +334,7 @@
     <string name="work_badge_summary">The small briefcase on the icons of work apps</string>
     <string name="icon_shadow">Icon shadow</string>
     <string name="legacy_icons">Older app icons</string>
-    <string name="legacy_icons_summary">Use the icon an app drew before adaptive icons, when it still includes one. Icon packs come first</string>
+    <string name="legacy_icons_summary">Use the icon an app drew before adaptive icons, as it is, when it still includes one. Icon packs and themed icons come first</string>
     <string name="icon_glass">Glass background</string>
     <string name="icon_glass_frosted">Frosted</string>
     <string name="icon_glass_clear">Clear</string>

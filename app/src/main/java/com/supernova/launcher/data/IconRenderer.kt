@@ -59,6 +59,11 @@ class IconRenderer(context: Context) {
     // behind them).
     var reshapeLegacy: ReshapeLegacy = ReshapeLegacy.OFF
 
+    // Reshape legacy as it applies to `source`: an app's older bitmap, picked
+    // with Older app icons for its pre-adaptive look, is drawn as it is.
+    private fun reshapeOf(source: Drawable): ReshapeLegacy =
+        if (source is OlderAppIcon) ReshapeLegacy.OFF else reshapeLegacy
+
     // iconNormalization pref (Normalize icon size, #332): a pack's art drawn
     // as it is, and with Reshape legacy Off a legacy icon, shrinks to keep
     // within the Material icon guidelines (IconNormalizer); one already
@@ -71,7 +76,7 @@ class IconRenderer(context: Context) {
     // guidelines allow.
     private fun asIsFraction(source: Drawable): Float {
         val usual = 1f - LEGACY_INSET_FRACTION * 2
-        if (!normalizeSize || reshapeLegacy != ReshapeLegacy.OFF) return usual
+        if (!normalizeSize || reshapeOf(source) != ReshapeLegacy.OFF) return usual
         return minOf(usual, IconNormalizer.scale(source, iconSizePx))
     }
 
@@ -141,7 +146,8 @@ class IconRenderer(context: Context) {
         // already uniform, and shaped rendering deliberately overfills.
         val isRawLegacy = shapePath == null &&
             decoration?.back == null && source !is AdaptiveIconDrawable
-        val shouldNormalize = reshapeLegacy != ReshapeLegacy.OFF && isRawLegacy
+        val reshape = reshapeOf(source)
+        val shouldNormalize = reshape != ReshapeLegacy.OFF && isRawLegacy
         // The pane's outline, when there is one: the shadow keeps clear of it.
         val glassMask = drawSource(canvas, source, decoration, shapePath, glass)
 
@@ -149,7 +155,7 @@ class IconRenderer(context: Context) {
         var flat = if (shouldNormalize && glassMask == null) normalized(bitmap) else bitmap
         // ON: bake a plate behind the (normalized) legacy icon so it reads
         // like an adaptive icon.
-        if (reshapeLegacy == ReshapeLegacy.ON && isRawLegacy && glassMask == null) flat = withPlate(flat)
+        if (reshape == ReshapeLegacy.ON && isRawLegacy && glassMask == null) flat = withPlate(flat)
         return if (shadow) withShadow(flat, glassMask) else BitmapDrawable(resources, flat)
     }
 
@@ -218,7 +224,8 @@ class IconRenderer(context: Context) {
     // whole on a plate of that shape (see legacyLogo). A pack's art, a picked picture
     // and the Original variant don't come here.
     fun renderOwnIcon(source: Drawable, shape: IconShape, customShape: CustomShapeSpec?, glass: IconGlass): Drawable {
-        val reshapes = source !is AdaptiveIconDrawable && reshapeLegacy != ReshapeLegacy.OFF && glass == IconGlass.OFF
+        val reshapes = source !is AdaptiveIconDrawable && reshapeOf(source) != ReshapeLegacy.OFF &&
+            glass == IconGlass.OFF
         val reshaped = if (reshapes) {
             val size = iconSizePx
             val picture = createBitmap(size, size)

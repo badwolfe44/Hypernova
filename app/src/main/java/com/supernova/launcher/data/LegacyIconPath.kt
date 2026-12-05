@@ -15,13 +15,37 @@ object LegacyIconPath {
     // there is none, or when the resource's own path doesn't name it (a
     // package whose resource paths were shortened).
     fun pick(resolved: String, entries: Iterable<String>): String? {
+        val (type, stem) = target(resolved) ?: return null
+        val candidates = entries.toList()
+        return best(type, stem, candidates) ?: best(type, stem + ROUND_SUFFIX, candidates)
+    }
+
+    // The entries pick could choose for `resolved`, so a package's files are
+    // asked for each by name instead of read through (a large app has tens of
+    // thousands). Empty when the resource's path doesn't name the icon (a
+    // shortened one), so no file is opened for it. A folder whose density is
+    // given in dpi ("mipmap-420dpi") isn't among them.
+    fun candidates(resolved: String): List<String> {
+        val (type, stem) = target(resolved) ?: return emptyList()
+        val densities = listOf(null) + DENSITIES.keys
+        val versions = listOf(null) + (1 until ADAPTIVE_API).map { "v$it" }
+        val folders = densities.flatMap { density ->
+            versions.map { version -> listOfNotNull(type, density, version).joinToString("-") }
+        }
+        return listOf(stem, stem + ROUND_SUFFIX).flatMap { name ->
+            folders.flatMap { folder -> BITMAP_EXTENSIONS.map { "$RES/$folder/$name.$it" } }
+        }
+    }
+
+    // The resource type (mipmap or drawable) and file name `resolved` names,
+    // or null when its path doesn't name them.
+    private fun target(resolved: String): Pair<String, String>? {
         val parts = resolved.split('/')
         if (parts.size != PATH_PARTS || parts[0] != RES) return null
         val type = parts[1].substringBefore('-')
         if (type != MIPMAP && type != DRAWABLE) return null
         val stem = parts[2].substringBefore('.').takeIf { it.isNotEmpty() } ?: return null
-        val candidates = entries.toList()
-        return best(type, stem, candidates) ?: best(type, stem + ROUND_SUFFIX, candidates)
+        return type to stem
     }
 
     // The density a picked entry was drawn for, as Bitmap.density takes it.

@@ -1,7 +1,9 @@
 package com.supernova.launcher.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Older app icons: the pre-adaptive bitmap found for an adaptive icon.
@@ -53,6 +55,45 @@ class LegacyIconPathTest {
     @Test
     fun shortenedPathsFindNothing() {
         assertNull(LegacyIconPath.pick("res/Ab.xml", listOf("res/Ac.png", "res/mipmap-xxhdpi/Ab.png")))
+    }
+
+    // A shortened path is known to find nothing before any file is opened.
+    @Test
+    fun shortenedPathsHaveNoCandidates() {
+        assertTrue(LegacyIconPath.candidates("res/Ab.xml").isEmpty())
+        assertTrue(LegacyIconPath.candidates("res/raw/ic_launcher.xml").isEmpty())
+    }
+
+    // The names asked for by name cover the bitmaps pick would choose, and
+    // never an adaptive or qualified one.
+    @Test
+    fun candidatesCoverWhatPickWouldChoose() {
+        val candidates = LegacyIconPath.candidates(adaptive).toSet()
+        listOf(
+            "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+            "res/mipmap-hdpi/ic_launcher.webp",
+            "res/mipmap/ic_launcher.png",
+            "res/mipmap-xxhdpi/ic_launcher_round.png",
+            "res/mipmap-nodpi-v21/ic_launcher.jpg"
+        ).forEach { assertTrue(it, it in candidates) }
+        listOf(
+            adaptive,
+            "res/mipmap-xxxhdpi-v26/ic_launcher.png",
+            "res/mipmap-night-xxxhdpi/ic_launcher.png",
+            "res/drawable-xxxhdpi/ic_launcher.png",
+            "res/mipmap-hdpi/ic_launcher.9.png",
+            "res/mipmap-xxxhdpi-v4/ic_launcher_foreground.png"
+        ).forEach { assertFalse(it, it in candidates) }
+        val entries = listOf(
+            adaptive,
+            "res/mipmap-mdpi-v4/ic_launcher.png",
+            "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+            "res/mipmap-xxxhdpi-v26/ic_launcher.png"
+        )
+        assertEquals(
+            LegacyIconPath.pick(adaptive, entries),
+            LegacyIconPath.pick(adaptive, entries.filter { it in candidates })
+        )
     }
 
     @Test

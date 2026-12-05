@@ -612,7 +612,7 @@ class AppCatalog(
         val info = resolveActivity(packageName, className, user) ?: return null
         return dynamicIcons.forDay(info, today()) ?: info.getIcon(0)?.let { icon ->
             if (legacyIcons && icon is android.graphics.drawable.AdaptiveIconDrawable) {
-                legacyAppIcons.iconFor(info) ?: icon
+                legacyAppIcons.iconFor(info, icon) ?: icon
             } else {
                 icon
             }
@@ -624,11 +624,14 @@ class AppCatalog(
     // An icon's themed look (API 33+), when Themed icons is on or `force`
     // asks for it; null when it is left as it is. Autogen (D8): one that
     // ships no monochrome layer gets a synthetic one, as a per-app force
-    // does (see ThemedIconPainter).
-    private fun themedIcon(icon: Drawable, force: Boolean): Drawable? {
+    // does (see ThemedIconPainter). An app's older bitmap (Older app icons)
+    // is themed from the adaptive icon it stands in for, whose monochrome
+    // layer it doesn't have.
+    private fun themedIcon(shown: Drawable, force: Boolean): Drawable? {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
             (!force && !themedIcons)
         ) return null
+        val icon = (shown as? OlderAppIcon)?.adaptive ?: shown
         val shipsMono = (icon as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome != null
         return if (shipsMono || themedIconsAutogen || force) {
             runLogged("tint themed icon") {
@@ -1069,8 +1072,9 @@ class AppCatalog(
 
     companion object {
         // Bumped when a render changes how an icon looks for the same
-        // settings, so the disk cache starts over.
-        const val DISK_FORMAT = 4
+        // settings, so the disk cache starts over. 5: Older app icons drawn
+        // as they are, and themed from the adaptive icon.
+        const val DISK_FORMAT = 5
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"

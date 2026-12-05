@@ -111,6 +111,26 @@ class AppSearchProviderPackageTest {
         assertEquals(null, AppSearchProvider.packageMatch(pkg, "   "))
     }
 
+    // Package-name rows take a grid row's place, never add one: with one
+    // row of five, a lone package hit is a row, but a full row stays tiles.
+    @Test
+    fun packageRowsNeverAddALine() {
+        assertEquals(1, AppSearchProvider.packageRows(names = 0, packages = 1, columns = 5))
+        assertEquals(0, AppSearchProvider.packageRows(names = 0, packages = 5, columns = 5))
+        assertEquals(0, AppSearchProvider.packageRows(names = 4, packages = 1, columns = 5))
+        assertEquals(0, AppSearchProvider.packageRows(names = 0, packages = 10, columns = 5))
+        assertEquals(1, AppSearchProvider.packageRows(names = 5, packages = 1, columns = 5))
+        assertEquals(0, AppSearchProvider.packageRows(names = 5, packages = 2, columns = 5))
+        assertEquals(0, AppSearchProvider.packageRows(names = 3, packages = 0, columns = 5))
+        // Whatever the split, never more lines than the tiles alone took.
+        for (cols in 1..7) for (names in 0..10) for (pkgs in 0..10) {
+            val k = AppSearchProvider.packageRows(names, pkgs, cols)
+            val tiles = names + pkgs - k
+            assertTrue(k in 0..pkgs)
+            assertTrue((tiles + cols - 1) / cols + k <= (names + pkgs + cols - 1) / cols)
+        }
+    }
+
     // The window shows two rows, however many packages match.
     @Test
     fun theResultsAreCapped() {

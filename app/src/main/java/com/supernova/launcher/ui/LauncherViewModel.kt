@@ -2342,6 +2342,8 @@ class LauncherViewModel(
                 preferences.clearUsage(kind)
                 true
             } else {
+                // The picker's memory is held in memory as well as on disk.
+                if (kind == com.supernova.launcher.data.LocalData.ICON_PICKS) IconPickerMemory(getApplication()).forget()
                 localDataFiles.clear(kind)
             }
         }

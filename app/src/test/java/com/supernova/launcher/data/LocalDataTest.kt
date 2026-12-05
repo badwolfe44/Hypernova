@@ -58,6 +58,18 @@ class LocalDataTest {
     }
 
     @Test
+    fun `the icon picker's recent icons are listed and cleared on their own`() {
+        val files = phone()
+        val picks = prefsDir.write("${com.supernova.launcher.ui.IconPickerMemory.FILE}.xml", "<map/>")
+        val probes = prefsDir.write("${IconPackRepository.PROBE_CACHE}.xml", "<map/>")
+
+        assertEquals(LocalDataAmount(1, picks.length()), files.amount(LocalData.ICON_PICKS))
+        assertTrue(files.clear(LocalData.ICON_PICKS))
+        assertFalse(picks.exists())
+        assertTrue(probes.exists())
+    }
+
+    @Test
     fun `an import cut short leaves staging folders that are listed and cleared, and only those`() {
         val files = phone()
         val first = cacheDir.write("${com.supernova.launcher.data.imports.BackupFiles.STAGING_PREFIX}100/layout-0.db", "db")

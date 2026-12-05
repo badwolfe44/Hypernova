@@ -346,9 +346,19 @@ object IconPickerSheet {
         scope.launch {
             val packs = viewModel.availableIconPacks()
             val packNames = packs.map { it.packageName }.toSet()
-            val memory = IconPickerMemory(context)
-            val recents = memory.kept { recent ->
-                if (AppIconSource.isAppIcon(recent.pack)) appInstalled(viewModel, recent.name) else recent.pack in packNames
+            // The memory's file is read (and a pruned list written) off the
+            // main thread. A recent app icon is checked against every
+            // profile's copy, as picked; with no app list yet (Settings'
+            // own, still loading) it is hidden, not forgotten.
+            val apps = viewModel.state.value.apps.filterNot { it.privateSpace }
+            val (recents, lastSource) = withContext(Dispatchers.IO) {
+                val memory = IconPickerMemory(context)
+                memory.kept(
+                    installed = { recent ->
+                        if (AppIconSource.isAppIcon(recent.pack)) appInstalled(apps, recent.name) else recent.pack in packNames
+                    },
+                    known = { recent -> !AppIconSource.isAppIcon(recent.pack) || apps.isNotEmpty() }
+                ) to memory.lastSource()
             }
             lateinit var sources: () -> Unit
             val opening = Opening(leaders, recents) { sources() }
@@ -375,7 +385,7 @@ object IconPickerSheet {
                     .showTracked()
             }
             // Nothing saved, or its pack gone: the source list, as before.
-            when (val last = IconRecents.openOn(memory.lastSource(), packNames)) {
+            when (val last = IconRecents.openOn(lastSource, packNames)) {
                 null -> sources()
                 AppIconSource.PACK -> showAppGrid(context, viewModel, opening, onPick)
                 else -> scope.showGrid(
@@ -385,10 +395,12 @@ object IconPickerSheet {
         }
     }
 
-    // Whether a picked app icon's app is still on the phone (and offered).
-    private fun appInstalled(viewModel: LauncherViewModel, name: String): Boolean {
+    // Whether a picked app icon's app is still on the phone, in the profile
+    // it was picked from: a folder's work-profile copy leads the grid by
+    // its own name, which the one-per-app list (appChoices) may not hold.
+    private fun appInstalled(apps: List<LaunchableApp>, name: String): Boolean {
         val source = AppIconSource.appOf(name) ?: return false
-        return appChoices(viewModel).any {
+        return apps.any {
             it.packageName == source.packageName && it.className == source.className &&
                 it.userSerial == source.userSerial
         }

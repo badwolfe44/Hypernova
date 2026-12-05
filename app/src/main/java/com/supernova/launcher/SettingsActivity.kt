@@ -167,6 +167,51 @@ class SettingsActivity : AppCompatActivity() {
 
     private val backup = com.supernova.launcher.ui.BackupTransfer(this, { viewModel })
 
+    // Backup > Scheduled export. The folder comes from the system's folder
+    // picker, whose grant is kept (a URI grant, not a permission); its first
+    // export runs at once when a schedule is on, so a folder that can't be
+    // written to says so straight away.
+    private val exporter get() = appGraph.scheduledExporter
+
+    private val exportFolderLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val app = applicationContext
+            lifecycleScope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    runLogged("keep the export folder") { exporter.setFolder(uri) }
+                }.onSuccess {
+                    exporter.runIfDue()
+                }.onFailure {
+                    Toast.makeText(app, R.string.scheduled_export_folder_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+    private fun pickExportFolder() {
+        runLogged("open export folder picker") { exportFolderLauncher.launch(null) }.onFailure {
+            Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // A schedule turned on with no folder yet goes on to choose one.
+    private fun setExportFrequency(value: com.supernova.launcher.data.ExportFrequency) {
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { exporter.setFrequency(value) }
+            if (value == com.supernova.launcher.data.ExportFrequency.OFF) return@launch
+            if (exporter.latest.folder.isEmpty()) pickExportFolder() else exporter.runIfDue()
+        }
+    }
+
+    private fun exportToFolderNow() {
+        if (exporter.latest.folder.isEmpty()) {
+            pickExportFolder()
+            return
+        }
+        Toast.makeText(this, R.string.scheduled_export_started, Toast.LENGTH_SHORT).show()
+        exporter.runNow()
+    }
+
     // The Permissions page: a grant or refusal shows on the row at once. A
     // refusal that comes back at once came without a dialog: the system
     // won't ask again, and only App info can grant it now. One the user
@@ -633,6 +678,11 @@ class SettingsActivity : AppCompatActivity() {
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
+            scheduledExport = { exporter.latest },
+            pickExportFolder = ::pickExportFolder,
+            setExportFrequency = ::setExportFrequency,
+            setExportKeep = { keep -> lifecycleScope.launch { exporter.setKeep(keep) } },
+            exportToFolderNow = ::exportToFolderNow,
             resetToDefaults = ::confirmResetToDefaults,
             quickStart = {
                 // Re-run mode: the wizard skips its gate writes and just
@@ -831,6 +881,17 @@ class SettingsActivity : AppCompatActivity() {
         // A recreate keeps the intent it was opened with, deep link and all,
         // but it has moved on from there: it restores its own page instead.
         if (savedInstanceState == null) handleDeepLink(intent)
+
+        // Scheduled export's rows follow its state, which lives beside the
+        // settings rather than in them: a folder picked, an export that
+        // finished (or found the folder gone) while the page is open.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                exporter.flow.collect {
+                    if (!searchActive && currentSection?.title == R.string.settings_section_backup) render()
+                }
+            }
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

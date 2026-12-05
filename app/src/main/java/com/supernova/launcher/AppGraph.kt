@@ -6,6 +6,7 @@ import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.IconPackRepository
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.ScheduledExporter
 
 // The app's one instance of each service, built on first use and held by
 // SupernovaApp for the life of the process. The launcher, Settings and the
@@ -22,6 +23,9 @@ class AppGraph(val application: Application) {
     val repository: LauncherRepository by lazy { LauncherRepository(application) }
     val iconPacks: IconPackRepository by lazy { IconPackRepository(application) }
     val catalog: AppCatalog by lazy { AppCatalog(application, iconPacks) }
+    // Settings > Backup > Scheduled export, asked after as the launcher
+    // comes to the front.
+    val scheduledExporter: ScheduledExporter by lazy { ScheduledExporter(application, repository, preferences) }
 }
 
 val Context.appGraph: AppGraph

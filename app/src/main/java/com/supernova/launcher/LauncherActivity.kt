@@ -1153,6 +1153,9 @@ class LauncherActivity :
         // Back from granting an access (notification access, say) with the
         // feed still open: its cards look again.
         if (::feed.isInitialized) feed.refreshSources()
+        // Settings > Backup > Scheduled export: written now if one is owed.
+        // Nothing else wakes for it, so no alarm or permission is needed.
+        appGraph.scheduledExporter.runIfDue()
     }
 
     override fun onPause() {

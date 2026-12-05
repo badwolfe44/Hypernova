@@ -87,6 +87,30 @@ class AppSearchProviderPackageTest {
         assertTrue(provider.search("google.android").all { (it as SearchResult.App).highlight.isEmpty() })
     }
 
+    // Only an app found by its package name alone is marked so, for the
+    // window to show that name; one found by its name shows as before.
+    @Test
+    fun onlyPackageHitsAreMarked() {
+        val named = app("a.b tool", "x.y")
+        val byPackage = app("Other", "com.a.b")
+        val provider = AppSearchProvider(apps = { listOf(byPackage, named) })
+        val found = provider.search("a.b").map { it as SearchResult.App }
+        assertEquals(listOf(false, true), found.map { it.byPackage })
+        assertEquals(listOf("a.b tool", "Other"), found.map { it.app.label })
+        assertFalse((provider.search("tool").single() as SearchResult.App).byPackage)
+    }
+
+    // The part of the package name to embolden: the query, ignoring case
+    // and the spaces around it.
+    @Test
+    fun thePackageMatchIsTheQuery() {
+        val pkg = "com.google.android.apps.maps"
+        assertEquals(4 until 18, AppSearchProvider.packageMatch(pkg, "google.android"))
+        assertEquals(4 until 18, AppSearchProvider.packageMatch(pkg, " GOOGLE.Android "))
+        assertEquals(null, AppSearchProvider.packageMatch(pkg, "org.example"))
+        assertEquals(null, AppSearchProvider.packageMatch(pkg, "   "))
+    }
+
     // The window shows two rows, however many packages match.
     @Test
     fun theResultsAreCapped() {

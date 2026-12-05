@@ -37,7 +37,8 @@
             android:textColor="@color/textPrimary"
             android:textSize="@dimen/text_body" />
 
-        <!-- A shortcut's app (#361); gone on every other row. -->
+        <!-- A shortcut's app (#361), an event's time, or the package name
+             an app was found by; gone on every other row. -->
         <com.supernova.launcher.ui.FadingTextView
             android:id="@+id/resultApp"
             android:layout_width="match_parent"

@@ -29,7 +29,8 @@ import kotlin.math.roundToInt
 // pills, the recently opened apps, a hairline, then the drawer's folders and
 // every app as a grid. With a query: a calculation, the top hit as a card (its shortcuts as
 // pills), the other app matches as grid tiles with the matched letters
-// bold, then cards/folders/shortcuts/contacts rows, and always
+// bold, apps found by package name alone as rows showing that name, then
+// cards/folders/shortcuts/contacts rows, and always
 // "Search with" and the provider marks at the end. Queries produce small
 // lists, so every submit is a full rebind (the item animator is off).
 class SearchResultsAdapter(
@@ -186,6 +187,9 @@ class SearchResultsAdapter(
     // straight to "Search with".
     var showNoMatches = true
 
+    // The query the shown results answer: a package-name row emboldens it.
+    private var lastQuery = ""
+
     // oneRowApps: the app tiles are capped to a single grid row.
     fun submitResults(
         results: List<SearchResult>,
@@ -193,6 +197,7 @@ class SearchResultsAdapter(
         topHit: TopHit?,
         oneRowApps: Boolean = false
     ) {
+        lastQuery = query
         rows.clear()
         results.filterIsInstance<SearchResult.Calculation>().mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Link>().mapTo(rows) { Row.Result(it) }
@@ -200,7 +205,12 @@ class SearchResultsAdapter(
         val apps = results.filterIsInstance<SearchResult.App>()
             .filter { it.app != topHit?.app }
             .let { if (oneRowApps) it.take(columns) else it }
-        if (apps.isNotEmpty()) rows.add(Row.AppGrid(apps))
+        // An app found by its package name alone is a row under the tiles,
+        // with that name under its label: a tile has no room to say why a
+        // "google.android" query brought up "Maps".
+        val (byPackage, byName) = apps.partition { it.byPackage }
+        if (byName.isNotEmpty()) rows.add(Row.AppGrid(byName))
+        byPackage.mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Card>().mapTo(rows) { Row.Result(it) }
         results.filterIsInstance<SearchResult.Folder>().mapTo(rows) { Row.Result(it) }
         // The card already lists the top hit's shortcuts.
@@ -322,7 +332,8 @@ class SearchResultsAdapter(
                 is SearchResult.Folder -> (holder as RowHolder).bindFolder(result)
                 is SearchResult.Card -> (holder as CardHolder).bind(result)
                 is SearchResult.Web -> (holder as RowHolder).bindWeb(result)
-                is SearchResult.App, is SearchResult.ProviderChips -> Unit
+                is SearchResult.App -> (holder as RowHolder).bindApp(result)
+                is SearchResult.ProviderChips -> Unit
             }
         }
     }
@@ -560,8 +571,9 @@ class SearchResultsAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private fun reset() {
-            // Hidden while it was dragged.
+            // Hidden while it was dragged: the row, or an app row's icon.
             binding.root.alpha = 1f
+            binding.resultIcon.alpha = 1f
             ImageViewCompat.setImageTintList(binding.resultIcon, null)
             // Every row kind in the label style (size, font, lines), not only
             // shortcuts and events: a row looked different by kind, and by
@@ -597,6 +609,27 @@ class SearchResultsAdapter(
             binding.root.setOnClickListener { callbacks.onShortcut(it, shortcut) }
             binding.root.setOnLongClickListener {
                 callbacks.onShortcutLongPress(it, shortcut)
+                true
+            }
+        }
+
+        // An app found by its package name: its label over that name, the
+        // part the query matched in bold. Taps and long-presses as its tile's.
+        fun bindApp(result: SearchResult.App) {
+            reset()
+            val app = result.app
+            binding.resultIcon.setImageDrawable(iconFor(app))
+            binding.resultLabel.text = app.label
+            val match = com.supernova.launcher.search.AppSearchProvider.packageMatch(app.packageName, lastQuery)
+            binding.resultApp.text = highlighted(app.packageName, listOfNotNull(match))
+            binding.resultApp.setTextColor(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, APP_NAME_ALPHA)
+            )
+            binding.resultApp.visibility = View.VISIBLE
+            binding.root.contentDescription = "${app.label}, ${app.packageName}"
+            binding.root.setOnClickListener { callbacks.onApp(it, app) }
+            binding.root.setOnLongClickListener {
+                callbacks.onAppLongPress(binding.resultIcon, app)
                 true
             }
         }

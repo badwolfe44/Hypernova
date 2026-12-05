@@ -17,10 +17,12 @@ sealed class SearchResult {
     // A web or IP address typed in full (LinkParser); a tap opens it in the browser.
     data class Link(val url: String) : SearchResult()
     // highlight: the label ranges the query matched (AppMatcher), which
-    // the search window emboldens.
+    // the search window emboldens. byPackage: found by its package name
+    // alone, so the window shows that name under the label, to say why.
     data class App(
         val app: com.supernova.launcher.data.LaunchableApp,
-        val highlight: List<IntRange> = emptyList()
+        val highlight: List<IntRange> = emptyList(),
+        val byPackage: Boolean = false
     ) : SearchResult()
     data class Shortcut(
         val packageName: String,

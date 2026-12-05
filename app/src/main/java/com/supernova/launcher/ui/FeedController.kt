@@ -574,7 +574,7 @@ class FeedController(
         }
         // Opening is not a change of fullscreen card: the page goes
         // straight to it below rather than travelling there.
-        fullscreenCard = cardsNow().firstOrNull(::fillsPage)?.id
+        fullscreenCard = viewModel.feedCards().firstOrNull(::fillsPage)?.id
         rebuild()
         // The page opens on the full-page card, so it has the screen from
         // the first frame; the list says so again once it is laid out.
@@ -767,8 +767,12 @@ class FeedController(
         applyStatusBar()
         // A card made fullscreen while the page is open: the feed goes to
         // it, so the choice shows itself rather than waiting to be found.
-        val fullscreen = cards.firstOrNull(::fillsPage)?.id
-        if (fullscreen != null && fullscreen != fullscreenCard) {
+        // The fullscreen card is told apart by the cards themselves, not by
+        // the ones the clock lets in: its feed schedule starting is not a
+        // choice, and the page stays where it is being read. The card just
+        // joins the list at its end.
+        val fullscreen = viewModel.feedCards().firstOrNull(::fillsPage)?.id
+        if (fullscreen != null && fullscreen != fullscreenCard && cards.any { it.id == fullscreen }) {
             ui?.feedRecycler?.post { fillPages?.showFillPage(smooth = true) }
         }
         fullscreenCard = fullscreen
@@ -1096,7 +1100,8 @@ class FeedController(
     // off that card and the bar comes back; snap onto it and it goes.
     private var pageCovered = false
 
-    // The card that was fullscreen when the feed last rebuilt.
+    // The card that was fullscreen when the feed last rebuilt, whether or
+    // not its feed schedule held then.
     private var fullscreenCard: String? = null
 
     private fun applyStatusBar() {

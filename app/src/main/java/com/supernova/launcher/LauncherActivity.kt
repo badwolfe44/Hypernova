@@ -760,7 +760,7 @@ class LauncherActivity :
         // Once the layout is in, as a re-delivered intent would find it.
         lifecycleScope.launch {
             viewModel.state.first { it.loaded }
-            handleAddFeedWidget(intent)
+            handleAddFeedWidget(intent) || handleSearchBarWidgetPick(intent)
         }
         widgets.adoptRestoredIdsAndSweep()
         observeBadges()
@@ -2609,7 +2609,7 @@ class LauncherActivity :
             systemInsets.left + systemInsets.right
         val prefsBar = SearchBarConfig.decode(prefs.searchBarConfig).desktop
         val barShown = SearchBarPlacement.fromName(prefsBar.placement).let {
-            it != SearchBarPlacement.NONE && it != SearchBarPlacement.WIDGET && it != SearchBarPlacement.TOP
+            it != SearchBarPlacement.NONE && it != SearchBarPlacement.TOP
         }
         val shared = if (barShown && phoneSideBySide(prefs)) sharedRowPx(prefs) else null
         val content = if (shared != null) {
@@ -2735,23 +2735,13 @@ class LauncherActivity :
         syncSwipeArrow(prefs)
         binding.scrimTop.visibility = if (prefs.showScrims) View.VISIBLE else View.GONE
         binding.scrimBottom.visibility = if (prefs.showScrims) View.VISIBLE else View.GONE
-        // Desktop search bar placement. DOCK_ABOVE/DOCK_BELOW only exist
-        // relative to a visible dock; PERSISTENT degrades to the bare bottom
-        // when the dock is off. TOP is pinned under the status bar whatever
-        // the dock does. WIDGET is a later phase and renders nothing.
+        // Desktop search bar placement, resolved against the dock
+        // (BottomChrome.slotFor). A WIDGET placement's widget is bound below,
+        // as a Replace widget is.
         val barConfig = SearchBarConfig.decode(prefs.searchBarConfig).desktop
-        val slot = when (SearchBarPlacement.fromName(barConfig.placement)) {
-            SearchBarPlacement.NONE, SearchBarPlacement.WIDGET -> null
-            SearchBarPlacement.DOCK_ABOVE -> if (prefs.dockEnabled) BarSlot.ABOVE_DOCK else null
-            SearchBarPlacement.DOCK_BELOW -> if (prefs.dockEnabled) BarSlot.BELOW_DOCK else null
-            SearchBarPlacement.PERSISTENT ->
-                if (prefs.dockEnabled) BarSlot.BELOW_DOCK else BarSlot.BOTTOM
-            SearchBarPlacement.TOP -> BarSlot.TOP
-        }.let {
-            // Beside a side dock there is no dock row to sit by: the bar
-            // takes the bottom, as it does with no dock.
-            if (edge != 0 && (it == BarSlot.ABOVE_DOCK || it == BarSlot.BELOW_DOCK)) BarSlot.BOTTOM else it
-        }
+        val slot = BottomChrome.slotFor(
+            SearchBarPlacement.fromName(barConfig.placement), prefs.dockEnabled, sideDock = edge != 0
+        )
         val topBar = if (slot == BarSlot.TOP) {
             BottomChrome.topBar(resources.displayMetrics.density, systemInsets.top)
         } else {
@@ -3125,11 +3115,30 @@ class LauncherActivity :
         return true
     }
 
+    // Settings' search bar Placement chose Widget with none picked yet: the
+    // home screen comes up with the search widget picker over it (only the
+    // launcher can bind one), the long-press Replace's own. True when the
+    // intent was that hand-off; only Settings' own is acted on, as with
+    // handleAddFeedWidget.
+    private fun handleSearchBarWidgetPick(intent: Intent): Boolean {
+        if (!intent.getBooleanExtra(EXTRA_PICK_SEARCH_BAR_WIDGET, false)) return false
+        intent.removeExtra(EXTRA_PICK_SEARCH_BAR_WIDGET)
+        val fromSettings = searchBarWidgetRequested
+        searchBarWidgetRequested = false
+        if (fromSettings) {
+            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            widgets.showSearchWidgetPicker()
+        }
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Settings' Add card chose a widget: the feed opens and the picker
         // comes up over it (only the launcher can bind one).
         if (handleAddFeedWidget(intent)) return
+        // Settings' search bar Placement > Widget: the search widget picker.
+        if (handleSearchBarWidgetPick(intent)) return
         // Home press re-delivers MAIN/HOME to the singleTask instance: drawer
         // and menus close. cameFromBackground separates the two presses that
         // land here: one made on the home screen itself, and one made in another
@@ -5854,6 +5863,13 @@ class LauncherActivity :
         // EXTRA_ADD_FEED_WIDGET: what tells its hand-off from another app's.
         @Volatile
         var addFeedWidgetRequested = false
+
+        // Settings' search bar Placement → Widget: pick the search widget
+        // that takes the bar's place. Guarded like EXTRA_ADD_FEED_WIDGET.
+        const val EXTRA_PICK_SEARCH_BAR_WIDGET = "extra_pick_search_bar_widget"
+
+        @Volatile
+        var searchBarWidgetRequested = false
 
         // Same vertical bias the gesture detector uses for swipe-up/down.
         private const val DRAWER_PULL_BIAS = 1.2f

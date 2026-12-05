@@ -692,7 +692,17 @@ class SettingsActivity : AppCompatActivity() {
                     requestPictures = ::requestFeedPicturesIfNeeded
                 )
             },
-            openSection = { title -> navigateTo(title, 0) }
+            openSection = { title -> navigateTo(title, 0) },
+            // Placement > Widget with none picked: the launcher binds one, so
+            // the pick happens on the home screen.
+            pickSearchBarWidget = {
+                LauncherActivity.searchBarWidgetRequested = true
+                startActivity(
+                    Intent(this, LauncherActivity::class.java)
+                        .putExtra(LauncherActivity.EXTRA_PICK_SEARCH_BAR_WIDGET, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
         )
         sections = SettingsCatalogue.sections(context = this, viewModel = viewModel, actions = actions)
         styleSection = SettingsCatalogue.styleSection(context = this, viewModel = viewModel, actions = actions)

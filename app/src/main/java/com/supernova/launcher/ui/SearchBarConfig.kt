@@ -6,9 +6,9 @@ import kotlinx.serialization.json.Json
 
 // Where the desktop search bar sits. PERSISTENT is the bottom bar that stays
 // when the dock is off; TOP is pinned under the status bar on every page.
-// WIDGET is declared ahead of its consumer (the workspace-widget placement
-// arrives in a later phase) so configs written then decode now; settings
-// never offers it yet.
+// WIDGET puts another app's search widget (the long-press Replace one) in
+// the bar's place, in PERSISTENT's slot; until one is picked, or once it is
+// gone, the built-in bar stands in.
 enum class SearchBarPlacement {
     NONE, DOCK_ABOVE, DOCK_BELOW, PERSISTENT, TOP, WIDGET;
 

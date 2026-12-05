@@ -13,6 +13,24 @@ internal object BottomChrome {
     // against the current dock state.
     enum class BarSlot { ABOVE_DOCK, BELOW_DOCK, BOTTOM, TOP }
 
+    // The slot a placement takes. DOCK_ABOVE/DOCK_BELOW only exist relative
+    // to a visible dock; PERSISTENT degrades to the bare bottom when the dock
+    // is off, and WIDGET (a search widget in the bar's place) sits where
+    // PERSISTENT does. TOP is pinned under the status bar whatever the dock
+    // does. Beside a side dock there is no dock row to sit by: the bar takes
+    // the bottom, as it does with no dock.
+    fun slotFor(placement: SearchBarPlacement, dockEnabled: Boolean, sideDock: Boolean): BarSlot? {
+        val slot = when (placement) {
+            SearchBarPlacement.NONE -> null
+            SearchBarPlacement.DOCK_ABOVE -> if (dockEnabled) BarSlot.ABOVE_DOCK else null
+            SearchBarPlacement.DOCK_BELOW -> if (dockEnabled) BarSlot.BELOW_DOCK else null
+            SearchBarPlacement.PERSISTENT, SearchBarPlacement.WIDGET ->
+                if (dockEnabled) BarSlot.BELOW_DOCK else BarSlot.BOTTOM
+            SearchBarPlacement.TOP -> BarSlot.TOP
+        }
+        return if (sideDock && (slot == BarSlot.ABOVE_DOCK || slot == BarSlot.BELOW_DOCK)) BarSlot.BOTTOM else slot
+    }
+
     class Spec(
         val density: Float,
         val landscape: Boolean,

@@ -1283,8 +1283,12 @@ class WidgetController(
             }
             .setOnDismissListener {
                 finishPrompt = null
-                // Back or a tap outside: let it go, so the prompt shows once.
-                if (!chosen) discardAdding(pending)
+                // Back, a tap outside or a home press: let it go, so the
+                // prompt shows once. One closed because this screen is going
+                // (a dark-mode, font or language recreate) keeps the add, held
+                // in the view model, for the next screen to ask about.
+                val screenGoing = activity.isDestroyed || activity.isChangingConfigurations
+                if (InterruptedAdd.discardsOnClose(chosen, screenGoing)) discardAdding(pending)
             }
             .showTracked()
     }
@@ -1305,11 +1309,12 @@ class WidgetController(
     }
 
     // The provider in any of the user's profiles, for a widget never bound.
+    // Through the per-app-list cache, so the prompt's title and its Finish
+    // adding share one fetch per profile (E12).
     private fun providerInfoFor(provider: ComponentName): AppWidgetProviderInfo? {
         val profiles = activity.getSystemService(android.os.UserManager::class.java)?.userProfiles.orEmpty()
         return profiles.firstNotNullOfOrNull { user ->
-            runCatching { appWidgetManager.getInstalledProvidersForProfile(user) }.getOrNull()
-                ?.firstOrNull { it.provider == provider }
+            providersFor(serialOf(user))?.firstOrNull { it.provider == provider }
         }
     }
 

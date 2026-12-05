@@ -829,6 +829,12 @@ class LauncherRepository(private val context: Context) {
         mutate(Placeholders::removed)
     }
 
+    // Clean up leftovers (#108): the dead icons and widgets found, and the
+    // overrides of apps that are gone; the placeholders too when asked for.
+    internal suspend fun removeLeftovers(found: Leftovers.Found, withPlaceholders: Boolean) {
+        mutate { current -> Leftovers.removed(current, found, withPlaceholders) }
+    }
+
     suspend fun setAppOverride(key: String, transform: (AppOverride) -> AppOverride) {
         mutate { current ->
             val updated = transform(current.appOverrides[key] ?: AppOverride())

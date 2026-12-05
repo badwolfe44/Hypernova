@@ -55,6 +55,12 @@ internal object UsageData {
         LocalData.entries.filter { it.inUsageStore }.forEach { clear(values, it) }
     }
 
+    // The app keys ("userSerial/pkg/cls") the launch counts and recent apps
+    // hold entries for.
+    fun appKeys(values: Preferences): Set<String> =
+        listOf(UsageKeys.launchCounts, UsageKeys.recentLaunches)
+            .flatMapTo(LinkedHashSet()) { key -> values[key].orEmpty().map { it.substringBeforeLast('=') } }
+
     // Drops the launch counts and recent apps kept for the app keys `drop`
     // picks ("userSerial/pkg/cls"); every other entry stays as it is.
     fun forget(values: MutablePreferences, drop: (String) -> Boolean) {

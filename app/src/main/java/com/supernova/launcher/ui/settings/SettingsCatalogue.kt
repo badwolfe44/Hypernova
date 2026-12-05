@@ -154,6 +154,8 @@ object SettingsCatalogue {
         val clearUsageHistory: () -> Unit = {},
         val keepHiddenOutOfUsage: () -> Boolean = { com.supernova.launcher.data.UsagePrivacy.DEFAULT_KEEP_HIDDEN_OUT },
         val setKeepHiddenOutOfUsage: (Boolean) -> Unit = {},
+        // Clean up leftovers (#108): counted, then confirmed and removed.
+        val cleanUpLeftovers: () -> Unit = {},
         // Fired only on a genuine user enable, so the activity can route to
         // the notification-access screen when permission is missing.
         val onBadgesEnabled: () -> Unit = {},
@@ -2721,6 +2723,16 @@ object SettingsCatalogue {
                 )
                 add(SettingItem.Header(R.string.data_group_files))
                 DataPrivacy.files.forEach { add(localDataRow(context, actions, it)) }
+                // What is still kept for apps or profiles that are gone
+                // (#108): counted, then removed after a confirmation.
+                add(SettingItem.Header(R.string.data_group_leftovers))
+                add(
+                    SettingItem.Row(
+                        R.string.leftovers_clean_up,
+                        subtitle = { context.getString(R.string.leftovers_clean_up_summary) },
+                        onClick = actions.cleanUpLeftovers
+                    ).describedBy(R.string.leftovers_clean_up_summary)
+                )
             }
         ),
         SettingsSection(

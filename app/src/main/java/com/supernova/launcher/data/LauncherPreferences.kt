@@ -236,6 +236,15 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // Clean up leftovers (#108): these hidden-app entries go in one write.
+    suspend fun forgetHiddenApps(keys: Set<String>) {
+        if (keys.isEmpty()) return
+        context.supernovaStore.edit { prefs ->
+            val current = prefs[Pref.hiddenApps.key] ?: return@edit
+            prefs[Pref.hiddenApps.key] = current - keys
+        }
+    }
+
     suspend fun setDesktopPadding(horizontal: Int, vertical: Int) {
         context.supernovaStore.edit {
             it[Pref.desktopPaddingH.key] = Pref.desktopPaddingH.clamped(horizontal)
@@ -350,6 +359,10 @@ class LauncherPreferences(private val context: Context) {
     suspend fun forgetLaunches(drop: (String) -> Boolean) {
         context.supernovaUsageStore.edit { UsageData.forget(it, drop) }
     }
+
+    // The app keys the launch counts and recent apps hold.
+    suspend fun launchKeys(): Set<String> =
+        UsageData.appKeys(context.supernovaUsageStore.data.first())
 
     private fun decodeRecents(raw: String?): List<String> =
         raw.orEmpty().split('\n').filter { it.isNotBlank() }

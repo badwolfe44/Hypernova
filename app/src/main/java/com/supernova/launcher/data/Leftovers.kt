@@ -1,0 +1,104 @@
+package com.supernova.launcher.data
+
+// Settings > Data and privacy > Clean up leftovers (#108): what is still kept
+// for an app, or a whole profile, that is gone - icons and shortcuts on the
+// home screen, the dock or in folders, widgets with no provider, the drawer's
+// per-app overrides, hidden-app entries and usage counts. Counted first,
+// then removed after a confirmation and an automatic backup.
+//
+// Placeholder icons (#103) wait for an app not installed yet: they are listed
+// apart and go only when asked for, and so does what is kept for their apps.
+// Whether an app is gone is the caller's to say (AppCatalog.isUninstalled,
+// which also counts a removed profile's apps, B133): a paused or locked
+// profile's apps are not gone. Pure, for tests.
+internal object Leftovers {
+
+    data class Found(
+        // Dead icons: apps and app shortcuts, not placeholders.
+        val icons: Set<String> = emptySet(),
+        // Widgets whose provider is gone.
+        val widgets: Set<String> = emptySet(),
+        // App keys ("userSerial/pkg/cls") of the drawer's overrides, hidden
+        // apps and usage history whose app is gone.
+        val overrides: Set<String> = emptySet(),
+        val hidden: Set<String> = emptySet(),
+        val usage: Set<String> = emptySet(),
+        // Placeholder icons, and their apps as "userSerial/pkg".
+        val placeholders: Set<String> = emptySet(),
+        val waitingApps: Set<String> = emptySet()
+    ) {
+        // The entries kept for apps a placeholder waits for stay with it.
+        fun overrides(withPlaceholders: Boolean): Set<String> = kept(overrides, withPlaceholders)
+        fun hidden(withPlaceholders: Boolean): Set<String> = kept(hidden, withPlaceholders)
+        fun usage(withPlaceholders: Boolean): Set<String> = kept(usage, withPlaceholders)
+
+        private fun kept(keys: Set<String>, withPlaceholders: Boolean): Set<String> =
+            if (withPlaceholders) keys else keys.filterTo(LinkedHashSet()) { appOf(it) !in waitingApps }
+
+        // Everything that goes without the placeholders.
+        val total: Int
+            get() = icons.size + widgets.size + overrides(false).size + hidden(false).size + usage(false).size
+
+        val isEmpty: Boolean get() = total == 0 && placeholders.isEmpty()
+    }
+
+    // "userSerial/pkg" of an app key "userSerial/pkg/cls"; null for a key in
+    // any other shape, which is never taken for gone.
+    fun appOf(key: String): String? {
+        val parts = key.split('/')
+        if (parts.size < 3 || parts[0].toLongOrNull() == null || parts[1].isEmpty()) return null
+        return "${parts[0]}/${parts[1]}"
+    }
+
+    fun find(
+        model: LauncherModel,
+        hiddenApps: Set<String>,
+        usageKeys: Set<String>,
+        gone: (packageName: String, userSerial: Long) -> Boolean,
+        deadWidget: (LauncherItem) -> Boolean
+    ): Found {
+        val asked = HashMap<String, Boolean>()
+        fun isGone(pkg: String, serial: Long) = asked.getOrPut("$serial/$pkg") { gone(pkg, serial) }
+        fun keyGone(key: String): Boolean {
+            val app = appOf(key) ?: return false
+            return isGone(app.substringAfter('/'), app.substringBefore('/').toLong())
+        }
+        val placeholders = model.items.filter { it.placeholder }
+        return Found(
+            icons = model.items.filter { item ->
+                val pkg = item.packageName
+                Placeholders.needsApp(item) && !item.placeholder && pkg != null && isGone(pkg, item.userSerial)
+            }.mapTo(LinkedHashSet()) { it.id },
+            widgets = model.items.filter { it.itemType == ItemType.WIDGET && deadWidget(it) }
+                .mapTo(LinkedHashSet()) { it.id },
+            overrides = model.appOverrides.keys.filterTo(LinkedHashSet(), ::keyGone),
+            hidden = hiddenApps.filterTo(LinkedHashSet(), ::keyGone),
+            usage = usageKeys.filterTo(LinkedHashSet(), ::keyGone),
+            placeholders = placeholders.mapTo(LinkedHashSet()) { it.id },
+            waitingApps = placeholders.mapTo(LinkedHashSet(), Placeholders::key)
+        )
+    }
+
+    // The layout without the dead icons and widgets (and the placeholders,
+    // when asked for), and without the overrides of apps that are gone. A
+    // folder they leave with one item gives way to it and an empty one goes,
+    // as an uninstall's do (PackageRemoval).
+    fun removed(current: LauncherModel, found: Found, withPlaceholders: Boolean): LauncherModel {
+        val goneIds = found.icons + found.widgets
+        val gone = current.items.filter { it.id in goneIds || (withPlaceholders && it.placeholder) }
+        val overrides = found.overrides(withPlaceholders)
+        if (gone.isEmpty() && overrides.none { it in current.appOverrides }) return current
+        val ids = gone.mapTo(HashSet()) { it.id }
+        val touchedFolders = gone.mapNotNullTo(LinkedHashSet()) { it.folderId }
+        var next = current.copy(
+            items = current.items.filterNot { it.id in ids },
+            appOverrides = current.appOverrides.filterKeys { it !in overrides }
+        )
+        if (gone.isEmpty()) return next
+        // Innermost first: a folder inside another that gives way changes
+        // what the outer one holds (#369).
+        touchedFolders.sortedByDescending { NestedFolders.holders(next.items, it).size }
+            .forEach { next = LauncherRepository.withSparseFolderDissolved(next, it) }
+        return next.copy(items = NestedFolders.withEmptyFoldersRemoved(next.items))
+    }
+}

@@ -101,7 +101,8 @@ class ContactSearchProvider(
                         type = cursor.getInt(PHONE_TYPE),
                         label = cursor.getString(PHONE_LABEL),
                         primary = cursor.getInt(PHONE_PRIMARY) != 0,
-                        superPrimary = cursor.getInt(PHONE_SUPER_PRIMARY) != 0
+                        superPrimary = cursor.getInt(PHONE_SUPER_PRIMARY) != 0,
+                        normalized = cursor.getString(PHONE_NORMALIZED)
                     )
                 )
             }
@@ -143,13 +144,15 @@ class ContactSearchProvider(
             ContactsContract.CommonDataKinds.Phone.TYPE,
             ContactsContract.CommonDataKinds.Phone.LABEL,
             ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
-            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY
+            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY,
+            ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
         )
         private const val PHONE_NUMBER = 0
         private const val PHONE_TYPE = 1
         private const val PHONE_LABEL = 2
         private const val PHONE_PRIMARY = 3
         private const val PHONE_SUPER_PRIMARY = 4
+        private const val PHONE_NORMALIZED = 5
     }
 }
 

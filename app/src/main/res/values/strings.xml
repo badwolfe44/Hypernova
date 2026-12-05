@@ -61,6 +61,7 @@
     <string name="widget_not_in_dock">Widgets can\'t go in the dock</string>
     <string name="shortcut_not_in_dock">Add it to the home screen first, then move it to the dock</string>
     <string name="added_to_page">Added to page %1$d</string>
+    <string name="dropped_on_page">No room here, put on page %1$d</string>
     <string name="widget_span">%1$d × %2$d</string>
     <string name="widget_add_interrupted">Widget setup was interrupted, please try again</string>
     <string name="widget_settings">Widget settings</string>
@@ -1214,6 +1215,8 @@
     <string name="drop_targets_zoom_summary">The home page shrinks under the drop targets, so its top row stays in reach</string>
     <string name="drag_wiggle">Wiggle while dragging</string>
     <string name="drag_wiggle_summary">Icons rock gently while you move an item</string>
+    <string name="drop_to_next_page">Full page drops go to the next page</string>
+    <string name="drop_to_next_page_summary">An item dropped on a page with no room goes to the next page with room, or a new one, instead of flying back</string>
     <string name="undo_remove">Undo bar after removing</string>
     <string name="item_removed">Removed</string>
     <string name="undo">Undo</string>

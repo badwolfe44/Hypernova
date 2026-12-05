@@ -135,6 +135,7 @@ class BackupRoundTripTest {
         dropTargets = true,
         dropTargetsZoom = true,
         dragWiggle = false,
+        dropToNextPage = true,
         workBadge = false,
         searchCalendar = true,
         searchCalendarRange = com.supernova.launcher.search.CalendarSearchRange.THREE_MONTHS,
@@ -332,6 +333,7 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.dockSideSearchPill)
         assertEquals(false, decoded.prefs.homeUpsideDown)
         assertEquals(false, decoded.prefs.legacyIcons)
+        assertEquals(false, decoded.prefs.dropToNextPage)
     }
 
     // Where new apps go and the work-apps switch came later: a store or

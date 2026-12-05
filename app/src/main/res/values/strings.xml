@@ -458,6 +458,27 @@
     <string name="import_confirm_own">This replaces your home screen and all settings with the ones in the backup. Your current setup is saved under Automatic backups first.</string>
     <string name="import_confirm_other">This replaces your home screen with the layout from another launcher\'s backup, with its grid sizes and the few drawer and home button options it states. Your other settings stay. Your current setup is saved under Automatic backups first.</string>
     <string name="restore">Restore</string>
+    <string name="import_summary_counts">In the backup: %1$s, %2$s and %3$s on %4$s.</string>
+    <plurals name="import_summary_icons">
+        <item quantity="one">%1$d icon</item>
+        <item quantity="other">%1$d icons</item>
+    </plurals>
+    <plurals name="import_summary_folders">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <plurals name="import_summary_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="import_summary_missing">
+        <item quantity="one">%1$d app is not installed here and will be left out: %2$s</item>
+        <item quantity="other">%1$d apps are not installed here and will be left out: %2$s</item>
+    </plurals>
+    <plurals name="import_summary_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <string name="settings_section_backup">Backup</string>
     <string name="back">Back</string>
 

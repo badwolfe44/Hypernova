@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
+import com.supernova.launcher.data.imports.ImportSummary
 import com.supernova.launcher.data.imports.PickedBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -154,7 +155,8 @@ class BackupTransfer(
         val effect = activity.getString(
             if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
         )
-        val message = name?.let { "$it\n\n$effect" } ?: effect
+        val summary = (picked as? PickedBackup.Other)?.summary?.let(::summaryText)
+        val message = listOfNotNull(name, summary, effect).joinToString("\n\n")
         // A dismissal that comes with the screen going is no answer: only
         // Restore, Cancel or a cancel by Back clear the pick.
         confirmDialog = MaterialAlertDialogBuilder(activity)
@@ -179,6 +181,30 @@ class BackupTransfer(
                 }
             }
             .showTracked()
+    }
+
+    // What another launcher's backup brings over, and the apps in it that
+    // are not on this phone: the first few by name, then how many more.
+    private fun summaryText(summary: ImportSummary): String {
+        val res = activity.resources
+        val counts = res.getString(
+            R.string.import_summary_counts,
+            res.getQuantityString(R.plurals.import_summary_icons, summary.icons, summary.icons),
+            res.getQuantityString(R.plurals.import_summary_folders, summary.folders, summary.folders),
+            res.getQuantityString(R.plurals.widget_count, summary.widgets, summary.widgets),
+            res.getQuantityString(R.plurals.import_summary_pages, summary.pages, summary.pages)
+        )
+        val missing = summary.missingApps
+        if (missing.isEmpty()) return counts
+        val shown = missing.take(MISSING_NAMES).joinToString(", ")
+        val more = missing.size - MISSING_NAMES
+        val names = if (more > 0) {
+            res.getQuantityString(R.plurals.import_summary_more, more, shown, more)
+        } else {
+            shown
+        }
+        val left = res.getQuantityString(R.plurals.import_summary_missing, missing.size, missing.size, names)
+        return "$counts\n\n$left"
     }
 
     private fun displayName(app: android.content.Context, uri: Uri): String? = runCatching {
@@ -207,5 +233,10 @@ class BackupTransfer(
                 ).show()
             }
         }
+    }
+
+    private companion object {
+        // Missing apps named in the confirm dialog before "and n more".
+        const val MISSING_NAMES = 3
     }
 }

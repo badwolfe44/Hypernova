@@ -1386,7 +1386,35 @@ class LauncherActivity :
             override fun onLongPress() {
                 if (!desktopPreviews.isShowing) desktopPreviews.show()
             }
+
+            override fun clearAt(x: Float, y: Float): Boolean = indicatorPressClear(x, y)
         }
+    }
+
+    // Whether a press on the page indicator's 48dp strip, off its marks'
+    // rows, misses the grid and the dock it reaches over (#78): the
+    // indicator comes after both in the layout and would take their bottom
+    // row's and top edge's taps. The grid is the current page's canvas,
+    // inside the page padding; a dock without a background leaves the
+    // padding over its icons to the indicator, which sits in it.
+    private fun indicatorPressClear(x: Float, y: Float): Boolean {
+        val at = IntArray(2)
+        binding.pageIndicator.getLocationOnScreen(at)
+        val rawX = at[0] + x.toInt()
+        val rawY = at[1] + y.toInt()
+        binding.workspacePager.currentWorkspaceCanvas()?.let { canvas ->
+            if (canvas.isShown && canvas.screenRect().contains(rawX, rawY)) return false
+        }
+        val dock = binding.dockBar
+        if (dock.isShown) {
+            val prefs = viewModel.state.value.prefs
+            val rect = dock.screenRect()
+            if (sideDockEdge(prefs) == 0 && prefs.dockBgStyle == DockBgStyle.NONE) {
+                rect.top += dock.paddingTop + dp(DOCK_SLOT_PADDING_V_DP + DOCK_ITEM_PADDING_V_DP)
+            }
+            if (rect.contains(rawX, rawY)) return false
+        }
+        return true
     }
 
     // The drawer pull's stream, from the move that started it to the lift.

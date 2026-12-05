@@ -126,6 +126,13 @@ internal object PageIndicatorMath {
         out[1] = (width / 2f + half).coerceAtMost(width)
     }
 
+    // Whether a press at y, measured from the top of an indicator height
+    // tall, is on the rows its marks are drawn across: the marks centre in
+    // it, the tallest markHalf above and below the middle. There a press is
+    // always the indicator's; above and below them, in the strip's extra
+    // height for a finger, only off what lies under it (#78).
+    fun onMarkRows(y: Float, height: Float, markHalf: Float): Boolean = abs(y - height / 2f) <= markHalf
+
     // How many pager positions from page from to page to. With infinite
     // scroll a tap goes the short way round, so the first page from the last
     // is the next one along, as a swipe would take it; ties go the direct

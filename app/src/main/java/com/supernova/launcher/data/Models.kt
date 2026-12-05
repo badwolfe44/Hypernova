@@ -204,6 +204,10 @@ data class LauncherPrefs(
     // Indicator color; "" draws it in the labels' color, as the swipe
     // arrow is.
     val pageIndicatorColor: String = "",
+    // The indicator takes touches: a tap on a dot goes to its page, a drag
+    // along it scrubs through them, a long-press opens the page overview.
+    // Off, it takes none and the home screen under it gets them all.
+    val pageIndicatorTouch: Boolean = false,
     val infiniteScroll: Boolean = false,
     // A page left with nothing on it goes once a drag ends or the pager
     // leaves it; the home page and the page in view always stay.

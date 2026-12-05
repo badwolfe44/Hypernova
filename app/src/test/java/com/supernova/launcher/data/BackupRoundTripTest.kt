@@ -84,6 +84,7 @@ class BackupRoundTripTest {
         styleConfig = """{"surfaces":{"DRAWER":{"alpha":0.8}}}""",
         widgetCornerRadius = 8,
         pageIndicatorColor = "#FF1E88E5",
+        pageIndicatorTouch = true,
         showScrims = true,
         dockShadow = com.supernova.launcher.ui.DockShadow.OFF,
         wallpaperZoom = false,
@@ -334,6 +335,7 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.dockSideLargePortrait)
         assertEquals(false, decoded.prefs.dockSideSearchPill)
         assertEquals(false, decoded.prefs.homeUpsideDown)
+        assertEquals(false, decoded.prefs.pageIndicatorTouch)
         assertEquals(false, decoded.prefs.legacyIcons)
         assertEquals(false, decoded.prefs.dropToNextPage)
     }
@@ -376,6 +378,21 @@ class BackupRoundTripTest {
         assertEquals(AutoAddPlace.PAGE, back.autoAddPlace)
         assertEquals(3, back.autoAddPage)
         assertEquals(true, back.autoAddWorkApps)
+    }
+
+    // Tap or drag the page indicator came later (#78): a store without its
+    // key leaves the indicator taking no touches, as it always did, and the
+    // switch comes back from a write.
+    @Test
+    fun pageIndicatorTouchMissingTakesNoTouches() {
+        val store = mutablePreferencesOf(Pref.pageIndicatorAutoHide.key to false)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(false, prefs.pageIndicatorAutoHide)
+        assertEquals(false, prefs.pageIndicatorTouch)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(pageIndicatorTouch = true))
+        assertEquals(true, LauncherPreferences.decode(target).pageIndicatorTouch)
     }
 
     // Older app icons came later: a store without its key keeps the

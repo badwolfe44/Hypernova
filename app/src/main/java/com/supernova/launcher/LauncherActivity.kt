@@ -121,6 +121,7 @@ import com.supernova.launcher.ui.DrawerController
 import com.supernova.launcher.ui.FeedController
 import com.supernova.launcher.ui.IconFitRoom
 import com.supernova.launcher.ui.IndicatorStyle
+import com.supernova.launcher.ui.PageIndicatorView
 import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarPlacement
 import com.supernova.launcher.ui.SearchController
@@ -1192,6 +1193,13 @@ class LauncherActivity :
             MotionEvent.ACTION_DOWN -> fingerDown = true
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> fingerDown = false
         }
+        // A press on the page indicator, when it takes touches (#78): the
+        // stream is its tap, scrub or long-press. The feed's pull, the
+        // sideways home swipes, a double tap and the dock's page flick leave
+        // it alone; a swipe up or down from it still runs until it scrubs.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            indicatorPress = ::binding.isInitialized && pressOnIndicator(ev.rawX, ev.rawY)
+        }
         // Ahead of every route below: it has to see each stream's lift.
         if (::binding.isInitialized) pageSwipeGuard.onTouch(ev)
         // A press on the home screen: a home press after it is the user's
@@ -1230,7 +1238,7 @@ class LauncherActivity :
         // pixels in; a downward one would fire the swipe-down on the lift.
         if (widgets.trackResizeDrag(ev)) return true
         if (::feed.isInitialized) {
-            when (feed.onTouch(ev)) {
+            if (!indicatorPress) when (feed.onTouch(ev)) {
                 // The feed owns the rest of this stream (edge-swipe drag).
                 FeedController.TouchResult.CONSUMED -> return true
                 // Takeover moment: cancel the views underneath so the pager
@@ -1272,12 +1280,64 @@ class LauncherActivity :
         // down runs mid-stream: the views are cancelled and it takes the rest.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) gestureDetector.moveSwipesAllowed = !inGestureStrip(ev)
         gestureDetector.onTouchEvent(ev)
+        if (indicatorPress && ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureDetector.suppressSwipe(up = false, down = false, sideways = true)
+        }
         if (gestureDetector.takeSwipedMidStream()) return takeStreamForSwipe(ev)
         // After the views: an icon's swipe that is only decided on the lift
         // (runIconSwipe) has then cancelled the page turn on that same lift.
         val handled = super.dispatchTouchEvent(ev)
-        trackDockSwipe(ev)
+        if (!indicatorPress) trackDockSwipe(ev)
         return handled
+    }
+
+    // Set on each press for the rest of its stream: it landed on the page
+    // indicator while that takes touches (dispatchTouchEvent).
+    private var indicatorPress = false
+
+    private fun pressOnIndicator(rawX: Float, rawY: Float): Boolean {
+        val indicator = binding.pageIndicator
+        if (!indicator.touchEnabled) return false
+        val at = IntArray(2)
+        indicator.getLocationOnScreen(at)
+        return indicator.takesTouchAt(rawX - at[0], rawY - at[1])
+    }
+
+    // The page indicator's taps and scrubs (#78), the pager moving as a
+    // Jump to page action moves it. A tap takes the short way round with
+    // infinite scroll; a scrub follows the finger along the row.
+    private fun showIndicatorPage(page: Int, shortWay: Boolean) {
+        val pager = binding.workspacePager
+        val count = workspaceAdapter.realPageCount
+        if (count <= 1 || (::editMode.isInitialized && editMode.isOpen)) return
+        val current = pager.currentItem
+        val from = workspaceAdapter.realPage(current).coerceAtMost(count - 1)
+        val prefs = viewModel.state.value.prefs
+        val step = com.supernova.launcher.ui.PageIndicatorMath.pageStep(
+            from, page.coerceIn(0, count - 1), count, shortWay && prefs.infiniteScroll
+        )
+        if (step == 0) return
+        val last = (pager.adapter?.itemCount ?: 1) - 1
+        pager.setCurrentItem((current + step).coerceIn(0, last), Animations.scrollPages(prefs))
+    }
+
+    private fun setupPageIndicatorTouch() {
+        binding.pageIndicator.touchListener = object : PageIndicatorView.TouchListener {
+            override fun onPageTapped(page: Int) = showIndicatorPage(page, shortWay = true)
+
+            // A scrub is sideways along the strip: no swipe up or down, and
+            // no drawer pull, on its way.
+            override fun onScrubStart() {
+                gestureDetector.suppressSwipe(up = true, down = true, sideways = true)
+                drawerPullArmed = false
+            }
+
+            override fun onScrubTo(page: Int) = showIndicatorPage(page, shortWay = false)
+
+            override fun onLongPress() {
+                if (!desktopPreviews.isShowing) desktopPreviews.show()
+            }
+        }
     }
 
     // The drawer pull's stream, from the move that started it to the lift.
@@ -1411,6 +1471,8 @@ class LauncherActivity :
     // a press. Everything else - empty cells, the dock's background, the
     // strip between - is home screen, where a double tap counts.
     private fun pressOnItem(rawX: Float, rawY: Float): Boolean {
+        // The page indicator's taps are its own, never a double tap.
+        if (pressOnIndicator(rawX, rawY)) return true
         val x = rawX.toInt()
         val y = rawY.toInt()
         binding.workspacePager.currentWorkspaceCanvas()?.let { canvas ->
@@ -1583,6 +1645,7 @@ class LauncherActivity :
                 override fun onChildViewDetachedFromWindow(view: View) = Unit
             })
         }
+        setupPageIndicatorTouch()
         binding.workspacePager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 if (::editMode.isInitialized && editMode.isOpen) editMode.onPageChanged()
@@ -2267,6 +2330,7 @@ class LauncherActivity :
                         viewModel.repinShortcutsOnce()
                     }
                     // Its own color, or the labels' as the swipe arrow has.
+                    binding.pageIndicator.touchEnabled = state.prefs.pageIndicatorTouch
                     binding.pageIndicator.configure(
                         state.prefs.pageIndicatorStyle,
                         workspaceAdapter.realPageCount,
@@ -2840,7 +2904,7 @@ class LauncherActivity :
             // What a landscape dock's width is worked out from.
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
             swipeArrowWanted(prefs), prefs.labelColor,
-            prefs.pageIndicatorStyle != IndicatorStyle.NONE, prefs.desktopPaddingV,
+            prefs.pageIndicatorStyle != IndicatorStyle.NONE, prefs.pageIndicatorTouch, prefs.desktopPaddingV,
             systemInsets, dockHeightPx, isLandscape,
             // A search pill beside the side dock is as long as the window
             // is tall: a rotation applies before the new height is laid out.
@@ -3080,7 +3144,14 @@ class LauncherActivity :
         pagerParams.rightMargin = systemInsets.right + reserveRight
         binding.workspacePager.layoutParams = pagerParams
         val indicatorParams = binding.pageIndicator.layoutParams as ViewGroup.MarginLayoutParams
-        indicatorParams.bottomMargin = chrome.indicatorBottom
+        // Taking touches it stands 48dp tall for a finger, its marks
+        // centred on the same line as at its usual 24dp.
+        val indicatorHeight = dp(
+            (if (prefs.pageIndicatorTouch) PageIndicatorView.TOUCH_HEIGHT_DP else PageIndicatorView.HEIGHT_DP).toInt()
+        )
+        indicatorParams.height = indicatorHeight
+        indicatorParams.bottomMargin =
+            chrome.indicatorBottom - (indicatorHeight - dp(PageIndicatorView.HEIGHT_DP.toInt())) / 2
         indicatorParams.leftMargin = systemInsets.left + reserveLeft
         indicatorParams.rightMargin = systemInsets.right + reserveRight
         binding.pageIndicator.layoutParams = indicatorParams

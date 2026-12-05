@@ -878,6 +878,9 @@
     <string name="page_indicator_auto_hide">Auto-hide page indicator</string>
     <string name="page_indicator_auto_hide_summary">Show it only while changing pages</string>
     <string name="page_indicator_color">Indicator color</string>
+    <string name="page_indicator_touch">Tap or drag the page indicator</string>
+    <string name="page_indicator_touch_summary">Tap a page\'s mark to go there, drag along it to scrub through pages, long-press it for the page overview</string>
+    <string name="page_indicator_touch_keywords">page indicator dots line tap drag scrub jump overview previews touch</string>
     <string name="infinite_scroll">Infinite scroll</string>
     <string name="remove_empty_pages">Remove empty pages</string>
     <string name="remove_empty_pages_summary">A page left with nothing on it goes when you leave it</string>

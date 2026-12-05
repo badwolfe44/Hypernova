@@ -122,6 +122,76 @@ class PageIndicatorMathTest {
     }
 
     @Test
+    fun aTouchPicksTheNearestDot() {
+        // Five dots 12 apart centred in 120: centres at 36, 48, 60, 72, 84.
+        assertEquals(0, PageIndicatorMath.pageAt(36f, 120f, 5, 12f, rtl = false))
+        assertEquals(1, PageIndicatorMath.pageAt(53f, 120f, 5, 12f, rtl = false))
+        assertEquals(2, PageIndicatorMath.pageAt(55f, 120f, 5, 12f, rtl = false))
+        assertEquals(4, PageIndicatorMath.pageAt(84f, 120f, 5, 12f, rtl = false))
+        // Off either end of the row is the page at that end.
+        assertEquals(0, PageIndicatorMath.pageAt(-10f, 120f, 5, 12f, rtl = false))
+        assertEquals(4, PageIndicatorMath.pageAt(200f, 120f, 5, 12f, rtl = false))
+    }
+
+    @Test
+    fun rightToLeftTheFirstDotIsAtTheRightEnd() {
+        assertEquals(0, PageIndicatorMath.pageAt(84f, 120f, 5, 12f, rtl = true))
+        assertEquals(4, PageIndicatorMath.pageAt(36f, 120f, 5, 12f, rtl = true))
+        // The line too: the first page's share is the right-hand quarter.
+        assertEquals(0, PageIndicatorMath.pageAt(90f, 100f, 4, 0f, rtl = true))
+        assertEquals(3, PageIndicatorMath.pageAt(10f, 100f, 4, 0f, rtl = true))
+    }
+
+    @Test
+    fun alongTheLineEachPageHasItsShare() {
+        // Four pages over 100: a quarter each, as the line covers them.
+        assertEquals(0, PageIndicatorMath.pageAt(0f, 100f, 4, 0f, rtl = false))
+        assertEquals(0, PageIndicatorMath.pageAt(24.9f, 100f, 4, 0f, rtl = false))
+        assertEquals(1, PageIndicatorMath.pageAt(25f, 100f, 4, 0f, rtl = false))
+        assertEquals(3, PageIndicatorMath.pageAt(99.9f, 100f, 4, 0f, rtl = false))
+        assertEquals(3, PageIndicatorMath.pageAt(150f, 100f, 4, 0f, rtl = false))
+        // The compact indicator for many pages is drawn, and touched, as it.
+        assertEquals(39, PageIndicatorMath.pageAt(359f, 360f, 40, 0f, rtl = false))
+        assertEquals(20, PageIndicatorMath.pageAt(180f, 360f, 40, 0f, rtl = false))
+        // One page: nothing to pick.
+        assertEquals(0, PageIndicatorMath.pageAt(80f, 100f, 1, 12f, rtl = false))
+    }
+
+    @Test
+    fun aShortRowOfDotsStillTakesAFingerWideSpan() {
+        val out = FloatArray(2)
+        // Two dots 12 apart want 24: widened to 48 about the centre.
+        PageIndicatorMath.touchSpan(360f, 2, 12f, 48f, out)
+        assertEquals(156f, out[0], delta)
+        assertEquals(204f, out[1], delta)
+        // Ten dots: the row and half a gap beyond each end.
+        PageIndicatorMath.touchSpan(360f, 10, 12f, 48f, out)
+        assertEquals(120f, out[0], delta)
+        assertEquals(240f, out[1], delta)
+        // Never past the strip's own edges.
+        PageIndicatorMath.touchSpan(40f, 10, 12f, 48f, out)
+        assertEquals(0f, out[0], delta)
+        assertEquals(40f, out[1], delta)
+        // The line: the whole width.
+        PageIndicatorMath.touchSpan(360f, 10, 0f, 48f, out)
+        assertEquals(0f, out[0], delta)
+        assertEquals(360f, out[1], delta)
+    }
+
+    @Test
+    fun aTapWithInfiniteScrollGoesTheShortWayRound() {
+        assertEquals(-4, PageIndicatorMath.pageStep(4, 0, 5, shortWay = false))
+        assertEquals(1, PageIndicatorMath.pageStep(4, 0, 5, shortWay = true))
+        assertEquals(-1, PageIndicatorMath.pageStep(0, 4, 5, shortWay = true))
+        assertEquals(2, PageIndicatorMath.pageStep(1, 3, 5, shortWay = true))
+        // A tie goes the direct way.
+        assertEquals(2, PageIndicatorMath.pageStep(0, 2, 4, shortWay = true))
+        assertEquals(0, PageIndicatorMath.pageStep(3, 3, 5, shortWay = true))
+        // Two pages: the other one either way.
+        assertEquals(-1, PageIndicatorMath.pageStep(1, 0, 2, shortWay = true))
+    }
+
+    @Test
     fun aPagedFolderPositionStaysOnItsPages() {
         // An overscrolled or stale offset never puts the dot off either end.
         assertEquals(2f, PageIndicatorMath.folderScroll(700, 900, 300, rtl = false), delta)

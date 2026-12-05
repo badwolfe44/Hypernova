@@ -93,6 +93,51 @@ internal object PageIndicatorMath {
         return wrapped(scroll, pageCount) / (pageCount - 1) * (width - segment)
     }
 
+    // The page a touch at x picks (#78), x measured from the indicator's
+    // left edge. Dots: the nearest dot, the row centred with its dots
+    // spacing apart. The line (spacing 0, and the dots drawn as the line once
+    // there are too many): the 1/pageCount share of the width the line covers
+    // on that page. Right to left the first page is at the right end. Past
+    // either end is the page at that end, so a scrub can run off the strip.
+    fun pageAt(x: Float, width: Float, pageCount: Int, spacing: Float, rtl: Boolean): Int {
+        if (pageCount <= 1 || width <= 0f) return 0
+        val along = if (rtl) width - x else x
+        val page = if (spacing > 0f) {
+            val firstX = (width - (pageCount - 1) * spacing) / 2f
+            Math.round((along - firstX) / spacing)
+        } else {
+            floor(along / width * pageCount).toInt()
+        }
+        return page.coerceIn(0, pageCount - 1)
+    }
+
+    // Where across the indicator a press counts as one on it, into out as
+    // left and right edges: the row of dots with half a gap beyond each end,
+    // widened about its centre to minWidth (a short row is still easy to
+    // hit), or the whole width for the line, which travels all of it.
+    fun touchSpan(width: Float, pageCount: Int, spacing: Float, minWidth: Float, out: FloatArray) {
+        if (spacing <= 0f) {
+            out[0] = 0f
+            out[1] = width
+            return
+        }
+        val half = maxOf(pageCount * spacing, minWidth) / 2f
+        out[0] = (width / 2f - half).coerceAtLeast(0f)
+        out[1] = (width / 2f + half).coerceAtMost(width)
+    }
+
+    // How many pager positions from page from to page to. With infinite
+    // scroll a tap goes the short way round, so the first page from the last
+    // is the next one along, as a swipe would take it; ties go the direct
+    // way. Otherwise, and for a scrub that follows the finger, it is the
+    // direct way.
+    fun pageStep(from: Int, to: Int, pageCount: Int, shortWay: Boolean): Int {
+        val direct = to - from
+        if (!shortWay || pageCount <= 2) return direct
+        val around = if (direct > 0) direct - pageCount else direct + pageCount
+        return if (abs(around) < abs(direct)) around else direct
+    }
+
     // A horizontally paged folder's page count, from its grid's scroll range
     // and one page's width (the extent): the range is every page but the
     // last's start plus a page, so whole pages divide it evenly.

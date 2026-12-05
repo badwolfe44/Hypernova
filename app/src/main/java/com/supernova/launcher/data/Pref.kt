@@ -184,6 +184,7 @@ object Pref {
     val pageIndicatorStyle = choice("page_indicator_style", IndicatorStyle.entries)
     val pageIndicatorAutoHide = bool("page_indicator_auto_hide")
     val pageIndicatorColor = text("page_indicator_color")
+    val pageIndicatorTouch = bool("page_indicator_touch")
     val infiniteScroll = bool("infinite_scroll")
     val removeEmptyPages = bool("remove_empty_pages")
     val desktopPaddingH = int("desktop_padding_h", 0..DESKTOP_PADDING_MAX)

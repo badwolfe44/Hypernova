@@ -244,6 +244,10 @@
     <string name="sort_install">Newest installed</string>
     <string name="sort_most_used">Most opened</string>
     <string name="sort_recently_used">Recently used</string>
+    <!-- The fast scroll bubble's section for apps opened at least this many times, in the Most opened order. -->
+    <string name="drawer_section_launches">%1$d+</string>
+    <!-- The fast scroll bubble's section for the recently opened apps, in the Recently used order. -->
+    <string name="drawer_section_recent">Recent</string>
     <string name="drawer_work_tab">Separate Work tab</string>
     <string name="drawer_default_tab">Default tab</string>
     <string name="drawer_hide_all_tab">Hide the All tab</string>

@@ -2679,6 +2679,17 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.about_report_issue_summary) },
                     onClick = { AboutLinks.open(context, AboutLinks.newIssueUrl(context)) }
                 ).describedBy(R.string.about_report_issue_summary),
+                // A mail draft holding the phone's details (#36); the person
+                // sends it, or not.
+                SettingItem.Row(
+                    R.string.device_info_send,
+                    subtitle = { context.getString(R.string.device_info_send_summary) },
+                    onClick = {
+                        DeviceInfoMail.send(context, viewModel.state.value.prefs) {
+                            viewModel.appCatalog().iconPackLabel(it)
+                        }
+                    }
+                ).describedBy(R.string.device_info_send_summary),
                 SettingItem.Row(
                     R.string.crash_log,
                     subtitle = {

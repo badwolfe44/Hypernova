@@ -15,6 +15,35 @@ import org.junit.Test
 
 class SideDockTest {
 
+    // The dots stand in the pages' order along the column: the main page,
+    // in the middle of the row, lights the middle dot; the page on its
+    // right, standing above it in the column, the dot above.
+    @Test
+    fun theLitDotFollowsThePageUpTheColumn() {
+        assertEquals(0, SideDock.litDotFromTop(0, 1))
+        // Two pages: main on the left (bottom), page 1 above it.
+        assertEquals(1, SideDock.litDotFromTop(0, 2))
+        assertEquals(0, SideDock.litDotFromTop(1, 2))
+        // Three: page 2 at the bottom, main in the middle, page 1 on top.
+        assertEquals(listOf(1, 0, 2), (0 until 3).map { SideDock.litDotFromTop(it, 3) })
+    }
+
+    @Test
+    fun theDotsAreCentredAlongTheColumn() {
+        assertEquals(listOf(90f, 100f, 110f), SideDock.dotCentres(3, 200, 10f))
+        assertEquals(listOf(95f, 105f), SideDock.dotCentres(2, 200, 10f))
+        assertEquals(emptyList<Float>(), SideDock.dotCentres(0, 200, 10f))
+    }
+
+    // On the side facing the page, in its padding, never cut by the edge.
+    @Test
+    fun theDotsStandOnTheColumnsInnerSide() {
+        assertEquals(92f, SideDock.dotsAcross(100, Gravity.LEFT, 16, 2.5f), 0.001f)
+        assertEquals(8f, SideDock.dotsAcross(100, Gravity.RIGHT, 16, 2.5f), 0.001f)
+        assertEquals(97.5f, SideDock.dotsAcross(100, Gravity.LEFT, 0, 2.5f), 0.001f)
+        assertEquals(2.5f, SideDock.dotsAcross(100, Gravity.RIGHT, 0, 2.5f), 0.001f)
+    }
+
     private fun edge(
         landscape: Boolean = true,
         wide: Boolean = false,

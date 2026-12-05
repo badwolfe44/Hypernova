@@ -1,8 +1,14 @@
 package com.supernova.launcher.ui
 
 import android.annotation.SuppressLint
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.Surface
+import android.view.View
 import com.supernova.launcher.data.SettingEnumSerializer
 
 // Which edge a side dock stands on. NAV_BAR, what a store or backup without
@@ -94,4 +100,81 @@ internal object SideDock {
     // How long the standing pill is: the column's length, but no longer than
     // max, so a tall screen does not get a pole.
     fun pillLength(columnLength: Int, max: Int): Int = minOf(columnLength, max).coerceAtLeast(1)
+
+    // Page dots for a paged side dock, one per page, standing along the
+    // column in the order the pages sit: the row's leftmost page at the
+    // bottom (DockPages.position), as the row's first slot is. The dot that
+    // is lit, counted from the top.
+    fun litDotFromTop(page: Int, pages: Int): Int =
+        if (pages <= 1) 0 else pages - 1 - DockPages.position(page, pages)
+
+    // Where the dots' centres fall along the column, top first: `gap` apart
+    // and centred on its length.
+    fun dotCentres(count: Int, length: Int, gap: Float): List<Float> {
+        if (count <= 0) return emptyList()
+        val first = length / 2f - gap * (count - 1) / 2f
+        return (0 until count).map { first + it * gap }
+    }
+
+    // How far across the column the dots stand: in the middle of the padding
+    // on the side that faces the page (the column's right on the left edge,
+    // its left on the right edge), and never so near the edge that a dot is
+    // cut by it.
+    @SuppressLint("RtlHardcoded")
+    fun dotsAcross(width: Int, edge: Int, innerPadding: Int, radius: Float): Float {
+        val inset = maxOf(innerPadding / 2f, radius)
+        return if (edge == Gravity.LEFT) width - inset else inset
+    }
+}
+
+// The side dock's page dots, drawn in the column's overlay so they neither
+// take a slot nor slide with a page turn. Shown only while the column has
+// more than one page; the bottom row has none.
+internal class SideDockDots(private val bar: View) : Drawable() {
+    private val density = bar.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var pages = 0
+    private var lit = 0
+    private var edge = 0
+    private var color = 0
+
+    // pages: 0 or 1 hides them.
+    fun show(pages: Int, page: Int, edge: Int, color: Int) {
+        val shown = if (edge == 0 || pages <= 1) 0 else pages
+        val lit = SideDock.litDotFromTop(page, shown)
+        if (shown == this.pages && lit == this.lit && edge == this.edge && color == this.color) return
+        this.pages = shown
+        this.lit = lit
+        this.edge = edge
+        this.color = color
+        setBounds(0, 0, bar.width, bar.height)
+        invalidateSelf()
+        bar.invalidate()
+    }
+
+    @SuppressLint("RtlHardcoded")
+    override fun draw(canvas: Canvas) {
+        if (pages <= 1 || bar.width == 0) return
+        val radius = DOT_DP * density / 2f
+        val inner = if (edge == Gravity.LEFT) bar.paddingRight else bar.paddingLeft
+        val x = SideDock.dotsAcross(bar.width, edge, inner, radius)
+        SideDock.dotCentres(pages, bar.height, GAP_DP * density).forEachIndexed { i, y ->
+            paint.color = color
+            paint.alpha = android.graphics.Color.alpha(color) * (if (i == lit) LIT_ALPHA else DIM_ALPHA) / 255
+            canvas.drawCircle(x, y, radius, paint)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    private companion object {
+        const val DOT_DP = 5f
+        const val GAP_DP = 10f
+        const val LIT_ALPHA = 255
+        const val DIM_ALPHA = 90
+    }
 }

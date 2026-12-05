@@ -421,6 +421,10 @@ class LauncherActivity :
     // Page 0 is the main one, drawn in the middle (DockPages).
     private var dockPage = 0
     private val dockSlide by lazy { com.supernova.launcher.ui.DockSlide(binding.dockBar) }
+    // A paged side dock's page dots, in the column's overlay.
+    private val sideDockDots by lazy {
+        com.supernova.launcher.ui.SideDockDots(binding.dockBar).also { binding.dockBar.overlay.add(it) }
+    }
     private var appliedDockChrome: List<Any>? = null
 
     // The window shape the chrome was last laid out against. The activity
@@ -1469,7 +1473,15 @@ class LauncherActivity :
         // left/right bindings fired on the same lift and opened their apps
         // instead. The detector saw this down first and cleared its claims,
         // so this one stands for the gesture.
-        if (inDock) gestureDetector.suppressSwipe(up = false, down = false, sideways = true)
+        // A side dock's column turns on a flick along it, so there the swipe
+        // up and down are the dock's: neither the home bindings nor the
+        // drawer pull (armed on this same down) take it.
+        if (inDock && dock.orientation == android.widget.LinearLayout.VERTICAL) {
+            gestureDetector.suppressSwipe(up = true, down = true)
+            drawerPullArmed = false
+        } else if (inDock) {
+            gestureDetector.suppressSwipe(up = false, down = false, sideways = true)
+        }
         dockTouchDownX = if (inDock) ev.x else Float.NaN
         dockTouchDownY = ev.y
         dockTouchDownAt = ev.eventTime
@@ -1492,10 +1504,14 @@ class LauncherActivity :
                 val dy = ev.y - dockTouchDownY
                 dockTouchDownX = Float.NaN
                 val quick = ev.eventTime - dockTouchDownAt < 350
-                if (quick && kotlin.math.abs(dx) > dp(56) && kotlin.math.abs(dy) < dp(48)) {
-                    // A flick to the left brings in the page on the right.
-                    turnDockPage(prefs, toRight = dx < 0)
-                }
+                // Sideways across the row, along a side dock's column.
+                val turn = com.supernova.launcher.ui.DockPages.flick(
+                    dx, dy,
+                    vertical = binding.dockBar.orientation == android.widget.LinearLayout.VERTICAL,
+                    distance = dp(56).toFloat(),
+                    slack = dp(48).toFloat()
+                )
+                if (quick && turn != 0) turnDockPage(prefs, toRight = turn > 0)
             }
         }
     }
@@ -2380,6 +2396,7 @@ class LauncherActivity :
         binding.dockBar.removeAllViews()
         if (!prefs.dockEnabled) {
             applyDockChrome(prefs)
+            sideDockDots.show(0, 0, 0, 0)
             return
         }
 
@@ -2476,7 +2493,11 @@ class LauncherActivity :
         // up whether or not its neighbour's label wrapped. The chrome goes on
         // after the slots: the height it spaces from is theirs.
         applyDockChrome(prefs)
-        leaving?.let { dockSlide.play(it, slide, Animations.duration(prefs, DOCK_SLIDE_MS)) }
+        sideDockDots.show(
+            prefs.dockPages, dockPage, edge,
+            LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+        )
+        leaving?.let { dockSlide.play(it, slide, Animations.duration(prefs, DOCK_SLIDE_MS), vertical = side) }
     }
 
     // Everything the dock draws from. renderDock tears the row down with
@@ -5718,6 +5739,9 @@ class LauncherActivity :
         v.onTouchEvent(cancel)
         cancel.recycle()
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        // A side dock's icon swiped along the column ran its own swipe: the
+        // lift is not also a page turn.
+        dockTouchDownX = Float.NaN
         inFolder?.invoke()
         when {
             up && opensOnSwipe -> showFolderPopup(v, item)

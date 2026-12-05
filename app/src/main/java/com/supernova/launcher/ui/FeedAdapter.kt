@@ -79,6 +79,10 @@ class FeedAdapter(
         // Frequently used apps: the most launched apps in a row at the top of
         // the feed (feedShowFrequent). Not a card: it stays first, unmoved.
         class Frequent(val apps: List<LaunchableApp>) : Row(null)
+        // Suggested shortcuts: pills for the most launched apps' shortcuts on
+        // as many lines as feedShortcutRows says (feedShowShortcuts). Not a
+        // card either: it stays under the Frequently used apps row, unmoved.
+        class SuggestedPills(val pills: List<SuggestedShortcuts.Pill>, val lines: Int) : Row(null)
         // No card at all: the page explains itself. readyMade holds the
         // order keys of the built-in cards that are turned off.
         class Empty(val readyMade: List<String>) : Row(null)
@@ -137,6 +141,7 @@ class FeedAdapter(
         is Row.Shortcuts -> TYPE_SHORTCUTS
         is Row.Custom -> TYPE_CUSTOM
         is Row.Frequent -> TYPE_FREQUENT
+        is Row.SuggestedPills -> TYPE_SUGGESTED_PILLS
         is Row.Empty -> TYPE_EMPTY
     }
 
@@ -158,6 +163,14 @@ class FeedAdapter(
                     )
                 }
             )
+            TYPE_SUGGESTED_PILLS -> SuggestedPillsHolder(
+                FlowLayout(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                    setPadding(0, dp(4), 0, dp(4))
+                }
+            )
             else -> EmptyHolder(ItemFeedEmptyBinding.inflate(inflater, parent, false))
         }
     }
@@ -172,6 +185,7 @@ class FeedAdapter(
             is Row.Shortcuts -> (holder as ShortcutsHolder).bind(row.pills)
             is Row.Custom -> (holder as CustomHolder).bind(row.card)
             is Row.Frequent -> (holder as FrequentHolder).bind(row.apps)
+            is Row.SuggestedPills -> (holder as SuggestedPillsHolder).bind(row.pills, row.lines)
             is Row.Empty -> (holder as EmptyHolder).bind(row.readyMade)
         }
     }
@@ -435,6 +449,23 @@ class FeedAdapter(
         }
     }
 
+    // The strip sits on the page too: pills in the page's text colour,
+    // wrapping onto at most `lines` lines; the FlowLayout hides the rest.
+    private inner class SuggestedPillsHolder(private val flow: FlowLayout) : RecyclerView.ViewHolder(flow) {
+
+        fun bind(pills: List<SuggestedShortcuts.Pill>, lines: Int) {
+            flow.maxLines = lines
+            flow.removeAllViews()
+            pills.forEach { pill ->
+                flow.addView(
+                    CardViewBinder.pill(flow.context, pill.icon, pill.label, paneTextColor) { view ->
+                        callbacks.onLaunchShortcut(pill, view)
+                    }
+                )
+            }
+        }
+    }
+
     // A custom card's own menu (its ⋮'s), for a card put down unmoved;
     // false for any other row, whose menu the feed builds itself.
     fun openCardMenu(holder: RecyclerView.ViewHolder, at: android.graphics.PointF?): Boolean {
@@ -511,6 +542,7 @@ class FeedAdapter(
         private const val TYPE_GAMES = 7
         private const val TYPE_SHORTCUTS = 8
         private const val TYPE_FREQUENT = 9
+        private const val TYPE_SUGGESTED_PILLS = 10
         const val SHORTCUT_SLOTS = 5
         // How many apps the Frequently used apps row holds.
         const val FREQUENT_SLOTS = 5

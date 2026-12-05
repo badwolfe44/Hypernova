@@ -1413,6 +1413,25 @@ object SettingsCatalogue {
                         set = { viewModel.set(Pref.feedShowFrequent, it) }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // Suggested shortcuts: pills under that row, on 1 to 3 lines.
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_show_shortcuts,
+                        subtitle = R.string.feed_show_shortcuts_summary,
+                        get = { it.feedShowShortcuts },
+                        set = { viewModel.set(Pref.feedShowShortcuts, it) }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
+                add(
+                    SettingItem.Slider(
+                        R.string.feed_shortcut_rows,
+                        min = 1, max = Pref.FEED_SHORTCUT_ROWS_MAX,
+                        get = { it.feedShortcutRows },
+                        set = { viewModel.set(Pref.feedShortcutRows, it) },
+                        display = { context.resources.getQuantityString(R.plurals.feed_shortcut_rows_value, it, it) }
+                    ).hiddenWhen { needsOn(R.string.feed_show_shortcuts, !it.feedShowShortcuts) }
+                        .waitsOn(R.string.feed_enabled, feedOff)
+                )
                 viewModel.feedCards().forEach { card ->
                     add(
                         SettingItem.Toggle(

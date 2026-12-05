@@ -1763,6 +1763,26 @@
         <item quantity="one">%d to-do</item>
         <item quantity="other">%d to-dos</item>
     </plurals>
+    <string name="feed_add_toggles">Quick toggles</string>
+    <string name="feed_add_toggles_desc">Flashlight, and shortcuts to Wi-Fi, internet, Bluetooth, volume and more</string>
+    <string name="card_toggles_label">Quick toggles</string>
+    <string name="card_toggles_buttons">Buttons</string>
+    <string name="card_toggles_none">No buttons to show. Pick some under Edit.</string>
+    <string name="toggle_torch">Flashlight</string>
+    <string name="toggle_wifi">Wi-Fi</string>
+    <string name="toggle_internet">Internet</string>
+    <string name="toggle_bluetooth">Bluetooth</string>
+    <string name="toggle_volume">Volume</string>
+    <string name="toggle_nfc">NFC</string>
+    <string name="toggle_display">Brightness</string>
+    <string name="toggle_state_on">On</string>
+    <string name="toggle_state_off">Off</string>
+    <string name="toggle_torch_failed">The flashlight isn\'t available right now. Another app may be using the camera.</string>
+    <string name="toggle_no_settings">This phone has no settings screen for that</string>
+    <plurals name="card_toggles_summary">
+        <item quantity="one">%d button</item>
+        <item quantity="other">%d buttons</item>
+    </plurals>
     <string name="feed_ready_made">Ready-made cards</string>
     <string name="card_menu_remove">Remove</string>
     <string name="card_removed">Card removed</string>

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Add to feed: the five kinds of card, then the ready-made cards as
+<!-- Add to feed: the six kinds of card, then the ready-made cards as
      switches (on is in the feed). A widget goes straight to the picker;
-     apps and shortcuts, places, countdowns and notes open the card editor. -->
+     apps and shortcuts, places, countdowns, notes and quick toggles open
+     the card editor. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -107,6 +108,25 @@
             <TextView
                 style="@style/SheetRowSubtitle"
                 android:text="@string/feed_add_notes_desc" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/addToggles"
+        style="@style/SheetRow"
+        android:minHeight="72dp">
+
+        <LinearLayout style="@style/SheetRowText">
+
+            <TextView
+                style="@style/SheetRowTitle"
+                android:layout_width="match_parent"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/feed_add_toggles" />
+
+            <TextView
+                style="@style/SheetRowSubtitle"
+                android:text="@string/feed_add_toggles_desc" />
         </LinearLayout>
     </LinearLayout>
 

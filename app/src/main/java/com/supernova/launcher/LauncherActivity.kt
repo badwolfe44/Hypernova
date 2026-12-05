@@ -234,6 +234,8 @@ class LauncherActivity :
 
                 override fun dockTopOnScreen(): Int? = this@LauncherActivity.dockTopOnScreen()
 
+                override fun sideDockOnScreen(): IntRange? = this@LauncherActivity.sideDockOnScreen()
+
                 override fun homeIsClear(): Boolean =
                     !drawer.isVisible && !search.isOpen && !feed.isOpen && !desktopPreviews.isShowing &&
                         activeFolderPopup == null && drag.activeItemPopup == null && homeMenuDialog == null &&
@@ -4895,6 +4897,7 @@ class LauncherActivity :
             animate = Animations.enabled(prefs),
             speed = Animations.factor(prefs),
             keepAboveScreenY = dockTopOnScreen(),
+            keepBesideScreenX = sideDockOnScreen(),
             onRename = { viewModel.renameFolder(folder.id, it) },
             // The title row's overflow: Select apps and Sort, as the folder's
             // long-press has them. Opened by a tap, so modal at once, and the
@@ -5266,6 +5269,27 @@ class LauncherActivity :
         if (!dock.isShown || dock.height == 0 || drawerExpanded) return null
         if (dock.orientation == android.widget.LinearLayout.VERTICAL) return null
         return IntArray(2).also(dock::getLocationOnScreen)[1]
+    }
+
+    // The screen x span of a side dock's column, which a folder card opened
+    // over the home screen keeps beside: the column itself and, standing
+    // next to it, the search pill and the gap before it. None with the dock
+    // a row or hidden, or the drawer over it.
+    private fun sideDockOnScreen(): IntRange? {
+        val dock = binding.dockBar
+        if (!dock.isShown || dock.width == 0 || drawerExpanded) return null
+        if (dock.orientation != android.widget.LinearLayout.VERTICAL) return null
+        val left = IntArray(2).also(dock::getLocationOnScreen)[0]
+        var right = left + dock.width
+        var start = left
+        // The pill: the search bar turned on its side beside the column.
+        val bar = binding.desktopSearchBar
+        if (bar.isShown && bar.rotation != 0f) {
+            val pill = bar.height + dp(SIDE_DOCK_MARGIN_DP)
+            val onLeft = left + right < 2 * IntArray(2).also(binding.root::getLocationOnScreen)[0] + binding.root.width
+            if (onLeft) right += pill else start -= pill
+        }
+        return start until right
     }
 
     override fun onGestureDown(ev: MotionEvent) {

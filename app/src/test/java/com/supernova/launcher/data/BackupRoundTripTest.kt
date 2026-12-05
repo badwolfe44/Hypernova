@@ -243,7 +243,7 @@ class BackupRoundTripTest {
                 cellX = 0,
                 cellY = 0,
                 label = "Games",
-                swipeToOpen = true, newAppsFolder = true
+                swipeToOpen = true, newAppsFolder = true, keepSorted = true
             ),
             LauncherItem(
                 id = "widget",
@@ -360,6 +360,8 @@ class BackupRoundTripTest {
         """.trimIndent()
         val decoded = json.decodeFromString<BackupPayload>(raw)
         assertEquals(false, decoded.model.items.single().newAppsFolder)
+        // Keep sorted A to Z came later still: such a folder keeps its order.
+        assertEquals(false, decoded.model.items.single().keepSorted)
         assertEquals(false, decoded.prefs.autoAddApps)
         assertEquals(AutoAddPlace.FIRST_FREE, decoded.prefs.autoAddPlace)
         assertEquals(0, decoded.prefs.autoAddPage)

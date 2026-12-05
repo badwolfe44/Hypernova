@@ -116,7 +116,12 @@ data class LauncherItem(
     // Folders only: the New apps folder, which "Add new apps to Home screen"
     // fills when set to put new installs in a folder (AutoAdd). False on
     // every folder saved before it.
-    val newAppsFolder: Boolean = false
+    val newAppsFolder: Boolean = false,
+    // Folders only, Edit's Keep sorted A to Z: the folder's apps are sorted
+    // by name again after every change (FolderSort.keptSorted), and an order
+    // set by hand turns it off. False on every folder saved before it, whose
+    // order stays as it was set.
+    val keepSorted: Boolean = false
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the

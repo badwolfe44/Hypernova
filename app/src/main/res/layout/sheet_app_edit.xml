@@ -314,6 +314,48 @@
                     android:layout_marginStart="@dimen/space_ms" />
             </LinearLayout>
 
+            <!-- Home and dock folders only: Keep sorted A to Z. -->
+            <LinearLayout
+                android:id="@+id/keepSortedRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/space_ml"
+                android:paddingVertical="@dimen/space_ms"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/folder_keep_sorted"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="@dimen/text_body" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xxs"
+                        android:text="@string/folder_keep_sorted_summary"
+                        android:textColor="@color/textSecondary"
+                        android:textSize="@dimen/text_secondary" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/keepSortedSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_ms" />
+            </LinearLayout>
+
             <!-- Folders only: Swipe to open folder, which takes the
                  swipe up below it over while on. -->
             <LinearLayout

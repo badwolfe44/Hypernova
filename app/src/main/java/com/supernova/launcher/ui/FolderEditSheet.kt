@@ -17,8 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // A placed folder's Edit sheet (a launcher action's too): name, icon
-// (and Reshape, for a custom one), Swipe to open folder, and the swipe up and
-// down actions. It is the app Edit sheet's layout with the app-only rows
+// (and Reshape, for a custom one), Keep sorted A to Z, Swipe to open folder,
+// and the swipe up and down actions. It is the app Edit sheet's layout with the app-only rows
 // hidden. Name, icon and Reshape commit with Save, like the app sheet's
 // fields; the swipe switch and actions commit at once, as the app sheet's
 // swipe rows do.
@@ -76,6 +76,14 @@ object FolderEditSheet {
         binding.swipeDownRow.visibility = swipeRows
         binding.swipeToOpenSwitch.isChecked = swipeToOpen
         renderSwipes()
+        // Keep sorted A to Z changes the folder's order, so a locked desktop
+        // hides it with the swipe rows. It commits at once, as they do.
+        binding.keepSortedRow.visibility = if (isFolder) swipeRows else View.GONE
+        binding.keepSortedSwitch.isChecked = live()?.keepSorted ?: folder.keepSorted
+        binding.keepSortedRow.setOnClickListener { binding.keepSortedSwitch.toggle() }
+        binding.keepSortedSwitch.setOnCheckedChangeListener { _, checked ->
+            viewModel.setFolderKeepSorted(folder.id, checked)
+        }
         binding.swipeToOpenRow.setOnClickListener { binding.swipeToOpenSwitch.toggle() }
         binding.swipeToOpenSwitch.setOnCheckedChangeListener { _, checked ->
             swipeToOpen = checked

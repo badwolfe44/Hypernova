@@ -836,8 +836,13 @@ class LauncherRepository(private val context: Context) {
     }
 
     // An app moved inside the open folder: the members in the order it shows.
+    // A hand-set order turns Keep sorted A to Z off.
     suspend fun reorderFolder(folderId: String, orderedIds: List<String>) {
-        mutate { FolderSort.reordered(it, folderId, orderedIds) }
+        mutate { FolderSort.handReordered(it, folderId, orderedIds) }
+    }
+
+    suspend fun setFolderKeepSorted(folderId: String, on: Boolean) {
+        mutate { FolderSort.withKeepSorted(it, folderId, on) }
     }
 
     suspend fun setFolderIconRaw(folderId: String, raw: Boolean) {
@@ -1366,7 +1371,12 @@ class LauncherRepository(private val context: Context) {
                 // Never over a layout this build couldn't read: an edit to the
                 // empty stand-in would replace it for good.
                 val current = decode(context.supernovaStore.data.first()[StoreKeys.model]) ?: return@withLock
-                val next = AppItemEdits.stampNew(current, LargeIcons.withSmallIconsOffDesktop(block(current)))
+                // A folder kept A to Z takes any app added or renamed into its
+                // place, whichever edit it came from.
+                val next = AppItemEdits.stampNew(
+                    current,
+                    FolderSort.keptSorted(LargeIcons.withSmallIconsOffDesktop(block(current)))
+                )
                 if (next == current) return@withLock
                 val raw = json.encodeToString(next)
                 context.supernovaStore.edit { prefs ->

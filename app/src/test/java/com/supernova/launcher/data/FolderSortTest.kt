@@ -140,4 +140,73 @@ class FolderSortTest {
         assertEquals(listOf("d", "c"), sorted.order("g"))
         assertSame(page, sorted.items.first { it.id == "w" })
     }
+
+    private val kept = folder.copy(keepSorted = true)
+
+    @Test
+    fun aFolderKeptSortedTakesANewAppIntoItsPlace() {
+        val model = LauncherModel(
+            items = listOf(kept, member("a", "Ant", 0), member("c", "Cat", 1), member("b", "Bee", 2))
+        )
+        assertEquals(listOf("a", "b", "c"), FolderSort.keptSorted(model).order("f"))
+    }
+
+    @Test
+    fun aFolderKeptSortedFollowsAnAppsOwnName() {
+        // Renamed in its Edit: the name it shows is its own.
+        val renamed = member("a", "Ant", 0).copy(appEdit = AppOverride(customLabel = "Zebra"))
+        val model = LauncherModel(items = listOf(kept, renamed, member("b", "Bee", 1)))
+        assertEquals(listOf("b", "a"), FolderSort.keptSorted(model).order("f"))
+    }
+
+    @Test
+    fun aFolderNotKeptSortedKeepsItsOrder() {
+        val model = LauncherModel(
+            items = listOf(folder, member("a", "Zoo", 0), member("b", "Ant", 1))
+        )
+        assertSame(model, FolderSort.keptSorted(model))
+    }
+
+    @Test
+    fun turningKeepSortedOnSortsAtOnceAndOffLeavesTheOrder() {
+        val model = LauncherModel(
+            items = listOf(folder, member("a", "Zoo", 0), member("b", "Ant", 1))
+        )
+        val on = FolderSort.withKeepSorted(model, "f", true)
+        assertEquals(true, on.items.first { it.id == "f" }.keepSorted)
+        assertEquals(listOf("b", "a"), on.order("f"))
+        val off = FolderSort.withKeepSorted(on, "f", false)
+        assertEquals(false, off.items.first { it.id == "f" }.keepSorted)
+        assertEquals(listOf("b", "a"), off.order("f"))
+    }
+
+    @Test
+    fun anOrderSetByHandTurnsKeepSortedOff() {
+        val model = LauncherModel(
+            items = listOf(kept, member("a", "Ant", 0), member("b", "Bee", 1))
+        )
+        val moved = FolderSort.handReordered(model, "f", listOf("b", "a"))
+        assertEquals(listOf("b", "a"), moved.order("f"))
+        assertEquals(false, moved.items.first { it.id == "f" }.keepSorted)
+        // Off, the next change leaves the hand-set order alone.
+        assertEquals(listOf("b", "a"), FolderSort.keptSorted(moved).order("f"))
+    }
+
+    @Test
+    fun theSameOrderByHandKeepsTheFolderSorted() {
+        val model = LauncherModel(
+            items = listOf(kept, member("a", "Ant", 0), member("b", "Bee", 1))
+        )
+        assertSame(model, FolderSort.handReordered(model, "f", listOf("a", "b")))
+    }
+
+    @Test
+    fun aFolderSavedBeforeKeepSortedDecodesAsOff() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val item = json.decodeFromString(
+            LauncherItem.serializer(),
+            """{"id":"f","itemType":"FOLDER","label":"Games","swipeToOpen":true}"""
+        )
+        assertEquals(false, item.keepSorted)
+    }
 }

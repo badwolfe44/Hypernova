@@ -319,6 +319,10 @@
     <string name="swipe_to_open_folder">Swipe to open folder</string>
     <string name="swipe_to_open_folder_summary">Tap opens the first app, swipe up opens the folder</string>
     <string name="open_folder">Open folder</string>
+    <string name="folder_keep_sorted">Keep sorted A to Z</string>
+    <string name="folder_keep_sorted_summary">Apps added or renamed take their place by name. Moving one by hand turns this off</string>
+    <!-- Toast when an app moved by hand in a folder kept A to Z turns that off. -->
+    <string name="folder_keep_sorted_off">Folder no longer kept A to Z</string>
     <string name="set_swipe_down_action">Set swipe down action</string>
     <string name="icon_row">Icon</string>
     <string name="icon_photo">Photo</string>

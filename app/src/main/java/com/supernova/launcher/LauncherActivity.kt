@@ -3735,9 +3735,9 @@ class LauncherActivity :
             viewModel.state.value.prefs.popupItemsDrawer, PopupRows.drawerDefaults
         )
 
-        // Drawer menu: Add to home, App info, Uninstall, Edit (+
-        // Hide). Placement into the dock, opening, and widgets are all
-        // drag/tap gestures, so they leave the menu. Extra rows stay opt-in.
+        // Drawer menu: Add to home, Add to dock, App info, Uninstall, Edit
+        // (+ Hide). Placement on a chosen dock slot, opening, and widgets are
+        // all drag/tap gestures, so they leave the menu. Extra rows stay opt-in.
         // Nothing of a private space app goes home (longPressNewApp).
         val homeClosed = desktopLocked || app.privateSpace
         if (!homeClosed) {
@@ -3746,6 +3746,24 @@ class LauncherActivity :
                     viewModel.addAppToWorkspace(app, spot.page, spot.cellX, spot.cellY)
                     source?.dismiss()
                     closeItemSources()
+                }
+            }
+            // Add to Dock: the first free slot, the added dock pages' too. A
+            // full dock moves nothing aside, as a drop would; it only says so.
+            // No row while the dock is off.
+            if (viewModel.state.value.prefs.dockEnabled) {
+                menu.addRow(getString(R.string.add_to_dock), R.drawable.ic_menu_dock) {
+                    val state = viewModel.state.value
+                    val rank = com.supernova.launcher.ui.DockPages.firstFreeRank(
+                        state.model.items, state.prefs.dockCount, state.prefs.dockPages
+                    )
+                    if (rank == null) {
+                        Toast.makeText(this, R.string.dock_full, Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.addAppToDock(app, rank, state.currentPage)
+                        source?.dismiss()
+                        closeItemSources()
+                    }
                 }
             }
         }

@@ -167,7 +167,12 @@ class FolderPopup(private val context: Context) {
             }
             FolderScroll.HORIZONTAL -> {
                 val cellHeight = measureCellHeight(adapter, members, gridWidth / columns)
-                val visibleRows = visibleRowsFor(rowsNeeded, (maxGridHeight / cellHeight).coerceAtLeast(1), rowsOverride)
+                fun rowsIn(room: Int) = visibleRowsFor(rowsNeeded, (room / cellHeight).coerceAtLeast(1), rowsOverride)
+                // More than one page brings the page dots under the grid,
+                // which take their strip out of the room for rows.
+                val visibleRows = rowsIn(maxGridHeight).let { rows ->
+                    if (rows < rowsNeeded) rowsIn(maxGridHeight - context.dp(PageIndicatorView.HEIGHT_DP.toInt())) else rows
+                }
                 // Pages filled row by row, the order the preview reads.
                 binding.folderGrid.layoutManager = PagedGridLayoutManager(columns, visibleRows)
                 // Fixed viewport so paging has a page to snap to.
@@ -176,6 +181,7 @@ class FolderPopup(private val context: Context) {
                     height = visibleRows * cellHeight
                 }
                 attachColumnPaging(binding.folderGrid, gridWidth, smooth = animate)
+                attachPageDots(binding.folderGrid, adapter, binding.folderPageIndicator, text, if (animate) speed else 0f)
             }
         }
 
@@ -454,6 +460,49 @@ class FolderPopup(private val context: Context) {
                 if (target != offset) scrollBy(rv, target - offset)
             }
         })
+    }
+
+    // Dots under a paged folder, one a page, the home screen's DOTS style in
+    // the card's text color. They stay in sight - a folder at rest shows how
+    // many pages it has - and go when one page holds every app, the view
+    // itself hiding below two pages. They follow the grid as it scrolls, and
+    // its page count as apps leave or join with the card open.
+    private fun attachPageDots(
+        grid: androidx.recyclerview.widget.RecyclerView,
+        adapter: FolderMemberAdapter,
+        dots: PageIndicatorView,
+        color: Int,
+        motion: Float
+    ) {
+        fun update() {
+            val extent = grid.computeHorizontalScrollExtent()
+            if (extent <= 0) return
+            val range = grid.computeHorizontalScrollRange()
+            val pages = PageIndicatorMath.folderPageCount(range, extent)
+            dots.configure(IndicatorStyle.DOTS, pages, false, color, motion)
+            val rtl = grid.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val position = PageIndicatorMath.folderScroll(grid.computeHorizontalScrollOffset(), range, extent, rtl)
+            val page = position.toInt()
+            dots.onPageScrolled(page, position - page)
+        }
+        grid.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) = update()
+
+            // RecyclerView's DRAGGING is the pager's DRAGGING (1), the state
+            // the indicator reads.
+            override fun onScrollStateChanged(rv: androidx.recyclerview.widget.RecyclerView, newState: Int) =
+                dots.onScrollStateChanged(newState)
+        })
+        // A member added or removed can add or drop a page; the grid knows
+        // its new range once it has laid out again.
+        adapter.registerAdapterDataObserver(
+            object : androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
+                override fun onChanged() { grid.post { update() } }
+                override fun onItemRangeInserted(positionStart: Int, itemCount: Int) { grid.post { update() } }
+                override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) { grid.post { update() } }
+            }
+        )
+        grid.doOnLayout { update() }
     }
 
     private fun measureCellHeight(adapter: FolderMemberAdapter, members: List<LauncherItem>, cellWidth: Int): Int {

@@ -57,6 +57,10 @@ class HomeEditController(
         fun removeCurrentPage()
         fun onAddPage(): Boolean
         fun addPageFromSlot(then: (() -> Unit)?)
+        // Move page left / right without a drag (#66): the page in view
+        // takes place `to`, the pager follows it there, then `done` runs.
+        fun pageCount(): Int
+        fun moveCurrentPage(to: Int, done: () -> Unit)
     }
 
     var isOpen = false
@@ -87,6 +91,10 @@ class HomeEditController(
     // The overlay's marker takes the status bar inset when edit mode opens.
     private var barInsets: androidx.core.graphics.Insets = androidx.core.graphics.Insets.NONE
     private val chromeRect = android.graphics.Rect()
+
+    // A move without a drag is on its way: a second one waits for it, so it
+    // starts from the page's new place.
+    private var pageMoving = false
 
     init {
         ViewCompat.setOnApplyWindowInsetsListener(binding.editWidgetSheet) { view, insets ->
@@ -351,6 +359,46 @@ class HomeEditController(
         showMarker(!host.onAddPage() && host.currentPage() == host.defaultPage())
         overlay?.editRemovePage?.visibility =
             if (!host.onAddPage() && host.canRemoveCurrentPage()) View.VISIBLE else View.GONE
+        refreshPageMoveActions()
+    }
+
+    // The marker stands for the page in view, so it carries Move page left
+    // and right for a screen reader or a switch, which can't lift a page
+    // (#66). Left and right are on screen (PageMoves); the slot past the
+    // last page has neither.
+    private fun refreshPageMoveActions() {
+        val marker = overlay?.editHomeMarker ?: return
+        val rtl = binding.workspacePager.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        for ((toLeft, id, label) in listOf(
+            Triple(true, R.id.a11y_move_page_left, R.string.move_page_left),
+            Triple(false, R.id.a11y_move_page_right, R.string.move_page_right)
+        )) {
+            ViewCompat.removeAccessibilityAction(marker, id)
+            if (host.onAddPage()) continue
+            if (PageMoves.target(host.currentPage(), host.pageCount(), toLeft, rtl) == null) continue
+            ViewCompat.replaceAccessibilityAction(
+                marker,
+                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, null),
+                activity.getString(label)
+            ) { _, _ ->
+                movePage(toLeft, rtl)
+                true
+            }
+        }
+    }
+
+    private fun movePage(toLeft: Boolean, rtl: Boolean) {
+        if (!isOpen || pageMoving || host.onAddPage()) return
+        if (DesktopLock.refused(activity, viewModel)) return
+        val count = host.pageCount()
+        val to = PageMoves.target(host.currentPage(), count, toLeft, rtl) ?: return
+        pageMoving = true
+        host.moveCurrentPage(to) {
+            pageMoving = false
+            overlay?.editHomeMarker?.announceForAccessibility(
+                activity.getString(R.string.page_moved, to + 1, count)
+            )
+        }
     }
 
     private fun showMarker(isDefault: Boolean) {

@@ -271,6 +271,74 @@
                     android:text="@string/card_drawer_hint" />
             </LinearLayout>
 
+            <!-- Show in the feed at set times: the card is in the feed only
+                 on the days and between the times picked (DrawerCards.
+                 inFeedNow), with the same rows as Show in app drawer. -->
+            <LinearLayout
+                android:id="@+id/cardFeedRow"
+                style="@style/SheetRow"
+                android:layout_marginTop="@dimen/space_sm">
+
+                <LinearLayout style="@style/SheetRowText">
+
+                    <TextView
+                        style="@style/SheetRowTitle"
+                        android:layout_width="match_parent"
+                        android:text="@string/card_feed_schedule" />
+
+                    <TextView
+                        android:id="@+id/cardFeedSummary"
+                        style="@style/SheetRowSubtitle" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/cardFeed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/card_feed_schedule" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardFeedSchedule"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/space_ml"
+                android:paddingBottom="@dimen/space_md"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/cardFeedDays"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_sm"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/cardFeedFrom"
+                        style="@style/Widget.Supernova.Button.Text"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
+
+                    <Button
+                        android:id="@+id/cardFeedUntil"
+                        style="@style/Widget.Supernova.Button.Text"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/SheetRowSubtitle"
+                    android:text="@string/card_feed_schedule_hint" />
+            </LinearLayout>
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

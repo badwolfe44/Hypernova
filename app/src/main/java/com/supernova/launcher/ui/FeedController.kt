@@ -17,6 +17,7 @@ import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.databinding.ViewFeedPaneBinding
 import com.supernova.launcher.feed.CalendarCardSource
 import com.supernova.launcher.feed.ContactsCardSource
+import com.supernova.launcher.feed.DrawerCards
 import com.supernova.launcher.feed.FeedCard
 import com.supernova.launcher.feed.FeedOrder
 import com.supernova.launcher.feed.FeedGames
@@ -43,7 +44,10 @@ import kotlin.math.abs
 // Card sources are strictly dormant while the pane is hidden.
 //
 // Cards: every enabled card is in the feed, the built-in ones among them,
-// in the user's order, with a fullscreen card last (FeedOrder).
+// in the user's order, with a fullscreen card last (FeedOrder). A custom
+// card with a feed schedule is in it only while that schedule holds: looked
+// at as the pane opens, on the way back to the launcher, and at the next
+// start or end of a schedule while the pane stays open.
 //
 // A long-press picks a card up and a drag moves it within its group; let go
 // where it was, it opens the card's menu instead (FeedCardDrag).
@@ -112,6 +116,10 @@ class FeedController(
 
     private var ui: ViewFeedPaneBinding? = null
     private var shown = false
+
+    // One rebuild at the next start or end of a card's feed schedule.
+    private val scheduleHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val scheduleBoundary = Runnable { rebuild() }
 
     private val adapter = FeedAdapter(
         FeedAdapter.Callbacks(
@@ -566,7 +574,7 @@ class FeedController(
         }
         // Opening is not a change of fullscreen card: the page goes
         // straight to it below rather than travelling there.
-        fullscreenCard = viewModel.feedCards().firstOrNull(::fillsPage)?.id
+        fullscreenCard = cardsNow().firstOrNull(::fillsPage)?.id
         rebuild()
         // The page opens on the full-page card, so it has the screen from
         // the first frame; the list says so again once it is laid out.
@@ -582,6 +590,7 @@ class FeedController(
     private fun endShown() {
         if (!shown) return
         shown = false
+        scheduleHandler.removeCallbacks(scheduleBoundary)
         endResize()
         applyStatusBar()
         collectJob?.cancel()
@@ -607,6 +616,29 @@ class FeedController(
         contactsSource.refresh()
         photosSource.refresh()
         screenshotsSource.refresh()
+        // The boundary timer stops while the phone sleeps: back on the
+        // launcher, scheduled cards look at the clock again.
+        if (viewModel.feedCards().any { it.enabled && it.feedSchedule != null }) rebuild()
+    }
+
+    // The custom cards the feed has now: those without a feed schedule, and
+    // those whose schedule holds.
+    private fun cardsNow(): List<FeedCard> {
+        val (day, minute) = DrawerCards.now()
+        return DrawerCards.inFeedNow(viewModel.feedCards(), day, minute)
+    }
+
+    // The next start or end of any card's feed schedule, while the pane
+    // shows (it can be left open behind an app), rebuilds the feed.
+    private fun scheduleNextBoundary() {
+        scheduleHandler.removeCallbacks(scheduleBoundary)
+        if (!shown) return
+        val calendar = java.util.Calendar.getInstance()
+        val minute = DrawerCards.now(calendar).second
+        val minutes = DrawerCards.minutesToNextFeedBoundary(viewModel.feedCards(), minute) ?: return
+        // To the start of that minute, plus a moment so the clock has passed it.
+        val delayMs = minutes * MINUTE_MS - calendar.get(java.util.Calendar.SECOND) * SECOND_MS + SETTLE_MS
+        scheduleHandler.postDelayed(scheduleBoundary, delayMs.coerceAtLeast(SECOND_MS))
     }
 
     private fun rebuild() {
@@ -618,6 +650,7 @@ class FeedController(
             return
         }
         rebuildPending = false
+        scheduleNextBoundary()
         val prefs = viewModel.state.value.prefs
         // The built-in cards with something to show, by their order key.
         val builtIns = HashMap<String, FeedAdapter.Row>()
@@ -705,7 +738,8 @@ class FeedController(
             builtIns[FeedOrder.SHORTCUTS] = FeedAdapter.Row.Shortcuts(shortcutsCache.take(FeedAdapter.SHORTCUT_SLOTS))
         }
         val rows = ArrayList<FeedAdapter.Row>()
-        FeedOrder.layout(viewModel.feedOrder(), viewModel.feedCards(), builtIns.keys).forEach { entry ->
+        val cards = cardsNow()
+        FeedOrder.layout(viewModel.feedOrder(), cards, builtIns.keys).forEach { entry ->
             val card = entry.card
             rows.add(if (card != null) FeedAdapter.Row.Custom(card) else builtIns.getValue(entry.key))
         }
@@ -733,7 +767,7 @@ class FeedController(
         applyStatusBar()
         // A card made fullscreen while the page is open: the feed goes to
         // it, so the choice shows itself rather than waiting to be found.
-        val fullscreen = viewModel.feedCards().firstOrNull(::fillsPage)?.id
+        val fullscreen = cards.firstOrNull(::fillsPage)?.id
         if (fullscreen != null && fullscreen != fullscreenCard) {
             ui?.feedRecycler?.post { fillPages?.showFillPage(smooth = true) }
         }
@@ -1069,7 +1103,8 @@ class FeedController(
         setStatusBarHidden(shown && pageCovered)
     }
 
-    private fun hasFullPageCard(): Boolean = viewModel.feedCards().any(::fillsPage)
+    // One out of its feed schedule is not in the feed either.
+    private fun hasFullPageCard(): Boolean = cardsNow().any(::fillsPage)
 
     // A full-page card that is shown: one switched off is not in the feed,
     // and still counted, it kept the status bar hidden (B89).
@@ -1078,6 +1113,10 @@ class FeedController(
     private companion object {
         // Horizontal must beat vertical by this much before a drag is ours.
         const val DIRECTION_BIAS = 2f
+        // The feed schedule's boundary timer.
+        const val SECOND_MS = 1_000L
+        const val MINUTE_MS = 60_000L
+        const val SETTLE_MS = 500L
         const val EDGE_GUTTER_DP = 24
         // The card list's own padding, inside the system bars.
         const val LIST_SIDE_DP = 12

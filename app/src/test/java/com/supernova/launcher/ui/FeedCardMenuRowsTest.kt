@@ -62,4 +62,15 @@ class FeedCardMenuRowsTest {
             FeedCardRoutes.menuRows(widget = true, fillPage = true, canResize = false, widgetSettings = true)
         )
     }
+
+    @Test
+    fun moveToComesAfterTheStepsBeforeRemove() {
+        assertEquals(
+            listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.MOVE_DOWN, MenuRow.MOVE_TO, MenuRow.REMOVE),
+            FeedCardRoutes.menuRows(
+                widget = false, fillPage = false, canResize = true, widgetSettings = false,
+                steps = listOf(FeedOrder.Step.DOWN), moveTo = true
+            )
+        )
+    }
 }

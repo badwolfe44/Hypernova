@@ -8,6 +8,7 @@ import com.supernova.launcher.feed.FeedOrder.PHOTOS
 import com.supernova.launcher.feed.FeedOrder.SCREENSHOTS
 import com.supernova.launcher.feed.FeedOrder.SHORTCUTS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -115,5 +116,31 @@ class FeedOrderTest {
     @Test
     fun frameDefaultsOnForOldCards() {
         assertEquals(true, FeedCard(id = "old").showFrame)
+    }
+
+    @Test
+    fun `move to lists each other place once, above the cards and below the last`() {
+        val cards = listOf("a", "k", "b", "c")
+        // Above b is where k is already.
+        assertEquals(listOf("a" to false, "c" to false, "c" to true), FeedOrder.places(cards, "k"))
+        // The last card has no Below.
+        assertEquals(listOf("a" to false, "k" to false, "b" to false), FeedOrder.places(cards, "c"))
+        // The first: not above the second.
+        assertEquals(listOf("b" to false, "c" to false, "c" to true), FeedOrder.places(cards, "a"))
+    }
+
+    @Test
+    fun `move to has nowhere to go alone or for a card not among them`() {
+        assertEquals(emptyList<Pair<String, Boolean>>(), FeedOrder.places(listOf("a"), "a"))
+        assertEquals(emptyList<Pair<String, Boolean>>(), FeedOrder.places(listOf("a", "b"), "z"))
+    }
+
+    @Test
+    fun `every move to place really moves the card, each to a different order`() {
+        val cards = listOf("a", "k", "b", "c", "d")
+        val results = FeedOrder.places(cards, "k").map { (target, after) -> FeedOrder.move(cards, "k", target, after) }
+        results.forEach { assertNotEquals(cards, it) }
+        assertEquals(results.size, results.toSet().size)
+        assertEquals(cards.size - 1, results.size)
     }
 }

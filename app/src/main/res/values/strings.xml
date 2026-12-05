@@ -1808,6 +1808,22 @@
     <string name="a11y_move_to_dock">Move to dock</string>
     <string name="a11y_move_to_home">Move to home screen</string>
     <string name="a11y_moved">Moved</string>
+    <!-- Move to (#109): a menu row and a screen reader action on a home screen icon, widget, dock icon or feed card. It opens a list of the places the item can go, and moves it there without a drag. -->
+    <string name="move_to_list">Move to…</string>
+    <!-- The title of that list. -->
+    <string name="move_to_title">Move to</string>
+    <!-- A dock slot in the list. %1$d counts the dock's slots from 1. -->
+    <string name="move_to_dock_slot">Dock slot %1$d</string>
+    <!-- The same for a slot that has an icon: %2$s is that icon's name, and it trades places with the one moved. -->
+    <string name="move_to_dock_slot_swap">Dock slot %1$d, swap with %2$s</string>
+    <!-- A folder in the list. %1$s is the folder's name. -->
+    <string name="move_to_folder">Into folder %1$s</string>
+    <string name="move_to_folder_unnamed">Into a folder with no name</string>
+    <!-- Places in the feed. %1$s is a card's name. -->
+    <string name="move_to_above_card">Above %1$s</string>
+    <string name="move_to_below_card">Below %1$s</string>
+    <!-- A feed card with no name, by its place in the feed counted from 1. -->
+    <string name="move_to_card_number">Card %1$d</string>
     <!-- Screen reader actions on an app in an open folder: one place earlier or later in the folder's order, without a drag. -->
     <string name="a11y_move_earlier">Move earlier</string>
     <string name="a11y_move_later">Move later</string>

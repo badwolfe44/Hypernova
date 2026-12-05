@@ -1,6 +1,7 @@
 package com.supernova.launcher.data
 
 import com.supernova.launcher.data.AccessibleMoves.Move
+import com.supernova.launcher.data.AccessibleMoves.Place
 import com.supernova.launcher.data.AccessibleMoves.Target
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -154,5 +155,98 @@ class AccessibleMovesTest {
         )
         // Page 1 is full, so there is no room to move back.
         assertNull(AccessibleMoves.widgetTarget(model, moving, Move.PREVIOUS_PAGE, grid))
+    }
+
+    // Move to… (#109)
+
+    private fun folder(id: String, page: Int, x: Int, y: Int) = LauncherItem(
+        id = id, itemType = ItemType.FOLDER, container = ContainerType.WORKSPACE, page = page, cellX = x, cellY = y
+    )
+
+    @Test
+    fun `a desktop icon lists the other pages, every dock slot and the folders`() {
+        val icon = app("a", 0, 0, 0)
+        val model = LauncherModel(
+            pageCount = 3, items = listOf(icon, dock("d1", 1), folder("f", 1, 0, 0))
+        )
+        assertEquals(
+            listOf(
+                Place.Page(1), Place.Page(2),
+                Place.DockSlot(0, null), Place.DockSlot(1, "d1"), Place.DockSlot(2, null), Place.DockSlot(3, null),
+                Place.Folder("f")
+            ),
+            AccessibleMoves.places(model, icon, grid)
+        )
+    }
+
+    @Test
+    fun `a dock icon lists every page and the other dock slots, to reorder the dock in place`() {
+        val docked = dock("d0", 0)
+        val model = LauncherModel(pageCount = 2, items = listOf(docked, dock("d2", 2)))
+        assertEquals(
+            listOf(
+                Place.Page(0), Place.Page(1),
+                Place.DockSlot(1, null), Place.DockSlot(2, "d2"), Place.DockSlot(3, null)
+            ),
+            AccessibleMoves.places(model, docked, grid)
+        )
+        // A taken slot trades places, as a drop on it does.
+        assertEquals(Target.Dock(2), AccessibleMoves.placeTarget(model, docked, Place.DockSlot(2, "d2"), grid))
+    }
+
+    @Test
+    fun `a folder isn't offered itself or a folder inside it`() {
+        val outer = folder("outer", 0, 0, 0)
+        val inner = LauncherItem(
+            id = "inner", itemType = ItemType.FOLDER, container = ContainerType.FOLDER, folderId = "outer"
+        )
+        val member = LauncherItem(
+            id = "m", itemType = ItemType.APP, container = ContainerType.FOLDER, folderId = "inner"
+        )
+        val other = folder("other", 0, 1, 0)
+        val model = LauncherModel(pageCount = 1, items = listOf(outer, inner, member, other))
+        val folders = AccessibleMoves.places(model, outer, grid).filterIsInstance<Place.Folder>()
+        assertEquals(listOf(Place.Folder("other")), folders)
+    }
+
+    @Test
+    fun `a page pick takes the first free cell there, or none on a full page`() {
+        val icon = app("a", 0, 3, 3)
+        val roomy = LauncherModel(pageCount = 2, items = listOf(icon, app("b", 1, 0, 0)))
+        assertEquals(Target.Cell(1, 1, 0), AccessibleMoves.placeTarget(roomy, icon, Place.Page(1), grid))
+
+        val filled = (0 until grid.rows).flatMap { y -> (0 until grid.cols).map { x -> app("p$x$y", 1, x, y) } }
+        val full = LauncherModel(pageCount = 2, items = listOf(icon) + filled)
+        assertNull(AccessibleMoves.placeTarget(full, icon, Place.Page(1), grid))
+        // A page that no longer exists isn't used either.
+        assertNull(AccessibleMoves.placeTarget(roomy, icon, Place.Page(5), grid))
+    }
+
+    @Test
+    fun `a folder pick goes into it, and a folder gone by then goes nowhere`() {
+        val icon = app("a", 0, 0, 0)
+        val model = LauncherModel(items = listOf(icon, folder("f", 0, 1, 0)))
+        assertEquals(Target.Folder("f"), AccessibleMoves.placeTarget(model, icon, Place.Folder("f"), grid))
+        assertNull(AccessibleMoves.placeTarget(LauncherModel(items = listOf(icon)), icon, Place.Folder("f"), grid))
+    }
+
+    @Test
+    fun `a widget lists only the other pages, and lands where it fits`() {
+        val moving = widget("w", 0, 0, 0)
+        val model = LauncherModel(pageCount = 3, items = listOf(moving, folder("f", 1, 0, 0), dock("d", 0)))
+        assertEquals(listOf(Place.Page(1), Place.Page(2)), AccessibleMoves.places(model, moving, grid))
+        assertEquals(
+            AccessibleMoves.WidgetSpot(1, WorkspaceGeometry.CellRect(1f, 0f, 3f, 2f)),
+            AccessibleMoves.widgetSpot(model, moving, 1, grid)
+        )
+        assertNull(AccessibleMoves.placeTarget(model, moving, Place.Page(1), grid))
+    }
+
+    @Test
+    fun `no dock slots are listed when the dock is off`() {
+        val icon = app("a", 0, 0, 0)
+        val noDock = grid.copy(dockSlots = 0)
+        val model = LauncherModel(pageCount = 1, items = listOf(icon))
+        assertTrue(AccessibleMoves.places(model, icon, noDock).isEmpty())
     }
 }

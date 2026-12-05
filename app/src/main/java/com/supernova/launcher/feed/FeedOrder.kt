@@ -93,4 +93,19 @@ object FeedOrder {
             Step.TOP -> movable.first() to false
         }
     }
+
+    // A Move to list's places for `key` among `movable` (#109): above each
+    // other card, and below the last one, each a place it can go to once -
+    // the card right under it is left out (above it is where it is), and so
+    // is below the last when it is the last. Each is a card to go next to
+    // and whether after it, as for move.
+    fun places(movable: List<String>, key: String): List<Pair<String, Boolean>> {
+        val at = movable.indexOf(key)
+        if (at < 0) return emptyList()
+        val above = movable.withIndex()
+            .filter { (i, _) -> i != at && i != at + 1 }
+            .map { (_, target) -> target to false }
+        val last = movable.last().takeIf { it != key }?.let { it to true }
+        return above + listOfNotNull(last)
+    }
 }

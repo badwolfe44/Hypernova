@@ -629,6 +629,64 @@ class LauncherViewModel(
         repository.removePlaceholders()
     }
 
+    // Data and privacy > Clean up leftovers (#108): what is kept for apps or
+    // profiles that are gone, counted off the main thread. An app being
+    // installed is not gone, nor is one in a paused or locked profile; a
+    // removed profile's are (AppCatalog.isUninstalled, B133).
+    internal suspend fun findLeftovers(): com.supernova.launcher.data.Leftovers.Found = withContext(Dispatchers.IO) {
+        val listed = state.value.apps.mapTo(HashSet()) { "${it.userSerial}/${it.packageName}" }
+        val pending = catalog.pendingInstalls()
+        val gone = { pkg: String, serial: Long ->
+            "$serial/$pkg" !in listed && "$serial/$pkg" !in pending && catalog.isUninstalled(pkg, serial)
+        }
+        com.supernova.launcher.data.Leftovers.find(
+            repository.modelFlow.first(),
+            preferences.snapshot().hiddenApps,
+            preferences.launchKeys(),
+            gone,
+            deadWidgetCheck(gone)
+        )
+    }
+
+    // All of it gone, after an automatic backup (as a restore point is), and
+    // found afresh first so an app back since the count keeps its things.
+    // The placeholders, and what is kept for their apps, only when asked.
+    internal suspend fun cleanUpLeftovers(withPlaceholders: Boolean): Boolean {
+        if (!repository.writeAutoBackup(state.value.prefs)) return false
+        val found = findLeftovers()
+        repository.removeLeftovers(found, withPlaceholders)
+        preferences.forgetHiddenApps(found.hidden(withPlaceholders))
+        val usage = found.usage(withPlaceholders)
+        if (usage.isNotEmpty()) preferences.forgetLaunches { it in usage }
+        return true
+    }
+
+    // A widget with no live id and no provider to bind again: its app gone,
+    // or still here without that widget. A paused profile, or one that lists
+    // no widgets at all, says nothing, and its widgets stay. Widgets saved
+    // before their profile was kept say 0, the launcher's own user.
+    private fun deadWidgetCheck(gone: (String, Long) -> Boolean): (LauncherItem) -> Boolean {
+        val manager = android.appwidget.AppWidgetManager.getInstance(getApplication())
+        val own = catalog.ownUserSerial()
+        val paused = catalog.pausedWorkProfiles()
+        val providers = HashMap<Long, List<android.appwidget.AppWidgetProviderInfo>>()
+        return check@{ item ->
+            val live = item.appWidgetId?.let { id -> runCatching { manager.getAppWidgetInfo(id) }.getOrNull() }
+            if (live != null) return@check false
+            val component = item.widgetProvider?.let(android.content.ComponentName::unflattenFromString)
+                ?: return@check true
+            val serial = if (item.userSerial == 0L) own else item.userSerial
+            if (gone(component.packageName, serial)) return@check true
+            // Being installed, disabled or out of reach: kept.
+            if (serial in paused || !catalog.isInstalled(component.packageName, serial)) return@check false
+            val user = catalog.userForSerial(serial) ?: return@check false
+            val listed = providers.getOrPut(serial) {
+                runCatching { manager.getInstalledProvidersForProfile(user) }.getOrNull().orEmpty()
+            }
+            listed.isNotEmpty() && listed.none { it.provider == component }
+        }
+    }
+
     // Auto-add: a newly installed app of the launcher's own user (and a work
     // profile's, with that switch on) lands where the setting says - the
     // first free spot, a chosen page or the New apps folder (AutoAdd) -

@@ -764,6 +764,7 @@ class SettingsActivity : AppCompatActivity() {
             localDataAmount = { localData[it] },
             clearLocalData = ::confirmClearLocalData,
             clearUsageHistory = ::confirmClearUsageHistory,
+            cleanUpLeftovers = ::confirmCleanUpLeftovers,
             keepHiddenOutOfUsage = viewModel::keepHiddenOutOfUsage,
             // Kept beside the settings, so no settings change redraws the
             // rows: a reset or its Undo redraws them here.
@@ -2901,6 +2902,97 @@ class SettingsActivity : AppCompatActivity() {
         }
         confirmClear(R.string.data_clear_usage_history, R.string.data_clear_usage_history_message) {
             viewModel.clearUsageHistory()
+        }
+    }
+
+    // Clean up leftovers (#108): counted off the main thread, then each kind
+    // with its count. Placeholder icons (#103) are a tick of their own, off,
+    // so they stay unless picked. An automatic backup is taken first.
+    private var leftoversJob: kotlinx.coroutines.Job? = null
+
+    private fun confirmCleanUpLeftovers() {
+        if (leftoversJob?.isActive == true) return
+        leftoversJob = lifecycleScope.launch {
+            val found = runLogged("count leftovers") { viewModel.findLeftovers() }.getOrNull()
+            if (isFinishing || isDestroyed) return@launch
+            when {
+                found == null ->
+                    Toast.makeText(this@SettingsActivity, R.string.leftovers_count_failed, Toast.LENGTH_SHORT).show()
+                found.isEmpty ->
+                    Toast.makeText(this@SettingsActivity, R.string.leftovers_none, Toast.LENGTH_SHORT).show()
+                else -> showLeftovers(found)
+            }
+        }
+    }
+
+    private fun showLeftovers(found: com.supernova.launcher.data.Leftovers.Found) {
+        val counts = listOf(
+            R.plurals.leftovers_icons to found.icons.size,
+            R.plurals.leftovers_widgets to found.widgets.size,
+            R.plurals.leftovers_overrides to found.overrides(false).size,
+            R.plurals.leftovers_hidden to found.hidden(false).size,
+            R.plurals.leftovers_usage to found.usage(false).size
+        ).filter { it.second > 0 }
+        val message = buildString {
+            if (counts.isEmpty()) append(getString(R.string.leftovers_only_placeholders))
+            counts.forEach { (plural, count) ->
+                if (isNotEmpty()) append('\n')
+                append(getString(R.string.leftovers_line, resources.getQuantityString(plural, count, count)))
+            }
+            append("\n\n").append(getString(R.string.leftovers_backup_first))
+        }
+        var withPlaceholders = false
+        var cleanButton: android.widget.Button? = null
+        // The dialog buttons' colour has no disabled state, so dim by hand.
+        fun updateClean() = cleanButton?.run {
+            isEnabled = counts.isNotEmpty() || withPlaceholders
+            alpha = if (isEnabled) 1f else DISABLED_ALPHA
+        }
+        val density = resources.displayMetrics.density
+        fun dpPx(value: Int) = (value * density).toInt()
+        val tick = found.placeholders.size.takeIf { it > 0 }?.let { count ->
+            android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dpPx(TICK_LIST_SIDE_DP), dpPx(TICK_LIST_GAP_DP), dpPx(TICK_LIST_SIDE_DP), dpPx(TICK_LIST_GAP_DP))
+                addView(android.widget.CheckBox(this@SettingsActivity).apply {
+                    text = resources.getQuantityString(R.plurals.leftovers_placeholders, count, count)
+                    minHeight = dpPx(TICK_ROW_MIN_DP)
+                    // The box drawable has no inset of its own.
+                    setPaddingRelative(dpPx(12), paddingTop, paddingEnd, paddingBottom)
+                    setOnCheckedChangeListener { _, checked ->
+                        withPlaceholders = checked
+                        updateClean()
+                    }
+                })
+            }
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.leftovers_clean_up)
+            .setMessage(message)
+            .apply { tick?.let { setView(it) } }
+            .setPositiveButton(R.string.leftovers_clean) { _, _ -> cleanUpLeftovers(withPlaceholders) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        // Removing is destructive: red.
+        cleanButton = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).apply {
+            setTextColor(getColor(R.color.accentRedText))
+        }
+        updateClean()
+    }
+
+    private fun cleanUpLeftovers(withPlaceholders: Boolean) {
+        lifecycleScope.launch {
+            // Seen through if the screen is recreated part way.
+            val cleaned = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                runLogged("clean up leftovers") { viewModel.cleanUpLeftovers(withPlaceholders) }.getOrDefault(false)
+            }
+            if (isFinishing || isDestroyed) return@launch
+            Toast.makeText(
+                this@SettingsActivity,
+                if (cleaned) R.string.leftovers_cleaned else R.string.leftovers_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+            if (currentSection?.title == R.string.data_privacy && !searchActive) measureLocalData()
         }
     }
 

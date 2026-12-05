@@ -953,6 +953,42 @@
     <string name="data_clear_usage_history">Clear usage history</string>
     <string name="data_clear_usage_history_summary">Launch counts, recent apps and recent searches, all at once</string>
     <string name="data_clear_usage_history_message">Most opened and Recently used sorting start again, and the search window forgets what you searched for.</string>
+    <!-- Data and privacy > Clean up leftovers (#108): what is kept for apps or profiles that are gone. -->
+    <string name="data_group_leftovers">Leftovers</string>
+    <string name="leftovers_clean_up">Clean up leftovers</string>
+    <string name="leftovers_clean_up_summary">Icons, widgets and app settings still kept for apps or profiles that are gone</string>
+    <string name="leftovers_clean">Clean up</string>
+    <string name="leftovers_none">Nothing is left over</string>
+    <string name="leftovers_count_failed">Couldn\'t count the leftovers</string>
+    <string name="leftovers_cleaned">Cleaned up</string>
+    <string name="leftovers_failed">Couldn\'t clean up the leftovers</string>
+    <string name="leftovers_line">• %1$s</string>
+    <string name="leftovers_only_placeholders">Nothing else is left over.</string>
+    <string name="leftovers_backup_first">An automatic backup is taken first.</string>
+    <plurals name="leftovers_icons">
+        <item quantity="one">%1$d icon of an app that is gone</item>
+        <item quantity="other">%1$d icons of apps that are gone</item>
+    </plurals>
+    <plurals name="leftovers_widgets">
+        <item quantity="one">%1$d widget with no app to draw it</item>
+        <item quantity="other">%1$d widgets with no app to draw them</item>
+    </plurals>
+    <plurals name="leftovers_overrides">
+        <item quantity="one">%1$d custom name or icon of an app that is gone</item>
+        <item quantity="other">%1$d custom names or icons of apps that are gone</item>
+    </plurals>
+    <plurals name="leftovers_hidden">
+        <item quantity="one">%1$d hidden-app entry of an app that is gone</item>
+        <item quantity="other">%1$d hidden-app entries of apps that are gone</item>
+    </plurals>
+    <plurals name="leftovers_usage">
+        <item quantity="one">Launch counts or recent entry of %1$d app that is gone</item>
+        <item quantity="other">Launch counts or recent entries of %1$d apps that are gone</item>
+    </plurals>
+    <plurals name="leftovers_placeholders">
+        <item quantity="one">Also remove %1$d greyed icon of an app not installed yet</item>
+        <item quantity="other">Also remove %1$d greyed icons of apps not installed yet</item>
+    </plurals>
     <string name="data_keep_hidden_out">Keep hidden apps out of history</string>
     <string name="data_keep_hidden_out_summary">Opening a hidden app isn\'t counted or listed as recent, and what was kept of hidden apps is forgotten. Private space apps are never kept.</string>
     <string name="about_license_text">Supernova is free software, released under the GNU Affero General Public License v3.0. You may redistribute and modify it under the terms of that license; it comes with no warranty. The full text ships in the LICENSE file of the source repository.</string>

@@ -5,6 +5,7 @@ import android.content.Context
 import android.widget.Toast
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
+import com.supernova.launcher.data.CustomGlass
 import com.supernova.launcher.data.DrawerGridOrientation
 import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.IconShape
@@ -220,6 +221,37 @@ object SettingsCatalogue {
             onClick = { pick(title, values, values.indexOf(current(viewModel.state.value.prefs)), label, onPick) },
             visibleIf = visibleIf
         )
+
+        // Custom glass's tint, sheen and grain, under a glass choice while it
+        // is Custom. Icons, folders and the search bars share the one set.
+        fun customGlass(isCustom: (LauncherPrefs) -> Boolean): List<SettingItem> {
+            val notCustom: (LauncherPrefs) -> SettingItem.HiddenBy? = {
+                dependsOn(R.string.icon_glass, !isCustom(it))
+            }
+            return listOf(
+                SettingItem.Slider(
+                    R.string.icon_glass_tint, min = 0, max = CustomGlass.MAX, step = 5,
+                    get = { it.iconGlassCustomTint },
+                    set = { viewModel.set(Pref.iconGlassCustomTint, it) },
+                    display = { context.getString(R.string.opacity_percent, it) },
+                    preview = { p, v -> p.copy(iconGlassCustomTint = v) },
+                    note = { context.getString(R.string.icon_glass_custom_note) }
+                ).hiddenWhen(notCustom).nested(),
+                SettingItem.Slider(
+                    R.string.icon_glass_sheen, min = 0, max = CustomGlass.MAX, step = 5,
+                    get = { it.iconGlassCustomSheen },
+                    set = { viewModel.set(Pref.iconGlassCustomSheen, it) },
+                    display = { context.getString(R.string.opacity_percent, it) },
+                    preview = { p, v -> p.copy(iconGlassCustomSheen = v) }
+                ).hiddenWhen(notCustom).nested(),
+                SettingItem.Toggle(
+                    R.string.icon_glass_grain,
+                    get = { it.iconGlassCustomGrain },
+                    set = { viewModel.set(Pref.iconGlassCustomGrain, it) },
+                    subtitle = R.string.icon_glass_grain_summary
+                ).hiddenWhen(notCustom).nested()
+            )
+        }
 
         // Any color and opacity, in the color sheet the folder plate and the
         // style surfaces use (it had nine fixed colors). The row shows the
@@ -1593,6 +1625,8 @@ object SettingsCatalogue {
                     { IconGlass.fromName(SearchBarPrefs.desktopBar(it).glass) },
                     { EnumLabels.of(it) }
                 ) { glass -> rows.editDesktopBar { it.copy(glass = glass.name) } }.waitsOnDesktopBar(),
+                *rows.customGlass { IconGlass.fromName(SearchBarPrefs.desktopBar(it).glass) == IconGlass.CUSTOM }
+                    .map { it.waitsOnDesktopBar() }.toTypedArray(),
                 // Glass takes the place of wireframe and shadow; they keep
                 // their settings, out of sight, while it is on.
                 SettingItem.Toggle(
@@ -1632,6 +1666,8 @@ object SettingsCatalogue {
                     { IconGlass.fromName(SearchBarPrefs.drawerBar(it).glass) },
                     { EnumLabels.of(it) }
                 ) { glass -> rows.editDrawerBar { it.copy(glass = glass.name) } }.waitsOnDrawerField(),
+                *rows.customGlass { IconGlass.fromName(SearchBarPrefs.drawerBar(it).glass) == IconGlass.CUSTOM }
+                    .map { it.waitsOnDrawerField() }.toTypedArray(),
                 // Glass takes the place of the filled box and the outline.
                 SettingItem.Toggle(
                     R.string.drawer_bar_filled,
@@ -2114,6 +2150,7 @@ object SettingsCatalogue {
                     { it.iconGlass }, { EnumLabels.of(it) },
                     onPick = { viewModel.set(Pref.iconGlass, it) }
                 ),
+                *rows.customGlass { it.iconGlass == IconGlass.CUSTOM }.toTypedArray(),
                 // Bulk undo for per-app and per-folder icon picks.
                 SettingItem.Row(
                     R.string.reset_custom_icons,

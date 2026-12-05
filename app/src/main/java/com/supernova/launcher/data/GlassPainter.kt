@@ -22,6 +22,9 @@ class GlassPainter {
 
     private val legacy = LegacyGlass(this)
 
+    // The numbers Custom glass draws with, for a caller that leaves them out.
+    var custom: CustomGlass = CustomGlass()
+
     // The platform's own mask at the render size, for the System shape.
     fun systemMask(icon: AdaptiveIconDrawable, size: Int): Path {
         icon.setBounds(0, 0, size, size)
@@ -136,30 +139,38 @@ class GlassPainter {
     }
 
     // Fills the clip with the pane: the tint, the grain, then the light.
-    fun drawPane(canvas: Canvas, glass: IconGlass, color: Int, width: Int, height: Int) {
+    fun drawPane(
+        canvas: Canvas,
+        glass: IconGlass,
+        color: Int,
+        width: Int,
+        height: Int,
+        custom: CustomGlass = this.custom
+    ) {
         val right = width.toFloat()
         val bottom = height.toFloat()
         val base = if (glass == IconGlass.SMOKED) IconGlass.SMOKE_COLOR else color
+        val look = glass.look(custom)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = ColorUtils.setAlphaComponent(
-            ColorUtils.blendARGB(base, Color.WHITE, glass.haze),
-            (glass.tintAlpha * OPAQUE).roundToInt()
+            ColorUtils.blendARGB(base, Color.WHITE, look.haze),
+            (look.tintAlpha * OPAQUE).roundToInt()
         )
         canvas.drawRect(0f, 0f, right, bottom, paint)
         // Shaders draw at the paint's alpha: keep it opaque from here.
         paint.color = Color.BLACK
-        if (glass.grain) {
+        if (look.grain) {
             paint.shader = BitmapShader(grainTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             canvas.drawRect(0f, 0f, right, bottom, paint)
         }
         val sheenEnd = bottom * SHEEN_DEPTH
         paint.shader = LinearGradient(
-            0f, 0f, 0f, sheenEnd, white(glass.sheen), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            0f, 0f, 0f, sheenEnd, white(look.sheen), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, right, sheenEnd, paint)
         val glowStart = bottom * (1f - GLOW_DEPTH)
         paint.shader = LinearGradient(
-            0f, bottom, 0f, glowStart, white(glass.glow), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            0f, bottom, 0f, glowStart, white(look.glow), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, glowStart, right, bottom, paint)
     }
@@ -167,13 +178,21 @@ class GlassPainter {
     // The rim: brightest top left, dim along the sides, catching light again
     // bottom right. Stroked twice its width inside the clip, so all of it
     // falls on the pane. Its width follows the shorter side.
-    fun drawEdge(canvas: Canvas, mask: Path, glass: IconGlass, width: Int, height: Int) {
+    fun drawEdge(
+        canvas: Canvas,
+        mask: Path,
+        glass: IconGlass,
+        width: Int,
+        height: Int,
+        custom: CustomGlass = this.custom
+    ) {
+        val edge = glass.look(custom).edge
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = minOf(width, height) * EDGE_WIDTH_FRACTION * 2f
             shader = LinearGradient(
                 0f, 0f, width * EDGE_SLANT, height.toFloat(),
-                intArrayOf(white(glass.edge), white(glass.edge * EDGE_MID), white(glass.edge * EDGE_END)),
+                intArrayOf(white(edge), white(edge * EDGE_MID), white(edge * EDGE_END)),
                 floatArrayOf(0f, EDGE_MID_STOP, 1f),
                 Shader.TileMode.CLAMP
             )

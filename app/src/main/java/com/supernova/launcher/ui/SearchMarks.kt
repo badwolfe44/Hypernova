@@ -6,6 +6,7 @@ import com.supernova.launcher.R
 import com.supernova.launcher.data.IconRenderer
 import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.data.glassSignature
 import com.supernova.launcher.search.SearchChip
 import com.supernova.launcher.search.WebProvider
 
@@ -70,7 +71,8 @@ object SearchMarks {
         renderer: IconRenderer,
         accentColor: Int
     ): Drawable {
-        val key = "${chip.name}|${renderer.iconSizePx}|${renderer.shadow}|${renderer.glass}|" +
+        val key = "${chip.name}|${renderer.iconSizePx}|${renderer.shadow}|" +
+            "${glassSignature(renderer.glass, renderer.customGlass)}|" +
             "${renderer.reshapeLegacy}|${renderer.normalizeSize}"
         val known = synchronized(rendered) { key in rendered }
         val installed = if (known) {

@@ -344,7 +344,7 @@ class AppCatalog(
     private fun diskSignature(): String =
         "$DISK_FORMAT|${context.resources.displayMetrics.densityDpi}|$iconShape|${customShapeSpec?.encode()}|" +
             "${iconRenderer.reshapeLegacy}|${iconRenderer.normalizeSize}|${iconRenderer.shadow}|" +
-            "${iconRenderer.glass}|$themedIcons|$legacyIcons|" +
+            "${glassSignature(iconRenderer.glass, iconRenderer.customGlass)}|$themedIcons|$legacyIcons|" +
             "$themedIconsAutogen|${iconPacks.loadedPack()}|$packStamp|${iconPacks.themeKey()}"
 
     // The loaded pack's own install time: an updated pack draws afresh.
@@ -540,9 +540,12 @@ class AppCatalog(
         dominantColors.clear()
     }
 
-    fun applyIconGlass(value: IconGlass) = synchronized(renderLock) {
-        if (iconRenderer.glass == value) return
+    // Custom glass's numbers only count while the icons are Custom.
+    fun applyIconGlass(value: IconGlass, custom: CustomGlass) = synchronized(renderLock) {
+        val same = iconRenderer.glass == value && (value != IconGlass.CUSTOM || iconRenderer.customGlass == custom)
+        if (same) return
         iconRenderer.glass = value
+        iconRenderer.customGlass = custom
         iconCache.evictAll()
         dominantColors.clear()
     }

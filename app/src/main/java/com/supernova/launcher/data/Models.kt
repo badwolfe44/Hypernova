@@ -377,8 +377,13 @@ data class LauncherPrefs(
     // Older app icons: an app's pre-adaptive bitmap icon in place of its
     // adaptive one, when it ships both (LegacyAppIcons). Off by default.
     val legacyIcons: Boolean = false,
-    // IconGlass name (OFF/FROSTED/CLEAR/SMOKED): icon backgrounds as glass.
+    // IconGlass name (OFF/FROSTED/CLEAR/SMOKED/CUSTOM): icon backgrounds as glass.
     val iconGlass: IconGlass = IconGlass.OFF,
+    // Custom glass's tint and sheen in percent, and its grain (CustomGlass),
+    // for icons and search bars set to Custom. The defaults draw it as Frosted.
+    val iconGlassCustomTint: Int = CustomGlass.DEFAULT_TINT,
+    val iconGlassCustomSheen: Int = CustomGlass.DEFAULT_SHEEN,
+    val iconGlassCustomGrain: Boolean = true,
     // A short bar under any icon that has a swipe action bound. An icon swipe
     // is invisible without it, so it stays on by default; it only ever draws
     // on icons that actually carry one.

@@ -985,7 +985,9 @@ class FeedController(
         // the key: restyling the search bar never reached the feed's.
         val key = listOf(
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor, prefs.searchBarConfig,
-            prefs.feedBarButtons, prefs.feedTheme
+            prefs.feedBarButtons, prefs.feedTheme,
+            // The bar as Custom glass draws with these.
+            com.supernova.launcher.data.CustomGlass.from(prefs)
         )
         if (key == appliedStyle) return
         appliedStyle = key
@@ -1010,7 +1012,8 @@ class FeedController(
         val buttons = SearchBarButtons.decode(prefs.feedBarButtons).map { it.name }
         pane.feedSearchBar.apply(
             SearchBarConfig.decode(prefs.searchBarConfig).feedBar(buttons),
-            resolved.of(SurfaceId.FEED_SEARCH_BAR)
+            resolved.of(SurfaceId.FEED_SEARCH_BAR),
+            com.supernova.launcher.data.CustomGlass.from(prefs)
         )
     }
 

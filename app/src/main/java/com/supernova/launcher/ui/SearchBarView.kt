@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.ImageViewCompat
 import com.supernova.launcher.R
+import com.supernova.launcher.data.CustomGlass
 import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.ui.theme.ResolvedSurface
 
@@ -105,10 +106,10 @@ class SearchBarView @JvmOverloads constructor(
 
     // Re-styles the pill from config + resolved SEARCH_BAR surface; guarded so
     // repeated chrome passes with unchanged inputs cost nothing.
-    fun apply(config: DesktopSearchBarConfig, resolved: ResolvedSurface) {
+    fun apply(config: DesktopSearchBarConfig, resolved: ResolvedSurface, customGlass: CustomGlass) {
         // The accent too: a coloured logo wears it, and changing the bar's
         // accent in the Style tab left the old colour on the logo.
-        val key = listOf(config, resolved.surface, resolved.text, resolved.accent)
+        val key = listOf(config, resolved.surface, resolved.text, resolved.accent, customGlass)
         if (key != applied) {
             applied = key
 
@@ -118,7 +119,7 @@ class SearchBarView @JvmOverloads constructor(
             if (glass != IconGlass.OFF) {
                 // A see-through bar would show its own shadow through it, and
                 // an outline-only one has no surface to be glass.
-                background = GlassPillDrawable(glass, radius).also { it.alpha = alpha }
+                background = GlassPillDrawable(glass, radius, customGlass).also { it.alpha = alpha }
                 elevation = 0f
             } else {
                 pill.cornerRadius = radius

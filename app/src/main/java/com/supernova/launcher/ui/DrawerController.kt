@@ -2843,7 +2843,9 @@ class DrawerController(
             // The automatic column count and the page rows follow the icon
             // size (columnCount, syncPages).
             iconScale(prefs),
-            prefs.drawerPaddingH, prefs.drawerPaddingV
+            prefs.drawerPaddingH, prefs.drawerPaddingV,
+            // The field as Custom glass draws with these.
+            com.supernova.launcher.data.CustomGlass.from(prefs)
         )
         if (key == appliedStyle) return
         appliedStyle = key
@@ -2906,7 +2908,7 @@ class DrawerController(
         binding.drawerSearchField.background = if (glass == com.supernova.launcher.data.IconGlass.OFF) {
             searchPill
         } else {
-            GlassPillDrawable(glass, searchPill.cornerRadius)
+            GlassPillDrawable(glass, searchPill.cornerRadius, com.supernova.launcher.data.CustomGlass.from(prefs))
         }
         if (searchConfig.filled) {
             searchPill.setColor(resolvedField.surface)

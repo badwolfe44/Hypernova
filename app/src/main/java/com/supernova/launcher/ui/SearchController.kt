@@ -818,7 +818,9 @@ class SearchController(
             prefs.searchBarConfig,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor,
             prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.searchWindowMode,
-            prefs.searchWindowHint
+            prefs.searchWindowHint,
+            // The bar as Custom glass draws with these.
+            com.supernova.launcher.data.CustomGlass.from(prefs)
         )
         if (key == appliedStyle) return
         appliedStyle = key
@@ -889,7 +891,8 @@ class SearchController(
         val alpha = (config.alpha.coerceIn(0f, 1f) * OPAQUE).toInt()
         val glass = com.supernova.launcher.data.IconGlass.fromName(config.glass)
         if (glass != com.supernova.launcher.data.IconGlass.OFF) {
-            return GlassPillDrawable(glass, radius).also { it.alpha = alpha }
+            val custom = com.supernova.launcher.data.CustomGlass.from(prefs)
+            return GlassPillDrawable(glass, radius, custom).also { it.alpha = alpha }
         }
         return android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = radius

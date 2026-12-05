@@ -357,6 +357,12 @@
     <string name="icon_glass_frosted">Frosted</string>
     <string name="icon_glass_clear">Clear</string>
     <string name="icon_glass_smoked">Smoked</string>
+    <string name="icon_glass_custom">Custom</string>
+    <string name="icon_glass_tint">Tint</string>
+    <string name="icon_glass_sheen">Sheen</string>
+    <string name="icon_glass_grain">Grain</string>
+    <string name="icon_glass_grain_summary">Fine specks across the glass, which read as frost</string>
+    <string name="icon_glass_custom_note">Icons, folders and search bars set to Custom all share these</string>
     <string name="icon_swipe_indicator">Mark icons with swipe actions</string>
     <string name="badge_style">Badge style</string>
     <string name="badge_style_dots">Dots</string>

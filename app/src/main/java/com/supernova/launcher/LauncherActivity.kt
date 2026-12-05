@@ -2913,6 +2913,8 @@ class LauncherActivity :
             prefs.dockOverlay, prefs.showScrims, prefs.dockShadow,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
+            // The bar as Custom glass draws with these.
+            com.supernova.launcher.data.CustomGlass.from(prefs),
             prefs.dockPaddingH, prefs.dockPaddingV, prefs.dockPages,
             prefs.dockBgBehindNav, prefs.dockBgPadding, prefs.dockSideSearchPill,
             // What a landscape dock's width is worked out from.
@@ -2956,7 +2958,8 @@ class LauncherActivity :
             binding.desktopSearchBar.apply(
                 barConfig,
                 com.supernova.launcher.ui.theme.Styles.resolve(this, prefs)
-                    .of(com.supernova.launcher.ui.theme.SurfaceId.SEARCH_BAR)
+                    .of(com.supernova.launcher.ui.theme.SurfaceId.SEARCH_BAR),
+                com.supernova.launcher.data.CustomGlass.from(prefs)
             )
         }
         // Search bar beside the side dock: the bar stands up next to the

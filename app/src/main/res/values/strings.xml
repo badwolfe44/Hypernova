@@ -585,8 +585,48 @@
     <string name="about">About</string>
     <string name="section_about_subtitle">Version, what\'s new and reporting an issue</string>
     <string name="about_version">Version</string>
-    <string name="about_license">Open-source license</string>
+    <string name="about_license">Open-source licenses</string>
     <string name="about_license_name">AGPL-3.0</string>
+    <string name="about_licenses_summary">Supernova\'s AGPL-3.0 and the libraries it uses</string>
+    <string name="about_license_upstream">Supernova Launcher is made by tanujnotes; its source is at github.com/tanujnotes/Supernova. This build is an unofficial fork of it, not affiliated with the upstream project, and is released under the same license.</string>
+    <string name="license_by">By %1$s</string>
+    <string name="license_debug_only">%1$s, debug builds only</string>
+    <string name="license_apache_2_0" translatable="false">Apache License 2.0</string>
+    <string name="license_bsd_3_clause" translatable="false">BSD 3-Clause License</string>
+    <string name="license_author_aosp" translatable="false">The Android Open Source Project</string>
+    <string name="license_author_kotlin" translatable="false">JetBrains s.r.o. and Kotlin Programming Language contributors</string>
+    <string name="license_author_jetbrains" translatable="false">JetBrains s.r.o. and contributors</string>
+    <string name="license_author_square" translatable="false">Square, Inc.</string>
+    <string name="license_author_google" translatable="false">Google Inc.</string>
+    <string name="license_author_guava" translatable="false">The Guava Authors</string>
+    <string name="license_author_error_prone" translatable="false">The Error Prone Authors</string>
+    <string name="license_author_jspecify" translatable="false">The JSpecify Authors</string>
+    <string name="lib_androidx_core" translatable="false">AndroidX Core</string>
+    <string name="lib_androidx_appcompat" translatable="false">AndroidX AppCompat</string>
+    <string name="lib_material" translatable="false">Material Components for Android</string>
+    <string name="lib_androidx_activity" translatable="false">AndroidX Activity</string>
+    <string name="lib_androidx_fragment" translatable="false">AndroidX Fragment</string>
+    <string name="lib_androidx_lifecycle" translatable="false">AndroidX Lifecycle</string>
+    <string name="lib_androidx_datastore" translatable="false">AndroidX DataStore</string>
+    <string name="lib_androidx_recyclerview" translatable="false">AndroidX RecyclerView</string>
+    <string name="lib_androidx_viewpager2" translatable="false">AndroidX ViewPager2</string>
+    <string name="lib_androidx_constraintlayout" translatable="false">AndroidX ConstraintLayout</string>
+    <string name="lib_androidx_coordinatorlayout" translatable="false">AndroidX CoordinatorLayout</string>
+    <string name="lib_androidx_gridlayout" translatable="false">AndroidX GridLayout</string>
+    <string name="lib_androidx_profileinstaller" translatable="false">AndroidX ProfileInstaller</string>
+    <string name="lib_androidx_other">Other AndroidX libraries</string>
+    <string name="lib_androidx_other_detail">Annotation, Collection, Emoji2, SavedState, Startup, Tracing, Transition, View Binding and the other AndroidX libraries the ones above use</string>
+    <string name="lib_kotlin_stdlib" translatable="false">Kotlin Standard Library</string>
+    <string name="lib_kotlinx_coroutines" translatable="false">kotlinx.coroutines</string>
+    <string name="lib_kotlinx_serialization" translatable="false">kotlinx.serialization</string>
+    <string name="lib_jetbrains_annotations" translatable="false">JetBrains Java Annotations</string>
+    <string name="lib_okio" translatable="false">Okio</string>
+    <string name="lib_protobuf" translatable="false">Protocol Buffers</string>
+    <string name="lib_detail_in_datastore">Included in AndroidX DataStore</string>
+    <string name="lib_guava_listenablefuture" translatable="false">Guava ListenableFuture</string>
+    <string name="lib_error_prone_annotations" translatable="false">Error Prone Annotations</string>
+    <string name="lib_jspecify" translatable="false">JSpecify</string>
+    <string name="lib_leakcanary" translatable="false">LeakCanary</string>
     <string name="about_whats_new">What\'s new</string>
     <string name="about_whats_new_summary">Changes in this version</string>
     <string name="about_whats_new_title">What\'s new in %1$s</string>

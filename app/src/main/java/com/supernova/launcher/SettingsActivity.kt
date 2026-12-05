@@ -773,6 +773,8 @@ class SettingsActivity : AppCompatActivity() {
             },
             restartLauncher = ::confirmRestart,
             showCrashLog = ::showCrashLog,
+            recentProblems = { recentProblems },
+            copyProblemReport = ::copyProblemReport,
             localDataAmount = { localData[it] },
             clearLocalData = ::confirmClearLocalData,
             clearUsageHistory = ::confirmClearUsageHistory,
@@ -858,6 +860,7 @@ class SettingsActivity : AppCompatActivity() {
                 )
             }
         )
+        catalogueActions = actions
         sections = SettingsCatalogue.sections(context = this, viewModel = viewModel, actions = actions)
         styleSection = SettingsCatalogue.styleSection(context = this, viewModel = viewModel, actions = actions)
         renderedFeedCards = viewModel.state.value.model.feedCards
@@ -1163,6 +1166,8 @@ class SettingsActivity : AppCompatActivity() {
         // Data and privacy is measured again: a crash, a share or a search
         // may have added to it meanwhile.
         localDataMeasured = false
+        // Problems and performance is read again for the same reason.
+        problemsRead = false
         // The default-home row depends on role state that can change while
         // the activity is backgrounded.
         render()
@@ -1280,7 +1285,8 @@ class SettingsActivity : AppCompatActivity() {
     private val subPageParents = mapOf(
         R.string.desktop_search_bar to R.string.settings_section_home,
         R.string.drawer_search_bar to R.string.settings_section_drawer,
-        R.string.drawer_groups to R.string.settings_section_drawer
+        R.string.drawer_groups to R.string.settings_section_drawer,
+        R.string.problems_page to R.string.about
     )
 
     // The Drawer groups page is the pane's, not the list's. A search from
@@ -1343,6 +1349,7 @@ class SettingsActivity : AppCompatActivity() {
         applyHeader(section)
         showGroupsPane(onGroupsPage())
         followDataPage(section.takeUnless { searchActive || currentTab != Tab.SETTINGS })
+        followProblemsPage(section.takeUnless { searchActive || currentTab != Tab.SETTINGS })
         followPackCoverage()
 
         // Search mode replaces whatever list was showing with flat results;
@@ -2842,6 +2849,73 @@ class SettingsActivity : AppCompatActivity() {
         }.onFailure {
             Toast.makeText(this, getString(R.string.crash_log_share_failed, it.message ?: "unknown"), Toast.LENGTH_LONG)
                 .show()
+        }
+    }
+
+    // About > Problems and performance (#113): the crash log's newest
+    // entries, read off the main thread each time the page is opened or
+    // comes back to the front; the page is built again from them
+    // (Actions.recentProblems). Nothing is written.
+    private var recentProblems: ProblemLog.Recent? = null
+    private var problemsRead = false
+    private var problemsJob: kotlinx.coroutines.Job? = null
+    private lateinit var catalogueActions: SettingsCatalogue.Actions
+
+    private fun followProblemsPage(section: SettingsSection?) {
+        if (section?.title != R.string.problems_page) {
+            problemsJob?.cancel()
+            problemsRead = false
+            // Left: the page opens on Reading next time, not on these.
+            if (recentProblems != null) {
+                recentProblems = null
+                rebuildProblemsPage()
+            }
+            return
+        }
+        if (problemsRead) return
+        problemsRead = true
+        problemsJob?.cancel()
+        problemsJob = lifecycleScope.launch {
+            val read = runLogged("read the crash log for Problems and performance") {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val log = SupernovaApp.crashLog(this@SettingsActivity)
+                    ProblemLog.recent(if (log.exists()) log.readText() else "")
+                }
+            }.getOrNull() ?: ProblemLog.Recent(emptyList(), emptyList())
+            if (currentSection?.title != R.string.problems_page) return@launch
+            recentProblems = read
+            currentSection = rebuildProblemsPage()
+            render()
+        }
+    }
+
+    // The page's rows are the entries, so the section is built again and
+    // put in the place of the old one.
+    private fun rebuildProblemsPage(): SettingsSection {
+        val page = SettingsCatalogue.problemsSection(this, catalogueActions)
+        sections = sections.map { if (it.title == page.title) page else it }
+        return page
+    }
+
+    // Copy: the page as plain text, for a bug report; the phone's details
+    // and the start-up time first, then the entries as the log has them.
+    private fun copyProblemReport() {
+        val recent = recentProblems ?: return
+        val heading = listOf(
+            com.supernova.launcher.ui.settings.AboutLinks.deviceDetails(this),
+            getString(R.string.device_info_line, getString(R.string.problems_startup),
+                SettingsCatalogue.problemsStartupText(this))
+        )
+        val text = ProblemLog.report(
+            heading,
+            getString(R.string.problems_group_stalls),
+            getString(R.string.problems_group_problems),
+            recent
+        )
+        getSystemService(android.content.ClipboardManager::class.java)
+            ?.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.problems_page), text))
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(this, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
         }
     }
 

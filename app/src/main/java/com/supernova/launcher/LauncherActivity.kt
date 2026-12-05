@@ -304,6 +304,10 @@ class LauncherActivity :
 
     private val launchStartMs = SystemClock.elapsedRealtime()
 
+    // The first resume of this screen is its start-up; later ones are a
+    // return to it, which Problems and performance (#113) doesn't count.
+    private var startupRecorded = false
+
     private lateinit var editMode: com.supernova.launcher.ui.HomeEditController
 
     // A screen reader's way to move a dock or desktop icon, in place of the
@@ -1438,7 +1442,12 @@ class LauncherActivity :
 
     override fun onPostResume() {
         super.onPostResume()
-        Log.i("Supernova", "startup_ms=${SystemClock.elapsedRealtime() - launchStartMs}")
+        val startupMs = SystemClock.elapsedRealtime() - launchStartMs
+        Log.i("Supernova", "startup_ms=$startupMs")
+        if (!startupRecorded) {
+            startupRecorded = true
+            ProblemLog.recordStartup(startupMs)
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {

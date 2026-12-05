@@ -15,6 +15,10 @@ object MainStallWatch {
     private const val POLL_MS = 100L
     private const val FRAMES = 25
 
+    // The note's name in the log, which Problems and performance (#113)
+    // reads back to list the freezes apart from other problems.
+    const val STALL_NOTE = "main thread froze"
+
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile
@@ -83,6 +87,6 @@ object MainStallWatch {
             append(", ").append(sinceStart).append(" ms after the process started. Main thread at 1 s:\n")
             stack.take(FRAMES).forEach { append("    at ").append(it).append("\n") }
         }
-        Diagnostics.note("main thread froze", detail)
+        Diagnostics.note(STALL_NOTE, detail)
     }
 }

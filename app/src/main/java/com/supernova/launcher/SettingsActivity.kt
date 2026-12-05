@@ -745,6 +745,13 @@ class SettingsActivity : AppCompatActivity() {
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
+            includeUsageInBackups = { com.supernova.launcher.data.BackupOptions.includeUsage(this) },
+            // Kept beside the settings, so no settings change redraws the
+            // row: a reset to its default (#91) is shown here.
+            setIncludeUsageInBackups = { on ->
+                com.supernova.launcher.data.BackupOptions.setIncludeUsage(this, on)
+                binding.root.post { adapter.updatePrefs(viewModel.state.value.prefs) }
+            },
             scheduledExport = { exporter.latest },
             pickExportFolder = { pickExportFolder() },
             setExportFrequency = ::setExportFrequency,

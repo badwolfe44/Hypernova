@@ -872,7 +872,14 @@ data class BackupPayload(
     val version: Int = 1,
     val exportedAtEpochMs: Long,
     val model: LauncherModel,
-    val prefs: LauncherPrefs
+    val prefs: LauncherPrefs,
+    // Launch counts and recent apps and searches (#111), only in an export
+    // taken with Include usage data on. Left out of the file altogether when
+    // there is none, so a backup without it reads as one always did; a file
+    // without the key, any older one, decodes to null.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val usage: BackupUsage? = null
 )
 
 // Serializable for AppListCache, the drawer's list kept between runs.

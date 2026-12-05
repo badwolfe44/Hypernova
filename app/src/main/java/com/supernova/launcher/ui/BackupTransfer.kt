@@ -244,7 +244,8 @@ class BackupTransfer(
             res.getQuantityString(R.plurals.widget_count, preview.widgets, preview.widgets),
             res.getQuantityString(R.plurals.import_summary_pages, preview.pages, preview.pages)
         )
-        val settings = res.getQuantityString(R.plurals.backup_preview_settings, preview.settings, preview.settings)
+        val settings = res.getQuantityString(R.plurals.backup_preview_settings, preview.settings, preview.settings) +
+            if (preview.usage) " " + res.getString(R.string.backup_preview_usage) else ""
         val saved = if (preview.exportedAtEpochMs > 0) {
             res.getString(
                 R.string.backup_preview_saved,

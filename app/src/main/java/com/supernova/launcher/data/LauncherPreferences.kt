@@ -41,7 +41,7 @@ class LauncherPreferences(private val context: Context) {
 
     companion object {
         // Enough to put most of a phone's apps in Recently used order.
-        private const val RECENT_LAUNCHES_MAX = 100
+        internal const val RECENT_LAUNCHES_MAX = 100
         private const val SMART_ID_PREFIX = "smart:"
         const val MAX_RECENT_SEARCHES = 8
 
@@ -376,6 +376,16 @@ class LauncherPreferences(private val context: Context) {
     // The launch counts and recent apps of the app keys `drop` picks go.
     suspend fun forgetLaunches(drop: (String) -> Boolean) {
         context.supernovaUsageStore.edit { UsageData.forget(it, drop) }
+    }
+
+    // Include usage data (#111): the usage history an export carries, or
+    // null while the export's tick is off.
+    suspend fun usageForExport(): BackupUsage? =
+        if (BackupOptions.includeUsage(context)) UsageBackup.read(context.supernovaUsageStore.data.first()) else null
+
+    // A restored backup's usage history merged into this phone's (#111).
+    suspend fun mergeUsage(usage: BackupUsage, searches: Boolean, drop: (String) -> Boolean) {
+        context.supernovaUsageStore.edit { UsageBackup.merge(it, usage, searches, drop) }
     }
 
     // The app keys the launch counts and recent apps hold.

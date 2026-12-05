@@ -56,4 +56,25 @@ class DrawerGridOrientationTest {
         assertEquals(DrawerGridOrientation.FOLLOW, Pref.drawerRowsLandscape.clamped(-2))
         assertEquals(GridLimits.DRAWER_ROWS_BIG, Pref.drawerRowsLandscape.clamped(99))
     }
+
+    // A following landscape grid keeps the portrait cell: 5 portrait columns
+    // over 1080px are 216px cells, eleven of them across 2400px.
+    @Test
+    fun followedColumnsKeepThePortraitCell() {
+        assertEquals(11, DrawerGridOrientation.followedColumns(5, 1080, 2400, 12))
+        // Capped at the most, but never below the portrait count.
+        assertEquals(12, DrawerGridOrientation.followedColumns(8, 1080, 2400, 12))
+        assertEquals(14, DrawerGridOrientation.followedColumns(14, 1080, 2400, 12))
+        assertEquals(5, DrawerGridOrientation.followedColumns(5, 1080, 900, 12))
+        // Auto stays Auto.
+        assertEquals(0, DrawerGridOrientation.followedColumns(0, 1080, 2400, 12))
+    }
+
+    // The landscape picker reaches past the portrait one without Labs, as
+    // far as the stored landscape value goes.
+    @Test
+    fun landscapePickerReachesTheStoredLimit() {
+        assertTrue(DrawerGridOrientation.LANDSCAPE_COLUMNS > GridLimits.DRAWER_COLUMNS)
+        assertEquals(DrawerGridOrientation.LANDSCAPE_COLUMNS, Pref.drawerColumnsLandscape.clamped(99))
+    }
 }

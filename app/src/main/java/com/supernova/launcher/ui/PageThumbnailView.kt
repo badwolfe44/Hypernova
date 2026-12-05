@@ -28,6 +28,7 @@ class PageThumbnailView(context: Context) : View(context) {
     private var rows = 0
     private var iconOf: (LauncherItem, () -> Unit) -> Drawable? = { _, _ -> null }
     private val icons = HashMap<String, Drawable>()
+    private val lateRounds = HashMap<String, Int>()
     private val inset = context.dp(INSET_DP).toFloat()
     private val corner = context.dp(WIDGET_CORNER_DP).toFloat()
     private val widgetName = context.getString(R.string.widget)
@@ -52,8 +53,8 @@ class PageThumbnailView(context: Context) : View(context) {
     }
 
     // The page's items (fitted to the grid in use), and how to get an item's
-    // icon as the home screen shows it: null with a render queued, `onLate`
-    // then running on the main thread once it is in.
+    // icon as the home screen shows it: null or a stand-in with a render
+    // queued, `onLate` then running on the main thread once it is in.
     fun bind(
         items: List<LauncherItem>,
         page: Int,
@@ -67,23 +68,29 @@ class PageThumbnailView(context: Context) : View(context) {
         this.rows = rows
         this.iconOf = iconOf
         icons.clear()
-        resolveIcons(::onLateIcon)
+        lateRounds.clear()
+        for (item in items) {
+            if (item.itemType != ItemType.WIDGET && item.page == page) lookUp(item)
+        }
         invalidate()
     }
 
-    private fun resolveIcons(onLate: () -> Unit) {
-        for (item in items) {
-            if (item.itemType == ItemType.WIDGET || item.page != page || icons.containsKey(item.id)) continue
-            iconOf(item, onLate)?.let { icons[item.id] = it }
-        }
+    // The lookup may hand back a stand-in while the real icon renders (the
+    // picture the item showed before, a folder preview with empty places),
+    // so each item's late icon looks that one item up again and draws the
+    // new picture in its place (#79 review), not only icons still missing.
+    // Its own further renders (a shortcut's look, then its app's icon) call
+    // back a few rounds more at most, so an icon that never settles can't
+    // loop.
+    private fun lookUp(item: LauncherItem) {
+        val again = (lateRounds[item.id] ?: 0) < MAX_LATE_ROUNDS
+        iconOf(item, if (again) ({ onLateIcon(item) }) else ({}))?.let { icons[item.id] = it }
     }
 
-    // A queued icon is in: the ones still missing are looked up again, with
-    // no callback of their own (their first lookup's is still coming), so a
-    // page of late icons doesn't queue each one again on every arrival.
-    private fun onLateIcon() {
-        if (!isAttachedToWindow) return
-        resolveIcons(onLate = {})
+    private fun onLateIcon(item: LauncherItem) {
+        if (!isAttachedToWindow || items.none { it === item }) return
+        lateRounds[item.id] = (lateRounds[item.id] ?: 0) + 1
+        lookUp(item)
         invalidate()
     }
 
@@ -134,6 +141,8 @@ class PageThumbnailView(context: Context) : View(context) {
         // An icon's share of its cell's shorter side, about as on the page.
         const val ICON_FRACTION = 0.7f
         const val LABEL_SP = 9f
+        // Late icons an item asks to hear of again once one is in.
+        const val MAX_LATE_ROUNDS = 3
         const val WIDGET_FILL = 0x22FFFFFF
         const val WIDGET_OUTLINE = -0x66000001 // #99FFFFFF
         const val LABEL_COLOR = -0x1 // white

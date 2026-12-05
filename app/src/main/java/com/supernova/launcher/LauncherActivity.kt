@@ -680,7 +680,9 @@ class LauncherActivity :
     private val desktopPreviews by lazy {
         DesktopPreviewsOverlay(this, binding.root, object : DesktopPreviewsOverlay.Host {
             override fun pageCount(): Int = workspaceAdapter.realPageCount
-            override fun currentPage(): Int = viewModel.state.value.currentPage
+            // The pager's page, which a page put in before it has just moved
+            // along; the state's catches up a moment later.
+            override fun currentPage(): Int = pageInView()
             override fun defaultPage(): Int = viewModel.state.value.model.defaultPage
             override fun grid(): Pair<Int, Int> =
                 viewModel.state.value.prefs.let { it.gridCols to it.gridRows }
@@ -689,7 +691,11 @@ class LauncherActivity :
                 return WorkspaceGeometry.fitted(state.model, state.prefs.gridCols, state.prefs.gridRows).items
                     .filter { it.container == ContainerType.WORKSPACE }
             }
-            override fun thumbIcon(item: LauncherItem, onLate: () -> Unit) = itemIcon(item, onLate)
+            override fun thumbIcon(item: LauncherItem, onLate: () -> Unit) = thumbnailIcon(item, onLate)
+            override fun closed() {
+                thumbFolderIcons.clear()
+                thumbFolderSession++
+            }
             override fun accentColor(): Int =
                 ThemeEngine.accentColor(this@LauncherActivity, viewModel.state.value.prefs.accentColor)
             override fun jumpToPage(page: Int) {
@@ -705,8 +711,15 @@ class LauncherActivity :
             }
             override fun insertPage(at: Int): Boolean {
                 if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return false
-                if (workspaceAdapter.realPageCount >= LauncherRepository.MAX_PAGES) return false
+                val pages = workspaceAdapter.realPageCount
+                if (pages >= LauncherRepository.MAX_PAGES) return false
+                val inView = pageInView()
                 viewModel.insertPage(at)
+                // A page in before the one in view, or in its place, moves
+                // that page along: the pager goes with it once the new count
+                // lands, rather than staying on the new empty page.
+                val follow = com.supernova.launcher.data.PageInsertion.pageInViewAfter(inView, at.coerceIn(0, pages))
+                if (follow != inView) pendingPageAfterRemoval = PageAfterRemoval(pages + 1, follow)
                 refreshPreviewsSoon()
                 return true
             }
@@ -2388,15 +2401,18 @@ class LauncherActivity :
                     if (workspaceAdapter.refresh()) {
                         showPageAfterRemoval(shownPage.coerceIn(0, workspaceAdapter.realPageCount - 1))
                     }
-                    if (previewsStale && last != null && last.model !== state.model) {
-                        previewsStale = false
-                        if (desktopPreviews.isShowing) desktopPreviews.rebuild()
-                    }
                     workspaceAdapter.recenterIfNeeded(binding.workspacePager)
                     drag.carryOverToNewPage()
                     pendingPageAfterRemoval?.let { pending ->
                         pendingPageAfterRemoval = null
                         if (workspaceAdapter.realPageCount == pending.pageCount) showPageAfterRemoval(pending.page)
+                    }
+                    // After the pager has settled on its page, which the
+                    // overview marks: a page put in before the one in view
+                    // moves it along (#79 review).
+                    if (previewsStale && last != null && last.model !== state.model) {
+                        previewsStale = false
+                        if (desktopPreviews.isShowing) desktopPreviews.rebuild()
                     }
                     // Edit mode's Remove page follows the page emptying or filling.
                     if (::editMode.isInitialized) editMode.onPageChanged()
@@ -5839,6 +5855,45 @@ class LauncherActivity :
 
     // Each home and dock item's last icon (before its badge), by item id.
     private val lastItemIcons = HashMap<String, android.graphics.drawable.Drawable>()
+
+    // The page in view, as the pager shows it (its add-page slot counts as
+    // the last page, as the state's current page does).
+    private fun pageInView(): Int =
+        workspaceAdapter.realPage(binding.workspacePager.currentItem)
+            .coerceIn(0, (workspaceAdapter.realPageCount - 1).coerceAtLeast(0))
+
+    // The page overview's icons (#79). A folder's own picture or pack icon
+    // is decoded and rendered on the icon thread, not on the main thread for
+    // every page at once, and kept while the overview is open, so its
+    // rebuilds after a page move, insert or removal don't render them all
+    // again (#79 review). Until it is in, the folder keeps the picture it
+    // last showed. A null entry: no custom icon came of it (its pack gone),
+    // so the folder is drawn as the home screen draws it.
+    private val thumbFolderIcons = HashMap<List<Any?>, android.graphics.drawable.Drawable?>()
+    private var thumbFolderSession = 0
+
+    private fun thumbnailIcon(item: LauncherItem, onLate: () -> Unit): android.graphics.drawable.Drawable? {
+        val custom = item.itemType == ItemType.FOLDER &&
+            (!item.iconBase64.isNullOrEmpty() || (item.customIconPack != null && item.customIconName != null))
+        if (!custom) return itemIcon(item, onLate)
+        val key = listOf(item.iconBase64, item.customIconPack, item.customIconName, item.iconRaw)
+        if (thumbFolderIcons.containsKey(key)) {
+            return thumbFolderIcons[key]?.let { badgedItemIcon(item, it) } ?: itemIcon(item, onLate)
+        }
+        val session = thumbFolderSession
+        com.supernova.launcher.data.IconThread.compute({
+            listOfNotNull(
+                itemIcons.customFolderIcon(
+                    item.iconBase64, item.customIconPack, item.customIconName, item.iconRaw, isFolder = true
+                )
+            )
+        }) { rendered ->
+            if (session != thumbFolderSession) return@compute
+            thumbFolderIcons[key] = rendered.firstOrNull()
+            onLate()
+        }
+        return lastItemIcons[item.id]?.let { badgedItemIcon(item, it) }
+    }
 
     // An item view's icon drawn again where it is (a badge moved, a clock
     // icon's minute turned). One whose icon isn't rendered keeps its picture

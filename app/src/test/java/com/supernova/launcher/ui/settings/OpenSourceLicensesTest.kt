@@ -49,9 +49,19 @@ class OpenSourceLicensesTest {
     }
 
     @Test
-    fun onlyLeakCanaryIsDebugOnly() {
+    fun onlyLeakCanaryAndWhatItPullsInAreDebugOnly() {
         val debug = OpenSourceLicenses.libraries.filter { it.debugOnly }.flatMap { it.modules }
-        assertEquals(listOf("com.squareup.leakcanary:leakcanary-android"), debug)
+        assertEquals(listOf("com.squareup.leakcanary:leakcanary-android", "com.squareup.curtains:curtains"), debug)
+    }
+
+    // BSD 3-Clause asks binaries to reproduce "the above copyright notice",
+    // which the bundled text does not carry, so each BSD entry has its own.
+    @Test
+    fun everyBsdLibraryCarriesItsCopyrightLine() {
+        val bsd = OpenSourceLicenses.libraries.filter { it.license == OpenSourceLicenses.License.BSD_3_CLAUSE }
+        assertTrue(bsd.isNotEmpty())
+        assertTrue(bsd.all { it.copyright != 0 })
+        assertTrue("Copyright" !in File("src/main/res/raw/license_bsd_3_clause.txt").readText())
     }
 
     @Test

@@ -23,14 +23,17 @@ object OpenSourceLicenses {
 
     // One entry in the list. [modules] are the Maven coordinates it covers
     // (group:name); [detail] an optional line on what it is or where it comes
-    // from; [debugOnly] for what only debug builds carry.
+    // from; [debugOnly] for what only debug builds carry. [copyright] is the
+    // library's own copyright line, shown just above a license text that asks
+    // for "the above copyright notice" (BSD) but does not carry one itself.
     data class Library(
         @StringRes val name: Int,
         @StringRes val author: Int,
         val license: License,
         val modules: List<String>,
         @StringRes val detail: Int = 0,
-        val debugOnly: Boolean = false
+        val debugOnly: Boolean = false,
+        @StringRes val copyright: Int = 0
     )
 
     private val ANDROIDX = R.string.license_author_aosp
@@ -77,7 +80,7 @@ object OpenSourceLicenses {
             listOf("com.squareup.okio:okio"), detail = R.string.lib_detail_in_datastore),
         Library(R.string.lib_protobuf, R.string.license_author_google, License.BSD_3_CLAUSE,
             listOf("androidx.datastore:datastore-preferences-external-protobuf"),
-            detail = R.string.lib_detail_in_datastore),
+            detail = R.string.lib_detail_in_datastore, copyright = R.string.license_copyright_protobuf),
         Library(R.string.lib_guava_listenablefuture, R.string.license_author_guava, License.APACHE_2_0,
             listOf("com.google.guava:listenablefuture")),
         Library(R.string.lib_error_prone_annotations, R.string.license_author_error_prone, License.APACHE_2_0,
@@ -85,7 +88,9 @@ object OpenSourceLicenses {
         Library(R.string.lib_jspecify, R.string.license_author_jspecify, License.APACHE_2_0,
             listOf("org.jspecify:jspecify")),
         Library(R.string.lib_leakcanary, R.string.license_author_square, License.APACHE_2_0,
-            listOf("com.squareup.leakcanary:leakcanary-android"), debugOnly = true)
+            listOf("com.squareup.leakcanary:leakcanary-android"), debugOnly = true),
+        Library(R.string.lib_curtains, R.string.license_author_square, License.APACHE_2_0,
+            listOf("com.squareup.curtains:curtains"), detail = R.string.lib_detail_in_leakcanary, debugOnly = true)
     )
 
     // A license file's hard-wrapped lines joined into paragraphs, so a phone
@@ -107,7 +112,8 @@ object OpenSourceLicenses {
     }
 
     // The list: Supernova first, then each library with its license under
-    // its name. A tap opens that entry's notice or license text.
+    // its name. A tap opens that entry's notice or license text, whose Back
+    // button returns here.
     fun show(context: Context) {
         val rows = buildList {
             add(row(context.getString(R.string.app_name), context.getString(R.string.about_license_name)))
@@ -141,6 +147,7 @@ object OpenSourceLicenses {
                     context.getString(R.string.about_license_upstream)
             )
             .setPositiveButton(R.string.ok, null)
+            .setNeutralButton(R.string.back) { _, _ -> show(context) }
             .show()
     }
 
@@ -153,12 +160,14 @@ object OpenSourceLicenses {
             if (library.detail != 0) append('\n').append(context.getString(library.detail))
             if (library.modules.isNotEmpty()) append('\n').append(library.modules.joinToString("\n"))
             append("\n\n").append(context.getString(library.license.title))
+            if (library.copyright != 0) append("\n\n").append(context.getString(library.copyright))
             if (text.isNotBlank()) append("\n\n").append(reflow(text))
         }
         MaterialAlertDialogBuilder(context)
             .setTitle(library.name)
             .setMessage(message)
             .setPositiveButton(R.string.ok, null)
+            .setNeutralButton(R.string.back) { _, _ -> show(context) }
             .show()
     }
 

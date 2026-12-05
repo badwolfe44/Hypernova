@@ -1105,6 +1105,9 @@
     <string name="infinite_scroll">Infinite scroll</string>
     <string name="remove_empty_pages">Remove empty pages</string>
     <string name="remove_empty_pages_summary">A page left with nothing on it goes when you leave it</string>
+    <string name="load_all_pages">Load all home pages at start</string>
+    <string name="load_all_pages_summary">Every page\'s icons are made ready just after the home screen first shows, so your first swipe finds them drawn. Uses a little more memory</string>
+    <string name="load_all_pages_keywords">preload prepare warm icons pages swipe pop in startup cache memory</string>
     <string name="indicator_none">None</string>
     <string name="indicator_dots">Dots</string>
     <string name="indicator_line">Line</string>

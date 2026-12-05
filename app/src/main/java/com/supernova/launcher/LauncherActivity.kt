@@ -2571,6 +2571,14 @@ class LauncherActivity :
                     if (!reportedFullyDrawn) {
                         reportedFullyDrawn = true
                         runCatching { reportFullyDrawn() }
+                        // Load all home pages at start (#115): after this
+                        // first frame, never ahead of it.
+                        binding.root.doOnPreDraw { binding.root.post(::preloadHomePages) }
+                    } else if (last != null && !com.supernova.launcher.ui.HomePreload.enabled(last.prefs) &&
+                        com.supernova.launcher.ui.HomePreload.enabled(state.prefs)
+                    ) {
+                        // Turned on in Settings: no need to wait for the next start.
+                        binding.root.post(::preloadHomePages)
                     }
                     drawer.onState(state)
                     // Search lists what the apps, the hidden set, app edits
@@ -6169,6 +6177,21 @@ class LauncherActivity :
         // showed: a page built again blanked its icons until they came
         // back, which read as the home screen reloading (#292).
         return badgedItemIcon(item, fresh?.also { lastItemIcons[item.id] = it } ?: shown)
+    }
+
+    // Load all home pages at start (#115), once the first frame is drawn:
+    // every page's app icons render on the view model's side, and the
+    // shortcuts' own pictures, which this screen keeps (ItemIcons), on the
+    // icon thread, up to half of what it keeps so the pages in view keep
+    // theirs. Off (the default), nothing more than before is made ready.
+    private fun preloadHomePages() {
+        if (isDestroyed) return
+        val state = viewModel.state.value
+        if (!com.supernova.launcher.ui.HomePreload.enabled(state.prefs)) return
+        viewModel.preloadHomePages()
+        com.supernova.launcher.ui.HomePreload.shortcuts(
+            state.model, state.prefs.infiniteScroll, com.supernova.launcher.ui.HomePreload.SHORTCUTS_MAX
+        ).forEach { itemIcons.shortcutLook(it) {} }
     }
 
     private fun badgedItemIcon(

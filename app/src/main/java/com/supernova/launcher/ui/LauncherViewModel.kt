@@ -528,6 +528,22 @@ class LauncherViewModel(
         return (firstFrameApps(model) + rest).distinctBy { "${it.userSerial}/${it.packageName}/${it.className}" }
     }
 
+    // Load all home pages at start (#115): called once the home screen's
+    // first frame is drawn, it renders every page's icons behind it, off the
+    // main thread, the pages nearest the default one first, while the icon
+    // cache has room (AppCatalog.warmPlacedIcons). Icons already cached are
+    // passed over at once, so a recreated screen calling it again costs
+    // little; binds find them cached, or render the few the cache let go as
+    // they always did.
+    fun preloadHomePages() {
+        val now = state.value
+        if (!HomePreload.enabled(now.prefs)) return
+        val items = HomePreload.items(now.model, now.prefs.infiniteScroll)
+        viewModelScope.launch(Dispatchers.Default) {
+            com.supernova.launcher.runLogged("load all home pages") { catalog.warmPlacedIcons(items) }
+        }
+    }
+
     // The single enumeration the first frame waits for. What the first frame
     // shows is warmed BEFORE the workspace is allowed to bind, so those binds
     // are cache hits; the rest of the drawer warms behind the drawn frame.

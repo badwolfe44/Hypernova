@@ -59,8 +59,9 @@ object CustomCardEditorSheet {
         var feedSchedule = base.feedSchedule
         // A places card's places.
         val places = base.places.toMutableList()
-        // A countdowns card's dates.
-        val countdowns = base.countdowns.toMutableList()
+        // A countdowns card's dates, less those whose day is over (the
+        // card no longer shows them), so a save drops them.
+        val countdowns = CardCountdowns.current(base.countdowns, java.time.LocalDate.now()).toMutableList()
     }
 
     fun show(

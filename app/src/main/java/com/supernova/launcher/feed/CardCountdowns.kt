@@ -38,6 +38,17 @@ object CardCountdowns {
         return if (thisYear.isBefore(today)) date.withYear(today.year + 1) else thisYear
     }
 
+    // A one-off date whose day is over: the card no longer shows it, so it
+    // holds no place on the card either (an unreadable day is not "over").
+    fun isOver(countdown: CardCountdown, today: LocalDate): Boolean =
+        !countdown.yearly && date(countdown)?.isBefore(today) == true
+
+    // The dates still on the card: those whose day is over dropped, the
+    // rest as they are. What is counted against MAX and in summaries, and
+    // what a save from the card or the editor keeps.
+    fun current(countdowns: List<CardCountdown>, today: LocalDate): List<CardCountdown> =
+        countdowns.filterNot { isOver(it, today) }
+
     // What the card shows: today's and later dates, the soonest first (on
     // one day, an all-day date before a timed one, then by time, then by
     // title). A one-off date whose day is over is left out.
@@ -59,10 +70,13 @@ object CardCountdowns {
             .map { it.copy(title = it.title.trim(), date = it.date.trim(), minute = minute(it)) }
             .take(MAX)
 
-    // A countdown added from the card itself, as the card to save; null
-    // when the card is full.
-    fun added(card: FeedCard, countdown: CardCountdown): FeedCard? =
-        if (card.countdowns.size >= MAX) null else card.copy(countdowns = card.countdowns + countdown)
+    // A countdown added from the card itself, as the card to save, with
+    // the dates whose day is over dropped; null when the card is full of
+    // dates still to come.
+    fun added(card: FeedCard, countdown: CardCountdown, today: LocalDate): FeedCard? {
+        val kept = current(card.countdowns, today)
+        return if (kept.size >= MAX) null else card.copy(countdowns = kept + countdown)
+    }
 
     // One countdown edited (or, with null, deleted) from the card itself:
     // the first one equal to it, the rest as they are. The card as it was

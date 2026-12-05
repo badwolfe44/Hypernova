@@ -134,6 +134,19 @@ object EnumLabels {
     }
 
     @StringRes
+    fun of(section: com.supernova.launcher.search.SearchSection): Int = when (section) {
+        com.supernova.launcher.search.SearchSection.CALCULATOR -> R.string.search_section_calculator
+        com.supernova.launcher.search.SearchSection.ADDRESS -> R.string.search_section_address
+        com.supernova.launcher.search.SearchSection.APPS -> R.string.search_section_apps
+        com.supernova.launcher.search.SearchSection.CARDS -> R.string.search_section_cards
+        com.supernova.launcher.search.SearchSection.FOLDERS -> R.string.search_section_folders
+        com.supernova.launcher.search.SearchSection.SHORTCUTS -> R.string.search_section_shortcuts
+        com.supernova.launcher.search.SearchSection.CONTACTS -> R.string.search_section_contacts
+        com.supernova.launcher.search.SearchSection.CALENDAR -> R.string.search_section_calendar
+        com.supernova.launcher.search.SearchSection.WEB -> R.string.search_section_web
+    }
+
+    @StringRes
     fun of(row: PopupExtraRow): Int = when (row) {
         PopupExtraRow.HIDE -> R.string.hide_app
         PopupExtraRow.UNINSTALL -> R.string.uninstall

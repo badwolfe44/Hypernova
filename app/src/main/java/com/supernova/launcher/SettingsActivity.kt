@@ -645,6 +645,11 @@ class SettingsActivity : AppCompatActivity() {
             },
             pickDesktopGrid = ::showDesktopGridDialog,
             editSearchChips = ::showSearchChipsEditor,
+            editSearchSectionOrder = {
+                com.supernova.launcher.ui.settings.SearchSectionOrderDialog.show(
+                    this@SettingsActivity, viewModel.state.value.prefs.searchSectionOrder
+                ) { viewModel.set(Pref.searchSectionOrder, it) }
+            },
             editSearchCalendars = ::showSearchCalendarsEditor,
             pickDrawerGrid = { showDrawerGridDialog() },
             pickDrawerGridLandscape = { showDrawerGridDialog(landscape = true) },

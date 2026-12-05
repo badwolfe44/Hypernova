@@ -561,6 +561,9 @@ data class LauncherPrefs(
     // Which alternate-target chips the results row offers, in order
     // (SearchChip names); "" = the built-in four, "NONE" = no row.
     val searchChips: String = "",
+    // The order of the search results' groups (#73), as SearchSection names;
+    // "" = the order they always had (SearchSection.decode).
+    val searchSectionOrder: String = "",
     // Pressing home while already on the default page opens search. Kept for
     // compat: homeButtonAction supersedes it ("" derives from this flag).
     val homeSearch: Boolean = false,

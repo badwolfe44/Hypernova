@@ -100,6 +100,7 @@ object SettingsCatalogue {
         val applyNovaGestures: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
         val editSearchChips: () -> Unit = {},
+        val editSearchSectionOrder: () -> Unit = {},
         val pickDrawerGrid: () -> Unit = {},
         val pickDrawerGridLandscape: () -> Unit = {},
         val editFolderIcon: () -> Unit = {},
@@ -1495,6 +1496,19 @@ object SettingsCatalogue {
                         }
                     },
                     onClick = actions.editSearchChips
+                ),
+                // The results' groups in the user's order (#73).
+                SettingItem.Row(
+                    R.string.search_section_order,
+                    subtitle = {
+                        val order = com.supernova.launcher.search.SearchSection.decode(it.searchSectionOrder)
+                        if (order == com.supernova.launcher.search.SearchSection.entries) {
+                            context.getString(R.string.search_section_order_default)
+                        } else {
+                            order.joinToString(", ") { section -> context.getString(EnumLabels.of(section)) }
+                        }
+                    },
+                    onClick = actions.editSearchSectionOrder
                 ),
                 // How the window looks and behaves, apart from what it finds.
                 SettingItem.Header(R.string.group_search_window),

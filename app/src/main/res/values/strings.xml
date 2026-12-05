@@ -1164,6 +1164,18 @@
     <string name="search_bar_restore">Use the built-in bar</string>
     <string name="search_bar_widget_gone">That widget is no longer available</string>
     <string name="search_chips">Search provider chips</string>
+    <!-- Result order (#73): the search results' groups, put in the user's order. -->
+    <string name="search_section_order">Result order</string>
+    <string name="search_section_order_default">Default order</string>
+    <string name="search_section_calculator">Calculator</string>
+    <string name="search_section_address">Web and IP addresses</string>
+    <string name="search_section_apps">Apps</string>
+    <string name="search_section_cards">Your cards</string>
+    <string name="search_section_folders">Folders</string>
+    <string name="search_section_shortcuts">App shortcuts</string>
+    <string name="search_section_contacts">Contacts</string>
+    <string name="search_section_calendar">Calendar events</string>
+    <string name="search_section_web">Web search</string>
 
     <!-- Phase 6: gestures -->
     <string name="gesture_swipe_left">Swipe left</string>

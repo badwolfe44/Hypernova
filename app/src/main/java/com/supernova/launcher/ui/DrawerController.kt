@@ -15,6 +15,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import androidx.core.graphics.createBitmap
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.widget.doAfterTextChanged
@@ -2573,6 +2575,57 @@ class DrawerController(
         return true
     }
 
+    // Move left and Move right (#71): the group tabs' ids in the order they
+    // take with `group` one place toward the screen's left (or right), or
+    // null when it is already the group tab at that end. Read from the bar
+    // as it shows; All, Work and Private keep their places.
+    fun tabMoveOrder(group: DrawerGroup, toLeft: Boolean): List<String>? {
+        val tabs = binding.drawerTabs
+        val ids = (0 until tabs.tabCount).mapNotNull { (tabs.getTabAt(it)?.tag as? DrawerGroup)?.id }
+        return TabReorder.stepped(ids, group.id, toLeft, tabBarRtl())
+    }
+
+    // The move stored through the tab order a drag stores; the bar comes
+    // back rebuilt in the new order.
+    fun moveTab(group: DrawerGroup, toLeft: Boolean): Boolean {
+        val order = tabMoveOrder(group, toLeft) ?: return false
+        viewModel.setGroupOrder(com.supernova.launcher.data.DrawerGroupType.TAB, order)
+        return true
+    }
+
+    // The bar runs right to left in a right-to-left language. Before its
+    // first layout the bar has no direction of its own yet: the screen's.
+    private fun tabBarRtl(): Boolean {
+        val tabs = binding.drawerTabs
+        val direction = if (tabs.isLayoutDirectionResolved) {
+            tabs.layoutDirection
+        } else {
+            tabs.resources.configuration.layoutDirection
+        }
+        return direction == View.LAYOUT_DIRECTION_RTL
+    }
+
+    // The same moves as accessibility actions on a group tab, for TalkBack,
+    // Switch Access and keyboards, which can't drag it. The views are
+    // pooled, so a reused one first loses the actions of the tab it had.
+    private fun setTabMoveActions(tab: TabLayout.Tab) {
+        val view = tab.view
+        for ((toLeft, id, label) in TAB_MOVE_ACTIONS) {
+            ViewCompat.removeAccessibilityAction(view, id)
+            val group = tab.tag as? DrawerGroup ?: continue
+            if (tabMoveOrder(group, toLeft) == null) continue
+            ViewCompat.replaceAccessibilityAction(
+                view,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, null),
+                view.context.getString(label)
+            ) { v, _ ->
+                moveTab(group, toLeft).also { moved ->
+                    if (moved) v.announceForAccessibility(v.context.getString(R.string.a11y_moved))
+                }
+            }
+        }
+    }
+
     // The All tab's Show hidden apps: its list takes in the hidden apps too
     // until it is picked again or the drawer closes, and its name carries a
     // star meanwhile.
@@ -2700,6 +2753,7 @@ class DrawerController(
             val tab = tabs.getTabAt(i) ?: continue
             tab.view.setOnLongClickListener { openTabMenu(tab) }
             tabReorder.watch(tab.view)
+            setTabMoveActions(tab)
         }
 
         // The tab the user was on, else the default tab pref, else the first.
@@ -3417,6 +3471,12 @@ class DrawerController(
     private val context: Context get() = binding.root.context
 
     private companion object {
+        // A group tab's Move left and Move right actions: toward the left,
+        // the action's id, its label.
+        val TAB_MOVE_ACTIONS = listOf(
+            Triple(true, R.id.a11y_move_left, R.string.a11y_move_left),
+            Triple(false, R.id.a11y_move_right, R.string.a11y_move_right)
+        )
         // showKeyboard's retries: up to ten, 50ms apart (half a second in
         // all), and how long after the ask a window that gets focus (back)
         // asks again.

@@ -5319,7 +5319,8 @@ class LauncherActivity :
     }
 
     // A drawer tab held, or tapped while it shows. A group tab: Edit tab (its
-    // page in Settings > Drawer groups), Select apps, and Group settings (the
+    // page in Settings > Drawer groups), Select apps, Move left and Move
+    // right (#71; each hidden at its end of the bar), and Group settings (the
     // Drawer groups list). The All tab: its hidden apps, shown in its list for
     // a moment (Show hidden apps) or picked (Hide apps), and Group settings.
     // Handed back so a drag of the tab can close it.
@@ -5340,6 +5341,18 @@ class LauncherActivity :
                 showDrawerGroupChecklist(group)
             }
             menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) { openDrawerGroupSettings(group.id) }
+            // A reorder without the drag. Left and right on screen: the
+            // bar runs right to left in a right-to-left language.
+            if (drawer.tabMoveOrder(group, toLeft = true) != null) {
+                menu.addRow(getString(R.string.a11y_move_left), R.drawable.ic_menu_move_left) {
+                    drawer.moveTab(group, toLeft = true)
+                }
+            }
+            if (drawer.tabMoveOrder(group, toLeft = false) != null) {
+                menu.addRow(getString(R.string.a11y_move_right), R.drawable.ic_menu_move_right) {
+                    drawer.moveTab(group, toLeft = false)
+                }
+            }
         }
         menu.addRow(getString(R.string.group_settings), R.drawable.ic_tab_settings) { openDrawerGroupSettings(null) }
         // Tracked as the item menus are, so back and home close it.

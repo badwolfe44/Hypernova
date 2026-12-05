@@ -31,6 +31,15 @@ class CardPlacesTest {
     }
 
     @Test
+    fun coordinatesShowIsolatedLeftToRight() {
+        assertEquals("\u206648.8584, 2.2945\u2069", CardPlaces.displayAddress("48.8584, 2.2945"))
+        assertEquals("\u2066-33.86 151.21\u2069", CardPlaces.displayAddress("-33.86 151.21"))
+        assertEquals("10 Downing Street", CardPlaces.displayAddress("10 Downing Street"))
+        assertEquals("91, 10", CardPlaces.displayAddress("91, 10"))
+        assertEquals("", CardPlaces.displayAddress(""))
+    }
+
+    @Test
     fun coordinatesDropAPinLabelledWithTheName() {
         assertEquals(
             "geo:48.8584,2.2945?q=48.8584,2.2945(Eiffel%20Tower)",

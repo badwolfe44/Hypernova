@@ -485,7 +485,7 @@ object CustomCardEditorSheet {
             places.forEachIndexed { index, place ->
                 val pin = AppCompatResources.getDrawable(activity, R.drawable.ic_place)?.mutate()
                     ?.apply { setTint(activity.getColor(R.color.textPrimary)) }
-                flow.addView(itemChip(activity, pin, place.name.ifBlank { place.address },
+                flow.addView(itemChip(activity, pin, place.name.ifBlank { CardPlaces.displayAddress(place.address) },
                     onTap = { anchor -> menu(index, anchor) },
                     onRemove = {
                         places.removeAt(index)

@@ -32,6 +32,17 @@ object CardPlaces {
         return if (inRange) lat to lon else null
     }
 
+    // A place's address as shown: coordinates are digits and separators
+    // with no direction of their own, so in a right-to-left layout they
+    // would read longitude first ("2.2945 ,48.8584"). Isolated left to
+    // right, they read as typed while the line keeps its own direction.
+    // An address is shown as it is.
+    fun displayAddress(text: String): String =
+        if (coordinates(text) != null) "$LTR_ISOLATE$text$POP_ISOLATE" else text
+
+    private const val LTR_ISOLATE = '\u2066'
+    private const val POP_ISOLATE = '\u2069'
+
     // The link a place opens: coordinates drop a pin there, labelled with
     // the place's name; an address (or, with none, the name) is searched
     // for. Null for a place with nothing in it.

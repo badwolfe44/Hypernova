@@ -63,6 +63,30 @@ class LauncherPreferences(private val context: Context) {
             return decode(target)
         }
 
+        // `prefs` with the settings `specs` names taken from `source`, worked
+        // out the way the store reads them back.
+        fun copied(prefs: LauncherPrefs, source: LauncherPrefs, specs: Collection<PrefSpec<*>>): LauncherPrefs {
+            val target = mutablePreferencesOf()
+            writeAll(target, prefs)
+            copyInto(target, source, specs)
+            return decode(target)
+        }
+
+        // The settings `specs` names, as `source` holds them, written over
+        // what `target` holds.
+        fun copyInto(target: MutablePreferences, source: LauncherPrefs, specs: Collection<PrefSpec<*>>) {
+            val from = mutablePreferencesOf()
+            writeAll(from, source)
+            specs.forEach { copyKey(it.key, from, target) }
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        private fun copyKey(key: Preferences.Key<*>, from: Preferences, to: MutablePreferences) {
+            val typed = key as Preferences.Key<Any>
+            val value = from[typed]
+            if (value == null) to.remove(typed) else to[typed] = value
+        }
+
         // setGestures' write: the named gestures replaced, the others kept.
         fun writeGestures(
             target: MutablePreferences,
@@ -117,6 +141,18 @@ class LauncherPreferences(private val context: Context) {
 
     suspend fun writeAll(prefs: LauncherPrefs) {
         context.supernovaStore.edit { writeAll(it, prefs) }
+    }
+
+    // Some settings worked out from what the store holds, in one edit, and
+    // only `specs` written: a settings page's reset and its Undo (#89).
+    // Returns the settings as they were before it.
+    suspend fun rewrite(specs: Collection<PrefSpec<*>>, next: (LauncherPrefs) -> LauncherPrefs): LauncherPrefs {
+        var before = LauncherPrefs()
+        context.supernovaStore.edit { target ->
+            before = decode(target)
+            copyInto(target, next(before), specs)
+        }
+        return before
     }
 
     // distinctUntilChanged: unrelated store writes (the model document, a

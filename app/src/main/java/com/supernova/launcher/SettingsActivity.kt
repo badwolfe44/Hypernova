@@ -52,6 +52,7 @@ import com.supernova.launcher.databinding.SheetIconShapeBinding
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
 import com.supernova.launcher.gesture.GestureDefaults
+import com.supernova.launcher.gesture.BackButtonAction
 import com.supernova.launcher.gesture.HomeButtonAction
 import com.supernova.launcher.notification.SupernovaNotificationListener
 import com.supernova.launcher.ui.Animations
@@ -261,7 +262,7 @@ class SettingsActivity : AppCompatActivity() {
     // Contacts search is useless without the permission: a denied request
     // flips the pref back off so the toggle reflects reality.
     // What saves the pick waiting on an app's shortcut screen (the action
-    // picker's Shortcuts tab): a gesture's, or the Home button's.
+    // picker's Shortcuts tab): a gesture's, the Home button's or the Back button's.
     private var pendingShortcutPick: ((GestureBinding) -> Unit)? = null
 
     // What that pick saves to, by name: the lambda above doesn't survive a
@@ -272,6 +273,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun shortcutSaveFor(target: String): ((GestureBinding) -> Unit)? =
         if (target == HOME_BUTTON_TARGET) {
             ::saveHomeButton
+        } else if (target == BACK_BUTTON_TARGET) {
+            ::saveBackButton
         } else {
             runCatching { com.supernova.launcher.gesture.Gesture.valueOf(target) }.getOrNull()
                 ?.let { gesture -> { binding: GestureBinding -> viewModel.setGestureBinding(gesture, binding) } }
@@ -619,6 +622,9 @@ class SettingsActivity : AppCompatActivity() {
             },
             editHomeButton = {
                 showActionPicker(getString(R.string.home_button_action), HomeButtonAction.choices, HOME_BUTTON_TARGET, ::saveHomeButton)
+            },
+            editBackButton = {
+                showActionPicker(getString(R.string.back_button_action), BackButtonAction.choices, BACK_BUTTON_TARGET, ::saveBackButton)
             },
             pickLockMethod = ::showLockMethodPicker,
             applyNovaGestures = ::confirmNovaGestures,
@@ -1642,6 +1648,10 @@ class SettingsActivity : AppCompatActivity() {
         // Mirror the legacy pref so old builds and backups derive the same
         // behavior, like badgeStyle keeps badgeCounts in sync.
         viewModel.set(Pref.homeSearch, binding.action == GestureAction.OPEN_SEARCH)
+    }
+
+    private fun saveBackButton(binding: GestureBinding) {
+        viewModel.set(Pref.backButtonAction, GestureDefaults.encodeBinding(binding))
     }
 
     // Icon shape: a sheet of every shape drawn as itself, so the choice is
@@ -2938,6 +2948,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_SEARCH_ACTIVE = "settings_search_active"
         private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
         private const val HOME_BUTTON_TARGET = "home_button"
+        private const val BACK_BUTTON_TARGET = "back_button"
         private const val CHECKLIST_HIDDEN = "hidden_apps"
         private const val CHECKLIST_BADGED = "badged_apps"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"

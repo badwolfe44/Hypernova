@@ -115,6 +115,7 @@ class BackupRoundTripTest {
         searchWindowHint = false,
         homeSearch = true,
         homeButtonAction = "EXPAND_NOTIFICATIONS",
+        backButtonAction = "OPEN_SEARCH",
         searchBarConfig = """{"desktop":{"placement":"DOCK_ABOVE","chips":["VOICE","DATE"]}}""",
         popupNotifications = false,
         popupCardBg = true,
@@ -301,6 +302,7 @@ class BackupRoundTripTest {
         assertEquals(true, decoded.prefs.searchAddresses)
         assertEquals(com.supernova.launcher.ui.DockShadow.FOLLOW, decoded.prefs.dockShadow)
         assertEquals(false, decoded.prefs.pureBlack)
+        assertEquals("NONE", decoded.prefs.backButtonAction)
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerColumnsLandscape)
         assertEquals(DrawerGridOrientation.FOLLOW, decoded.prefs.drawerRowsLandscape)
     }

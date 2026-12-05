@@ -80,6 +80,7 @@ import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.databinding.DialogMoveToDrawerBinding
 import com.supernova.launcher.databinding.ItemIconBinding
+import com.supernova.launcher.gesture.BackButtonAction
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureDefaults
@@ -746,7 +747,10 @@ class LauncherActivity :
                 // A query typed in the drawer goes first: the full list
                 // comes back, and the next Back closes the drawer.
                 ::drawer.isInitialized && drawer.isExpanded -> if (!drawer.clearQuery()) drawer.hide()
-                else -> Unit
+                // Nothing left to close: the Back button's own action, if
+                // one is bound (#59). Always this callback, never the
+                // system's, so a predictive back on Android 13+ ends here too.
+                else -> runBackButtonAction()
             }
         }
 
@@ -3213,6 +3217,16 @@ class LauncherActivity :
         if (onHome && reachedHome && !closed && !drag.isActive) {
             actions.run(HomeButtonAction.effective(prefs.homeButtonAction, prefs.homeSearch))
         }
+    }
+
+    // Back on an idle home screen runs its bound action (None by default).
+    // A folder or the home menu holds focus and takes Back itself; they and a
+    // drag in flight are checked here too, so the action never runs under one.
+    private fun runBackButtonAction() {
+        val somethingOpen = activeFolderPopup?.isShowing == true ||
+            homeMenuDialog?.isShowing == true || drag.isActive
+        BackButtonAction.forPress(viewModel.state.value.prefs.backButtonAction, somethingOpen)
+            ?.let { actions.run(it) }
     }
 
     // A home press made on the home screen: the launcher was in front, with

@@ -93,6 +93,23 @@ object HomeButtonAction {
         }
 }
 
+// The Back button pressed on an idle home screen (#59): no menu, folder,
+// drawer, feed, search or edit mode open for it to close first. Stored in
+// the backButtonAction pref as the Home button's binding is; NONE (the
+// default) leaves Back doing nothing there, as it always has.
+object BackButtonAction {
+
+    // The same launcher actions the Home button's picker offers.
+    val choices: List<GestureAction> = GestureDefaults.pickerActions
+
+    fun effective(backButtonAction: String): GestureBinding = GestureDefaults.decodeBinding(backButtonAction)
+
+    // What this press runs: nothing while something is still open (Back
+    // closes that instead) or while no action is bound.
+    fun forPress(backButtonAction: String, somethingOpen: Boolean): GestureBinding? =
+        effective(backButtonAction).takeUnless { somethingOpen || it.action == GestureAction.NONE }
+}
+
 // A bound action plus its target, if any. Payload is "pkg/cls@userSerial" for
 // LAUNCH_APP, or "pkg|shortcutId@userSerial" for LAUNCH_SHORTCUT.
 data class GestureBinding(

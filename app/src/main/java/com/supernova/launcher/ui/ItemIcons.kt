@@ -381,11 +381,26 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
 
     private val shortcutLooks = android.util.LruCache<String, ShortcutLook>(SHORTCUT_LOOKS)
 
+    private fun shortcutKey(item: LauncherItem): String = listOf(
+        item.id, viewModel.state.value.iconGeneration, item.iconBase64?.hashCode(), item.shortcutEdit?.hashCode(),
+        item.customIconPack, item.customIconName, item.iconRaw, item.intentUri
+    ).joinToString("|")
+
+    // Load all home pages at start (#115): these shortcuts' looks made
+    // ready on the icon thread behind the screen's own renders
+    // (IconThread.renderBehind), never ahead of them. One a bind has asked
+    // for meanwhile is not drawn again.
+    fun prepareShortcutLooks(items: List<LauncherItem>) {
+        val missing = items.map { shortcutKey(it) to it }.filter { (key, _) -> shortcutLooks.get(key) == null }
+        IconThread.renderBehind(
+            missing.map { (key, item) ->
+                { if (shortcutLooks.get(key) == null) shortcutLooks.put(key, ShortcutLook(intentItemIcon(item))) }
+            }.iterator()
+        )
+    }
+
     fun shortcutLook(item: LauncherItem, onLate: () -> Unit): ShortcutLook? {
-        val key = listOf(
-            item.id, viewModel.state.value.iconGeneration, item.iconBase64?.hashCode(), item.shortcutEdit?.hashCode(),
-            item.customIconPack, item.customIconName, item.iconRaw, item.intentUri
-        ).joinToString("|")
+        val key = shortcutKey(item)
         shortcutLooks.get(key)?.let { return it }
         IconThread.renderAll(
             listOf {

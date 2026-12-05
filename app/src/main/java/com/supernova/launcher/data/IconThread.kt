@@ -31,6 +31,19 @@ object IconThread {
         }
     }
 
+    // Renders nobody is waiting for (Load all home pages at start, #115):
+    // one at a time, each queued again behind whatever a bind asked for in
+    // the meantime, so a screen's own late icons wait for one of these at
+    // most, never for all of them.
+    fun renderBehind(renders: Iterator<() -> Unit>) {
+        if (!renders.hasNext()) return
+        val next = renders.next()
+        executor.execute {
+            runLogged("render icon") { next() }
+            renderBehind(renders)
+        }
+    }
+
     // Any icon-heavy lookup (shortcuts with their icons, say), its answer
     // then handed back on the main thread.
     fun <T> compute(work: () -> T, onReady: (T) -> Unit) {

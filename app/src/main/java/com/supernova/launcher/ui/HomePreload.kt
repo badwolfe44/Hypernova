@@ -45,13 +45,16 @@ object HomePreload {
     // its apps and shortcuts, and the members of its folders (a folder's
     // preview draws theirs), nested ones too. A widget draws no icon, and a
     // placeholder's app isn't there to draw from.
-    fun items(model: LauncherModel, looping: Boolean): List<LauncherItem> {
+    fun items(model: LauncherModel, looping: Boolean): List<LauncherItem> =
+        drawn(model, looping).filter { drawsAnAppIcon(it) }
+
+    // Each page's placed items, top row first, then its folders' members.
+    private fun drawn(model: LauncherModel, looping: Boolean): List<LauncherItem> {
         val byPage = model.items.filter { it.container == ContainerType.WORKSPACE }.groupBy { it.page }
         return pageOrder(model.defaultPage, model.pageCount, looping).flatMap { page ->
             val placed = byPage[page].orEmpty().sortedWith(compareBy({ it.cellY }, { it.cellX }))
-            val members = placed.filter { it.itemType == ItemType.FOLDER }
+            placed + placed.filter { it.itemType == ItemType.FOLDER }
                 .flatMap { NestedFolders.contents(model.items, it.id) }
-            (placed + members).filter { drawsAnAppIcon(it) }
         }
     }
 
@@ -60,20 +63,40 @@ object HomePreload {
             !item.placeholder && item.packageName != null && item.className != null
 
     // The shortcuts among them, whose own pictures the activity keeps
-    // (ItemIcons.shortcutLook), at most `max` of them.
-    fun shortcuts(model: LauncherModel, looping: Boolean, max: Int): List<LauncherItem> {
-        val byPage = model.items.filter {
-            it.container == ContainerType.WORKSPACE && it.itemType == ItemType.SHORTCUT
-        }.groupBy { it.page }
-        return pageOrder(model.defaultPage, model.pageCount, looping)
-            .flatMap { byPage[it].orEmpty() }
-            .take(max)
+    // (ItemIcons.shortcutLook), at most `max` of them: those placed on a
+    // page and those in its folders, whose previews draw them the same way.
+    fun shortcuts(model: LauncherModel, looping: Boolean, max: Int): List<LauncherItem> =
+        drawn(model, looping).filter { it.itemType == ItemType.SHORTCUT }.take(max)
+
+    // Goes through the items in order (AppCatalog.warmPlacedIcons). One
+    // already cached passes at once, however full the cache is: the drawer's
+    // own warm fills it too, and that must not stop the pages in front from
+    // being looked at. One to render is rendered while what this warm has
+    // itself added stays under three quarters of the cache (hasRoom), so its
+    // pages further off never push out its icons in front. `render` returns
+    // the size it added in KB, null for nothing. Returns how many it went
+    // through before it stopped.
+    fun warm(
+        items: List<LauncherItem>,
+        maxKb: Int,
+        cached: (LauncherItem) -> Boolean,
+        render: (LauncherItem) -> Int?
+    ): Int {
+        var addedKb = 0
+        var done = 0
+        for (item in items) {
+            if (!cached(item)) {
+                if (!hasRoom(addedKb, maxKb)) break
+                addedKb += render(item) ?: 0
+            }
+            done++
+        }
+        return done
     }
 
-    // Whether the icon cache takes more: the warm stops at three quarters
-    // full, so pages further off never push out the icons in front, nor
-    // the room the drawer's own icons need.
-    fun hasRoom(usedKb: Int, maxKb: Int): Boolean = usedKb < maxKb - maxKb / ROOM_KEPT
+    // Whether the warm renders more: what it has added stays under three
+    // quarters of the cache, a quarter kept for the rest of the launcher.
+    fun hasRoom(addedKb: Int, maxKb: Int): Boolean = addedKb < maxKb - maxKb / ROOM_KEPT
 
     private const val ROOM_KEPT = 4
 

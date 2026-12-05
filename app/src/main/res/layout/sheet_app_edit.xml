@@ -463,6 +463,25 @@
                     style="@style/SheetRowValue" />
             </LinearLayout>
 
+            <!-- Pause before opening (#123): a short countdown before the
+                 app opens from the launcher. Only for an app; like the
+                 keywords it is the app's, whichever copy's sheet set it. -->
+            <LinearLayout
+                android:id="@+id/pauseRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/pause_before_opening" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/pauseSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/pause_before_opening" />
+            </LinearLayout>
+
             <!-- Extra words that find the app in search, comma-separated
                  (#116). Only for an app; like the smart folder they are the
                  app's, whichever copy's sheet set them. -->

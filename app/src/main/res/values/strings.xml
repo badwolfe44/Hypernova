@@ -771,6 +771,24 @@
     <!-- Under the title of the phone's own unlock screen, which reads "Show hidden apps". -->
     <string name="hidden_apps_unlock_message">Unlock to see the apps you hid.</string>
     <string name="hidden_apps_unlock_failed">Couldn\'t open the screen lock</string>
+    <!-- Pause before opening (#123): the apps that first show a short pause when opened from the launcher, and how long it lasts. -->
+    <string name="pause_before_opening">Pause before opening</string>
+    <string name="pause_before_opening_summary">Opening one of these apps from the launcher first shows a short countdown, so you can choose not to</string>
+    <string name="pause_length">Pause length</string>
+    <plurals name="launch_pause_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <!-- The pause screen itself: %1$s is the app's name. -->
+    <string name="launch_pause_title">A moment before %1$s</string>
+    <string name="launch_pause_count_none">You haven\'t opened %1$s yet today</string>
+    <plurals name="launch_pause_count">
+        <item quantity="one">You\'ve opened %1$s %2$d time today</item>
+        <item quantity="other">You\'ve opened %1$s %2$d times today</item>
+    </plurals>
+    <string name="launch_pause_not_now">Not now</string>
+    <string name="launch_pause_open">Open anyway</string>
+    <string name="edit_change_pause">Pauses before opening</string>
     <!-- Search's row while the hidden apps are locked out of it: a tap asks for the screen lock, then they show. -->
     <string name="hidden_apps_search_unlock">Unlock to show hidden apps</string>
     <string name="app_hidden">%1$s hidden from the drawer</string>

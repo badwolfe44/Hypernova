@@ -1949,6 +1949,18 @@ class LauncherViewModel(
         }
     }
 
+    // How many times the app was opened from the launcher today, for the
+    // pause before opening (#123); null when its launches aren't counted
+    // (as noteLaunch decides), so the pause doesn't claim none.
+    suspend fun launchesToday(app: LaunchableApp): Int? {
+        if (!UsagePrivacy.records(app.privateSpace, isAppHidden(app), preferences.keepHiddenOutOfUsage())) return null
+        return preferences.launchesToday(hiddenKey(app))
+    }
+
+    // Whether opening the app from the launcher first shows the pause
+    // (#123): the drawer entry's pick, wherever this copy is.
+    fun pausesBeforeOpening(app: LaunchableApp): Boolean = overrideFor(app).pauseBeforeOpening
+
     // The switch as the usage store holds it, for Settings' row to read
     // without touching the disk: null until the store has been read.
     val keepHiddenOutOfUsageState: StateFlow<Boolean?> = preferences.keepHiddenOutOfUsageFlow

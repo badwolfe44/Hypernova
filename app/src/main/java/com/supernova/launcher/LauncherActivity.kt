@@ -1263,6 +1263,9 @@ class LauncherActivity :
     override fun onDestroy() {
         // Its static reference would otherwise hold this activity (B70).
         com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
+        // A pause before opening (#123) goes quietly: it reset nothing.
+        launchPause?.close()
+        launchPause = null
         // Sheets open over this screen go with it, not leak (B126).
         com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
         liveLaunchers.removeAll { it.get() == null || it.get() === this }
@@ -3868,7 +3871,45 @@ class LauncherActivity :
         return prefs.drawerRememberPosition
     }
 
+    // An app picked for Pause before opening (#123) first shows the pause,
+    // wherever it is opened from in the launcher; Open anyway opens it.
     private fun launchApp(app: LaunchableApp, anchor: View? = null) {
+        if (viewModel.pausesBeforeOpening(app)) {
+            showLaunchPause(app)
+        } else {
+            launchAppNow(app, anchor)
+        }
+    }
+
+    // The pause up now, at most one.
+    private var launchPause: com.supernova.launcher.ui.LaunchPause.Screen? = null
+
+    private fun showLaunchPause(app: LaunchableApp) {
+        if (launchPause?.isShowing == true) return
+        val label = viewModel.overrideFor(app).customLabel ?: app.label
+        val screen = com.supernova.launcher.ui.LaunchPause.Screen(
+            this, label,
+            runLogged("draw pause icon") { viewModel.appCatalog().iconFor(app) }.getOrNull(),
+            com.supernova.launcher.ui.LaunchPause.seconds(viewModel.state.value.prefs),
+            onOpen = {
+                launchPause = null
+                launchAppNow(app, null)
+            },
+            // Not now: back to the home screen, its page kept.
+            onNotNow = {
+                launchPause = null
+                resetToHome(animate = true, keepDrawer = false, keepPage = true)
+            }
+        )
+        launchPause = screen
+        screen.show()
+        lifecycleScope.launch {
+            val count = runCatching { viewModel.launchesToday(app) }.getOrNull()
+            if (launchPause === screen) screen.showCount(count)
+        }
+    }
+
+    private fun launchAppNow(app: LaunchableApp, anchor: View?) {
         launchWithAnimation(anchor) { bounds, options ->
             runLogged("launch app") {
                 viewModel.appCatalog().launch(app, bounds, options)

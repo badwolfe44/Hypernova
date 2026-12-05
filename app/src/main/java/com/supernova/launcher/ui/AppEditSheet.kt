@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // The Edit sheet for an app: rename, hide label, shape, style and a custom
-// icon from any installed pack or a gallery photo, and the app's search
-// keywords (#116). From the drawer it saves
+// icon from any installed pack or a gallery photo, the app's search
+// keywords (#116) and its pause before opening (#123). From the drawer it saves
 // the app's AppOverride, keyed by app identity; for an app placed on the home
 // screen, the dock or in a folder it saves that copy's own (AppItemEdits).
 object AppEditSheet {
@@ -93,6 +93,10 @@ object AppEditSheet {
         if (shortcut == null && app != null) {
             binding.editKeywordsLayout.visibility = android.view.View.VISIBLE
             binding.editKeywords.setText(viewModel.overrideFor(app).searchKeywords.orEmpty())
+            // Pause before opening (#123), the drawer entry's likewise.
+            binding.pauseRow.visibility = android.view.View.VISIBLE
+            binding.pauseSwitch.isChecked = viewModel.overrideFor(app).pauseBeforeOpening
+            binding.pauseRow.setOnClickListener { binding.pauseSwitch.toggle() }
         }
         val draft = AppEditDraft(binding, scope, viewModel, defaultLabel, saved = current)
         draft.preview = shortcut?.preview ?: app?.let { a -> { edit -> viewModel.appCatalog().previewIcon(a, edit) } }
@@ -139,7 +143,8 @@ object AppEditSheet {
 
         // Reset clears the icon and name edits in the sheet, not the groups
         // (those are where the app lives, as Select apps sets them) nor the
-        // search keywords, which are how it is found. Like
+        // search keywords, which are how it is found, nor the pause before
+        // opening (#123). Like
         // every other change it lands with Save, so a stray tap costs nothing.
         // A placed copy with no edit of its own draws the drawer's icon.
         binding.resetButton.setOnClickListener {
@@ -147,7 +152,7 @@ object AppEditSheet {
         }
 
         binding.saveButton.setOnClickListener {
-            save(viewModel, app, placed, draft.edit().takeUnless { it.isEmpty() }, draft.keywords())
+            save(viewModel, app, placed, draft.edit().takeUnless { it.isEmpty() }, draft.keywords(), draft.pause())
             groups?.save()
             category?.save()
             dialog.dismiss()
@@ -187,21 +192,26 @@ object AppEditSheet {
     private const val HOME_FADE_MS = 150L
 
     // A placed copy's edit is its own; the drawer's is the app's. Null resets.
-    // The search keywords are always the drawer entry's, kept through a reset.
+    // The search keywords and the pause before opening are always the
+    // drawer entry's, kept through a reset.
     private fun save(
         viewModel: LauncherViewModel,
         app: LaunchableApp,
         placed: com.supernova.launcher.data.LauncherItem?,
         edit: AppOverride?,
-        keywords: String?
+        keywords: String?,
+        pause: Boolean
     ) {
         if (placed != null) {
             viewModel.setItemAppEdit(placed, app, edit)
-            if (keywords != viewModel.overrideFor(app).searchKeywords) {
-                viewModel.setAppOverride(app) { it.copy(searchKeywords = keywords) }
+            val drawer = viewModel.overrideFor(app)
+            if (keywords != drawer.searchKeywords || pause != drawer.pauseBeforeOpening) {
+                viewModel.setAppOverride(app) { it.copy(searchKeywords = keywords, pauseBeforeOpening = pause) }
             }
         } else {
-            viewModel.setAppOverride(app) { (edit ?: AppOverride()).copy(searchKeywords = keywords) }
+            viewModel.setAppOverride(app) {
+                (edit ?: AppOverride()).copy(searchKeywords = keywords, pauseBeforeOpening = pause)
+            }
         }
     }
 

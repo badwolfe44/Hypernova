@@ -25,8 +25,9 @@ import kotlin.math.min
 // drawables; contacts without one get a letter tile.
 class ContactSearchProvider(
     private val context: Context,
-    // Contact card view (D4): when on, each match also resolves its first
-    // phone number so the card can offer call/message actions.
+    // Contact card view (D4): when on, each match also resolves its phone
+    // numbers so the card can offer call/message actions on the default one
+    // and a chooser of them all (#72).
     private val withPhoneNumbers: () -> Boolean = { false }
 ) : SearchProvider {
 
@@ -39,12 +40,14 @@ class ContactSearchProvider(
         // Ranked before the cap: the provider's own order says nothing about
         // how well a name matches. Photos and numbers only for the rows shown.
         return ContactRanking.top(matches(trimmed), trimmed, MAX_RESULTS).map { contact ->
+            val numbers = if (withNumbers) phoneNumbers(contact.contactId) else emptyList()
             SearchResult.Contact(
                 contactId = contact.contactId,
                 lookupKey = contact.lookupKey,
                 name = contact.name,
                 photo = circularPhoto(contact.photoUri) ?: LetterTileDrawable(contact.name),
-                phoneNumber = if (withNumbers) firstPhoneNumber(contact.contactId) else null
+                phoneNumber = numbers.firstOrNull()?.number,
+                phoneNumbers = numbers
             )
         }
     }
@@ -79,17 +82,32 @@ class ContactSearchProvider(
         return candidates
     }
 
-    private fun firstPhoneNumber(contactId: Long): String? = runLogged("read contact number") {
+    // The contact's numbers, the default first (ContactNumbers.ordered). The
+    // provider's rows come in the order they were added, which is what
+    // decides when no number is the default or a primary.
+    private fun phoneNumbers(contactId: Long): List<ContactNumbers.Phone> = runLogged("read contact numbers") {
+        val phones = mutableListOf<ContactNumbers.Phone>()
         context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+            PHONE_PROJECTION,
             "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
             arrayOf(contactId.toString()),
-            null
+            "${ContactsContract.CommonDataKinds.Phone._ID} ASC"
         )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+            while (cursor.moveToNext()) {
+                phones.add(
+                    ContactNumbers.Phone(
+                        number = cursor.getString(PHONE_NUMBER).orEmpty(),
+                        type = cursor.getInt(PHONE_TYPE),
+                        label = cursor.getString(PHONE_LABEL),
+                        primary = cursor.getInt(PHONE_PRIMARY) != 0,
+                        superPrimary = cursor.getInt(PHONE_SUPER_PRIMARY) != 0
+                    )
+                )
+            }
         }
-    }.getOrNull()
+        ContactNumbers.ordered(phones)
+    }.getOrNull().orEmpty()
 
     private fun circularPhoto(photoUri: String?): Drawable? {
         photoUri ?: return null
@@ -119,6 +137,19 @@ class ContactSearchProvider(
         private const val COLUMN_NAME = 2
         private const val COLUMN_PHOTO = 3
         private const val COLUMN_STARRED = 4
+
+        private val PHONE_PROJECTION = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.TYPE,
+            ContactsContract.CommonDataKinds.Phone.LABEL,
+            ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
+            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY
+        )
+        private const val PHONE_NUMBER = 0
+        private const val PHONE_TYPE = 1
+        private const val PHONE_LABEL = 2
+        private const val PHONE_PRIMARY = 3
+        private const val PHONE_SUPER_PRIMARY = 4
     }
 }
 

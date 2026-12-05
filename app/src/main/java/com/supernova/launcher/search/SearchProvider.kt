@@ -38,8 +38,11 @@ sealed class SearchResult {
         val lookupKey: String,
         val name: String,
         val photo: android.graphics.drawable.Drawable?,
-        // First phone number, resolved only when contact cards are on (D4).
-        val phoneNumber: String? = null
+        // The default phone number (#72), resolved only when contact cards
+        // are on (D4): what Call and Message use.
+        val phoneNumber: String? = null,
+        // All its numbers, the default first, for the long-press chooser.
+        val phoneNumbers: List<ContactNumbers.Phone> = emptyList()
     ) : SearchResult()
     // An upcoming calendar event whose title matched (CalendarSearchProvider);
     // a tap opens it in the calendar.

@@ -638,20 +638,18 @@ class SearchController(
             surface.dismiss()
         },
         onContactCall = { number ->
-            runLogged("dial contact") {
-                binding.root.context.startActivity(
-                    Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))
-                )
-            }
+            dialContact(number)
             surface.dismiss()
         },
         onContactMessage = { number ->
-            runLogged("message contact") {
-                binding.root.context.startActivity(
-                    Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null))
-                )
-            }
+            messageContact(number)
             surface.dismiss()
+        },
+        onContactChooseNumber = { contact, message ->
+            chooseContactNumber(contact) { number ->
+                if (message) messageContact(number) else dialContact(number)
+                surface.dismiss()
+            }
         },
         onChip = { chip, query ->
             if (onOpenUri(chip.url(query), chip.fallbackUrl(query))) surface.dismiss()
@@ -744,6 +742,45 @@ class SearchController(
         runLogged("open contact") {
             binding.root.context.startActivity(Intent(Intent.ACTION_VIEW, uri))
         }
+    }
+
+    private fun dialContact(number: String) {
+        runLogged("dial contact") {
+            binding.root.context.startActivity(
+                Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))
+            )
+        }
+    }
+
+    private fun messageContact(number: String) {
+        runLogged("message contact") {
+            binding.root.context.startActivity(
+                Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null))
+            )
+        }
+    }
+
+    // The contact's numbers with their types (Mobile, Work), the default
+    // first (#72). They were read with the search, off the main thread; only
+    // the type's words are looked up here.
+    private fun chooseContactNumber(contact: SearchResult.Contact, onPick: (String) -> Unit) {
+        val numbers = contact.phoneNumbers
+        if (numbers.isEmpty()) return
+        val context = binding.root.context
+        val rows = numbers.map { phone ->
+            val type = ContactsContract.CommonDataKinds.Phone.getTypeLabel(
+                context.resources, phone.type, phone.label
+            )
+            // A number reads left to right in a right-to-left list too.
+            val number = androidx.core.text.BidiFormatter.getInstance()
+                .unicodeWrap(phone.number, androidx.core.text.TextDirectionHeuristicsCompat.LTR)
+            context.getString(R.string.contact_number_row, type, number)
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(contact.name)
+            .setItems(rows.toTypedArray()) { _, which -> onPick(numbers[which].number) }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
     }
 
     // The event in the calendar app, at the occurrence that matched.

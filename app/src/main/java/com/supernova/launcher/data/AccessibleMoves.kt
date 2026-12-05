@@ -139,9 +139,23 @@ object AccessibleMoves {
             .map { rank -> Place.DockSlot(rank, docked.firstOrNull { it.rank == rank && it.id != item.id }?.id) }
         val folders = model.items
             .filter { it.itemType == ItemType.FOLDER && it.id != item.id }
-            .filter { NestedFolders.canHold(model.items, it.id, item) }
+            .filter { NestedFolders.canHold(model.items, it.id, item) && folderShown(model, it, grid) }
             .map { Place.Folder(it.id) }
         return pages + slots + folders
+    }
+
+    // Whether a folder can be seen and opened: its outermost holder (or the
+    // folder itself) sits on a page, or in a dock slot the dock shows. A
+    // turned-off dock keeps its items, folders and all, but shows none of
+    // them, so an item moved into one would vanish from view.
+    private fun folderShown(model: LauncherModel, folder: LauncherItem, grid: Grid): Boolean {
+        val outermost = NestedFolders.holders(model.items, folder.id).lastOrNull() ?: folder
+        return when (outermost.container) {
+            ContainerType.WORKSPACE -> true
+            ContainerType.DOCK -> outermost.rank in 0 until grid.dockSlots
+            // A holder missing from the model, or a loop in a damaged one.
+            ContainerType.FOLDER -> false
+        }
     }
 
     // Where a picked place puts a desktop or dock icon or folder, or null
@@ -159,8 +173,9 @@ object AccessibleMoves {
             }
             is Place.DockSlot -> Target.Dock(place.rank).takeIf { place.rank in 0 until grid.dockSlots }
             is Place.Folder -> Target.Folder(place.folderId).takeIf {
-                model.items.any { it.id == place.folderId && it.itemType == ItemType.FOLDER } &&
-                    NestedFolders.canHold(model.items, place.folderId, item)
+                val folder = model.items.firstOrNull { it.id == place.folderId && it.itemType == ItemType.FOLDER }
+                folder != null && NestedFolders.canHold(model.items, place.folderId, item) &&
+                    folderShown(model, folder, grid)
             }
         }
     }

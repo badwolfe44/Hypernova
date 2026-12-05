@@ -49,6 +49,8 @@ class FeedAdapter(
         val onGrantContacts: () -> Unit,
         val onOpenEvent: (com.supernova.launcher.feed.CalendarCardSource.Event) -> Unit,
         val onOpenContact: (ContactsCardSource.Starred, View) -> Unit,
+        // A starred contact's tile held: its Call and Message (#85).
+        val onContactLongPress: (ContactsCardSource.Starred, View) -> Unit,
         val onGrantPictures: () -> Unit,
         val onOpenPicture: (android.net.Uri) -> Unit,
         // A pictures card's header: the gallery at this album (a folder
@@ -276,6 +278,11 @@ class FeedAdapter(
     private inner class ContactsHolder(private val binding: ItemFeedContactsBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
+        fun tileAt(rawX: Int, rawY: Int): Boolean {
+            val row = binding.contactsRow
+            return (0 until row.childCount).any { row.getChildAt(it).screenRect().contains(rawX, rawY) }
+        }
+
         fun bind(state: ContactsCardSource.ContactsState) {
             tintCard(binding.root)
             binding.contactsHeader.setTextColor(accentColor)
@@ -292,6 +299,10 @@ class FeedAdapter(
                     binding.contactsGrantButton.visibility = View.GONE
                     val context = binding.root.context
                     val size = dp(48)
+                    // As many as Starred contacts shown asks for: the tiles
+                    // wrap onto more lines rather than run off the card.
+                    binding.contactsRow.horizontalGap = dp(10)
+                    binding.contactsRow.verticalGap = dp(10)
                     state.contacts.forEach { contact ->
                         val tile: View = if (contact.photo != null) {
                             ImageView(context).apply {
@@ -314,10 +325,20 @@ class FeedAdapter(
                         }
                         tile.contentDescription = contact.displayName
                         tile.setOnClickListener { callbacks.onOpenContact(contact, it) }
-                        binding.contactsRow.addView(
+                        // Held: Call and Message on its default number (#85).
+                        tile.setOnLongClickListener {
+                            callbacks.onContactLongPress(contact, it)
+                            true
+                        }
+                        ViewCompat.replaceAccessibilityAction(
                             tile,
-                            LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(10) }
-                        )
+                            AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                            context.getString(R.string.feed_contact_actions)
+                        ) { view, _ ->
+                            callbacks.onContactLongPress(contact, view)
+                            true
+                        }
+                        binding.contactsRow.addView(tile, ViewGroup.LayoutParams(size, size))
                     }
                 }
             }
@@ -403,10 +424,12 @@ class FeedAdapter(
 
     // Whether a press at this screen point is on one of the Frequent
     // shortcuts card's entries, which a long-press holds for their own menu
-    // and drag: there the card is not picked up as well (FeedCardDrag). The
+    // and drag, or on a starred contact's tile, held for its Call and
+    // Message: there the card is not picked up as well (FeedCardDrag). The
     // card's header and edges still pick it up.
     fun pressOnShortcutEntry(holder: RecyclerView.ViewHolder?, rawX: Int, rawY: Int): Boolean =
-        (holder as? ShortcutsHolder)?.entryAt(rawX, rawY) == true
+        (holder as? ShortcutsHolder)?.entryAt(rawX, rawY) == true ||
+            (holder as? ContactsHolder)?.tileAt(rawX, rawY) == true
 
     private inner class ShortcutsHolder(private val binding: ItemFeedShortcutsBinding) :
         RecyclerView.ViewHolder(binding.root) {

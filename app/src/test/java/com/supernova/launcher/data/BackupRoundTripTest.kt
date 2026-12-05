@@ -194,6 +194,7 @@ class BackupRoundTripTest {
         feedShowMedia = false,
         feedShowCalendar = true,
         feedShowContacts = true,
+        feedContactsCount = 12,
         feedShortcutRows = 3,
         labsEnabled = true,
         labsShowComponent = true,
@@ -340,6 +341,27 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.legacyIcons)
         assertEquals(false, decoded.prefs.dropToNextPage)
         assertEquals(false, decoded.prefs.labsExportAsShown)
+        assertEquals(8, decoded.prefs.feedContactsCount)
+    }
+
+    // Starred contacts shown came later (#85): a store without its key shows
+    // eight, as the card always did; a count outside 1..16 is held to it,
+    // and what was set comes back from a write.
+    @Test
+    fun feedContactsCountMissingShowsEight() {
+        val store = mutablePreferencesOf(Pref.feedShowContacts.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.feedShowContacts)
+        assertEquals(8, prefs.feedContactsCount)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(feedContactsCount = 3))
+        assertEquals(3, LauncherPreferences.decode(target).feedContactsCount)
+
+        val tooMany = mutablePreferencesOf(Pref.feedContactsCount.key to 40)
+        assertEquals(Pref.FEED_CONTACTS_MAX, LauncherPreferences.decode(tooMany).feedContactsCount)
+        val none = mutablePreferencesOf(Pref.feedContactsCount.key to 0)
+        assertEquals(1, LauncherPreferences.decode(none).feedContactsCount)
     }
 
     // Export icons as shown came later (#80): a store without its key

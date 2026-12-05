@@ -677,6 +677,9 @@ data class LauncherPrefs(
     val feedShowMedia: Boolean = true,
     val feedShowCalendar: Boolean = false,
     val feedShowContacts: Boolean = false,
+    // How many starred contacts that card shows, 1..16; eight, as it
+    // always showed, until changed.
+    val feedContactsCount: Int = 8,
     // The feed's latest photos, latest screenshots and games cards.
     val feedShowPhotos: Boolean = false,
     // The albums (MediaStore folder names) the Latest photos card shows.

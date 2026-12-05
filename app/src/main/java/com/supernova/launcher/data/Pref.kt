@@ -138,6 +138,10 @@ object Pref {
     // The feed's rows of shortcuts; the settings slider and the feed read it too.
     const val FEED_SHORTCUT_ROWS_MAX = 3
 
+    // The starred contacts the feed's card shows at most; the settings
+    // slider reads it too.
+    const val FEED_CONTACTS_MAX = 16
+
     // Dock pages; the settings slider reads it too.
     const val DOCK_PAGES_MAX = 5
 
@@ -395,6 +399,7 @@ object Pref {
     val feedShowMedia = bool("feed_show_media")
     val feedShowCalendar = bool("feed_show_calendar")
     val feedShowContacts = bool("feed_show_contacts")
+    val feedContactsCount = int("feed_contacts_count", 1..FEED_CONTACTS_MAX)
     val feedShowPhotos = bool("feed_show_photos")
     val feedPhotosAlbums = textSet("feed_photos_albums")
     val feedShowScreenshots = bool("feed_show_screenshots")

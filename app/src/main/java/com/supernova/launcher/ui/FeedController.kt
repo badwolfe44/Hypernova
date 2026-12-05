@@ -105,6 +105,9 @@ class FeedController(
 
         fun openContact(contact: ContactsCardSource.Starred, anchor: View)
 
+        // A starred contact's tile held: Call and Message (#85).
+        fun longPressContact(contact: ContactsCardSource.Starred, anchor: View)
+
         // The empty page goes straight to either kind of card.
         fun addWidgetCard()
 
@@ -131,6 +134,7 @@ class FeedController(
             onGrantContacts = { host.requestContactsPermission() },
             onOpenEvent = { event -> host.openCalendarEvent(event) },
             onOpenContact = { contact, view -> host.openContact(contact, view) },
+            onContactLongPress = { contact, view -> host.longPressContact(contact, view) },
             onGrantPictures = { host.requestPicturesPermission() },
             onOpenPicture = { uri -> host.openPicture(uri) },
             onOpenGallery = { album -> host.openGallery(album) },
@@ -156,7 +160,9 @@ class FeedController(
     // system service until onShown.
     private val mediaSource = MediaCardSource(context.applicationContext)
     private val calendarSource = CalendarCardSource(context.applicationContext, scope)
-    private val contactsSource = ContactsCardSource(context.applicationContext, scope)
+    private val contactsSource = ContactsCardSource(context.applicationContext, scope) {
+        viewModel.state.value.prefs.feedContactsCount
+    }
     private val photosSource = PicturesCardSource(context.applicationContext, scope, PicturesQuery.Kind.PHOTOS) {
         viewModel.state.value.prefs.feedPhotosAlbums
     }
@@ -972,10 +978,17 @@ class FeedController(
             if (appliedPhotoAlbums != null) photosSource.refresh()
             appliedPhotoAlbums = prefs.feedPhotosAlbums
         }
+        // Starred contacts shown changed with the feed open: the card reads
+        // that many again.
+        if (prefs.feedContactsCount != appliedContactsCount) {
+            if (appliedContactsCount != null) contactsSource.refresh()
+            appliedContactsCount = prefs.feedContactsCount
+        }
     }
 
     private var appliedHeader: Boolean? = null
     private var appliedPhotoAlbums: Set<String>? = null
+    private var appliedContactsCount: Int? = null
     private var appliedTransition: FeedTransition? = null
     private var appliedRows: List<Any>? = null
 

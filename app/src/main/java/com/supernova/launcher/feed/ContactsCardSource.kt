@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.provider.ContactsContract
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.search.ContactNumbers
+import com.supernova.launcher.search.ContactPhoneQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,10 +21,13 @@ import kotlinx.coroutines.withContext
 // is already in the manifest (Phase 3 contact search) but stays runtime-gated
 // here with the same in-card grant state the calendar card uses. One query on
 // show; no observer - the starred set changes rarely and re-queries on every
-// feed open anyway.
+// feed open anyway. The card shows as many as Starred contacts shown says
+// (feedContactsCount, eight until changed); each comes with its phone
+// numbers, the default first, for a held tile's Call and Message (#85).
 class ContactsCardSource(
     private val context: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val limit: () -> Int = { DEFAULT_LIMIT }
 ) : CardSource<ContactsCardSource.ContactsState> {
 
     sealed class ContactsState {
@@ -35,7 +40,9 @@ class ContactsCardSource(
         val lookupKey: String,
         val displayName: String,
         // Thumbnail decoded and held at tile size; null renders a letter tile.
-        val photo: Bitmap?
+        val photo: Bitmap?,
+        // ContactNumbers.ordered: the default number first; empty for none.
+        val numbers: List<ContactNumbers.Phone> = emptyList()
     )
 
     override val state = MutableStateFlow<ContactsState?>(null)
@@ -87,15 +94,17 @@ class ContactsCardSource(
             null,
             ContactsContract.Contacts.DISPLAY_NAME_PRIMARY
         )?.use { cursor ->
+            val max = limit().coerceIn(1, com.supernova.launcher.data.Pref.FEED_CONTACTS_MAX)
             val contacts = ArrayList<Starred>()
-            while (cursor.moveToNext() && contacts.size < MAX_CONTACTS) {
+            while (cursor.moveToNext() && contacts.size < max) {
                 val id = cursor.getLong(0)
                 contacts.add(
                     Starred(
                         contactId = id,
                         lookupKey = cursor.getString(1).orEmpty(),
                         displayName = cursor.getString(2).orEmpty(),
-                        photo = loadThumbnail(id)
+                        photo = loadThumbnail(id),
+                        numbers = ContactPhoneQuery.numbers(context, id)
                     )
                 )
             }
@@ -110,6 +119,6 @@ class ContactsCardSource(
     }.getOrNull()
 
     private companion object {
-        const val MAX_CONTACTS = 8
+        const val DEFAULT_LIMIT = 8
     }
 }

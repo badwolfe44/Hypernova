@@ -380,6 +380,15 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     "${it.workspaceX},${it.workspaceY},${it.label}," +
                     "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
                     "${it.widgetColors}," +
+                    // What a widget's own choice resolves to: "Match launcher
+                    // colours" follows Style > Colour palette, which nothing
+                    // else here carries while the global setting is not
+                    // the launcher's palette.
+                    (if (it.itemType == ItemType.WIDGET) {
+                        com.supernova.launcher.widget.WidgetColors.key(state.prefs, it.widgetColors) + ","
+                    } else {
+                        ""
+                    }) +
                     // A restored widget's new id swaps its placeholder for the real view.
                     "${it.appWidgetId}" +
                     // Pausing work apps greys their icons.

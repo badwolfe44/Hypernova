@@ -31,7 +31,13 @@ sealed class GroupListRow {
         val selected: Int get() = tabIds.indexOf(defaultTab).let { if (it < 0) 0 else it + builtIn.size }
     }
 
-    data class Header(@StringRes val title: Int) : GroupListRow() {
+    // A card's label, with Sort A to Z for that kind (sort) once it has two
+    // groups or more; sorted: they already stand in A-Z order.
+    data class Header(
+        @StringRes val title: Int,
+        val sort: DrawerGroupType? = null,
+        val sorted: Boolean = false
+    ) : GroupListRow() {
         override val key: String get() = "header:$title"
     }
 

@@ -1,8 +1,10 @@
 package com.supernova.launcher.ui.settings.groups
 
 import android.content.Context
+import androidx.annotation.StringRes
 import com.supernova.launcher.R
 import com.supernova.launcher.data.DrawerGroup
+import com.supernova.launcher.data.DrawerGroupOrder
 import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.data.LabelOrder
 import com.supernova.launcher.data.LaunchableApp
@@ -30,11 +32,11 @@ class GroupListBuilder(private val context: Context, private val viewModel: Laun
         val defaultTab = viewModel.state.value.prefs.drawerDefaultTab
         return buildList {
             if (tabs.isNotEmpty()) add(preview(tabs, apps))
-            add(GroupListRow.Header(R.string.group_tabs_header))
+            add(header(R.string.group_tabs_header, DrawerGroupType.TAB, groups))
             tabs.forEach { add(row(it, apps, TabFolders.inTab(it, folders).size, it.id == defaultTab)) }
             add(GroupListRow.Add(DrawerGroupType.TAB))
             if (tabs.size > 1) add(GroupListRow.Caption(R.string.group_tab_hint))
-            add(GroupListRow.Header(R.string.group_folders_header))
+            add(header(R.string.group_folders_header, DrawerGroupType.FOLDER, groups))
             folders.forEach { add(row(it, apps, 0, false)) }
             add(GroupListRow.Add(DrawerGroupType.FOLDER))
             if (folders.isNotEmpty()) add(GroupListRow.Caption(R.string.group_folder_hint))
@@ -52,6 +54,16 @@ class GroupListBuilder(private val context: Context, private val viewModel: Laun
             tabs.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.group_tabs_count, it, it) },
             folders.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.group_folders_count, it, it) }
         ).joinToString(SEPARATOR).ifEmpty { null }
+    }
+
+    // A card's label, with its Sort A to Z once there are two groups to sort.
+    private fun header(@StringRes title: Int, type: DrawerGroupType, groups: List<DrawerGroup>): GroupListRow.Header {
+        val sortable = groups.count { it.type == type } > 1
+        return GroupListRow.Header(
+            title = title,
+            sort = type.takeIf { sortable },
+            sorted = sortable && DrawerGroupOrder.inNameOrder(groups, type)
+        )
     }
 
     private fun row(group: DrawerGroup, apps: List<LaunchableApp>, folders: Int, isDefault: Boolean) =

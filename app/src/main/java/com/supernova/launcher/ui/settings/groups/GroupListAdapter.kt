@@ -10,9 +10,9 @@ import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.databinding.ItemGroupAddBinding
 import com.supernova.launcher.databinding.ItemGroupCaptionBinding
 import com.supernova.launcher.databinding.ItemGroupEmptyBinding
+import com.supernova.launcher.databinding.ItemGroupHeaderBinding
 import com.supernova.launcher.databinding.ItemGroupPreviewBinding
 import com.supernova.launcher.databinding.ItemGroupRowBinding
-import com.supernova.launcher.databinding.ItemSettingGroupLabelBinding
 
 // The Drawer groups page's list. A drag moves a row here first, with the tab
 // bar preview following, and the page stores the order (and any group moved
@@ -30,6 +30,8 @@ class GroupListAdapter(
         fun step(group: DrawerGroup, delta: Int)
         // A press on a row's handle.
         fun startDrag(holder: RecyclerView.ViewHolder)
+        // A card label's Sort A to Z.
+        fun sort(type: DrawerGroupType)
     }
 
     private var rows: List<GroupListRow> = emptyList()
@@ -85,7 +87,7 @@ class GroupListAdapter(
 
     override fun getItemViewType(position: Int): Int = when (rows[position]) {
         is GroupListRow.Preview -> R.layout.item_group_preview
-        is GroupListRow.Header -> R.layout.item_setting_group_label
+        is GroupListRow.Header -> R.layout.item_group_header
         is GroupListRow.Group -> R.layout.item_group_row
         is GroupListRow.Add -> R.layout.item_group_add
         is GroupListRow.Caption -> R.layout.item_group_caption
@@ -97,8 +99,8 @@ class GroupListAdapter(
         return when (viewType) {
             R.layout.item_group_preview ->
                 GroupPreviewHolder(ItemGroupPreviewBinding.inflate(inflater, parent, false), icons)
-            R.layout.item_setting_group_label ->
-                GroupHeaderHolder(ItemSettingGroupLabelBinding.inflate(inflater, parent, false))
+            R.layout.item_group_header ->
+                GroupHeaderHolder(ItemGroupHeaderBinding.inflate(inflater, parent, false), listener)
             R.layout.item_group_row ->
                 GroupRowHolder(ItemGroupRowBinding.inflate(inflater, parent, false), icons, listener)
             R.layout.item_group_add -> GroupAddHolder(ItemGroupAddBinding.inflate(inflater, parent, false), listener)

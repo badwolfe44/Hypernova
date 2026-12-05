@@ -2,6 +2,7 @@ package com.supernova.launcher.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // The Drawer groups page: a drag reorders one type's groups or carries one
@@ -113,5 +114,33 @@ class DrawerGroupOrderTest {
             DrawerGroupOrder.arranged(all, listOf("Games", "Money"), listOf("Travel", "Social", "Tools"), retype)
         assertEquals(listOf("Games", "Money"), names(moved, DrawerGroupType.TAB))
         assertEquals(listOf("Travel", "Social", "Tools"), names(moved, DrawerGroupType.FOLDER))
+    }
+
+    @Test
+    fun sortAToZOrdersOneKindByNameAndLeavesTheOtherAlone() {
+        val reversed = DrawerGroupOrder.reordered(all, DrawerGroupType.FOLDER, listOf("Tools", "Social"))
+        assertFalse(DrawerGroupOrder.inNameOrder(reversed, DrawerGroupType.TAB))
+        val sorted = DrawerGroupOrder.byName(reversed, DrawerGroupType.TAB)
+        assertEquals(listOf("Games", "Money", "Travel"), names(sorted, DrawerGroupType.TAB))
+        assertEquals(listOf("Tools", "Social"), names(sorted, DrawerGroupType.FOLDER))
+        assertTrue(DrawerGroupOrder.inNameOrder(sorted, DrawerGroupType.TAB))
+        assertEquals(setOf("0/e/E"), sorted.single { it.name == "Money" }.members)
+    }
+
+    @Test
+    fun sortAToZIgnoresCaseAndKeepsTwinsInTheirOrder() {
+        val first = DrawerGroup("work", setOf("a"), order = 0, id = "#1")
+        val second = DrawerGroup("Apps", setOf("b"), order = 1, id = "#2")
+        val twin = DrawerGroup("Work", setOf("c"), order = 2, id = "#3")
+        val sorted = DrawerGroupOrder.byName(listOf(twin, first, second), DrawerGroupType.TAB)
+        assertEquals(listOf("#2", "#1", "#3"), DrawerGroupOrder.sorted(sorted).map { it.id })
+    }
+
+    @Test
+    fun undoOfSortAToZPutsTheOldOrderBack() {
+        val before = DrawerGroupOrder.sorted(all).filter { it.type == DrawerGroupType.TAB }.map { it.id }
+        val sorted = DrawerGroupOrder.byName(all, DrawerGroupType.TAB)
+        val undone = DrawerGroupOrder.reordered(sorted, DrawerGroupType.TAB, before)
+        assertEquals(listOf("Games", "Travel", "Money"), names(undone, DrawerGroupType.TAB))
     }
 }

@@ -17,9 +17,9 @@ import com.supernova.launcher.databinding.ItemGroupAddBinding
 import com.supernova.launcher.databinding.ItemGroupAppBinding
 import com.supernova.launcher.databinding.ItemGroupCaptionBinding
 import com.supernova.launcher.databinding.ItemGroupEmptyBinding
+import com.supernova.launcher.databinding.ItemGroupHeaderBinding
 import com.supernova.launcher.databinding.ItemGroupPreviewBinding
 import com.supernova.launcher.databinding.ItemGroupRowBinding
-import com.supernova.launcher.databinding.ItemSettingGroupLabelBinding
 
 // The Drawer groups list's rows.
 
@@ -68,10 +68,27 @@ internal class GroupPreviewHolder(
     }
 }
 
-internal class GroupHeaderHolder(private val binding: ItemSettingGroupLabelBinding) :
-    RecyclerView.ViewHolder(binding.root) {
+// A card's label, and its Sort A to Z: dimmed while the card is already in
+// that order, so the label doesn't jump as it comes and goes.
+internal class GroupHeaderHolder(
+    private val binding: ItemGroupHeaderBinding,
+    private val listener: GroupListAdapter.Listener
+) : RecyclerView.ViewHolder(binding.root) {
     fun bind(row: GroupListRow.Header) {
-        binding.settingHeader.setText(row.title)
+        binding.groupHeader.setText(row.title)
+        val type = row.sort
+        binding.groupSort.isVisible = type != null
+        if (type == null) return
+        binding.groupSort.contentDescription = binding.root.resources.getString(
+            if (type == DrawerGroupType.TAB) R.string.group_sort_tabs_a_z else R.string.group_sort_folders_a_z
+        )
+        binding.groupSort.isEnabled = !row.sorted
+        binding.groupSort.alpha = if (row.sorted) DIMMED else 1f
+        binding.groupSort.setOnClickListener { listener.sort(type) }
+    }
+
+    private companion object {
+        const val DIMMED = 0.38f
     }
 }
 

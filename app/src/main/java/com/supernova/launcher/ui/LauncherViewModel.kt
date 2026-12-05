@@ -22,6 +22,7 @@ import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.DeviceProfile
 import com.supernova.launcher.data.DrawerFolderOrder
 import com.supernova.launcher.data.DrawerGroup
+import com.supernova.launcher.data.DrawerGroupCopy
 import com.supernova.launcher.data.DrawerGroupEdit
 import com.supernova.launcher.data.DrawerGroupOrder
 import com.supernova.launcher.data.DrawerGroupType
@@ -1805,6 +1806,25 @@ class LauncherViewModel(
             preferences.updateDrawerGroups { DrawerGroupOrder.arranged(it, tabs, folders, ::retyped) }
         }
         if (state.value.prefs.drawerDefaultTab in folders) set(Pref.drawerDefaultTab, "")
+    }
+
+    // The Drawer groups page's Sort A to Z: one type's groups by name. Its
+    // Undo is setGroupOrder with the ids as they stood.
+    fun sortGroupsByName(type: DrawerGroupType) {
+        launchWrite {
+            preferences.updateDrawerGroups { DrawerGroupOrder.byName(it, type) }
+        }
+    }
+
+    // The Drawer groups page's Duplicate: the group copied under name, just
+    // after it and wherever it is held (DrawerGroupCopy). The copy, as it
+    // will be stored; its Undo is removeGroup.
+    fun duplicateGroup(group: DrawerGroup, name: String): DrawerGroup {
+        val copy = group.copy(name = groupName(name).ifEmpty { group.name }, id = DrawerGroup.newId(), smart = false)
+        launchWrite {
+            preferences.updateDrawerGroups { DrawerGroupCopy.duplicated(it, group.id, copy.id, copy.name) }
+        }
+        return copy
     }
 
     // Undo of a delete on the Drawer groups page: the group back out of

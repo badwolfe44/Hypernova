@@ -9,9 +9,9 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-// Recognizes the home-screen gesture set (single/two-finger swipes, double
-// tap, double-tap swipes, pinch, two-finger rotate) and reports which Gesture
-// fired; binding to actions is the caller's job.
+// Recognizes the home-screen gesture set (single/two/three-finger swipes,
+// double tap, double-tap swipes, pinch, two-finger rotate) and reports which
+// Gesture fired; binding to actions is the caller's job.
 //
 // Contract: this detector observes the dispatchTouchEvent stream and consumes
 // nothing - drags, page swipes and icon taps keep working underneath - with
@@ -39,6 +39,13 @@ class HomeGestureDetector(
     private var twoFingerStartY = 0f
     private var twoFingerTracking = false
     private var pinchHandled = false
+
+    // Three-finger swipe state (#97): where the three fingers' midpoint was
+    // when the third landed. A fourth finger ends it, as a third ends the
+    // two-finger swipe.
+    private var threeFingerTracking = false
+    private var threeFingerStartX = 0f
+    private var threeFingerStartY = 0f
 
     // Single-finger swipe state. Tracking starts at a down THIS detector saw:
     // the activity's dispatch can hand us a lift whose down went elsewhere (a
@@ -189,6 +196,7 @@ class HomeGestureDetector(
                 pinchHandled = false
                 rotateHandled = false
                 twoFingerTracking = false
+                threeFingerTracking = false
                 previousPressOnItem = pressOnItemNow
                 pressOnItemNow = pressOnItem(event.rawX, event.rawY)
             }
@@ -198,6 +206,13 @@ class HomeGestureDetector(
                 swipeTracking = false
                 // A third finger: not a two-finger swipe any more (B120).
                 if (event.pointerCount > 2) twoFingerTracking = false
+                // A third finger starts a three-finger swipe, unless the two
+                // already down pinched or rotated; a fourth ends it.
+                threeFingerTracking = event.pointerCount == 3 && !pinchHandled && !rotateHandled
+                if (threeFingerTracking) {
+                    threeFingerStartX = centroidX(event)
+                    threeFingerStartY = centroidY(event)
+                }
                 if (event.pointerCount == 2) {
                     twoFingerStartY = midpointY(event)
                     twoFingerTracking = true
@@ -245,12 +260,28 @@ class HomeGestureDetector(
                         if (onGesture(gesture)) return true
                     }
                 }
+                // The same for three: decided on the first of the three
+                // lifting, never on a cancel - a phone maker's three-finger
+                // screenshot swipe the system takes over runs nothing here.
+                if (threeFingerTracking && event.actionMasked == MotionEvent.ACTION_POINTER_UP &&
+                    event.pointerCount == 3 && !rotateHandled && !pinchHandled
+                ) {
+                    threeFingerTracking = false
+                    val gesture = HomeSwipeClassifier.threeFingerSwipe(
+                        dx = centroidX(event) - threeFingerStartX,
+                        dy = centroidY(event) - threeFingerStartY,
+                        minDistance = minSwipeDistance.toFloat(),
+                        bias = DIRECTION_BIAS
+                    )
+                    if (gesture != null && onGesture(gesture)) return true
+                }
                 // The single-finger swipe is decided here, on the distance the
                 // finger covered rather than on how fast it was still moving.
                 if (event.actionMasked == MotionEvent.ACTION_UP) fireSwipeIfAny(event)
                 if (event.actionMasked != MotionEvent.ACTION_POINTER_UP) {
                     swipeTracking = false
                     twoFingerTracking = false
+                    threeFingerTracking = false
                     pinchHandled = false
                     rotateHandled = false
                 }
@@ -328,6 +359,13 @@ class HomeGestureDetector(
 
     private fun midpointY(event: MotionEvent): Float =
         (event.getY(0) + event.getY(1)) / 2f
+
+    // The midpoint of the first three fingers.
+    private fun centroidX(event: MotionEvent): Float =
+        (event.getX(0) + event.getX(1) + event.getX(2)) / 3f
+
+    private fun centroidY(event: MotionEvent): Float =
+        (event.getY(0) + event.getY(1) + event.getY(2)) / 3f
 
     private fun pointerAngle(event: MotionEvent): Float =
         Math.toDegrees(

@@ -540,6 +540,8 @@
     <string name="gesture_pinch_out">Pinch out</string>
     <string name="gesture_two_finger_swipe_up">Two-finger swipe up</string>
     <string name="gesture_two_finger_swipe_down">Two-finger swipe down</string>
+    <string name="gesture_three_finger_swipe_up">Three-finger swipe up</string>
+    <string name="gesture_three_finger_swipe_down">Three-finger swipe down</string>
 
     <string name="action_none">Nothing</string>
     <string name="action_open_drawer">Open app drawer</string>
@@ -897,6 +899,7 @@
     <string name="group_folder_window">Window</string>
     <string name="group_one_finger">One finger</string>
     <string name="group_two_fingers">Two fingers</string>
+    <string name="group_three_fingers">Three fingers</string>
     <string name="style_strip_sample">Aa</string>
 
     <string name="dock_enabled">Show dock</string>

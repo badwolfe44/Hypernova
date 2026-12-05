@@ -37,6 +37,17 @@ object HomeSwipeClassifier {
         return null
     }
 
+    // A three-finger swipe (#97), dx/dy being how far the fingers' midpoint
+    // moved before the first of them lifted. Only up or down, and only when
+    // clearly more up or down than sideways: a sideways three-finger drag
+    // is nothing.
+    fun threeFingerSwipe(dx: Float, dy: Float, minDistance: Float, bias: Float): Gesture? =
+        if (abs(dy) >= minDistance && abs(dy) >= abs(dx) * bias) {
+            if (dy < 0) Gesture.THREE_FINGER_SWIPE_UP else Gesture.THREE_FINGER_SWIPE_DOWN
+        } else {
+            null
+        }
+
     // Whether a swipe the pager scrolled under (ui/PageSwipeGuard) was the
     // page's, dx as above. With a page there to move to, it was: a swipe up
     // or down must not fire on the same lift, as the shade came down over a

@@ -113,4 +113,89 @@ class CalculatorTest {
         assertEquals("= -8", Calculator.evaluate("2*-(3+1)")?.display)
         assertNull(Calculator.evaluate("-5"))
     }
+
+    // #75: '%' straight before a number is the remainder; anywhere else it
+    // is a percent sign.
+    @Test
+    fun percentRule() {
+        assertEquals("= 12", display("15% of 80"))
+        assertEquals("= 12", display("15 % of 80"))
+        assertEquals("= 30", display("200*15%"))
+        assertEquals("= 92", display("80+15%"))
+        assertEquals("= 68", display("80-15%"))
+        assertEquals("= 400", display("60/15%"))
+        assertEquals("= 0.5", display("50%"))
+        assertEquals("= 30", display("200*(10+5)%"))
+        assertEquals("= 105", display("100+10% of 50"))
+        assertEquals("= -12", display("-15% of 80"))
+        assertEquals("= -12", display("15% of -80"))
+        assertEquals("= 7.5", display("1,5% of 500"))
+    }
+
+    @Test
+    fun percentBeforeANumberIsStillTheRemainder() {
+        assertEquals("= 7", display("15 % 8"))
+        assertEquals("= 7", display("15%8"))
+        assertEquals("= 1", display("10 % 3"))
+        assertEquals("= 2", display("1+5%4"))
+        assertEquals("= 0.5", display("2.5%.5+0.5"))
+    }
+
+    @Test
+    fun percentJunkIsNoResult() {
+        assertNull(display("%"))
+        assertNull(display("% of 80"))
+        assertNull(display("15 of 80"))
+        assertNull(display("15% off 80"))
+        assertNull(display("15% of"))
+    }
+
+    @Test
+    fun volumeConversion() {
+        assertEquals("2 l = 2000 ml", display("2 l to ml"))
+        assertEquals("1 gal = 3.785412 l", display("1 gallon in liters"))
+        assertEquals("1 cup = 236.588237 ml", display("1 cup to ml"))
+        assertEquals("1 tbsp = 3 tsp", display("1 tbsp to tsp"))
+        assertEquals("1 m³ = 1000 l", display("1 m3 to l"))
+        assertEquals("1 imp gal = 4.54609 l", display("1 imp gal to l"))
+        assertEquals("1 fl oz = 29.57353 ml", display("1 fl oz to ml"))
+    }
+
+    @Test
+    fun areaConversion() {
+        assertEquals("1 ha = 10000 m²", display("1 ha to m2"))
+        assertEquals("1 acre = 43560 ft²", display("1 acre to sq ft"))
+        assertEquals("1 km² = 100 ha", display("1 km² in hectares"))
+        assertEquals("10 m² = 107.639104 ft²", display("10 square meters to square feet"))
+        assertEquals("1 mi² = 640 acre", display("1 sq mi to acres"))
+    }
+
+    @Test
+    fun speedConversion() {
+        assertEquals("100 km/h = 62.137119 mph", display("100 km/h to mph"))
+        assertEquals("10 m/s = 36 km/h", display("10 m/s to kph"))
+        assertEquals("1 kn = 1.852 km/h", display("1 knot to km/h"))
+    }
+
+    @Test
+    fun aUnitBeforeInStillReadsAsInches() {
+        assertEquals("1 in = 2.54 cm", display("1 in in cm"))
+        assertEquals("1 m = 100 cm", display("1 m in cm"))
+        assertNull(display("1 l to m2"))
+        assertNull(display("1 sq zz to m2"))
+    }
+
+    // A long press types the plain answer back in, and it reads again.
+    @Test
+    fun theValueIsThePlainAnswer() {
+        assertEquals("92", Calculator.evaluate("80+15%")?.value)
+        assertEquals("1500", Calculator.evaluate("1,5 km to m")?.value)
+        assertEquals("-4", Calculator.evaluate("-2^2")?.value)
+        assertEquals("= 184", display(Calculator.evaluate("80+15%")!!.value + "*2"))
+        // Very large and very small answers come back in exponent form.
+        val big = Calculator.evaluate("10^20")!!.value
+        assertEquals("= ${Calculator.evaluate("10^20*2")!!.value}", display("$big*2"))
+        val tiny = Calculator.evaluate("1/10^12")!!.value
+        assertEquals("= 2", display("$tiny*2*10^12"))
+    }
 }

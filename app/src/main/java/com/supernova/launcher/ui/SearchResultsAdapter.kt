@@ -57,6 +57,9 @@ class SearchResultsAdapter(
         val onChip: (SearchChip, String) -> Unit,
         val onWeb: (SearchResult.Web) -> Unit,
         val onCopyCalculation: (String) -> Unit,
+        // A long press on the calculator's answer: the plain number, to type
+        // back into the field and keep calculating with.
+        val onReuseCalculation: (String) -> Unit = {},
         // A typed web or IP address: open it.
         val onOpenLink: (String) -> Unit = {},
         // A calendar event found by title: open it.
@@ -582,8 +585,12 @@ class SearchResultsAdapter(
     private inner class CalcHolder(
         private val binding: ItemSearchCalcBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+        // A tap copies the answer; a long press types it back into the field.
         fun bind(result: SearchResult.Calculation) =
-            show(result.expression, result.display) { callbacks.onCopyCalculation(result.display) }
+            show(
+                result.expression, result.display,
+                onLongClick = { callbacks.onReuseCalculation(result.value) }
+            ) { callbacks.onCopyCalculation(result.display) }
 
         // The typed address over "Open", on the same plate.
         fun bindLink(result: SearchResult.Link) =
@@ -591,7 +598,12 @@ class SearchResultsAdapter(
                 callbacks.onOpenLink(result.url)
             }
 
-        private fun show(expression: String, display: String, onClick: () -> Unit) {
+        private fun show(
+            expression: String,
+            display: String,
+            onLongClick: (() -> Unit)? = null,
+            onClick: () -> Unit
+        ) {
             // On the cards' colours, as the top hit is: the theme's text
             // could vanish on a restyled panel.
             // Until a style is applied the layout's own colours stand.
@@ -605,6 +617,29 @@ class SearchResultsAdapter(
                 binding.calcResult.setTextColor(cardTextColor)
             }
             binding.root.setOnClickListener { onClick() }
+            // Set or cleared on every bind: the plate is shared with links.
+            if (onLongClick != null) {
+                binding.root.setOnLongClickListener {
+                    onLongClick()
+                    true
+                }
+                androidx.core.view.ViewCompat.replaceAccessibilityAction(
+                    binding.root,
+                    androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    binding.root.context.getString(R.string.search_calc_continue)
+                ) { _, _ ->
+                    onLongClick()
+                    true
+                }
+            } else {
+                binding.root.setOnLongClickListener(null)
+                binding.root.isLongClickable = false
+                androidx.core.view.ViewCompat.replaceAccessibilityAction(
+                    binding.root,
+                    androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    null, null
+                )
+            }
         }
     }
 

@@ -4,12 +4,16 @@ import kotlin.math.abs
 import kotlin.math.pow
 
 // On-device evaluator behind the search microresults: arithmetic expressions
-// ("5*8+2") and unit conversions ("12 km to mi", "100 f in c"). Anything that
+// ("5*8+2", "15% of 80", "80+15%") and unit conversions ("12 km to mi",
+// "100 f in c", "2 l to cups", "60 mph to km/h"). Anything that
 // doesn't parse returns null so the search surface shows nothing rather than
 // a junk row. Pure Kotlin, no Android types, fully unit-testable.
 object Calculator {
 
-    data class Result(val display: String)
+    // What the card shows, and the plain number in it ("42" of "= 42",
+    // "1500" of "1.5 km = 1500 m") that a long press types back into the
+    // field to keep calculating with.
+    data class Result(val display: String, val value: String)
 
     fun evaluate(raw: String): Result? {
         val text = normalizeNumbers(raw.trim().lowercase()) ?: return null
@@ -68,6 +72,9 @@ object Calculator {
     private const val DATA = 2
     private const val TIME = 3
     private const val TEMP = 4
+    private const val VOLUME = 5
+    private const val AREA = 6
+    private const val SPEED = 7
 
     private val units: Map<String, Unit> = buildMap {
         fun put(unit: Unit, vararg names: String) = names.forEach { this[it] = unit }
@@ -99,17 +106,53 @@ object Calculator {
         put(Unit("°C", 1.0, TEMP), "c", "celsius", "°c")
         put(Unit("°F", 1.0, TEMP), "f", "fahrenheit", "°f")
         put(Unit("K", 1.0, TEMP), "k", "kelvin")
+        // Volume in litres; cups, pints, quarts, gallons, fluid ounces and
+        // spoons are the US measures, the imperial gallon is its own unit.
+        put(Unit("ml", 0.001, VOLUME), "ml", "milliliter", "milliliters", "millilitre", "millilitres", "cc", "cm3", "cm³")
+        put(Unit("cl", 0.01, VOLUME), "cl", "centiliter", "centiliters", "centilitre", "centilitres")
+        put(Unit("dl", 0.1, VOLUME), "dl", "deciliter", "deciliters", "decilitre", "decilitres")
+        put(Unit("l", 1.0, VOLUME), "l", "liter", "liters", "litre", "litres")
+        put(Unit("m³", 1000.0, VOLUME), "m3", "m³", "cubic meter", "cubic meters", "cubic metre", "cubic metres")
+        put(Unit("tsp", 0.00492892159375, VOLUME), "tsp", "teaspoon", "teaspoons")
+        put(Unit("tbsp", 0.01478676478125, VOLUME), "tbsp", "tablespoon", "tablespoons")
+        put(Unit("fl oz", 0.0295735295625, VOLUME), "floz", "fl oz", "fluid ounce", "fluid ounces")
+        put(Unit("cup", 0.2365882365, VOLUME), "cup", "cups")
+        put(Unit("pt", 0.473176473, VOLUME), "pt", "pint", "pints")
+        put(Unit("qt", 0.946352946, VOLUME), "qt", "quart", "quarts")
+        put(Unit("gal", 3.785411784, VOLUME), "gal", "gallon", "gallons")
+        put(Unit("imp gal", 4.54609, VOLUME), "imp gal", "uk gal", "imperial gallon", "imperial gallons")
+        // Area in square metres.
+        put(Unit("mm²", 1e-6, AREA), "mm2", "mm²", "sq mm")
+        put(Unit("cm²", 1e-4, AREA), "cm2", "cm²", "sq cm")
+        put(Unit("m²", 1.0, AREA), "m2", "m²", "sq m", "sqm", "square meter", "square meters", "square metre", "square metres")
+        put(Unit("km²", 1e6, AREA), "km2", "km²", "sq km", "square kilometer", "square kilometers", "square kilometre", "square kilometres")
+        put(Unit("in²", 0.00064516, AREA), "in2", "in²", "sq in", "square inch", "square inches")
+        put(Unit("ft²", 0.09290304, AREA), "ft2", "ft²", "sq ft", "sqft", "square foot", "square feet")
+        put(Unit("yd²", 0.83612736, AREA), "yd2", "yd²", "sq yd", "square yard", "square yards")
+        put(Unit("mi²", 2589988.110336, AREA), "mi2", "mi²", "sq mi", "square mile", "square miles")
+        put(Unit("ha", 10000.0, AREA), "ha", "hectare", "hectares")
+        put(Unit("acre", 4046.8564224, AREA), "acre", "acres")
+        // Speed in metres a second.
+        put(Unit("m/s", 1.0, SPEED), "m/s", "mps")
+        put(Unit("km/h", 1 / 3.6, SPEED), "km/h", "kmh", "kph")
+        put(Unit("mph", 0.44704, SPEED), "mph", "mi/h")
+        put(Unit("ft/s", 0.3048, SPEED), "ft/s", "fps")
+        put(Unit("kn", 1852.0 / 3600, SPEED), "kn", "knot", "knots")
     }
 
-    // "<number?> <unit> to|in|as <unit>"
+    // "<number?> <unit> to|in|as <unit>". A unit is a word that may carry
+    // a power or a slash ("m2", "km²", "km/h"), and may be two words
+    // ("sq ft", "fl oz", "imp gal").
+    private const val UNIT = """[a-z°][a-z°²³/\d]*(?:\s+[a-z][a-z²³]*)?"""
     private val conversionPattern =
-        Regex("""^(-?\d+(?:\.\d+)?)?\s*([a-z°]+)\s+(?:to|in|as)\s+([a-z°]+)$""")
+        Regex("""^(-?\d+(?:\.\d+)?)?\s*($UNIT)\s+(?:to|in|as)\s+($UNIT)$""")
+    private val spaces = Regex("""\s+""")
 
     private fun convertUnits(text: String): Result? {
         val match = conversionPattern.matchEntire(text) ?: return null
         val amount = match.groupValues[1].toDoubleOrNull() ?: 1.0
-        val from = units[match.groupValues[2]] ?: return null
-        val to = units[match.groupValues[3]] ?: return null
+        val from = units[match.groupValues[2].replace(spaces, " ")] ?: return null
+        val to = units[match.groupValues[3].replace(spaces, " ")] ?: return null
         if (from.category != to.category) return null
         val converted = if (from.category == TEMP) {
             convertTemperature(amount, from.symbol, to.symbol)
@@ -117,7 +160,8 @@ object Calculator {
             amount * from.toBase / to.toBase
         }
         if (!converted.isFinite()) return null
-        return Result("${formatNumber(amount)} ${from.symbol} = ${formatNumber(converted)} ${to.symbol}")
+        val value = formatNumber(converted)
+        return Result("${formatNumber(amount)} ${from.symbol} = $value ${to.symbol}", value)
     }
 
     private fun convertTemperature(value: Double, from: String, to: String): Double {
@@ -138,6 +182,8 @@ object Calculator {
     private sealed class Token {
         class Num(val value: Double) : Token()
         class Op(val symbol: Char) : Token()
+        // A postfix percent sign: "15%" is 0.15, and "80+15%" adds 15% of 80.
+        object Percent : Token()
         object Open : Token()
         object Close : Token()
     }
@@ -145,10 +191,11 @@ object Calculator {
     private fun evaluateExpression(text: String): Result? {
         val tokens = tokenize(text) ?: return null
         // A bare number is a query, not a calculation: "-5" too.
-        if (tokens.none { it is Token.Op && it.symbol != NEGATE }) return null
+        if (tokens.none { (it is Token.Op && it.symbol != NEGATE) || it is Token.Percent }) return null
         val value = evalRpn(toRpn(tokens) ?: return null) ?: return null
         if (!value.isFinite()) return null
-        return Result("= ${formatNumber(value)}")
+        val shown = formatNumber(value)
+        return Result("= $shown", shown)
     }
 
     private fun tokenize(text: String): List<Token>? {
@@ -161,12 +208,37 @@ object Calculator {
                 c.isDigit() || c == '.' -> {
                     val start = i
                     while (i < text.length && (text[i].isDigit() || text[i] == '.')) i++
+                    // An exponent, as a very large or small answer is shown
+                    // ("1.0e-10") and so comes back after a long press.
+                    if (i < text.length && text[i] == 'e') {
+                        var end = i + 1
+                        if (end < text.length && (text[end] == '-' || text[end] == '+')) end++
+                        if (end < text.length && text[end].isDigit()) {
+                            while (end < text.length && text[end].isDigit()) end++
+                            i = end
+                        }
+                    }
                     val value = text.substring(start, i).toDoubleOrNull() ?: return null
                     tokens.add(Token.Num(value))
                 }
                 c == '(' -> { tokens.add(Token.Open); i++ }
                 c == ')' -> { tokens.add(Token.Close); i++ }
-                c in "+*/%^" || c == '×' || c == '÷' -> {
+                // One rule for '%': straight before a number ("15 % 8",
+                // "15%8") it is the remainder; anywhere else ("15%",
+                // "200*15%", "15% of 80") it is a percent sign.
+                c == '%' -> {
+                    i++
+                    var next = i
+                    while (next < text.length && text[next] == ' ') next++
+                    val beforeNumber = next < text.length && (text[next].isDigit() || text[next] == '.')
+                    tokens.add(if (beforeNumber) Token.Op('%') else Token.Percent)
+                }
+                // "15% of 80": "of" after a percent multiplies.
+                c == 'o' && text.startsWith("of", i) && tokens.lastOrNull() is Token.Percent -> {
+                    tokens.add(Token.Op('*'))
+                    i += 2
+                }
+                c in "+*/^" || c == '×' || c == '÷' -> {
                     tokens.add(Token.Op(when (c) { '×' -> '*'; '÷' -> '/'; else -> c }))
                     i++
                 }
@@ -201,7 +273,8 @@ object Calculator {
         val stack = ArrayDeque<Token>()
         for (token in tokens) {
             when (token) {
-                is Token.Num -> output.add(token)
+                // A postfix percent binds tightest, to what comes just before.
+                is Token.Num, is Token.Percent -> output.add(token)
                 // A prefix operator waits for its operand: it pops nothing.
                 is Token.Op -> if (token.symbol == NEGATE) stack.addLast(token) else {
                     while (stack.isNotEmpty()) {
@@ -232,34 +305,48 @@ object Calculator {
         return output
     }
 
+    // A value on the evaluation stack, marked when it came straight from a
+    // percent sign so that adding or taking it away works on the left side.
+    private class Value(val number: Double, val percent: Boolean = false)
+
     private fun evalRpn(rpn: List<Token>): Double? {
-        val stack = ArrayDeque<Double>()
+        val stack = ArrayDeque<Value>()
         for (token in rpn) {
             when (token) {
-                is Token.Num -> stack.addLast(token.value)
+                is Token.Num -> stack.addLast(Value(token.value))
+                is Token.Percent -> {
+                    if (stack.isEmpty()) return null
+                    stack.addLast(Value(stack.removeLast().number / 100, percent = true))
+                }
                 is Token.Op -> if (token.symbol == NEGATE) {
                     if (stack.isEmpty()) return null
-                    stack.addLast(-stack.removeLast())
+                    val operand = stack.removeLast()
+                    stack.addLast(Value(-operand.number, operand.percent))
                 } else {
                     if (stack.size < 2) return null
-                    val b = stack.removeLast()
-                    val a = stack.removeLast()
+                    val right = stack.removeLast()
+                    val a = stack.removeLast().number
+                    val b = right.number
                     stack.addLast(
-                        when (token.symbol) {
-                            '+' -> a + b
-                            '-' -> a - b
-                            '*' -> a * b
-                            '/' -> a / b
-                            '%' -> a % b
-                            '^' -> a.pow(b)
-                            else -> return null
-                        }
+                        Value(
+                            when (token.symbol) {
+                                // "80+15%" is 80 and 15% of it: 92, as on a
+                                // pocket calculator; "80-15%" is 68.
+                                '+' -> if (right.percent) a + a * b else a + b
+                                '-' -> if (right.percent) a - a * b else a - b
+                                '*' -> a * b
+                                '/' -> a / b
+                                '%' -> a % b
+                                '^' -> a.pow(b)
+                                else -> return null
+                            }
+                        )
                     )
                 }
                 else -> return null
             }
         }
-        return stack.singleOrNull()
+        return stack.singleOrNull()?.number
     }
 
     private fun formatNumber(value: Double): String {

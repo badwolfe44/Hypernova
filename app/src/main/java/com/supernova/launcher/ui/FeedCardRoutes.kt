@@ -164,7 +164,7 @@ class FeedCardRoutes(
     // move by dragging.
     // Add card, Edit and Remove for every card; a widget card also
     // resizes in the feed and goes fullscreen from here, which is where
-    // its height used to live in the editor.
+    // its height used to live in the editor, and opens its own settings.
     private fun showCardMenu(
         card: FeedCard,
         anchor: View,
@@ -172,26 +172,59 @@ class FeedCardRoutes(
         onResize: ((FeedCard, View) -> Unit)?
     ) {
         val widget = com.supernova.launcher.feed.CardItems.isWidget(card)
-        val entries = ArrayList<Pair<Int, () -> Unit>>()
-        // Adding another card is the feed's own doing rather than this
-        // card's, but the long-press is where a hand already is - and it
-        // leads the menu, where nothing can be hit by mistake.
-        entries.add(R.string.card_menu_add to { add() })
-        entries.add(R.string.card_menu_edit to { edit(card) })
-        if (widget && onResize != null && !card.fillPage) {
-            entries.add(R.string.card_menu_resize to { onResize(card, anchor) })
-        }
-        if (widget) {
-            val label = if (card.fillPage) R.string.card_menu_fullscreen_off else R.string.card_menu_fullscreen
-            entries.add(label to { viewModel.upsertFeedCard(card.copy(fillPage = !card.fillPage)) })
-        }
-        entries.add(R.string.card_menu_remove to { remove(card, anchor) })
+        val rows = menuRows(
+            widget = widget,
+            fillPage = card.fillPage,
+            canResize = onResize != null,
+            widgetSettings = widget && widgets().isReconfigurable(card.appWidgetId)
+        )
         ChoiceMenu.showActions(
-            anchor, viewModel.state.value.prefs, entries.map { activity.getString(it.first) }, at
-        ) { which -> entries[which].second() }
+            anchor, viewModel.state.value.prefs, rows.map { activity.getString(it.label) }, at
+        ) { which ->
+            when (rows[which]) {
+                MenuRow.ADD -> add()
+                MenuRow.EDIT -> edit(card)
+                MenuRow.RESIZE -> onResize?.invoke(card, anchor)
+                MenuRow.FULLSCREEN, MenuRow.FULLSCREEN_OFF ->
+                    viewModel.upsertFeedCard(card.copy(fillPage = !card.fillPage))
+                MenuRow.WIDGET_SETTINGS -> card.appWidgetId?.let { widgets().openWidgetSettings(it) }
+                MenuRow.REMOVE -> remove(card, anchor)
+            }
+        }
+    }
+
+    // The card menu's rows, in order.
+    internal enum class MenuRow(@androidx.annotation.StringRes val label: Int) {
+        ADD(R.string.card_menu_add),
+        EDIT(R.string.card_menu_edit),
+        RESIZE(R.string.card_menu_resize),
+        FULLSCREEN(R.string.card_menu_fullscreen),
+        FULLSCREEN_OFF(R.string.card_menu_fullscreen_off),
+        WIDGET_SETTINGS(R.string.widget_settings),
+        REMOVE(R.string.card_menu_remove)
     }
 
     companion object {
+        // Adding another card is the feed's own doing rather than this
+        // card's, but the long-press is where a hand already is - and it
+        // leads the menu, where nothing can be hit by mistake. A widget card
+        // resizes (only in the feed, and not while fullscreen), goes
+        // fullscreen, and reopens the widget's own settings screen when the
+        // widget offers it once placed.
+        internal fun menuRows(
+            widget: Boolean,
+            fillPage: Boolean,
+            canResize: Boolean,
+            widgetSettings: Boolean
+        ): List<MenuRow> = buildList {
+            add(MenuRow.ADD)
+            add(MenuRow.EDIT)
+            if (widget && canResize && !fillPage) add(MenuRow.RESIZE)
+            if (widget) add(if (fillPage) MenuRow.FULLSCREEN_OFF else MenuRow.FULLSCREEN)
+            if (widget && widgetSettings) add(MenuRow.WIDGET_SETTINGS)
+            add(MenuRow.REMOVE)
+        }
+
         // Once the Undo bar after a removal goes without an Undo, a widget
         // card's host id is freed (B47).
         fun releaseWidgetUnlessUndone(viewModel: LauncherViewModel, card: FeedCard) =

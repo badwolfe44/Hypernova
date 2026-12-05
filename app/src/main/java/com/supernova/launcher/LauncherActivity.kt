@@ -3601,9 +3601,17 @@ class LauncherActivity :
         menu.addRow(getString(R.string.search_bar_replace), R.drawable.ic_menu_resize) {
             widgets.showSearchWidgetPicker()
         }
-        if (viewModel.state.value.prefs.searchBarWidgetId != 0) {
+        val searchWidgetId = viewModel.state.value.prefs.searchBarWidgetId
+        if (searchWidgetId != 0) {
             menu.addRow(getString(R.string.search_bar_restore), R.drawable.ic_menu_remove) {
                 widgets.restoreBuiltInSearchBar()
+            }
+        }
+        // The replacing widget's own settings screen, as a home-screen
+        // widget's menu offers it, for widgets that open it again once placed.
+        if (widgets.isReconfigurable(searchWidgetId)) {
+            menu.addRow(getString(R.string.widget_settings), R.drawable.ic_menu_edit) {
+                widgets.openWidgetSettings(searchWidgetId)
             }
         }
         menu.addRow(getString(R.string.search_bar_settings), R.drawable.ic_tab_settings) {

@@ -1016,11 +1016,22 @@ class WidgetController(
         else -> false
     }
 
-    fun isReconfigurable(item: LauncherItem): Boolean =
-        item.appWidgetId?.let(appWidgetManager::getAppWidgetInfo)?.let(WidgetFeatures::reconfigurable) == true
+    fun isReconfigurable(item: LauncherItem): Boolean = isReconfigurable(item.appWidgetId)
+
+    // By id, for the widgets that are not home-screen items: a feed card's
+    // and the one that replaces the search bar. An unbound id (one a restore
+    // left behind) offers nothing.
+    fun isReconfigurable(widgetId: Int?): Boolean =
+        widgetId?.takeIf { it != 0 }?.let { id -> runCatching { appWidgetManager.getAppWidgetInfo(id) }.getOrNull() }
+            ?.let(WidgetFeatures::reconfigurable) == true
 
     fun openWidgetSettings(item: LauncherItem) {
-        val widgetId = item.appWidgetId ?: return
+        openWidgetSettings(item.appWidgetId ?: return)
+    }
+
+    // The same configure screen for every placed widget, wherever it sits;
+    // its answer changes only the widget itself (REQUEST_RECONFIGURE_WIDGET).
+    fun openWidgetSettings(widgetId: Int) {
         val opened = runCatching {
             appWidgetHost.startAppWidgetConfigureActivityForResult(
                 activity, widgetId, 0, REQUEST_RECONFIGURE_WIDGET, PendingStarts.options()

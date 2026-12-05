@@ -116,6 +116,15 @@ object SettingsCatalogue {
         // the layout and prefs, re-run the onboarding wizard, and the
         // exit-and-relaunch process restart.
         val shareBackup: () -> Unit = {},
+        // Scheduled export: its state as last read, the system's folder
+        // picker, the schedule and count, and an export now.
+        val scheduledExport: () -> com.supernova.launcher.data.ScheduledExport = {
+            com.supernova.launcher.data.ScheduledExport()
+        },
+        val pickExportFolder: () -> Unit = {},
+        val setExportFrequency: (com.supernova.launcher.data.ExportFrequency) -> Unit = {},
+        val setExportKeep: (Int) -> Unit = {},
+        val exportToFolderNow: () -> Unit = {},
         val resetToDefaults: () -> Unit = {},
         val quickStart: () -> Unit = {},
         val restartLauncher: () -> Unit = {},
@@ -2386,6 +2395,41 @@ object SettingsCatalogue {
                     onClick = actions.importBackup
                 ).describedBy(R.string.import_backup_subtitle),
                 SettingItem.Row(R.string.share_backup, onClick = actions.shareBackup),
+                // A backup written into a folder of the user's on a
+                // schedule (ScheduledExport): how often, where, how many
+                // are kept there, and how the last one went.
+                rows.choice(
+                    R.string.scheduled_export,
+                    com.supernova.launcher.data.ExportFrequency.entries,
+                    current = { actions.scheduledExport().frequency },
+                    label = ::exportFrequencyLabel,
+                    subtitle = { scheduledExportSummary(context, actions.scheduledExport()) }
+                ) { actions.setExportFrequency(it) }.describedBy(R.string.scheduled_export_description),
+                SettingItem.Row(
+                    R.string.scheduled_export_folder,
+                    subtitle = { _ ->
+                        val state = actions.scheduledExport()
+                        when {
+                            state.folder.isEmpty() -> context.getString(R.string.scheduled_export_no_folder)
+                            state.folderName.isNotEmpty() -> state.folderName
+                            else -> context.getString(R.string.scheduled_export_folder_unnamed)
+                        }
+                    },
+                    onClick = actions.pickExportFolder
+                ),
+                rows.choiceText(
+                    R.string.scheduled_export_keep,
+                    com.supernova.launcher.data.ScheduledExport.KEEP_CHOICES,
+                    current = { actions.scheduledExport().keep },
+                    label = {
+                        context.resources.getQuantityString(R.plurals.scheduled_export_keep_count, it, it)
+                    }
+                ) { actions.setExportKeep(it) },
+                SettingItem.Row(
+                    R.string.scheduled_export_now,
+                    subtitle = { scheduledExportStatus(context, actions.scheduledExport()) },
+                    onClick = actions.exportToFolderNow
+                ),
                 SettingItem.Row(
                     R.string.auto_backups,
                     // The newest one's date, as the list names them.
@@ -2904,3 +2948,37 @@ internal object SearchBarPrefs {
 // The app, shortcut or page a binding opens, else its action.
 private fun bindingLabel(context: Context, binding: GestureBinding): CharSequence =
     binding.label ?: context.getString(EnumLabels.of(binding.action))
+
+private fun exportFrequencyLabel(value: com.supernova.launcher.data.ExportFrequency): Int = when (value) {
+    com.supernova.launcher.data.ExportFrequency.OFF -> R.string.scheduled_export_off
+    com.supernova.launcher.data.ExportFrequency.DAILY -> R.string.scheduled_export_daily
+    com.supernova.launcher.data.ExportFrequency.WEEKLY -> R.string.scheduled_export_weekly
+}
+
+// Scheduled export's row: Off, or how often and where ("Daily, to Backups").
+private fun scheduledExportSummary(context: Context, state: com.supernova.launcher.data.ScheduledExport): CharSequence {
+    val often = context.getString(exportFrequencyLabel(state.frequency))
+    return when {
+        state.frequency == com.supernova.launcher.data.ExportFrequency.OFF -> often
+        state.folder.isEmpty() -> context.getString(R.string.scheduled_export_needs_folder, often)
+        else -> context.getString(
+            R.string.scheduled_export_to,
+            often,
+            state.folderName.ifEmpty { context.getString(R.string.scheduled_export_folder_unnamed) }
+        )
+    }
+}
+
+// How the last export into the folder went, with when.
+private fun scheduledExportStatus(context: Context, state: com.supernova.launcher.data.ScheduledExport): CharSequence {
+    val format = java.text.DateFormat.getDateTimeInstance()
+    val tried = format.format(java.util.Date(state.lastAttemptAt))
+    return when (state.outcome) {
+        com.supernova.launcher.data.ExportOutcome.NONE -> context.getString(R.string.scheduled_export_never)
+        com.supernova.launcher.data.ExportOutcome.OK -> context.getString(R.string.scheduled_export_last_ok, tried)
+        com.supernova.launcher.data.ExportOutcome.FOLDER_GONE ->
+            context.getString(R.string.scheduled_export_last_gone, tried)
+        com.supernova.launcher.data.ExportOutcome.FAILED ->
+            context.getString(R.string.scheduled_export_last_failed, tried, state.error)
+    }
+}

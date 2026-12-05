@@ -909,6 +909,23 @@
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_subject">Supernova crash log</string>
     <string name="crash_log_share_failed">Couldn\'t share the crash log: %1$s</string>
+    <!-- About > Problems and performance (#113): read-only; the crash log's newest entries and the last start-up time. -->
+    <string name="problems_page">Problems and performance</string>
+    <string name="problems_page_summary">Recent problems, freezes and start-up time, for a bug report</string>
+    <string name="problems_copy">Copy report</string>
+    <string name="problems_copy_summary">Puts this page on the clipboard as plain text, for a bug report</string>
+    <string name="problems_group_performance">Performance</string>
+    <string name="problems_startup">Last start-up</string>
+    <!-- How long the home screen took to come up, in milliseconds. -->
+    <string name="problems_startup_ms">%1$d ms</string>
+    <string name="problems_startup_none">Not measured: the home screen hasn\'t started since Supernova did</string>
+    <string name="problems_group_stalls">Recent freezes</string>
+    <string name="problems_group_problems">Recent problems</string>
+    <string name="problems_reading">Reading the log…</string>
+    <string name="problems_none">None recorded</string>
+    <!-- The title of a crash in the list; the exception follows under it. -->
+    <string name="problems_crash">Crash</string>
+    <string name="problems_time_unknown">Time unknown</string>
     <!-- Settings > Data and privacy: what is kept on the phone, each with a Clear. -->
     <string name="data_privacy">Data and privacy</string>
     <string name="section_data_privacy_subtitle">What Supernova keeps on this phone</string>

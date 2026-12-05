@@ -149,6 +149,10 @@ object SettingsCatalogue {
         val restartLauncher: () -> Unit = {},
         // About > Crash log: share the crash handler's log, or clear it.
         val showCrashLog: () -> Unit = {},
+        // About > Problems and performance (#113): the log's newest entries
+        // as last read, off the main thread (null while it is), and Copy.
+        val recentProblems: () -> com.supernova.launcher.ProblemLog.Recent? = { null },
+        val copyProblemReport: () -> Unit = {},
         // Data and privacy: how much of a kind is kept (null until it has
         // been measured, off the main thread), and its Clear, confirmed.
         val localDataAmount: (com.supernova.launcher.data.LocalData) -> com.supernova.launcher.data.LocalDataAmount? =
@@ -2840,9 +2844,15 @@ object SettingsCatalogue {
                     },
                     onClick = actions.showCrashLog,
                     look = SettingItem.RowLook(status = true)
-                )
+                ),
+                SettingItem.Row(
+                    R.string.problems_page,
+                    subtitle = { context.getString(R.string.problems_page_summary) },
+                    onClick = { actions.openSection(R.string.problems_page) }
+                ).describedBy(R.string.problems_page_summary)
             )
         ),
+        problemsSection(context, actions),
         // Labs: switches for unusual setups and icon theme makers.
         SettingsSection(
             R.string.labs,
@@ -3032,6 +3042,82 @@ object SettingsCatalogue {
         look = SettingItem.RowLook(icon = R.drawable.ic_settings_warn, warn = true),
         visibleIf = visibleIf
     ).apply { describedBy(summary) }
+
+    // About > Problems and performance (#113), read-only: Copy, the home
+    // screen's last start-up time, then the newest freezes and problems in
+    // the crash log. Its rows are the log's entries, so the activity builds
+    // the page again once it has read the log (Actions.recentProblems).
+    fun problemsSection(context: Context, actions: Actions): SettingsSection {
+        val recent = actions.recentProblems()
+        // A line of text, not a setting: its title is text, which keeps it
+        // out of the settings search, and it takes no taps.
+        fun line(title: String, subtitle: String? = null) = SettingItem.Row(
+            0,
+            subtitle = { subtitle },
+            onClick = {},
+            titleText = title,
+            look = SettingItem.RowLook(end = 0, tappable = false, status = true)
+        )
+        fun group(
+            entries: List<com.supernova.launcher.ProblemLog.Entry>?,
+            row: (com.supernova.launcher.ProblemLog.Entry) -> SettingItem
+        ): List<SettingItem> = when {
+            entries == null -> listOf(line(context.getString(R.string.problems_reading)))
+            entries.isEmpty() -> listOf(line(context.getString(R.string.problems_none)))
+            else -> entries.map(row)
+        }
+        return SettingsSection(
+            R.string.problems_page,
+            buildList {
+                add(
+                    SettingItem.Row(
+                        R.string.problems_copy,
+                        subtitle = { context.getString(R.string.problems_copy_summary) },
+                        onClick = actions.copyProblemReport,
+                        look = SettingItem.RowLook(end = R.drawable.glyph_copy)
+                    ).describedBy(R.string.problems_copy_summary)
+                )
+                add(SettingItem.Header(R.string.problems_group_performance))
+                add(
+                    SettingItem.Row(
+                        R.string.problems_startup,
+                        subtitle = { problemsStartupText(context) },
+                        onClick = {},
+                        look = SettingItem.RowLook(end = 0, tappable = false, status = true)
+                    )
+                )
+                add(SettingItem.Header(R.string.problems_group_stalls))
+                addAll(group(recent?.stalls) { stall -> line(problemTime(context, stall), stall.detail) })
+                add(SettingItem.Header(R.string.problems_group_problems))
+                addAll(
+                    group(recent?.problems) { problem ->
+                        val title = problem.what.ifEmpty { context.getString(R.string.problems_crash) }
+                        val subtitle = listOf(problemTime(context, problem), problem.detail)
+                            .filter { it.isNotEmpty() }
+                            .joinToString("\n")
+                        line(title, subtitle)
+                    }
+                )
+            }
+        )
+    }
+
+    // "640 ms", or why there is no time to show.
+    fun problemsStartupText(context: Context): String =
+        com.supernova.launcher.ProblemLog.lastStartupMs
+            ?.let { context.getString(R.string.problems_startup_ms, it) }
+            ?: context.getString(R.string.problems_startup_none)
+
+    // When an entry was written, in the phone's own date and time format.
+    private fun problemTime(context: Context, entry: com.supernova.launcher.ProblemLog.Entry): String =
+        entry.at?.let {
+            android.text.format.DateUtils.formatDateTime(
+                context,
+                it.toEpochMilli(),
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or
+                    android.text.format.DateUtils.FORMAT_ABBREV_MONTH
+            )
+        } ?: context.getString(R.string.problems_time_unknown)
 
     // A Data and privacy row: what the data is for, then how much is kept
     // once measured; the bin at its end says a tap clears it, and TalkBack

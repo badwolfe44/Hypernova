@@ -83,6 +83,12 @@ object SettingsCatalogue {
         // stored value ("" = Default), Default's color, and the write.
         val pickColor: (Int, String, Int, (String) -> Unit) -> Unit = { _, _, _, _ -> },
         val pickIconPack: () -> Unit = {},
+        // Icons > Pack coverage (#83): the applied pack's coverage as last
+        // worked out off the main thread (null while it is, or when the
+        // pack couldn't be read: iconPackCoverageFailed), and its list.
+        val iconPackCoverage: () -> com.supernova.launcher.data.IconPackCoverage.Result? = { null },
+        val iconPackCoverageFailed: () -> Boolean = { false },
+        val showIconPackCoverage: () -> Unit = {},
         val pickIconShape: () -> Unit = {},
         val resetCustomIcons: () -> Unit = {},
         val resetHiddenLabels: () -> Unit = {},
@@ -2140,6 +2146,23 @@ object SettingsCatalogue {
                     },
                     onClick = actions.pickIconPack
                 ),
+                // How many of the apps the pack has an icon for; a tap lists
+                // the rest, each a way into the pack's grid for it (#83).
+                SettingItem.Row(
+                    R.string.icon_pack_coverage,
+                    subtitle = { _ ->
+                        val coverage = actions.iconPackCoverage()
+                        when {
+                            coverage != null -> context.resources.getQuantityString(
+                                R.plurals.icon_pack_coverage_of, coverage.total, coverage.covered, coverage.total
+                            )
+                            actions.iconPackCoverageFailed() -> context.getString(R.string.icon_pack_coverage_unknown)
+                            else -> context.getString(R.string.icon_pack_coverage_counting)
+                        }
+                    },
+                    onClick = actions.showIconPackCoverage,
+                    visibleIf = { it.iconPack.isNotEmpty() }
+                ).nested(),
                 SettingItem.Row(
                     R.string.icon_shape,
                     subtitle = { context.getString(EnumLabels.of(it.iconShape)) },

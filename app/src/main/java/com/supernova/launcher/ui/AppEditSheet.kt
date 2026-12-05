@@ -366,6 +366,19 @@ object IconPickerSheet {
         }
     }
 
+    // Straight to one pack's grid for one app, with no source list first:
+    // Icons > Pack coverage's apps the applied pack has no icon for (#83).
+    fun showPack(
+        context: Context,
+        scope: CoroutineScope,
+        viewModel: LauncherViewModel,
+        packPackage: String,
+        forApp: LaunchableApp,
+        onPick: (pack: String?, name: String?) -> Unit
+    ) {
+        scope.showGrid(context, viewModel, packPackage, listOf(forApp), onPick)
+    }
+
     private fun CoroutineScope.showGrid(
         context: Context,
         viewModel: LauncherViewModel,

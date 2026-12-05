@@ -31,6 +31,7 @@ import com.supernova.launcher.data.FolderToDrawer
 import com.supernova.launcher.data.GroupPick
 import com.supernova.launcher.data.HiddenLabels
 import com.supernova.launcher.data.IconPack
+import com.supernova.launcher.data.IconPackCoverage
 import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LabelOrder
@@ -1527,6 +1528,11 @@ class LauncherViewModel(
 
     suspend fun packDrawableNames(packPackage: String): List<String> =
         withContext(Dispatchers.Default) { catalog.listPackDrawables(packPackage) }
+
+    // Icons > Pack coverage (#83): of `apps`, those `packPackage` has an
+    // icon for, worked out off the main thread from the pack on the phone.
+    suspend fun iconPackCoverage(packPackage: String, apps: List<LaunchableApp>): IconPackCoverage.Result? =
+        withContext(Dispatchers.Default) { catalog.packCoverage(packPackage, apps) }
 
     // By the label the drawer shows. The catalog comes A-Z by the apps' own
     // labels, which left a renamed app filed under its old name - and out

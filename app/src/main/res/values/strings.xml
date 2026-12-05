@@ -342,6 +342,18 @@
     <string name="icon_pack_apply_confirm">Use %1$s for app icons?</string>
     <string name="icon_pack_applied">%1$s applied</string>
     <string name="icon_pack_apply_unknown">That icon pack isn\'t installed</string>
+    <!-- Icons > Pack coverage (#83): how many of the apps the applied pack has an icon for. -->
+    <string name="icon_pack_coverage">Pack coverage</string>
+    <string name="icon_pack_coverage_counting">Counting…</string>
+    <string name="icon_pack_coverage_unknown">Couldn\'t read the pack</string>
+    <plurals name="icon_pack_coverage_of">
+        <item quantity="one">%1$d of %2$d app</item>
+        <item quantity="other">%1$d of %2$d apps</item>
+    </plurals>
+    <string name="icon_pack_missing_title">Not in %1$s</string>
+    <string name="icon_pack_missing_picked">Icon picked</string>
+    <string name="icon_pack_missing_none">The pack has an icon for every app</string>
+    <string name="icon_pack_missing_saved">Icon picked for %1$s</string>
     <string name="app_icon">App icon</string>
 
     <string name="label_size">Label size</string>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pack coverage's list: an app the icon pack has no icon for, its icon as
+     drawn now, its name, and under it whether an icon was picked for it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/space_ml"
+    android:paddingVertical="@dimen/space_sm">
+
+    <ImageView
+        android:id="@+id/missingIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_md"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/missingLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/textPrimary"
+            android:textSize="@dimen/text_body" />
+
+        <!-- GONE unless the app has an icon of its own picked. -->
+        <TextView
+            android:id="@+id/missingNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/icon_pack_missing_picked"
+            android:textColor="@color/textSecondary"
+            android:textSize="@dimen/text_secondary"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

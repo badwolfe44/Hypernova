@@ -2,6 +2,7 @@ package com.supernova.launcher.ui.settings
 
 import androidx.annotation.StringRes
 import com.supernova.launcher.R
+import com.supernova.launcher.data.AutoAddPlace
 import com.supernova.launcher.data.CornerCut
 import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.data.IconShape
@@ -322,6 +323,13 @@ object EnumLabels {
         HomeOrientation.AUTO_ROTATE -> R.string.orientation_auto_rotate
         HomeOrientation.PORTRAIT -> R.string.orientation_portrait
         HomeOrientation.LANDSCAPE -> R.string.orientation_landscape
+    }
+
+    @StringRes
+    fun of(place: AutoAddPlace): Int = when (place) {
+        AutoAddPlace.FIRST_FREE -> R.string.auto_add_place_first_free
+        AutoAddPlace.PAGE -> R.string.auto_add_place_page
+        AutoAddPlace.FOLDER -> R.string.auto_add_place_folder
     }
 
     @StringRes

@@ -15,6 +15,7 @@ import com.supernova.launcher.data.AppCatalog
 import com.supernova.launcher.data.AppItemEdits
 import com.supernova.launcher.data.AppChange
 import com.supernova.launcher.data.AppOverride
+import com.supernova.launcher.data.AutoAdd
 import com.supernova.launcher.data.ContainerType
 import com.supernova.launcher.data.CustomIcons
 import com.supernova.launcher.data.CustomShapeSpec
@@ -569,15 +570,23 @@ class LauncherViewModel(
             }
     }
 
-    // Auto-add: a newly installed primary-profile app lands on the first page
-    // with a free cell, or a new last page, when the pref is on.
+    // Auto-add: a newly installed app of the launcher's own user (and a work
+    // profile's, with that switch on) lands where the setting says - the
+    // first free spot, a chosen page or the New apps folder (AutoAdd) -
+    // when the pref is on.
     private fun maybeAutoAddToHome(packageName: String, userSerial: Long) {
-        if (userSerial != catalog.ownUserSerial()) return
         launchWrite(Dispatchers.Default) {
             val prefs = preferences.flow.first()
             if (!prefs.autoAddApps) return@launchWrite
+            val wanted = AutoAdd.wanted(userSerial, catalog.ownUserSerial(), prefs.autoAddWorkApps) {
+                catalog.isWorkSerial(userSerial)
+            }
+            if (!wanted) return@launchWrite
             val app = catalog.mainActivityFor(packageName, userSerial) ?: return@launchWrite
-            repository.autoAddApp(app, prefs.gridCols, prefs.gridRows)
+            repository.autoAddApp(
+                app, prefs.gridCols, prefs.gridRows, prefs.autoAddPlace, prefs.autoAddPage,
+                getApplication<Application>().getString(R.string.auto_add_folder_name)
+            )
         }
     }
 

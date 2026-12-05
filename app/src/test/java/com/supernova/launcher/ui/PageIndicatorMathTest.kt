@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -176,6 +177,19 @@ class PageIndicatorMathTest {
         PageIndicatorMath.touchSpan(360f, 10, 0f, 48f, out)
         assertEquals(0f, out[0], delta)
         assertEquals(360f, out[1], delta)
+    }
+
+    @Test
+    fun onlyTheMarksRowsAreAlwaysTheIndicatorsToPress() {
+        // A 48 tall strip, marks 6 above and below its middle (24).
+        assertTrue(PageIndicatorMath.onMarkRows(24f, 48f, 6f))
+        assertTrue(PageIndicatorMath.onMarkRows(18f, 48f, 6f))
+        assertTrue(PageIndicatorMath.onMarkRows(30f, 48f, 6f))
+        // The extra height over the grid's bottom row and the dock's top.
+        assertFalse(PageIndicatorMath.onMarkRows(17f, 48f, 6f))
+        assertFalse(PageIndicatorMath.onMarkRows(31f, 48f, 6f))
+        assertFalse(PageIndicatorMath.onMarkRows(2f, 48f, 6f))
+        assertFalse(PageIndicatorMath.onMarkRows(46f, 48f, 6f))
     }
 
     @Test

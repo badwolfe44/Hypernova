@@ -110,6 +110,12 @@ class PageIndicatorView @JvmOverloads constructor(
 
         // A press held on the indicator.
         fun onLongPress()
+
+        // Whether a press at this point, in the indicator's own
+        // coordinates, is clear of what the strip's extra height reaches
+        // over: the grid's cells above it and the dock below. Asked only
+        // for a press off the marks' own rows.
+        fun clearAt(x: Float, y: Float): Boolean
     }
 
     var touchListener: TouchListener? = null
@@ -214,13 +220,18 @@ class PageIndicatorView @JvmOverloads constructor(
     // on the indicator: it takes touches, is on screen and not faded away
     // with the home screen (edit mode, the drawer, the feed), and the press
     // is on its row of dots or along its line. Auto-hidden at rest it still
-    // takes them, and the press brings it into sight.
+    // takes them, and the press brings it into sight. Above and below the
+    // marks' rows the strip reaches over the grid's bottom row and the
+    // dock's top: a press there is the indicator's only where the listener
+    // finds it clear of both, so the icons under it keep their taps.
     fun takesTouchAt(x: Float, y: Float): Boolean {
-        if (!touchEnabled || touchListener == null || !isShown || alpha <= 0f) return false
+        val listener = touchListener
+        if (!touchEnabled || listener == null || !isShown || alpha <= 0f) return false
         if (style == IndicatorStyle.NONE || pageCount <= 1) return false
         if (x < 0f || y < 0f || x >= width || y >= height) return false
         PageIndicatorMath.touchSpan(width.toFloat(), pageCount, dotSpacing(), dp(MIN_TOUCH_WIDTH_DP), touchSpan)
-        return x >= touchSpan[0] && x <= touchSpan[1]
+        if (x < touchSpan[0] || x > touchSpan[1]) return false
+        return PageIndicatorMath.onMarkRows(y, height.toFloat(), dp(MARK_HEIGHT_DP) / 2f) || listener.clearAt(x, y)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

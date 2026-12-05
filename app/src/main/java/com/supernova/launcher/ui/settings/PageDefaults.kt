@@ -136,6 +136,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Home screen's Load all home pages at start (#115), the rest of the
+    // style settings kept.
+    private val loadAllPages = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(loadAllPages = theirs.loadAllPages)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -185,7 +194,7 @@ object PageDefaults {
                 Pref.widgetPadding, Pref.widgetCornerRadius, Pref.widgetColorMode, Pref.widgetColorAccent,
                 Pref.widgetColorCustom
             ),
-            listOf(followSystemAnimations),
+            listOf(followSystemAnimations, loadAllPages),
             listOf(Pref.styleConfig)
         ),
         R.string.settings_section_dock to Page(

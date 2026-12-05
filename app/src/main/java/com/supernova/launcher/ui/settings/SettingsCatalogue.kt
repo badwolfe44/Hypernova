@@ -857,6 +857,19 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.removeEmptyPages, it) },
                     subtitle = R.string.remove_empty_pages_summary
                 ),
+                // Kept in the style settings, as LauncherPrefs has no room
+                // left (#115, HomePreload).
+                SettingItem.Toggle(
+                    R.string.load_all_pages,
+                    get = { com.supernova.launcher.ui.HomePreload.enabled(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.ui.HomePreload.into(viewModel.state.value.prefs.styleConfig, it)
+                        )
+                    },
+                    subtitle = R.string.load_all_pages_summary
+                ).searchableBy(R.string.load_all_pages_keywords),
                 SettingItem.Slider(
                     R.string.desktop_padding_h,
                     min = 0, max = 48,

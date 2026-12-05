@@ -68,7 +68,11 @@ data class StyleConfig(
     // ui/Animations.followsSystem); kept here, and so in backups, for the
     // same lack of room. Missing = off: the launcher's animations play
     // whatever the system's setting, as they always did.
-    val followSystemAnimations: Boolean = false
+    val followSystemAnimations: Boolean = false,
+    // Home screen's Load all home pages at start (#115, ui/HomePreload);
+    // kept here, and so in backups, for the same lack of room. Missing =
+    // off: only the default page and the dock are made ready at start.
+    val loadAllPages: Boolean = false
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -78,7 +82,9 @@ data class StyleConfig(
         if (style.isEmpty()) copy(surfaces = surfaces - id) else copy(surfaces = surfaces + (id to style))
 
     fun encode(): String =
-        if (surfaces.isEmpty() && pinnedColors.isEmpty() && nightLocation.isEmpty() && !followSystemAnimations) {
+        if (surfaces.isEmpty() && pinnedColors.isEmpty() && nightLocation.isEmpty() &&
+            !followSystemAnimations && !loadAllPages
+        ) {
             ""
         } else {
             json.encodeToString(serializer(), this)
@@ -107,15 +113,21 @@ data class StyleConfig(
         }
 
         // The part of the settings anything is drawn from, for a bind's
-        // signature: the picker's pins, the night location and the animation
-        // switch draw nothing, and pinning a colour rebound every home page,
-        // which put back a widget's saved colours under its open picker.
+        // signature: the picker's pins, the night location, the animation
+        // switch and Load all home pages draw nothing, and pinning a colour
+        // rebound every home page, which put back a widget's saved colours
+        // under its open picker.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
-            return if (config.pinnedColors.isEmpty() && config.nightLocation.isEmpty() && !config.followSystemAnimations) {
+            return if (config.pinnedColors.isEmpty() && config.nightLocation.isEmpty() &&
+                !config.followSystemAnimations && !config.loadAllPages
+            ) {
                 raw
             } else {
-                config.copy(pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false).encode()
+                config.copy(
+                    pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false,
+                    loadAllPages = false
+                ).encode()
             }
         }
     }

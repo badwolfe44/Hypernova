@@ -554,6 +554,25 @@ class AppCatalog(
         }
     }
 
+    // Load all home pages at start (#115): each placed copy's icon as its
+    // page's bind will ask for it (its own edit, its Large copy), in the
+    // order given, stepping aside like warmIcons. It stops once the cache is
+    // three quarters full (HomePreload.hasRoom), so pages further off never
+    // push out the icons in front. Returns how many it went through.
+    fun warmPlacedIcons(items: List<LauncherItem>): Int {
+        var done = 0
+        for (item in items) {
+            if (!com.supernova.launcher.ui.HomePreload.hasRoom(iconCache.size(), iconCache.maxSize())) break
+            val pkg = item.packageName ?: continue
+            val cls = item.className ?: continue
+            waiters.stepAside()
+            val app = LaunchableApp(pkg, cls, item.label, item.userSerial)
+            renderIcon(app, ownIcon(item.appEdit), large = item.isLargeIcon)
+            done++
+        }
+        return done
+    }
+
     fun applyIconPack(packageName: String?) = synchronized(renderLock) {
         // Every view model applies the pack it reads from the store; a second
         // one applying the pack already loaded must not throw away the icons

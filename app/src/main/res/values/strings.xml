@@ -984,6 +984,20 @@
     <string name="search_web_custom_invalid">Enter an address starting with https://</string>
     <string name="search_calendar">Calendar events</string>
     <string name="search_calendar_summary">Find upcoming events by title; asks for calendar access</string>
+    <string name="search_calendar_range">Look ahead</string>
+    <string name="search_calendar_range_week">1 week</string>
+    <string name="search_calendar_range_month">1 month</string>
+    <string name="search_calendar_range_three_months">3 months</string>
+    <string name="search_calendar_range_year">1 year</string>
+    <string name="search_calendar_calendars">Calendars to search</string>
+    <string name="search_calendar_calendars_all">All calendars</string>
+    <string name="search_calendar_calendar_label">%1$s (%2$s)</string>
+    <plurals name="search_calendar_calendars_left_out">
+        <item quantity="one">%1$d calendar left out</item>
+        <item quantity="other">%1$d calendars left out</item>
+    </plurals>
+    <string name="search_calendar_calendars_none_found">No calendars found on this phone</string>
+    <string name="search_calendar_calendars_none_ticked">To search no calendars, turn off Calendar events</string>
     <string name="search_contacts">Search contacts</string>
     <string name="search_shortcuts">Search app shortcuts</string>
     <string name="search_calculator">Calculator</string>

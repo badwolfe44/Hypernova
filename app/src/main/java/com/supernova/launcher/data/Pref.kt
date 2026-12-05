@@ -321,6 +321,8 @@ object Pref {
     val searchWebCustomUrl = text("search_web_custom_url")
     val searchContacts = bool("search_contacts")
     val searchCalendar = bool("search_calendar")
+    val searchCalendarRange = choice("search_calendar_range", com.supernova.launcher.search.CalendarSearchRange.entries)
+    val searchCalendarExcluded = textSet("search_calendar_excluded")
     val searchShortcuts = bool("search_shortcuts")
     val searchFolders = bool("search_folders")
     val searchWindowMode = choice("search_window_mode", SearchWindowMode.entries)

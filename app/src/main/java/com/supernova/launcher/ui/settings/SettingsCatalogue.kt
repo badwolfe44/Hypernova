@@ -137,6 +137,8 @@ object SettingsCatalogue {
         // Fired on a genuine user enable of calendar events in search, so the
         // activity can run the READ_CALENDAR runtime request.
         val onSearchCalendarEnabled: () -> Unit = {},
+        // The checklist of the phone's calendars calendar search looks in.
+        val editSearchCalendars: () -> Unit = {},
         // A feed picture card (photos or screenshots) turned on: asks for the images permission.
         val onFeedPicturesEnabled: () -> Unit = {},
         val editPopupRows: () -> Unit = {},
@@ -1250,6 +1252,24 @@ object SettingsCatalogue {
                     },
                     subtitle = R.string.search_calendar_summary
                 ),
+                // How far ahead it looks, and which of the phone's calendars.
+                rows.choice(
+                    R.string.search_calendar_range, com.supernova.launcher.search.CalendarSearchRange.entries,
+                    { it.searchCalendarRange }, { EnumLabels.of(it) }
+                ) { viewModel.set(Pref.searchCalendarRange, it) }
+                    .hiddenWhen { needsOn(R.string.search_calendar, !it.searchCalendar) }.nested(),
+                SettingItem.Row(
+                    R.string.search_calendar_calendars,
+                    subtitle = {
+                        val out = it.searchCalendarExcluded.size
+                        if (out == 0) {
+                            context.getString(R.string.search_calendar_calendars_all)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.search_calendar_calendars_left_out, out, out)
+                        }
+                    },
+                    onClick = actions.editSearchCalendars
+                ).hiddenWhen { needsOn(R.string.search_calendar, !it.searchCalendar) }.nested(),
                 SettingItem.Toggle(
                     R.string.search_shortcuts,
                     get = { it.searchShortcuts },

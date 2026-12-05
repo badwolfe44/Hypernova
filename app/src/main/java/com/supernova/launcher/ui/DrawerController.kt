@@ -73,7 +73,10 @@ class DrawerController(
     // to the pill.
     private val onSearchBarLongPress: (View) -> Unit = {},
     // A tap on a shortcut in the frequent shortcuts row.
-    private val onShortcutClick: (View, SuggestedShortcuts.Pill) -> Unit = { _, _ -> }
+    private val onShortcutClick: (View, SuggestedShortcuts.Pill) -> Unit = { _, _ -> },
+    // One held: its menu (Add to Home, App info, Don't suggest), and a drag
+    // to the home screen.
+    private val onShortcutLongPress: (View, SuggestedShortcuts.Pill) -> Unit = { _, _ -> }
 ) {
 
     // The cards at the top of the list (Nova's drawer cards: the media card
@@ -2235,7 +2238,9 @@ class DrawerController(
         val appCount = viewModel.visibleApps().size
         // The icon generation too: a new icon pack or shape redraws the apps
         // row, and the shortcuts row with it (B13).
-        val wanted = "$countsHash|$columns|$appCount|$lastIconGeneration"
+        // And the shortcuts told Don't suggest: one goes at once.
+        val hiddenHash = prefs.frequentShortcutsHidden.hashCode()
+        val wanted = "$countsHash|$columns|$appCount|$lastIconGeneration|$hiddenHash"
         if (wanted != pillsKey && wanted != pillsLoading) {
             pillsLoading = wanted
             IconThread.compute({ SuggestedShortcuts.pills(viewModel, columns) }) { result ->
@@ -2257,7 +2262,10 @@ class DrawerController(
         if (key == frequentShortcutsKey) return
         frequentShortcutsKey = key
         val entries = pills.map { pill ->
-            FrequentAppsRowView.Entry(pill.label, pill.icon) { view -> onShortcutClick(view, pill) }
+            FrequentAppsRowView.Entry(
+                pill.label, pill.icon,
+                onLongPress = { view -> onShortcutLongPress(view, pill) }
+            ) { view -> onShortcutClick(view, pill) }
         }
         val look = FrequentAppsRowView.CellLook(iconSizePx) { label ->
             LabelStyler.apply(label, prefs, onWallpaper = false, context = LabelContext.DRAWER)

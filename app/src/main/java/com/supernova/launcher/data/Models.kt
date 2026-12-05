@@ -263,6 +263,10 @@ data class LauncherPrefs(
     // A second row above the apps: the first shortcuts of the most used apps
     // (SuggestedShortcuts). Off: the drawer shows what it always did.
     val drawerFrequentShortcuts: Boolean = false,
+    // Shortcuts the user said not to suggest again (a Frequent shortcuts
+    // entry's Don't suggest), as SuggestedShortcuts.key writes them. Empty:
+    // every shortcut can be suggested, as before.
+    val frequentShortcutsHidden: Set<String> = emptySet(),
     // The now-playing card at the top of the drawer while something plays.
     // Off: the drawer shows no cards for media, as before.
     val drawerMediaCard: Boolean = false,

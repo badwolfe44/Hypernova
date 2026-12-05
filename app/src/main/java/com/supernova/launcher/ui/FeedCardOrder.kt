@@ -130,6 +130,9 @@ class FeedCardDrag(
     private val press = android.graphics.PointF()
     // The held card is the full-page one, which stays where it is (B93).
     private var heldFullscreen = false
+    // The touch went down on a Frequent shortcuts entry, whose long-press is
+    // its own (menu and drag): the card stays put under it.
+    private var pressOnEntry = false
 
     // ItemTouchHelper only takes the touch over on a move once a card is up,
     // so a finger lifted dead still left the release with whatever was
@@ -145,6 +148,9 @@ class FeedCardDrag(
                 // coordinates, not the card's edge.
                 val location = IntArray(2).also(rv::getLocationInWindow)
                 press.set(location[0] + e.x, location[1] + e.y)
+                pressOnEntry = adapter.pressOnShortcutEntry(
+                    rv.findChildViewUnder(e.x, e.y)?.let(rv::getChildViewHolder), e.rawX.toInt(), e.rawY.toInt()
+                )
             }
             return liftedThisTouch && e.actionMasked == MotionEvent.ACTION_UP
         }
@@ -163,7 +169,11 @@ class FeedCardDrag(
         // card's menu, and with no drag flags its long-press did nothing (or
         // fell through to the widget as a tap). It stays last all the same:
         // it drops over nothing and is drawn where it is (B93).
-        return if (row?.key == null) 0 else makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+        return if (row?.key == null || (pressOnEntry && !holding)) {
+            0
+        } else {
+            makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+        }
     }
 
     override fun canDropOver(

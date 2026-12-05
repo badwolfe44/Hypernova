@@ -51,6 +51,9 @@ class FeedAdapter(
         val onOpenPicture: (android.net.Uri) -> Unit,
         val onLaunchGame: (LaunchableApp, View) -> Unit,
         val onLaunchShortcut: (SuggestedShortcuts.Pill, View) -> Unit,
+        // A shortcut entry held (the card's or the strip's): its menu and a
+        // drag.
+        val onShortcutLongPress: (SuggestedShortcuts.Pill, View) -> Unit,
         val gameIcon: (LaunchableApp) -> android.graphics.drawable.Drawable?,
         // The top row's apps: a tap opens one, and its icon (greyed for a
         // paused work app).
@@ -380,14 +383,29 @@ class FeedAdapter(
         }
     }
 
+    // Whether a press at this screen point is on one of the Frequent
+    // shortcuts card's entries, which a long-press holds for their own menu
+    // and drag: there the card is not picked up as well (FeedCardDrag). The
+    // card's header and edges still pick it up.
+    fun pressOnShortcutEntry(holder: RecyclerView.ViewHolder?, rawX: Int, rawY: Int): Boolean =
+        (holder as? ShortcutsHolder)?.entryAt(rawX, rawY) == true
+
     private inner class ShortcutsHolder(private val binding: ItemFeedShortcutsBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        fun entryAt(rawX: Int, rawY: Int): Boolean {
+            val row = binding.shortcutsRow
+            return (0 until row.childCount).any { row.getChildAt(it).screenRect().contains(rawX, rawY) }
+        }
 
         fun bind(pills: List<SuggestedShortcuts.Pill>) {
             tintCard(binding.root)
             binding.shortcutsHeader.setTextColor(accentColor)
             val entries = pills.map { pill ->
-                FrequentAppsRowView.Entry(pill.label, pill.icon) { view -> callbacks.onLaunchShortcut(pill, view) }
+                FrequentAppsRowView.Entry(
+                    pill.label, pill.icon,
+                    onLongPress = { view -> callbacks.onShortcutLongPress(pill, view) }
+                ) { view -> callbacks.onLaunchShortcut(pill, view) }
             }
             // A fixed number of slots, so one or two keep the size of a full row's.
             binding.shortcutsRow.bindLabeled(entries, textColor, columns = SHORTCUT_SLOTS, sidePaddingDp = 0)
@@ -458,7 +476,10 @@ class FeedAdapter(
             flow.removeAllViews()
             pills.forEach { pill ->
                 flow.addView(
-                    CardViewBinder.pill(flow.context, pill.icon, pill.label, paneTextColor) { view ->
+                    CardViewBinder.pill(
+                        flow.context, pill.icon, pill.label, paneTextColor,
+                        onLongPress = { view -> callbacks.onShortcutLongPress(pill, view) }
+                    ) { view ->
                         callbacks.onLaunchShortcut(pill, view)
                     }
                 )

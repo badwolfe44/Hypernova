@@ -18,22 +18,43 @@ object SuggestedShortcuts {
         val userSerial: Long
     ) {
         // The gesture LAUNCH_SHORTCUT payload encoding.
-        val target: String get() = "$packageName|$shortcutId@$userSerial"
+        val target: String get() = key(packageName, shortcutId, userSerial)
     }
+
+    // How a shortcut is named in frequentShortcutsHidden (Don't suggest):
+    // the same encoding as a Pill's target.
+    fun key(packageName: String, shortcutId: String, userSerial: Long): String =
+        "$packageName|$shortcutId@$userSerial"
+
+    // An app's shortcuts as the pills take them: the first two the user has
+    // not said Don't suggest to, so a hidden one gives its place to the
+    // app's next shortcut.
+    fun <T> suggestable(
+        shortcuts: List<T>,
+        packageName: String,
+        userSerial: Long,
+        hidden: Set<String>,
+        id: (T) -> String
+    ): List<T> = shortcuts.asSequence()
+        .filterNot { hidden.isNotEmpty() && key(packageName, id(it), userSerial) in hidden }
+        .take(PER_APP)
+        .toList()
 
     fun pills(viewModel: LauncherViewModel, max: Int = MAX_PILLS): List<Pill> {
         val counts = viewModel.launchCounts()
         val catalog = viewModel.appCatalog()
         val launchers = catalog.homePackages()
+        val hidden = viewModel.state.value.prefs.frequentShortcutsHidden
         val topApps = viewModel.visibleApps()
             .filterNot { it.packageName in launchers }
             .sortedByDescending { counts[AppSearchProvider.countKey(it)] ?: 0 }
             // Two shortcuts an app at most: enough apps for the pills asked for.
-            .take(maxOf(MIN_APPS, (max + 1) / 2))
+            .take(maxOf(MIN_APPS, (max + 1) / PER_APP))
         return buildList {
             for (app in topApps) {
                 if (size >= max) break
-                catalog.appShortcuts(app.packageName, app.userSerial).take(2).forEach { shortcut ->
+                val shortcuts = catalog.appShortcuts(app.packageName, app.userSerial)
+                suggestable(shortcuts, app.packageName, app.userSerial, hidden) { it.id }.forEach { shortcut ->
                     if (size < max) {
                         add(
                             Pill(
@@ -67,6 +88,7 @@ object SuggestedShortcuts {
         maxOf(if (strip) stripPills(rows, widthDp) else 0, if (card) cardSlots else 0)
 
     private const val MAX_PILLS = 12
+    private const val PER_APP = 2
     private const val PILLS_PER_LINE = 4
     private const val MIN_APPS = 8
     // A pill with an icon and the shortest label, its gap included: the

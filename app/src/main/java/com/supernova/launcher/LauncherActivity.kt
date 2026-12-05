@@ -1645,7 +1645,8 @@ class LauncherActivity :
                 itemIcons.customFolderIcon(group.iconBase64, group.iconPack, group.iconName, group.iconRaw)
             },
             onSearchBarLongPress = ::showDrawerSearchBarMenu,
-            onShortcutClick = { view, pill -> launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, view) }
+            onShortcutClick = { view, pill -> launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, view) },
+            onShortcutLongPress = ::longPressSuggestedShortcut
         )
         // Covers every close path (back, close button, drag-dismiss); opening
         // is also triggered directly from openDrawer for immediacy.
@@ -1900,6 +1901,10 @@ class LauncherActivity :
 
                 override fun launchShortcut(pill: com.supernova.launcher.ui.SuggestedShortcuts.Pill, anchor: View) {
                     this@LauncherActivity.launchShortcut(pill.packageName, pill.shortcutId, pill.userSerial, anchor)
+                }
+
+                override fun longPressShortcut(pill: com.supernova.launcher.ui.SuggestedShortcuts.Pill, anchor: View) {
+                    longPressSuggestedShortcut(anchor, pill)
                 }
 
                 override fun launchApp(app: LaunchableApp, anchor: View) {
@@ -3866,7 +3871,35 @@ class LauncherActivity :
 
     // An app shortcut long-pressed in search:
     // Add to Home and its app's App info. A drag pins it where it lands.
-    private fun showShortcutItemMenu(anchor: View, shortcut: DragPayload.DrawerShortcut): SupernovaPopupMenu {
+    // A Frequent shortcuts entry held (the drawer's row, the feed's card or
+    // strip): the same menu and drag as a shortcut found by search, plus
+    // Don't suggest, which keeps it out of the suggestions from then on.
+    private fun longPressSuggestedShortcut(view: View, pill: com.supernova.launcher.ui.SuggestedShortcuts.Pill) {
+        val shortcut = DragPayload.DrawerShortcut(pill.packageName, pill.shortcutId, pill.userSerial, pill.label, pill.icon)
+        drawer.hideKeyboardIfShowing()
+        drag.arm(view, shortcut, draggable = !viewModel.isPrivateSerial(shortcut.userSerial)) {
+            showShortcutItemMenu(view, shortcut, suggestionKey = pill.target)
+        }
+    }
+
+    // Don't suggest: the shortcut leaves every Frequent shortcuts row, with
+    // an Undo; Settings > App drawer brings them all back.
+    private fun dontSuggestShortcut(key: String, label: String) {
+        val spec = com.supernova.launcher.data.Pref.frequentShortcutsHidden
+        viewModel.update(spec) { it.frequentShortcutsHidden + key }
+        Snackbar.make(binding.root, getString(R.string.shortcut_not_suggested, label), Snackbar.LENGTH_LONG)
+            .setAction(R.string.undo) { viewModel.update(spec) { it.frequentShortcutsHidden - key } }
+            .apply { view.elevation = dp(OVER_OVERLAYS_ELEVATION_DP) }
+            .show()
+    }
+
+    private fun showShortcutItemMenu(
+        anchor: View,
+        shortcut: DragPayload.DrawerShortcut,
+        // A suggested shortcut's key (SuggestedShortcuts.key): the menu
+        // offers Don't suggest for it.
+        suggestionKey: String? = null
+    ): SupernovaPopupMenu {
         val menu = newItemPopup()
         if (!desktopLocked && !viewModel.isPrivateSerial(shortcut.userSerial)) {
             menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
@@ -3883,6 +3916,11 @@ class LauncherActivity :
         installedApp(shortcut.packageName, shortcut.userSerial)?.let { app ->
             menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
                 viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
+            }
+        }
+        if (suggestionKey != null) {
+            menu.addRow(getString(R.string.dont_suggest), R.drawable.ic_menu_hide) {
+                dontSuggestShortcut(suggestionKey, shortcut.label)
             }
         }
         menu.show(anchor, menuTouchX)

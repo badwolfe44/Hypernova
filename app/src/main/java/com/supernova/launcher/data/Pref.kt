@@ -219,6 +219,7 @@ object Pref {
     val drawerTabsLoop = bool("drawer_tabs_loop")
     val drawerFrequentRow = bool("drawer_frequent_row")
     val drawerFrequentShortcuts = bool("drawer_frequent_shortcuts")
+    val frequentShortcutsHidden = textSet("frequent_shortcuts_hidden")
     val drawerMediaCard = bool("drawer_media_card")
     val drawerRememberPosition = bool("drawer_remember_position")
     val drawerAutoClose = bool("drawer_auto_close")

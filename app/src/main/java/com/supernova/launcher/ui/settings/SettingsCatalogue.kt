@@ -2621,6 +2621,12 @@ object SettingsCatalogue {
                     onClick = actions.exportIcons,
                     look = SettingItem.RowLook(end = 0)
                 ).describedBy(R.string.labs_export_icons_summary),
+                SettingItem.Toggle(
+                    R.string.labs_export_as_shown,
+                    get = { it.labsExportAsShown },
+                    set = { viewModel.set(Pref.labsExportAsShown, it) },
+                    subtitle = R.string.labs_export_as_shown_summary
+                ),
                 SettingItem.Row(
                     R.string.labs_clear_icon_cache,
                     subtitle = { context.getString(R.string.labs_clear_icon_cache_summary) },

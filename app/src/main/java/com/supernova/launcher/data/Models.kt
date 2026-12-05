@@ -694,7 +694,11 @@ data class LauncherPrefs(
     // Export PNG in a desktop item's long-press menu.
     val labsExportPng: Boolean = false,
     // The grid pickers offer GridLimits' big sizes.
-    val labsBigGrid: Boolean = false
+    val labsBigGrid: Boolean = false,
+    // Export icons draws each app the way the launcher does (shape, themed
+    // colours, glass, its Edit), work apps included, instead of the app's
+    // own icon. Off: the original icons, as Export icons always saved.
+    val labsExportAsShown: Boolean = false
 )
 
 object BadgeLimits {

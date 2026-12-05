@@ -198,7 +198,8 @@ class BackupRoundTripTest {
         labsEnabled = true,
         labsShowComponent = true,
         labsExportPng = true,
-        labsBigGrid = true
+        labsBigGrid = true,
+        labsExportAsShown = true
     )
 
     // A pinned app shortcut with its own Edit: hidden label and a picked
@@ -338,6 +339,22 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.pageIndicatorTouch)
         assertEquals(false, decoded.prefs.legacyIcons)
         assertEquals(false, decoded.prefs.dropToNextPage)
+        assertEquals(false, decoded.prefs.labsExportAsShown)
+    }
+
+    // Export icons as shown came later (#80): a store without its key
+    // exports the apps' own icons, as Export icons always did, and the
+    // switch comes back from a write.
+    @Test
+    fun exportAsShownMissingExportsTheOwnIcons() {
+        val store = mutablePreferencesOf(Pref.labsBigGrid.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.labsBigGrid)
+        assertEquals(false, prefs.labsExportAsShown)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(labsExportAsShown = true))
+        assertEquals(true, LauncherPreferences.decode(target).labsExportAsShown)
     }
 
     // Where new apps go and the work-apps switch came later: a store or

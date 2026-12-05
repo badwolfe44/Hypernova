@@ -292,14 +292,20 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // Labs' Export icons: the zip goes wherever the picker says.
+    // Labs' Export icons: the zip goes wherever the picker says. With
+    // Export icons as shown, the icons are the launcher's own renders.
     private val exportIconsLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@registerForActivityResult
+        val asShown = viewModel.state.value.prefs.labsExportAsShown
         lifecycleScope.launch {
             runLogged("export icons") {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     contentResolver.openOutputStream(uri)?.use {
-                        com.supernova.launcher.data.IconExporter.export(this@SettingsActivity, it)
+                        if (asShown) {
+                            com.supernova.launcher.data.IconExporter.exportAsShown(viewModel.appCatalog(), it)
+                        } else {
+                            com.supernova.launcher.data.IconExporter.export(this@SettingsActivity, it)
+                        }
                     } ?: error("no output stream")
                 }
             }.onSuccess { count ->
@@ -635,7 +641,12 @@ class SettingsActivity : AppCompatActivity() {
             resetHiddenLabels = ::confirmResetHiddenLabels,
             // Guarded: a phone with no app to save files with threw here.
             exportIcons = {
-                runLogged("open icon export picker") { exportIconsLauncher.launch("supernova-icons.zip") }
+                val file = if (viewModel.state.value.prefs.labsExportAsShown) {
+                    "supernova-icons-as-shown.zip"
+                } else {
+                    "supernova-icons.zip"
+                }
+                runLogged("open icon export picker") { exportIconsLauncher.launch(file) }
                     .onFailure { Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
             },
             managePermission = ::manageLabsPermission,

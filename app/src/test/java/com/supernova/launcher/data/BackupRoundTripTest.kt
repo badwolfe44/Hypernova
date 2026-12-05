@@ -149,6 +149,7 @@ class BackupRoundTripTest {
         homeOrientation = "LANDSCAPE",
         themeScheduleStart = 1200,
         themeScheduleEnd = 360,
+        pureBlack = true,
         overlapWhenPlacing = true,
         reshapeLegacy = "ON",
         drawerPullToSearch = true,
@@ -297,6 +298,7 @@ class BackupRoundTripTest {
         assertEquals(0, decoded.prefs.drawerPaddingV)
         assertEquals(true, decoded.prefs.searchAddresses)
         assertEquals(com.supernova.launcher.ui.DockShadow.FOLLOW, decoded.prefs.dockShadow)
+        assertEquals(false, decoded.prefs.pureBlack)
     }
 
     // The top row's own order was retired (#164): a backup or store that

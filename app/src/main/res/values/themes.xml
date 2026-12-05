@@ -280,6 +280,36 @@
         <item name="shouldRemoveExpandedCorners">false</item>
     </style>
 
+    <!-- Pure black (PureBlack): laid over a dark activity's theme when the
+         switch is on, so dialogs, sheets and the time picker take a black
+         plate instead of the raised grey. Everything else they wear stays. -->
+    <style name="ThemeOverlay.Supernova.PureBlack" parent="">
+        <item name="colorSurface">@android:color/black</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Supernova.Dialog.PureBlack</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Supernova.Dialog.PureBlack</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Supernova.BottomSheet.PureBlack</item>
+        <item name="materialTimePickerTheme">@style/ThemeOverlay.Supernova.TimePicker.PureBlack</item>
+    </style>
+
+    <style name="ThemeOverlay.Supernova.Dialog.PureBlack">
+        <item name="colorSurface">@android:color/black</item>
+        <item name="android:windowBackground">@drawable/bg_dialog_window_black</item>
+    </style>
+
+    <style name="ThemeOverlay.Supernova.BottomSheet.PureBlack">
+        <item name="bottomSheetStyle">@style/Widget.Supernova.BottomSheet.PureBlack</item>
+        <item name="colorSurface">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+
+    <style name="Widget.Supernova.BottomSheet.PureBlack">
+        <item name="backgroundTint">@android:color/black</item>
+    </style>
+
+    <style name="ThemeOverlay.Supernova.TimePicker.PureBlack">
+        <item name="colorSurface">@android:color/black</item>
+    </style>
+
     <style name="ShapeAppearanceOverlay.Supernova.BottomSheet" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSizeTopLeft">28dp</item>

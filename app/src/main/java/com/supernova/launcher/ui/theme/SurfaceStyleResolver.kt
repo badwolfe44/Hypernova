@@ -48,7 +48,10 @@ object Styles {
         // (a new wallpaper elsewhere, a colour picked in Android's settings)
         // with nothing else here moving, and the styles stayed on the old
         // one (B121). 0 for the other sources and before Android 12.
-        val system: Long = 0L
+        val system: Long = 0L,
+        // Pure black in effect (PureBlack.applies): the theme's dark
+        // defaults below turn black.
+        val pureBlack: Boolean = false
     )
 
     private var cachedKey: Key? = null
@@ -115,7 +118,7 @@ object Styles {
             prefs.styleConfig, prefs.paletteSource.name, prefs.paletteSeed, night,
             prefs.accentColor.name, prefs.drawerBgColor, prefs.folderBgColor,
             prefs.drawerBgOpacity, prefs.dockBgOpacity, wallpaperGeneration,
-            systemPaletteStamp(context, prefs)
+            systemPaletteStamp(context, prefs), PureBlack.applies(prefs.pureBlack, night)
         )
         cachedStyles?.let { if (key == cachedKey) return it }
 
@@ -124,7 +127,11 @@ object Styles {
         val accent = ThemeEngine.accentColor(context, prefs.accentColor)
         val themeText = context.getColor(R.color.textPrimary)
         val onWallpaper = context.getColor(R.color.onWallpaper)
-        val themeSurface = context.getColor(R.color.surface)
+        // The theme's shades, black under Pure black. Only the defaults:
+        // a colour the user picked (a style, the legacy drawer and folder
+        // colours) is read past them and stays.
+        fun shade(colorRes: Int) = PureBlack.shade(context.getColor(colorRes), key.pureBlack)
+        val themeSurface = shade(R.color.surface)
 
         fun resolved(
             id: SurfaceId,
@@ -156,7 +163,7 @@ object Styles {
         }
 
         val drawerLegacy = LabelStyler.parseColor(
-            prefs.drawerBgColor, context.getColor(R.color.drawerBackground)
+            prefs.drawerBgColor, shade(R.color.drawerBackground)
         )
         // The FOLDER surface colors the folder *window*, so its default is the
         // opaque theme surface; the translucent preview-plate default lives in
@@ -202,7 +209,7 @@ object Styles {
                 SurfaceId.SEARCH_BAR to searchBar,
                 SurfaceId.FEED_SEARCH_BAR to feedSearchBar,
                 SurfaceId.SETTINGS to resolved(
-                    SurfaceId.SETTINGS, context.getColor(R.color.background), themeText, null
+                    SurfaceId.SETTINGS, shade(R.color.background), themeText, null
                 ),
                 SurfaceId.HOME to resolved(
                     SurfaceId.HOME, android.graphics.Color.TRANSPARENT, onWallpaper, null
@@ -253,7 +260,9 @@ object Styles {
     }
 
     private fun paletteFor(context: Context, prefs: LauncherPrefs, key: Key): TonalPalette {
-        val paletteKey = key.copy(config = "", drawerBgColor = "", folderBgColor = "", drawerAlpha = 0f, dockAlpha = 0f)
+        val paletteKey = key.copy(
+            config = "", drawerBgColor = "", folderBgColor = "", drawerAlpha = 0f, dockAlpha = 0f, pureBlack = false
+        )
         cachedPalette?.let { if (paletteKey == cachedPaletteKey) return it }
         val fallback = ThemeEngine.accentColor(context, prefs.accentColor)
         val palette = PaletteFactory.resolve(

@@ -147,6 +147,8 @@ class SettingsActivity : AppCompatActivity() {
     private var appliedAccent: Int = 0
     // Likewise the Settings style's Text (#281), null when unset.
     private var appliedText: Int? = null
+    // Likewise Pure black, as in effect when this activity was themed.
+    private var appliedPureBlack = false
     private var stylePickerOpen = false
 
     // Header search over the whole catalogue; the index resolves lazily on
@@ -442,6 +444,8 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         appliedAccent = ThemeEngine.applySettingsAccent(this, viewModel.state.value.prefs)
         appliedText = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, viewModel.state.value.prefs)
+        // After the accent: its override can lay the app theme back down.
+        appliedPureBlack = com.supernova.launcher.ui.theme.PureBlack.applyTo(this, viewModel.state.value.prefs)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         lifecycleScope.launch {
@@ -853,9 +857,11 @@ class SettingsActivity : AppCompatActivity() {
         val accent = com.supernova.launcher.ui.theme.CustomAccent.settingsAccent(this, prefs)
             ?: ThemeEngine.accentColor(this, prefs.accentColor)
         val text = com.supernova.launcher.ui.theme.CustomAccent.settingsText(this, prefs)
-        if (accent != appliedAccent || text != appliedText) {
+        val pureBlack = com.supernova.launcher.ui.theme.PureBlack.active(this, prefs)
+        if (accent != appliedAccent || text != appliedText || pureBlack != appliedPureBlack) {
             appliedAccent = accent
             appliedText = text
+            appliedPureBlack = pureBlack
             recreate()
         }
     }
@@ -874,7 +880,7 @@ class SettingsActivity : AppCompatActivity() {
         WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars =
             androidx.core.graphics.ColorUtils.calculateLuminance(surface or OPAQUE) > HALF
         groupCards.cardColor = when {
-            surface == getColor(R.color.background) -> getColor(R.color.surface)
+            surface == themeShade(prefs, R.color.background) -> themeShade(prefs, R.color.surface)
             androidx.core.graphics.ColorUtils.calculateLuminance(surface or OPAQUE) > HALF ->
                 androidx.core.graphics.ColorUtils.blendARGB(surface, android.graphics.Color.WHITE, CARD_LIFT_LIGHT)
             else -> androidx.core.graphics.ColorUtils.blendARGB(surface, android.graphics.Color.WHITE, CARD_LIFT_DARK)
@@ -884,7 +890,7 @@ class SettingsActivity : AppCompatActivity() {
         // cards scroll under them unseen.
         stickyLabels.pageColor = androidx.core.graphics.ColorUtils.compositeColors(
             surface,
-            getColor(R.color.background) or OPAQUE
+            themeShade(prefs, R.color.background) or OPAQUE
         )
         binding.settingsRecycler.invalidateItemDecorations()
         groupsPane?.cardColor = groupCards.cardColor
@@ -894,6 +900,10 @@ class SettingsActivity : AppCompatActivity() {
     // The page colour the navigation bar sits on where the tab bar is hidden.
     private var pageSurface = 0
 
+    // A theme shade as these pages draw it: black under Pure black.
+    private fun themeShade(prefs: LauncherPrefs, colorRes: Int): Int =
+        com.supernova.launcher.ui.theme.PureBlack.color(this, prefs, colorRes)
+
     // The theme's tab colours, kept for the selected tab's accent.
     private val themeTabColors by lazy { binding.tabSettings.textColors }
 
@@ -901,7 +911,12 @@ class SettingsActivity : AppCompatActivity() {
     // styled background gives it the cards' shade, and the tab that isn't
     // current the settings text. Unstyled, it keeps the theme's own shade.
     private fun styleTabBar(surface: Int, text: Int) {
-        val plate = if (surface == getColor(R.color.background)) getColor(R.color.settingsNav) else groupCards.cardColor
+        val prefs = viewModel.state.value.prefs
+        val plate = if (surface == themeShade(prefs, R.color.background)) {
+            themeShade(prefs, R.color.settingsNav)
+        } else {
+            groupCards.cardColor
+        }
         ((binding.settingsTabs.background?.mutate() as? android.graphics.drawable.LayerDrawable)
             ?.getDrawable(0) as? android.graphics.drawable.GradientDrawable)?.setColor(plate)
         val selected = themeTabColors.getColorForState(intArrayOf(android.R.attr.state_selected), 0)

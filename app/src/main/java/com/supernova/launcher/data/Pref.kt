@@ -283,6 +283,7 @@ object Pref {
     val themeMode = choice("theme_mode", ThemeMode.entries)
     val themeScheduleStart = int("theme_schedule_start", 0..DAY_LAST_MINUTE)
     val themeScheduleEnd = int("theme_schedule_end", 0..DAY_LAST_MINUTE)
+    val pureBlack = bool("pure_black")
     val accentColor = choice("accent_color", AccentColor.entries)
     val drawerBgColor = text("drawer_bg_color")
     val folderBgColor = text("folder_bg_color")

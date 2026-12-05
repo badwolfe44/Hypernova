@@ -203,9 +203,13 @@ class ActionRunner(
     // Open web search (#38): each route in turn, blind-started so a missing
     // app can't crash, else a toast. Nothing is fetched here.
     private fun startWebSearch() {
-        val globalSearch = runCatching {
-            activity.getSystemService(SearchManager::class.java)?.globalSearchActivity?.flattenToString()
-        }.getOrNull()
+        // The global search lookup is a binder call; it only runs if the
+        // first route fails, since the routes are built lazily.
+        val globalSearch = {
+            runCatching {
+                activity.getSystemService(SearchManager::class.java)?.globalSearchActivity?.flattenToString()
+            }.getOrNull()
+        }
         for (route in WebSearchRoutes.routes(globalSearch)) {
             val intent = Intent(route.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             route.packageName?.let(intent::setPackage)

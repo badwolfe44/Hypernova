@@ -35,11 +35,21 @@ object NightLocation {
     // Two typed numbers as a place, a comma for the decimal point taken as
     // well; null when either is not a number or out of range.
     fun place(latitude: String, longitude: String): Place? {
-        val lat = number(latitude) ?: return null
-        val lon = number(longitude) ?: return null
-        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+        val lat = latitude(latitude) ?: return null
+        val lon = longitude(longitude) ?: return null
         return Place(lat, lon)
     }
+
+    // One typed field on its own, so the dialog can mark the one that's
+    // wrong: null when it is not a number or out of its range.
+    fun latitude(text: String): Double? = number(text)?.takeIf { it in -90.0..90.0 }
+
+    fun longitude(text: String): Double? = number(text)?.takeIf { it in -180.0..180.0 }
+
+    // What a coordinate field lets through: digits, a sign, and a point or
+    // a comma for the decimal - the minus sign (U+2212) as well as the
+    // hyphen, so a pasted value reaches number() whole.
+    const val TYPED_CHARACTERS = "0123456789+-.,−"
 
     // The value to store, to four decimals (about 10 m), the same digits
     // whatever the phone's language.

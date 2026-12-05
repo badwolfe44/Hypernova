@@ -134,6 +134,16 @@ object DialogField {
         }
     }
 
+    // Shows `message` under a field wrap() made, or clears it with null.
+    // The outlined box's own error line always shows and is read out by
+    // TalkBack; EditText.error on an unfocused field shows only an icon.
+    fun error(input: EditText, message: CharSequence?) {
+        var parent = input.parent
+        while (parent != null && parent !is TextInputLayout) parent = parent.parent
+        val layout = parent as? TextInputLayout
+        if (layout == null) input.error = message else layout.error = message
+    }
+
     private const val FIELD_PAD_H_DP = 16
     private const val FIELD_PAD_V_DP = 14
 }

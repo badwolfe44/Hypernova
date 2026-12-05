@@ -721,7 +721,8 @@
     <string name="theme_location_message">Sunset and sunrise are worked out on the phone. Nothing goes online and no location access is needed. South and west are negative.</string>
     <string name="theme_location_latitude">Latitude (\u221290 to 90)</string>
     <string name="theme_location_longitude">Longitude (\u2212180 to 180)</string>
-    <string name="theme_location_invalid">Enter a latitude from \u221290 to 90 and a longitude from \u2212180 to 180</string>
+    <string name="theme_location_latitude_invalid">Enter a latitude from \u221290 to 90</string>
+    <string name="theme_location_longitude_invalid">Enter a longitude from \u2212180 to 180</string>
     <string name="pure_black">Pure black</string>
     <string name="pure_black_summary">True black instead of dark grey while the theme is dark, for OLED screens. Colors you picked stay.</string>
     <string name="themed_icons_autogen">Generate missing themed icons</string>

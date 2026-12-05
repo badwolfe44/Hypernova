@@ -7,7 +7,9 @@ package com.supernova.launcher.ui
 // left open. Carried in the activity's saved instance state only: nothing
 // is written to the settings or the layout.
 data class KeepPlace(
-    val page: Int,
+    // null: the pager is already where it should be (a reset to home moved
+    // it, see keptThrough).
+    val page: Int?,
     val drawer: Drawer? = null,
     // The open folder: a home folder by its item's id, or a drawer folder
     // by its group's id. At most one is set.
@@ -19,10 +21,21 @@ data class KeepPlace(
     // keeps it.
     data class Drawer(val tab: String, val spot: DrawerTabScroll.Spot)
 
+    val isEmpty: Boolean
+        get() = page == null && drawer == null && homeFolder == null && drawerFolder == null
+
+    // What a reset to home (a home press, the screen going off) leaves of a
+    // place still to be put back: the page when that reset keeps the page
+    // (a press made in another app, #317), the drawer when it spares the
+    // drawer (Close drawer on launch off with Remember position on). A
+    // folder it always closes. null when nothing is left.
+    fun keptThrough(keepPage: Boolean, keepDrawer: Boolean): KeepPlace? =
+        KeepPlace(page.takeIf { keepPage }, drawer.takeIf { keepDrawer }).takeUnless { it.isEmpty }
+
     // The state as flat entries, for a Bundle; only Int and String values.
     fun entries(token: Long): Map<String, Any> = buildMap {
         put(KEY_TOKEN, token.toString())
-        put(KEY_PAGE, page)
+        page?.let { put(KEY_PAGE, it) }
         drawer?.let {
             put(KEY_DRAWER_TAB, it.tab)
             put(KEY_DRAWER_ITEM, it.spot.item)
@@ -43,6 +56,9 @@ data class KeepPlace(
         const val KEY_DRAWER_PAGE = PREFIX + "drawerPage"
         const val KEY_HOME_FOLDER = PREFIX + "homeFolder"
         const val KEY_DRAWER_FOLDER = PREFIX + "drawerFolder"
+        // Which save of the activity's state this is, for a place that
+        // changed after it was saved (the activity writes and reads it).
+        const val KEY_SAVE = PREFIX + "save"
 
         // The drawer's tabs by what they stand for: All, Work, Private, or a
         // group by its id (its name can change, its id can't).
@@ -59,7 +75,7 @@ data class KeepPlace(
         // there is nothing to come back to, or the state is not ours.
         fun read(token: Long, int: (String) -> Int?, string: (String) -> String?): KeepPlace? {
             if (string(KEY_TOKEN) != token.toString()) return null
-            val page = int(KEY_PAGE) ?: return null
+            val page = int(KEY_PAGE)
             val tab = string(KEY_DRAWER_TAB)
             val drawer = tab?.let {
                 Drawer(
@@ -70,6 +86,7 @@ data class KeepPlace(
                 )
             }
             return KeepPlace(page, drawer, string(KEY_HOME_FOLDER), string(KEY_DRAWER_FOLDER))
+                .takeUnless { it.isEmpty }
         }
     }
 }

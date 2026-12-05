@@ -201,7 +201,7 @@ class AppChecklist<T>(
             hidePlaced = on
             writeHidePlaced(on)
             rows = arrange(query)
-            adapter.notifyDataSetChanged()
+            refresh()
         }
     }
 

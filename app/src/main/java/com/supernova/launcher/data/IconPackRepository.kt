@@ -7,7 +7,9 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import androidx.core.content.edit
@@ -36,6 +38,10 @@ class IconPackRepository(private val context: Context) {
     // Dynamic calendar icons: component -> drawable-name prefix; the icon for
     // today is `prefix + dayOfMonth` (1..31), the de-facto pack convention.
     private var calendarMap: Map<String, String> = emptyMap()
+    // Live clock icons (#82): drawable name -> its hands, from the
+    // appfilter's <dynamic-clock> entries. An app is a clock when the
+    // drawable its icon is drawn from is one of these.
+    private var clockMap: Map<String, PackClock> = emptyMap()
     private var packageFallback: Map<String, String> = emptyMap()
     private var packResources: Resources? = null
     private var maskDrawable: Drawable? = null
@@ -189,6 +195,7 @@ class IconPackRepository(private val context: Context) {
         val map = mutableMapOf<String, String>()
         val byPackage = mutableMapOf<String, String>()
         val calendars = mutableMapOf<String, String>()
+        val clocks = mutableMapOf<String, PackClock>()
         val backs = mutableListOf<String>()
         var mask: String? = null
         var upon: String? = null
@@ -214,6 +221,8 @@ class IconPackRepository(private val context: Context) {
                             normalizeComponent(component)?.let { calendars[it] = prefix }
                         }
                     }
+                    "dynamic-clock" -> PackClock.parse { parser.getAttributeValue(null, it) }
+                        ?.let { clocks[it.drawable] = it }
                     // Every plate the pack lists (img1, img2, ...), in order:
                     // only img1 was read, so packs meant to vary their plates
                     // gave every app the same one (B87).
@@ -235,6 +244,7 @@ class IconPackRepository(private val context: Context) {
         componentMap = map
         packageFallback = byPackage
         calendarMap = calendars
+        clockMap = clocks
         backNames = backs
         maskName = mask
         uponName = upon
@@ -268,6 +278,7 @@ class IconPackRepository(private val context: Context) {
         componentMap = emptyMap()
         packageFallback = emptyMap()
         calendarMap = emptyMap()
+        clockMap = emptyMap()
         packResources = null
         maskDrawable = null
         backDrawables = emptyList()
@@ -380,6 +391,34 @@ class IconPackRepository(private val context: Context) {
     fun calendarDrawable(packageName: String, className: String, dayOfMonth: Int): Drawable? {
         val prefix = calendarMap["$packageName/$className"] ?: return null
         return drawableByName(calendarDrawableName(prefix, dayOfMonth))
+    }
+
+    // Whether the loaded pack has any live clock icon: when not, a minute
+    // passing costs nothing.
+    fun hasClocks(): Boolean = clockMap.isNotEmpty()
+
+    // The clock an app's pack icon is, or null when it is a still picture.
+    fun clockFor(packageName: String, className: String): PackClock? {
+        val clocks = clockMap.takeIf { it.isNotEmpty() } ?: return null
+        return drawableFor(componentMap, packageFallback, packageName, className)?.let(clocks::get)
+    }
+
+    // The clock's drawable with its hands turned to `hour`:`minute` (hour
+    // 0..23), the second hand at the top of the minute: icons are drawn once
+    // a minute. Null when the drawable is missing or has no layers to turn,
+    // for the pack's still icon to stand in.
+    fun clockDrawable(clock: PackClock, hour: Int, minute: Int): Drawable? {
+        val drawable = drawableByName(clock.drawable)?.mutate() ?: return null
+        val layers = drawable as? LayerDrawable
+            ?: (drawable as? AdaptiveIconDrawable)?.foreground as? LayerDrawable
+            ?: return null
+        fun turn(index: Int, level: Int) {
+            if (index in 0 until layers.numberOfLayers) layers.getDrawable(index)?.level = level
+        }
+        turn(clock.hourLayer, clock.hourLevel(hour, minute))
+        turn(clock.minuteLayer, clock.minuteLevel(hour, minute))
+        turn(clock.secondLayer, clock.secondLevel(0))
+        return drawable
     }
 
     // The plate a pack puts behind an unthemed icon. Packs ship several

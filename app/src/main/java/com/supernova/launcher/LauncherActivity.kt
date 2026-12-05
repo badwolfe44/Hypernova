@@ -1090,9 +1090,41 @@ class LauncherActivity :
     }
 
     // Refreshes dynamic calendar icons when the day rolls over while the
-    // launcher is visible; a no-op for packs without calendar icons.
+    // launcher is visible; a no-op for packs without calendar icons. The
+    // minute's tick turns pack clock icons' hands (#82), only while the
+    // launcher is started, as this listens.
     private val dateChangeReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context, intent: Intent) = redrawForNewDay()
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_TIME_TICK) redrawForNewDay()
+            redrawClockIcons()
+        }
+    }
+
+    // Pack clock icons (#82) drawn for an earlier minute redrawn where they
+    // show: home, dock, folders holding one, the drawer, an open folder.
+    // Nothing happens without a clock pack, or when no clock was drawn.
+    private fun redrawClockIcons() {
+        val catalog = viewModel.appCatalog()
+        if (!catalog.onMinuteChanged()) return
+
+        fun clock(item: LauncherItem): Boolean =
+            item.itemType != ItemType.WIDGET && catalog.showsClock(item.packageName, item.className)
+
+        fun affected(item: LauncherItem): Boolean =
+            if (item.itemType == ItemType.FOLDER) viewModel.folderLeaves(item.id).any(::clock) else clock(item)
+
+        val pages = binding.workspacePager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView
+        if (pages != null) {
+            workspaceAdapter.redrawItemsWith(pages, ::affected, ::redrawItemView)
+        } else {
+            workspaceAdapter.invalidatePagesWith(::affected)
+        }
+        val dockHits = viewModel.dockItems().filter(::affected)
+        if (dockHits.isNotEmpty() && !redrawDockItems(dockHits)) {
+            renderDock(viewModel.state.value, force = true)
+        }
+        if (::drawer.isInitialized) drawer.onBadgeChanged()
+        activeFolderAdapter?.refreshIcons()
     }
 
     // The day the calendar icons were drawn for. The receiver only listens
@@ -1140,11 +1172,14 @@ class LauncherActivity :
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_TIME_TICK)
         }
         androidx.core.content.ContextCompat.registerReceiver(
             this, dateChangeReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
         )
         if (java.time.LocalDate.now() != iconsDrawnFor) redrawForNewDay()
+        // Clocks drawn before the launcher was left show the time it was.
+        redrawClockIcons()
         // Turned over while away: the side dock stands at the new bottom edge.
         sideDockRotation = displayRotation()
         getSystemService(android.hardware.display.DisplayManager::class.java)
@@ -5777,10 +5812,14 @@ class LauncherActivity :
     // Each home and dock item's last icon (before its badge), by item id.
     private val lastItemIcons = HashMap<String, android.graphics.drawable.Drawable>()
 
-    // An item view's icon drawn again where it is (a badge moved).
+    // An item view's icon drawn again where it is (a badge moved, a clock
+    // icon's minute turned). One whose icon isn't rendered keeps its picture
+    // until the render lands, then draws that in, as a new view's does.
     private fun redrawItemView(view: View, item: LauncherItem) {
         if (item.itemType == ItemType.WIDGET) return
-        runCatching { ItemIconBinding.bind(view) }.getOrNull()?.let { redrawItemIcon(it, item) }
+        val icon = runCatching { ItemIconBinding.bind(view) }.getOrNull() ?: return
+        if (icon.root.getTag(R.id.tag_item_id) != item.id) return
+        icon.icon.setImageDrawable(itemIcon(item) { redrawItemIcon(icon, item) })
     }
 
     // The dock's views for these items redrawn in place; false when one of

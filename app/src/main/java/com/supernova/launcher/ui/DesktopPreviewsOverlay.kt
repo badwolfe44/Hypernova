@@ -42,9 +42,12 @@ class DesktopPreviewsOverlay(
         fun grid(): Pair<Int, Int>
         // The home items as the pages show them: fitted to the grid in use.
         fun shownItems(): List<LauncherItem>
-        // An item's icon as the home screen shows it, or null with a render
-        // queued: `onLate` runs on the main thread once it is in.
+        // An item's icon as the home screen shows it, or null (or the
+        // picture it showed before) with a render queued: `onLate` runs on
+        // the main thread once it is in.
         fun thumbIcon(item: LauncherItem, onLate: () -> Unit): Drawable?
+        // The overlay closed: icons kept for its rebuilds can go.
+        fun closed()
         fun accentColor(): Int
         fun jumpToPage(page: Int)
         fun addPage()
@@ -131,6 +134,7 @@ class DesktopPreviewsOverlay(
         overlay = null
         thumbRow = null
         container.removeView(scrim)
+        host.closed()
     }
 
     // Repository ops round-trip through DataStore; the caller re-invokes this

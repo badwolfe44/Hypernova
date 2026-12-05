@@ -23,4 +23,9 @@ object PageInsertion {
             }
         )
     }
+
+    // The page in view once a page went in at `at`: the same page, one along
+    // when the new page went in before it or in its place (#79 review), so
+    // the overview and the home screen stay on it, not on the empty page.
+    fun pageInViewAfter(inView: Int, at: Int): Int = if (at <= inView) inView + 1 else inView
 }

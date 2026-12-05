@@ -74,4 +74,14 @@ class PageInsertionTest {
         val full = model.copy(pageCount = LauncherRepository.MAX_PAGES)
         assertNull(PageInsertion.inserted(full, 1))
     }
+
+    @Test
+    fun thePageInViewMovesAlongWithItsItems() {
+        // In view: page 2. A page in at 0 or at 2 puts it at 3, as its items.
+        assertEquals(3, PageInsertion.pageInViewAfter(inView = 2, at = 0))
+        assertEquals(3, PageInsertion.pageInViewAfter(inView = 2, at = 2))
+        assertEquals(PageInsertion.inserted(model, 2)!!.pageOf("c"), PageInsertion.pageInViewAfter(2, 2))
+        // One in after it leaves it where it is.
+        assertEquals(2, PageInsertion.pageInViewAfter(inView = 2, at = 3))
+    }
 }

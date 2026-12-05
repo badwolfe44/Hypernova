@@ -26,6 +26,9 @@ class SupernovaApp : Application() {
         com.supernova.launcher.data.StoreRecovery.install(this)
         applyStoredTheme()
         followLauncherAnimations()
+        // Require unlock to show hidden apps (#117): an unlock lasts until
+        // the launcher goes to the background.
+        com.supernova.launcher.ui.HiddenAppsGate.install(this)
     }
 
     // The launcher's animations follow its own switch, whatever the

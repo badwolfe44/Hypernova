@@ -1663,9 +1663,16 @@ class LauncherViewModel(
     }
 
     // The apps search matches: the drawer's and the unlocked private
-    // space's, plus the hidden ones when the user wants them found.
-    fun searchableApps(): List<LaunchableApp> =
-        (if (state.value.prefs.searchHiddenApps) appsForPicking() else visibleApps()) + privateApps()
+    // space's, plus the hidden ones when the user wants them found, and,
+    // while Require unlock to show hidden apps is on (#117), once they
+    // have been unlocked.
+    fun searchableApps(): List<LaunchableApp> {
+        val hidden = state.value.prefs.searchHiddenApps &&
+            com.supernova.launcher.data.HiddenAppsLock.searchFindsHidden(
+                hiddenAppsLockState.value, HiddenAppsGate.unlocked
+            ) { HiddenAppsGate.deviceSecure(getApplication()) }
+        return (if (hidden) appsForPicking() else visibleApps()) + privateApps()
+    }
 
     // Every app, hidden ones too, under the names the user gave them: what a
     // gesture or icon swipe can open.
@@ -1853,6 +1860,25 @@ class LauncherViewModel(
     fun setKeepHiddenOutOfUsage(on: Boolean) {
         val hidden = state.value.prefs.hiddenApps
         persist { preferences.setKeepHiddenOutOfUsage(on, hidden) }
+    }
+
+    // App drawer's Require unlock to show hidden apps (#117) as the usage
+    // store holds it: null until the store has been read.
+    val hiddenAppsLockState: StateFlow<Boolean?> = preferences.hiddenAppsLockFlow
+        .catch { com.supernova.launcher.Diagnostics.caught("read Require unlock to show hidden apps", it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // For Settings' row, without touching the disk.
+    fun hiddenAppsLock(): Boolean =
+        hiddenAppsLockState.value ?: com.supernova.launcher.data.HiddenAppsLock.DEFAULT_REQUIRE_UNLOCK
+
+    // For a gate about to show hidden apps: read from the store when not
+    // yet known, and counted as on when it can't be read.
+    suspend fun hiddenAppsLockNow(): Boolean = hiddenAppsLockState.value
+        ?: runCatching { preferences.hiddenAppsLock() }.getOrDefault(true)
+
+    fun setHiddenAppsLock(on: Boolean) {
+        persist { preferences.setHiddenAppsLock(on) }
     }
 
     // Backup's Include usage data (#111) as the usage store holds it, for

@@ -75,6 +75,11 @@ object UsageKeys {
     // store, so not in `all`.
     val includeUsage: Preferences.Key<Boolean> = booleanPreferencesKey(BackupOptions.KEY_INCLUDE_USAGE)
 
+    // App drawer's Require unlock to show hidden apps (#117), beside Keep
+    // hidden apps out of history. Not a usage kind, so no Clear takes it;
+    // never in the main store, so not in `all`.
+    val hiddenAppsLock: Preferences.Key<Boolean> = booleanPreferencesKey(HiddenAppsLock.KEY_REQUIRE_UNLOCK)
+
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
 }
 

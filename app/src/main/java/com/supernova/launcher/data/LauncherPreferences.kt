@@ -373,6 +373,19 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // App drawer's Require unlock to show hidden apps (#117), read from the
+    // usage store beside Keep hidden apps out of history.
+    suspend fun hiddenAppsLock(): Boolean =
+        HiddenAppsLock.requireUnlock(context.supernovaUsageStore.data.first())
+
+    val hiddenAppsLockFlow: Flow<Boolean> = context.supernovaUsageStore.data
+        .map { HiddenAppsLock.requireUnlock(it) }
+        .distinctUntilChanged()
+
+    suspend fun setHiddenAppsLock(on: Boolean) {
+        context.supernovaUsageStore.edit { it[UsageKeys.hiddenAppsLock] = on }
+    }
+
     // The launch counts and recent apps of the app keys `drop` picks go.
     suspend fun forgetLaunches(drop: (String) -> Boolean) {
         context.supernovaUsageStore.edit { UsageData.forget(it, drop) }

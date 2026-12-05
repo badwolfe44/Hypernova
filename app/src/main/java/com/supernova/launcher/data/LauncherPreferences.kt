@@ -285,6 +285,17 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
+    // Settings > Data and privacy: how much of each usage kind is kept, and
+    // clearing one. Only the usage store is touched.
+    suspend fun usageAmounts(): Map<LocalData, LocalDataAmount> {
+        val values = context.supernovaUsageStore.data.first()
+        return LocalData.entries.mapNotNull { kind -> UsageData.amount(values, kind)?.let { kind to it } }.toMap()
+    }
+
+    suspend fun clearUsage(kind: LocalData) {
+        context.supernovaUsageStore.edit { UsageData.clear(it, kind) }
+    }
+
     private fun decodeRecents(raw: String?): List<String> =
         raw.orEmpty().split('\n').filter { it.isNotBlank() }
 

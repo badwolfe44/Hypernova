@@ -114,6 +114,11 @@ object SettingsCatalogue {
         val restartLauncher: () -> Unit = {},
         // About > Crash log: share the crash handler's log, or clear it.
         val showCrashLog: () -> Unit = {},
+        // Data and privacy: how much of a kind is kept (null until it has
+        // been measured, off the main thread), and its Clear, confirmed.
+        val localDataAmount: (com.supernova.launcher.data.LocalData) -> com.supernova.launcher.data.LocalDataAmount? =
+            { null },
+        val clearLocalData: (com.supernova.launcher.data.LocalData) -> Unit = {},
         // Fired only on a genuine user enable, so the activity can route to
         // the notification-access screen when permission is missing.
         val onBadgesEnabled: () -> Unit = {},
@@ -2189,6 +2194,18 @@ object SettingsCatalogue {
                 SettingItem.Row(R.string.restart_supernova, onClick = actions.restartLauncher)
             )
         ),
+        // What the launcher keeps on the phone besides the layout and the
+        // settings: each row says what it is for and how much is kept, and a
+        // tap clears it after a confirmation.
+        SettingsSection(
+            R.string.data_privacy,
+            buildList {
+                add(SettingItem.Header(R.string.data_group_usage))
+                DataPrivacy.usage.forEach { add(localDataRow(context, actions, it)) }
+                add(SettingItem.Header(R.string.data_group_files))
+                DataPrivacy.files.forEach { add(localDataRow(context, actions, it)) }
+            }
+        ),
         SettingsSection(
             R.string.about,
             listOf(
@@ -2386,6 +2403,24 @@ object SettingsCatalogue {
         look = SettingItem.RowLook(icon = R.drawable.ic_settings_warn, warn = true),
         visibleIf = visibleIf
     ).apply { describedBy(summary) }
+
+    // A Data and privacy row: what the data is for, then how much is kept
+    // once measured; the bin at its end says a tap clears it.
+    private fun localDataRow(
+        context: Context,
+        actions: Actions,
+        kind: com.supernova.launcher.data.LocalData
+    ): SettingItem = SettingItem.Row(
+        DataPrivacy.title(kind),
+        subtitle = { _ ->
+            val summary = context.getString(DataPrivacy.summary(kind))
+            actions.localDataAmount(kind)
+                ?.let { "$summary\n${DataPrivacy.amountText(context, kind, it)}" }
+                ?: summary
+        },
+        onClick = { actions.clearLocalData(kind) },
+        look = SettingItem.RowLook(end = R.drawable.glyph_clear)
+    ).describedBy(DataPrivacy.summary(kind))
 
     // In the phone's 12- or 24-hour style.
     private fun formatMinute(context: Context, minute: Int): String {

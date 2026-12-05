@@ -639,6 +639,8 @@ class SettingsActivity : AppCompatActivity() {
             },
             restartLauncher = ::confirmRestart,
             showCrashLog = ::showCrashLog,
+            localDataAmount = { localData[it] },
+            clearLocalData = ::confirmClearLocalData,
             onBadgesEnabled = {
                 com.supernova.launcher.ui.PermissionPrompts
                     .explainNotificationAccess(this, R.string.notification_access_badges)
@@ -945,6 +947,9 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Data and privacy is measured again: a crash, a share or a search
+        // may have added to it meanwhile.
+        localDataMeasured = false
         // The default-home row depends on role state that can change while
         // the activity is backgrounded.
         render()
@@ -1104,6 +1109,7 @@ class SettingsActivity : AppCompatActivity() {
 
         applyHeader(section)
         showGroupsPane(onGroupsPage())
+        followDataPage(section.takeUnless { searchActive || currentTab != Tab.SETTINGS })
 
         // Search mode replaces whatever list was showing with flat results;
         // the rows are plain Rows, so the ordinary adapter renders them. Each
@@ -1159,7 +1165,8 @@ class SettingsActivity : AppCompatActivity() {
                 R.string.settings_section_icons, R.string.gestures, R.string.settings_section_search
             ),
             R.string.settings_group_app to listOf(
-                R.string.about, R.string.settings_section_backup, R.string.permissions, R.string.labs
+                R.string.about, R.string.settings_section_backup, R.string.data_privacy, R.string.permissions,
+                R.string.labs
             )
         )
         val grouped = groups.flatMap { it.second }.toSet()
@@ -2165,6 +2172,67 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // Data and privacy: how much of each kind is kept, measured off the main
+    // thread each time the page is opened or comes back to the front; the
+    // rows read it from here (Actions.localDataAmount).
+    private var localData: Map<com.supernova.launcher.data.LocalData, com.supernova.launcher.data.LocalDataAmount> =
+        emptyMap()
+    private var localDataMeasured = false
+    private var localDataJob: kotlinx.coroutines.Job? = null
+
+    private fun followDataPage(section: SettingsSection?) {
+        if (section?.title != R.string.data_privacy) {
+            localDataJob?.cancel()
+            localDataMeasured = false
+            localData = emptyMap()
+            return
+        }
+        if (!localDataMeasured) measureLocalData()
+    }
+
+    private fun measureLocalData() {
+        localDataMeasured = true
+        localDataJob?.cancel()
+        localDataJob = lifecycleScope.launch {
+            val measured = runLogged("measure the data kept on the phone") { viewModel.measureLocalData() }
+                .getOrNull() ?: return@launch
+            localData = measured
+            if (currentSection?.title == R.string.data_privacy) render()
+        }
+    }
+
+    // A row's Clear: confirmed first, saying what goes and that the layout
+    // and settings stay. Nothing kept: said, with nothing to confirm.
+    private fun confirmClearLocalData(kind: com.supernova.launcher.data.LocalData) {
+        if (localData[kind]?.isEmpty == true) {
+            Toast.makeText(this, R.string.data_nothing_to_clear, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val message = getString(com.supernova.launcher.ui.settings.DataPrivacy.clearMessage(kind)) +
+            "\n\n" + getString(R.string.data_clear_keeps)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(com.supernova.launcher.ui.settings.DataPrivacy.title(kind))
+            .setMessage(message)
+            .setPositiveButton(R.string.data_clear) { _, _ ->
+                lifecycleScope.launch {
+                    // Seen through if the screen is recreated part way, as a
+                    // backup's delete is.
+                    val cleared = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        runLogged("clear data kept on the phone") { viewModel.clearLocalData(kind) }.getOrDefault(false)
+                    }
+                    if (isFinishing || isDestroyed) return@launch
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        if (cleared) R.string.data_cleared else R.string.data_clear_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    if (currentSection?.title == R.string.data_privacy && !searchActive) measureLocalData()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private fun confirmResetCustomIcons() {
         val count = viewModel.customIcons()
         if (count.total == 0) {
@@ -2835,6 +2903,7 @@ class SettingsActivity : AppCompatActivity() {
             R.string.settings_section_icons to (R.drawable.ic_settings_icons to R.string.section_icons_subtitle),
             R.string.gestures to (R.drawable.ic_settings_gestures to R.string.section_gestures_subtitle),
             R.string.settings_section_backup to (R.drawable.ic_settings_backup to R.string.section_backup_subtitle),
+            R.string.data_privacy to (R.drawable.ic_settings_data to R.string.section_data_privacy_subtitle),
             R.string.about to (R.drawable.ic_settings_about to R.string.section_about_subtitle),
             R.string.labs to (R.drawable.ic_settings_labs to R.string.section_labs_subtitle),
             R.string.permissions to (R.drawable.ic_settings_permissions to R.string.section_permissions_subtitle)

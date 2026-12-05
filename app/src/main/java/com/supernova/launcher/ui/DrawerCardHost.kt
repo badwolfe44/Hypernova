@@ -26,6 +26,8 @@ class DrawerCardHost(
     private val viewModel: LauncherViewModel,
     // Renders a custom card; a launch from it closes the drawer.
     private val binder: CardViewBinder,
+    // The media card opened its player: the drawer closes like an app tap.
+    private val afterMediaOpen: () -> Unit = {},
     // The drawer's own refresh, for whatever changes while it shows.
     private val refresh: () -> Unit
 ) : DrawerController.CardHost {
@@ -96,10 +98,11 @@ class DrawerCardHost(
         if (playing != null) {
             mediaUp = true
             val key = "media:${playing.title}:${playing.artist}:${playing.isPlaying}:" +
-                "${playing.artwork?.generationId}:$lookKey"
+                "${playing.artwork?.generationId}:${playing.controller.sessionToken.hashCode()}:" +
+                "${playing.players.joinToString(",") { it.packageName }}:$lookKey"
             out += DrawerController.DrawerCard(key) { parent ->
                 ItemFeedMediaBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-                    .also { MediaCardViews.bind(it, playing, look.surface, look.text) }
+                    .also { MediaCardViews.bind(it, playing, look.surface, look.text, afterMediaOpen) }
                     .root
             }
         }

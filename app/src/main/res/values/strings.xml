@@ -1379,6 +1379,7 @@
     <string name="media_play_pause">Play or pause</string>
     <string name="media_next">Next track</string>
     <string name="media_previous">Previous track</string>
+    <string name="media_open_player">Open %1$s</string>
     <string name="feed_settings">Feed settings</string>
     <string name="feed_empty_title">Your feed</string>
     <string name="feed_empty_text">Keep the widgets, apps and shortcuts you reach for most one swipe from home.</string>

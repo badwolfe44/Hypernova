@@ -168,4 +168,26 @@ class SearchBarConfigTest {
         assertEquals(0, radiusOnly.radius)
         assertEquals(true, radiusOnly.shadow)
     }
+
+    // Touching the feed's radius slider without moving it, or stepping back
+    // to the same value, leaves the feed following the home bar's radius.
+    @Test
+    fun theFeedRadiusAtTheHomeBarsValueKeepsFollowingIt() {
+        val following = SearchBarConfig(desktop = DesktopSearchBarConfig(radius = 24))
+        assertEquals(following, following.withFeedRadius(24))
+        val moved = following.withFeedRadius(8)
+        assertEquals(8, moved.feed.radius)
+        // A later home-bar change still reaches the untouched feed bar.
+        val homeChanged = following.withFeedRadius(24).copy(desktop = DesktopSearchBarConfig(radius = 8))
+        assertEquals(8, homeChanged.feedBar(emptyList()).radius)
+        // A radius the slider shows clamped counts as the one it follows.
+        val wide = SearchBarConfig(desktop = DesktopSearchBarConfig(radius = 40))
+        assertEquals(wide, wide.withFeedRadius(DesktopSearchBarConfig.MAX_RADIUS))
+        // Once set, the feed's own radius moves to any value, the home bar's too.
+        val own = SearchBarConfig(
+            desktop = DesktopSearchBarConfig(radius = 24),
+            feed = FeedSearchBarConfig(radius = 6)
+        )
+        assertEquals(24, own.withFeedRadius(24).feed.radius)
+    }
 }

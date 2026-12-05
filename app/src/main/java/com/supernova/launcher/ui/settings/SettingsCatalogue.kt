@@ -260,6 +260,14 @@ object SettingsCatalogue {
             )
         }
 
+        // The feed's radius: one equal to the home bar's it follows leaves
+        // it following (SearchBarConfig.withFeedRadius).
+        fun setFeedRadius(radius: Int) {
+            val full = SearchBarConfig.decode(viewModel.state.value.prefs.searchBarConfig)
+            val next = full.withFeedRadius(radius)
+            if (next != full) viewModel.set(Pref.searchBarConfig, next.encode())
+        }
+
         // A button on the bar. Turning one on adds it after the others, so
         // they show in the order they were turned on.
         fun barChip(chip: SearchBarChip) = SettingItem.Toggle(
@@ -1443,7 +1451,7 @@ object SettingsCatalogue {
                     SettingItem.Slider(
                         R.string.style_corner_radius, min = 0, max = DesktopSearchBarConfig.MAX_RADIUS, step = 2,
                         get = { SearchBarPrefs.feedBar(it).radius.coerceIn(0, DesktopSearchBarConfig.MAX_RADIUS) },
-                        set = { v -> rows.editFeedBar { it.copy(radius = v) } },
+                        set = { v -> rows.setFeedRadius(v) },
                         display = { context.getString(R.string.padding_dp_value, it) }
                     ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
                         .waitsOn(R.string.feed_enabled, feedOff)

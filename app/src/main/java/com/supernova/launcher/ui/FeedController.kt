@@ -181,12 +181,7 @@ class FeedController(
             if (Animations.enabled(viewModel.state.value.prefs)) {
                 if (pane.translationX == 0f) pane.translationX = -paneWidth().toFloat()
                 val duration = Animations.duration(viewModel.state.value.prefs, OPEN_MS)
-                pane.animate()
-                    .translationX(0f)
-                    .setDuration(duration)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
-                animateHomeFade(1f, duration, DecelerateInterpolator())
+                slidePane(pane, open = true, duration, DecelerateInterpolator(), DecelerateInterpolator())
             } else {
                 pane.translationX = 0f
                 applyHomeFade(1f)
@@ -221,15 +216,7 @@ class FeedController(
             val duration = Animations.duration(viewModel.state.value.prefs, CLOSE_MS)
             // Said outright: the view's animator keeps whichever interpolator
             // it was last given, and that may be a swipe's settle.
-            pane.animate()
-                .translationX(-width)
-                .setDuration(duration)
-                .setInterpolator(DecelerateInterpolator())
-                .withEndAction {
-                    if (!isOpen && !dragging) pane.visibility = View.GONE
-                }
-                .start()
-            animateHomeFade(0f, duration, null)
+            slidePane(pane, open = false, duration, DecelerateInterpolator(), null)
         } else {
             pane.translationX = -width
             pane.visibility = View.GONE
@@ -240,8 +227,10 @@ class FeedController(
     // ---- Desktop fade -----------------------------------------------------
     //
     // The feed page shows dimmed wallpaper, never the home screen. The
-    // pane's background is only a dim, so the desktop underneath fades out
-    // in step with how far the pane is in (0 = parked, 1 = open).
+    // pane's background is only a dim, so the desktop underneath goes in
+    // step with how far the pane is in (0 = parked, 1 = open): it fades out
+    // under the Overlay transition, and on Page it is pushed aside by the
+    // pane's edge instead (FeedTransition).
 
     private val homeViews: List<View> by lazy {
         listOf(
@@ -251,10 +240,27 @@ class FeedController(
     }
     private var homeAnimator: android.animation.ValueAnimator? = null
 
+    // How far in the desktop was last drawn for, so a relayout or a change
+    // of transition can draw it again.
+    private var homeShown = 0f
+
+    private fun transition(): FeedTransition = viewModel.state.value.prefs.feedTransition
+
     private fun applyHomeFade(shown: Float) {
         homeAnimator?.cancel()
-        val alpha = 1f - shown.coerceIn(0f, 1f)
-        for (view in homeViews) view.alpha = alpha
+        drawHome(shown)
+    }
+
+    // The pane parks at -width (on the left); the desktop moves away from it.
+    private fun drawHome(shown: Float) {
+        homeShown = shown.coerceIn(0f, 1f)
+        val transition = transition()
+        val alpha = transition.homeAlpha(homeShown)
+        val shift = transition.homeShiftX(homeShown, -paneWidth().toFloat())
+        for (view in homeViews) {
+            view.alpha = alpha
+            view.translationX = shift
+        }
     }
 
     private fun animateHomeFade(shown: Float, duration: Long, interpolator: android.view.animation.Interpolator?) {
@@ -267,12 +273,42 @@ class FeedController(
         homeAnimator = android.animation.ValueAnimator.ofFloat(from, shown).apply {
             this.duration = duration
             if (interpolator != null) this.interpolator = interpolator
-            addUpdateListener { animator ->
-                val alpha = 1f - (animator.animatedValue as Float)
-                for (view in homeViews) view.alpha = alpha
-            }
+            addUpdateListener { animator -> drawHome(animator.animatedValue as Float) }
             start()
         }
+    }
+
+    // The pane slides in (or back out to park) and the desktop goes with it.
+    // On Page the desktop is drawn from the pane's own animator, frame by
+    // frame, so the two edges never drift apart; the Overlay fade keeps its
+    // own animator, with homeInterpolator, as it always had. The listener
+    // is set either way: the view's animator keeps the last one it was given.
+    private fun slidePane(
+        pane: View,
+        open: Boolean,
+        duration: Long,
+        interpolator: android.view.animation.Interpolator,
+        homeInterpolator: android.view.animation.Interpolator?
+    ) {
+        val animator = pane.animate()
+            .translationX(if (open) 0f else -paneWidth().toFloat())
+            .setDuration(duration)
+            .setInterpolator(interpolator)
+        if (transition() == FeedTransition.PAGE) {
+            homeAnimator?.cancel()
+            animator.setUpdateListener { drawHome(paneShown(pane)) }
+        } else {
+            animator.setUpdateListener(null)
+            animateHomeFade(if (open) 1f else 0f, duration, homeInterpolator)
+        }
+        if (!open) animator.withEndAction { if (!isOpen && !dragging) pane.visibility = View.GONE }
+        animator.start()
+    }
+
+    // How far in the pane is by its translation (0 parked, 1 open).
+    private fun paneShown(pane: View): Float {
+        val width = paneWidth().toFloat()
+        return (width + pane.translationX) / width
     }
 
     // ---- Left-edge swipe (fed by LauncherActivity.dispatchTouchEvent) ----
@@ -394,7 +430,7 @@ class FeedController(
         val pane = ui?.root ?: return
         val width = paneWidth().toFloat()
         pane.translationX = (dragOrigin + (x - downX)).coerceIn(-width, 0f)
-        applyHomeFade((width + pane.translationX) / width)
+        applyHomeFade(paneShown(pane))
     }
 
     private fun settle(cancelled: Boolean) {
@@ -430,12 +466,7 @@ class FeedController(
             val arriving = !isOpen || dragOrigin != 0f
             isOpen = true
             if (Animations.enabled(viewModel.state.value.prefs)) {
-                pane.animate()
-                    .translationX(0f)
-                    .setDuration(duration)
-                    .setInterpolator(settle)
-                    .start()
-                animateHomeFade(1f, duration, settle)
+                slidePane(pane, open = true, duration, settle, settle)
             } else {
                 pane.translationX = 0f
                 applyHomeFade(1f)
@@ -445,13 +476,7 @@ class FeedController(
             isOpen = false
             endShown()
             if (Animations.enabled(viewModel.state.value.prefs)) {
-                pane.animate()
-                    .translationX(-width)
-                    .setDuration(duration)
-                    .setInterpolator(settle)
-                    .withEndAction { if (!isOpen && !dragging) pane.visibility = View.GONE }
-                    .start()
-                animateHomeFade(0f, duration, settle)
+                slidePane(pane, open = false, duration, settle, settle)
             } else {
                 pane.translationX = -width
                 pane.visibility = View.GONE
@@ -810,7 +835,13 @@ class FeedController(
         // Park closed and keep parked across relayouts (rotation, inset
         // changes) - but never fight an active drag or the open state.
         root.addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
-            if (!isOpen && !dragging) view.translationX = -(right - left).toFloat()
+            if (!isOpen && !dragging) {
+                view.translationX = -(right - left).toFloat()
+            } else if (isOpen && !dragging && transition() == FeedTransition.PAGE) {
+                // A new width (rotation, a window resize): the desktop moves
+                // by the new one, or its edge would show under the page.
+                drawHome(homeShown)
+            }
         }
         root.visibility = View.GONE
         return pane
@@ -844,6 +875,12 @@ class FeedController(
             return
         }
         applyStyle()
+        // The transition changed with the feed open (its Settings button):
+        // the desktop behind it is drawn the new way, faded or pushed aside.
+        if (prefs.feedTransition != appliedTransition) {
+            appliedTransition = prefs.feedTransition
+            if (isOpen && !dragging && homeAnimator?.isRunning != true) applyHomeFade(homeShown)
+        }
         // A card turned on while the feed is open starts its source.
         syncSources(prefs)
         if (prefs.feedShowSearch != appliedHeader) {
@@ -864,6 +901,7 @@ class FeedController(
     }
 
     private var appliedHeader: Boolean? = null
+    private var appliedTransition: FeedTransition? = null
     private var appliedRows: List<Any>? = null
 
     private fun applyStyle() {

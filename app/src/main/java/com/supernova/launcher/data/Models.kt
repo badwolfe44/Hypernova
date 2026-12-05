@@ -17,6 +17,7 @@ import com.supernova.launcher.ui.FolderPreviewStyle
 import com.supernova.launcher.ui.FolderScroll
 import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.FeedTheme
+import com.supernova.launcher.ui.FeedTransition
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.PopupMenuStyle
@@ -594,6 +595,9 @@ data class LauncherPrefs(
     val feedAutoKeyboard: Boolean = false,
     // The feed page's light or dark apart from the launcher's. Follow: the launcher's.
     val feedTheme: FeedTheme = FeedTheme.FOLLOW,
+    // How the feed comes in: over the desktop, which fades under it (Overlay,
+    // as it always has), or as a page that pushes the desktop aside (Page).
+    val feedTransition: FeedTransition = FeedTransition.OVERLAY,
     // The buttons at the feed bar's right end, as drawerActionButtons; the
     // date and Settings (the Feed page) until changed.
     val feedBarButtons: String = "DATE,SETTINGS",

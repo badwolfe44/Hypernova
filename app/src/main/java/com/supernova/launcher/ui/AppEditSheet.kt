@@ -322,6 +322,8 @@ typealias PhotoPicker = (fromFiles: Boolean, onPicked: (android.net.Uri?) -> Uni
 
 // Source -> icon-grid picker; used for per-app icons and folder icons. The
 // sources: Default, every installed app's own icon, a photo, each icon pack.
+// It opens on the source picked from last, with All sources back to the
+// list, and a Recent row of the icons picked lately (#102).
 object IconPickerSheet {
 
     // Three callers, each passing only what it has; the optional pair has defaults.
@@ -343,28 +345,63 @@ object IconPickerSheet {
         val leaders = forApp?.let(::listOf) ?: folderApps
         scope.launch {
             val packs = viewModel.availableIconPacks()
+            val packNames = packs.map { it.packageName }.toSet()
+            val memory = IconPickerMemory(context)
+            val recents = memory.kept { recent ->
+                if (AppIconSource.isAppIcon(recent.pack)) appInstalled(viewModel, recent.name) else recent.pack in packNames
+            }
+            lateinit var sources: () -> Unit
+            val opening = Opening(leaders, recents) { sources() }
             // Each entry pairs its label with the action tapping it runs.
             // App icons come first after Default: the built-in source.
             val entries = buildList<Pair<String, () -> Unit>> {
                 add(context.getString(R.string.option_default) to { onPick(null, null) })
                 add(
-                    context.getString(R.string.icon_source_apps) to { showAppGrid(context, viewModel, leaders, onPick) }
+                    context.getString(R.string.icon_source_apps) to { showAppGrid(context, viewModel, opening, onPick) }
                 )
                 if (onPickPhoto != null) {
                     add(context.getString(R.string.photo_from_gallery) to { onPickPhoto(false) })
                     add(context.getString(R.string.photo_from_files) to { onPickPhoto(true) })
                 }
                 packs.forEach { pack ->
-                    add(pack.label to { scope.showGrid(context, viewModel, pack.packageName, leaders, onPick) })
+                    add(pack.label to { scope.showGrid(context, viewModel, pack.packageName, pack.label, opening, onPick) })
                 }
             }
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.change_icon)
-                .setItems(entries.map { it.first }.toTypedArray()) { _, which -> entries[which].second() }
-                .setNegativeButton(R.string.cancel, null)
-                .showTracked()
+            sources = {
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.change_icon)
+                    .setItems(entries.map { it.first }.toTypedArray()) { _, which -> entries[which].second() }
+                    .setNegativeButton(R.string.cancel, null)
+                    .showTracked()
+            }
+            // Nothing saved, or its pack gone: the source list, as before.
+            when (val last = IconRecents.openOn(memory.lastSource(), packNames)) {
+                null -> sources()
+                AppIconSource.PACK -> showAppGrid(context, viewModel, opening, onPick)
+                else -> scope.showGrid(
+                    context, viewModel, last, packs.first { it.packageName == last }.label, opening, onPick
+                )
+            }
         }
     }
+
+    // Whether a picked app icon's app is still on the phone (and offered).
+    private fun appInstalled(viewModel: LauncherViewModel, name: String): Boolean {
+        val source = AppIconSource.appOf(name) ?: return false
+        return appChoices(viewModel).any {
+            it.packageName == source.packageName && it.className == source.className &&
+                it.userSerial == source.userSerial
+        }
+    }
+
+    // What a grid opened from the source list carries: the app(s) whose
+    // icons lead it, the Recent row, and the way back to the list. A grid
+    // opened straight from Pack coverage has neither of the last two.
+    private class Opening(
+        val leaders: List<LaunchableApp>,
+        val recents: List<RecentIcon> = emptyList(),
+        val onSources: (() -> Unit)? = null
+    )
 
     // Straight to one pack's grid for one app, with no source list first:
     // Icons > Pack coverage's apps the applied pack has no icon for (#83).
@@ -376,16 +413,20 @@ object IconPickerSheet {
         forApp: LaunchableApp,
         onPick: (pack: String?, name: String?) -> Unit
     ) {
-        scope.showGrid(context, viewModel, packPackage, listOf(forApp), onPick)
+        scope.showGrid(context, viewModel, packPackage, title = "", Opening(listOf(forApp)), onPick)
     }
 
+    // `title` is the pack's name, heading its icons under the Recent row.
+    @Suppress("LongParameterList")
     private fun CoroutineScope.showGrid(
         context: Context,
         viewModel: LauncherViewModel,
         packPackage: String,
-        leaders: List<LaunchableApp>,
+        title: String,
+        opening: Opening,
         onPick: (String?, String?) -> Unit
     ) {
+        val leaders = opening.leaders
         launch {
             val names = viewModel.packDrawableNames(packPackage)
             val matches = withContext(Dispatchers.Default) {
@@ -395,12 +436,15 @@ object IconPickerSheet {
             }
             if (names.isEmpty() && matches.isEmpty()) {
                 Toast.makeText(context, R.string.no_icons_in_pack, Toast.LENGTH_SHORT).show()
+                // Opened on a remembered pack since emptied: the list instead.
+                opening.onSources?.invoke()
                 return@launch
             }
             val featured = matches.takeIf { it.isNotEmpty() }?.let {
                 Featured(leaders.singleOrNull()?.label, it)
             }
-            showIconGrid(context, viewModel, IconGrid(packPackage, names, featured = featured), onPick)
+            val grid = IconGrid(packPackage, names, featured = featured, title = title, recents = opening.recents)
+            showIconGrid(context, viewModel, grid, opening.onSources, onPick)
         }
     }
 
@@ -412,18 +456,19 @@ object IconPickerSheet {
     private fun showAppGrid(
         context: Context,
         viewModel: LauncherViewModel,
-        leaders: List<LaunchableApp>,
+        opening: Opening,
         onPick: (String?, String?) -> Unit
     ) {
         val apps = appChoices(viewModel)
-        val lead = leaders.filterNot { it.privateSpace }.distinctBy { "${it.packageName}/${it.className}" }
+        val lead = opening.leaders.filterNot { it.privateSpace }.distinctBy { "${it.packageName}/${it.className}" }
         val featured = lead.takeIf { it.isNotEmpty() }?.let {
             Featured(it.singleOrNull()?.label, it.map(AppIconSource::nameFor))
         }
         val grid = IconGrid(
-            AppIconSource.PACK, apps.map(AppIconSource::nameFor), apps.map { it.label }, featured
+            AppIconSource.PACK, apps.map(AppIconSource::nameFor), apps.map { it.label }, featured,
+            title = context.getString(R.string.icon_source_apps), recents = opening.recents
         )
-        showIconGrid(context, viewModel, grid, onPick)
+        showIconGrid(context, viewModel, grid, opening.onSources, onPick)
     }
 
     private fun appChoices(viewModel: LauncherViewModel): List<LaunchableApp> =
@@ -449,7 +494,11 @@ object IconPickerSheet {
         val labels: List<String>? = null,
         // The pack's own icons for the app being edited, on their own row(s)
         // above the whole pack.
-        val featured: Featured? = null
+        val featured: Featured? = null,
+        // The source's name, heading its icons below the Recent row.
+        val title: String = "",
+        // Icons picked lately, from any source, on a row of their own.
+        val recents: List<RecentIcon> = emptyList()
     )
 
     // `appLabel` keeps the row through a search for the app's name: packs
@@ -458,17 +507,32 @@ object IconPickerSheet {
     private class Featured(val appLabel: String?, val names: List<String>)
 
     // What the grid shows: one icon (its index into IconGrid.names, or -1
-    // for a featured icon outside that list's order), or an empty gap that
-    // fills the rest of a row.
+    // for a featured icon outside that list's order; a recent one names its
+    // own pack), an empty gap that fills the rest of a row, or a heading
+    // across the row.
     private sealed interface Cell {
-        data class Icon(val name: String, val index: Int) : Cell
+        data class Icon(val name: String, val index: Int, val pack: String? = null) : Cell
         data class Gap(val span: Int) : Cell
+        data class Header(val text: String) : Cell
     }
 
     // The grid's cells for the indices a search kept. With something
     // featured, and no search or one for the app's name: the app's own
     // icons, then the rest from the start of the next row.
-    private fun cells(grid: IconGrid, indices: List<Int>, query: String): List<Cell> {
+    // With no search, the Recent row leads under its heading, and the
+    // source's own icons follow under theirs.
+    private fun cells(grid: IconGrid, indices: List<Int>, query: String, recentTitle: String): List<Cell> {
+        val body = bodyCells(grid, indices, query)
+        if (query.isNotBlank() || grid.recents.isEmpty()) return body
+        return buildList {
+            add(Cell.Header(recentTitle))
+            grid.recents.forEach { add(Cell.Icon(it.name, -1, it.pack)) }
+            if (grid.title.isNotEmpty()) add(Cell.Header(grid.title))
+            addAll(body)
+        }
+    }
+
+    private fun bodyCells(grid: IconGrid, indices: List<Int>, query: String): List<Cell> {
         val all = indices.map { Cell.Icon(grid.names[it], it) }
         val featured = grid.featured?.takeIf {
             val label = it.appLabel
@@ -486,17 +550,28 @@ object IconPickerSheet {
         context: Context,
         viewModel: LauncherViewModel,
         grid: IconGrid,
+        onSources: (() -> Unit)?,
         onPick: (String?, String?) -> Unit
     ) {
         val binding = SheetIconPickerBinding.inflate(LayoutInflater.from(context))
         val dialog = com.supernova.launcher.ui.Sheets.open(context)
         dialog.setContentView(binding.root)
-        val adapter = IconChoiceAdapter(viewModel, grid) { name ->
-            onPick(grid.packPackage, name)
+        val memory = IconPickerMemory(context)
+        val adapter = IconChoiceAdapter(viewModel, grid) { pack, name ->
+            memory.picked(RecentIcon(pack, name))
+            onPick(pack, name)
             dialog.dismiss()
         }
         dialog.setOnDismissListener { adapter.close() }
-        adapter.show(cells(grid, grid.names.indices.toList(), query = ""))
+        if (onSources != null) {
+            binding.iconSources.visibility = android.view.View.VISIBLE
+            binding.iconSources.setOnClickListener {
+                dialog.dismiss()
+                onSources()
+            }
+        }
+        val recentTitle = context.getString(R.string.icon_picker_recent)
+        adapter.show(cells(grid, grid.names.indices.toList(), query = "", recentTitle))
         binding.iconGrid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(context, GRID_COLUMNS).apply {
             spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(position: Int): Int = adapter.spanAt(position)
@@ -508,7 +583,7 @@ object IconPickerSheet {
         binding.iconSearch.doAfterTextChanged { text ->
             val query = text?.toString().orEmpty()
             val kept = IconSearch.filter(grid.names, grid.labels, query)
-            adapter.show(cells(grid, kept, query))
+            adapter.show(cells(grid, kept, query, recentTitle))
             binding.iconGrid.scrollToPosition(0)
         }
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -520,7 +595,7 @@ object IconPickerSheet {
     private class IconChoiceAdapter(
         private val viewModel: LauncherViewModel,
         private val grid: IconGrid,
-        private val onPick: (String) -> Unit
+        private val onPick: (pack: String, name: String) -> Unit
     ) : androidx.recyclerview.widget.RecyclerView.Adapter<IconChoiceAdapter.Holder>() {
 
         class Holder(val view: android.view.View) :
@@ -548,13 +623,25 @@ object IconPickerSheet {
             notifyDataSetChanged()
         }
 
-        fun spanAt(position: Int): Int = (shown.getOrNull(position) as? Cell.Gap)?.span ?: 1
+        fun spanAt(position: Int): Int = when (val cell = shown.getOrNull(position)) {
+            is Cell.Gap -> cell.span
+            is Cell.Header -> GRID_COLUMNS
+            else -> 1
+        }
 
-        override fun getItemViewType(position: Int): Int = if (shown[position] is Cell.Gap) TYPE_GAP else TYPE_ICON
+        override fun getItemViewType(position: Int): Int = when (shown[position]) {
+            is Cell.Gap -> TYPE_GAP
+            is Cell.Header -> TYPE_HEADER
+            is Cell.Icon -> TYPE_ICON
+        }
 
         override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): Holder {
-            if (viewType == TYPE_GAP) return Holder(android.view.View(parent.context))
-            return Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_icon_choice, parent, false))
+            val inflater = LayoutInflater.from(parent.context)
+            return when (viewType) {
+                TYPE_GAP -> Holder(android.view.View(parent.context))
+                TYPE_HEADER -> Holder(inflater.inflate(R.layout.item_icon_choice_header, parent, false))
+                else -> Holder(inflater.inflate(R.layout.item_icon_choice, parent, false))
+            }
         }
 
         override fun getItemCount(): Int = shown.size
@@ -562,6 +649,7 @@ object IconPickerSheet {
         override fun onBindViewHolder(holder: Holder, position: Int) {
             when (val cell = shown[position]) {
                 is Cell.Gap -> Unit
+                is Cell.Header -> (holder.view as android.widget.TextView).text = cell.text
                 is Cell.Icon -> bindIcon(holder.view as android.widget.ImageView, cell)
             }
         }
@@ -569,33 +657,37 @@ object IconPickerSheet {
         private fun bindIcon(view: android.widget.ImageView, cell: Cell.Icon) {
             // Lazy per-bind decode: the RecyclerView only materializes what
             // scrolls into view, so a 3,000-icon pack stays tractable.
-            view.tag = cell.name
+            // A recent icon can come from another pack than the grid's.
+            val pack = cell.pack ?: grid.packPackage
+            val key = "$pack\t${cell.name}"
+            view.tag = key
             // A copy: the same icon can show twice, in the app's matches
             // and in the list.
-            val ready = decoded.get(cell.name)
+            val ready = decoded.get(key)
             view.setImageDrawable(ready?.constantState?.newDrawable() ?: ready)
-            if (ready == null) decode(view, cell.name)
+            if (ready == null) decode(view, pack, cell.name, key)
             // Each cell its own name: a pack drawable's, read from its name
             // ("ic_calendar_2" as "calendar 2"), where every cell was "App
-            // icon" (B129).
-            val label = grid.labels?.getOrNull(cell.index)
+            // icon" (B129). A recent app icon goes by its app's name.
+            val label = cell.pack?.takeIf(AppIconSource::isAppIcon)?.let { pickLabel(viewModel, it, cell.name) }
+                ?: grid.labels?.getOrNull(cell.index)
                 ?: cell.name.substringAfterLast('/').removePrefix("ic_").replace('_', ' ').trim()
                     .takeIf { it.isNotEmpty() }
             view.contentDescription = label ?: view.context.getString(R.string.app_icon)
             view.tooltipText = label
-            view.setOnClickListener { onPick(cell.name) }
+            view.setOnClickListener { onPick(pack, cell.name) }
         }
 
-        private fun decode(view: android.widget.ImageView, name: String) {
+        private fun decode(view: android.widget.ImageView, pack: String, name: String, key: String) {
             val catalog = viewModel.appCatalog()
             runCatching {
                 decoder.execute {
                     // A cell scrolled past before its turn came needs nothing.
-                    if (view.tag != name) return@execute
-                    val icon = catalog.packDrawable(grid.packPackage, name) ?: return@execute
+                    if (view.tag != key) return@execute
+                    val icon = catalog.packDrawable(pack, name) ?: return@execute
                     main.post {
-                        decoded.put(name, icon)
-                        if (view.tag == name) view.setImageDrawable(icon.constantState?.newDrawable() ?: icon)
+                        decoded.put(key, icon)
+                        if (view.tag == key) view.setImageDrawable(icon.constantState?.newDrawable() ?: icon)
                     }
                 }
             }
@@ -604,6 +696,7 @@ object IconPickerSheet {
         private companion object {
             const val TYPE_ICON = 0
             const val TYPE_GAP = 1
+            const val TYPE_HEADER = 2
 
             // Threads decoding the picker's icons.
             const val DECODERS = 2

@@ -105,6 +105,7 @@ class BackupRoundTripTest {
         searchContactCards = true,
         searchCards = false,
         searchCalculator = false,
+        searchAddresses = false,
         searchHiddenApps = true,
         searchHistory = false,
         searchPrivateKeyboard = true,
@@ -293,6 +294,7 @@ class BackupRoundTripTest {
         assertEquals(0, decoded.prefs.dockPaddingH)
         assertEquals(0, decoded.prefs.drawerPaddingH)
         assertEquals(0, decoded.prefs.drawerPaddingV)
+        assertEquals(true, decoded.prefs.searchAddresses)
     }
 
     // The top row's own order was retired (#164): a backup or store that

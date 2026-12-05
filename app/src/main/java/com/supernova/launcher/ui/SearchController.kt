@@ -458,18 +458,8 @@ class SearchController(
         )
     }
 
-    private fun providerEnabled(id: String, hasCards: Boolean): Boolean {
-        val prefs = viewModel.state.value.prefs
-        return when (id) {
-            MathSearchProvider.ID -> prefs.searchCalculator
-            ShortcutSearchProvider.ID -> prefs.searchShortcuts
-            com.supernova.launcher.search.FolderSearchProvider.ID -> prefs.searchFolders
-            com.supernova.launcher.search.CardSearchProvider.ID -> prefs.searchCards && hasCards
-            ContactSearchProvider.ID -> prefs.searchContacts
-            com.supernova.launcher.search.CalendarSearchProvider.ID -> prefs.searchCalendar
-            else -> true
-        }
-    }
+    private fun providerEnabled(id: String, hasCards: Boolean): Boolean =
+        com.supernova.launcher.search.SearchSources.enabled(id, viewModel.state.value.prefs, hasCards)
 
     private fun onQueryChanged(surface: Surface, query: String) {
         if (query.isBlank()) {

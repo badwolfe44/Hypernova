@@ -73,6 +73,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -147,7 +149,11 @@ class LauncherViewModel(
 
     val state = combine(
         repository.modelFlow,
-        preferences.flow,
+        // A custom label font is read from its file here, off the main
+        // thread, before the settings naming it reach a screen (#122).
+        preferences.flow
+            .onEach { CustomLabelFont.warm(application, LabelConfig.decode(it.labelConfig).customFont) }
+            .flowOn(Dispatchers.IO),
         combine(appsFlow, privateSpaceFlow, pausedWorkFlow, ::Triple),
         currentPageFlow,
         iconGeneration
@@ -1349,6 +1355,32 @@ class LauncherViewModel(
             }
         }
         withContext(Dispatchers.IO) { CustomLabelFont.removeExcept(getApplication(), name) }
+    }
+
+    // Custom font... (#122): copies the picked file in and, once it loads as
+    // a font, makes it the custom font and chooses it, for every label
+    // (target null) or for one surface's own labels. Run here rather than
+    // by the settings screen, and to the end once started, so a rotation or
+    // Back while a large file copies neither loses the choice nor leaves the
+    // file in unused.
+    fun importLabelFont(uri: android.net.Uri, target: LabelContext?) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
+            val name = withContext(Dispatchers.IO) { CustomLabelFont.import(app, uri) }
+            if (name == null) {
+                android.widget.Toast.makeText(app, R.string.font_custom_failed, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            com.supernova.launcher.runLogged("save to the settings store") {
+                preferences.update(Pref.labelConfig) { stored ->
+                    val config = LabelConfig.decode(stored.labelConfig).withCustomFont(name)
+                    val chosen = target?.let { config.with(it, config.stored(it).copy(font = LabelFont.CUSTOM.name)) }
+                    (chosen ?: config).encode()
+                }
+                if (target == null) preferences.set(Pref.labelFont, LabelFont.CUSTOM)
+                withContext(Dispatchers.IO) { CustomLabelFont.removeExcept(app, name) }
+            }.onFailure { tellSaveFailed() }
+        }
     }
 
     // A setting changed from its stored value, in one edit (LauncherPreferences.update).

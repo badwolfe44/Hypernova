@@ -59,4 +59,19 @@ class CustomLabelFontTest {
         }
         assertTrue(empty.isFailure)
     }
+
+    // The font is read from its file once per name, absent included, and a
+    // new name (a new font) is read again: binds take it from the cache.
+    @Test
+    fun aFontIsReadOncePerName() {
+        val cache = NameCache<String>()
+        val reads = mutableListOf<String>()
+        val read: (String) -> String? = { reads += it; if (it == "gone") null else "face:$it" }
+        assertEquals("face:label_font_1", cache.get("label_font_1", read))
+        assertEquals("face:label_font_1", cache.get("label_font_1", read))
+        assertEquals(null, cache.get("gone", read))
+        assertEquals(null, cache.get("gone", read))
+        assertEquals("face:label_font_2", cache.get("label_font_2", read))
+        assertEquals(listOf("label_font_1", "gone", "label_font_2"), reads)
+    }
 }

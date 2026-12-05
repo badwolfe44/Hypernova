@@ -1170,6 +1170,8 @@
     <string name="onboarding_density_packed">Packed</string>
     <!-- A grid's size: rows by columns, as Settings shows it. -->
     <string name="onboarding_grid_size">%1$d × %2$d</string>
+    <string name="onboarding_bar_title">Search bar and drawer</string>
+    <string name="onboarding_bar_summary">Where the search bar sits on the home screen, and how the app drawer lays out your apps.</string>
     <string name="onboarding_search_title">How do you want to search?</string>
     <string name="onboarding_search_summary">How search opens, and what it looks through besides your apps. Contacts ask for access when you pick them.</string>
     <string name="onboarding_search_apps">Apps only</string>

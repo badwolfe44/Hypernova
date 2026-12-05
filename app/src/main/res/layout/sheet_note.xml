@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A notes card's note: its title, the note itself, then the checklist
+     (a tick box, the item, an x to remove it) and Add item. Changes save as
+     they are typed; Clear ticked items stands on the left, Done closes. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="@dimen/space_ml">
+
+    <include layout="@layout/sheet_handle" />
+
+    <TextView
+        android:id="@+id/noteTitle"
+        style="@style/SheetTitle"
+        android:ellipsize="end"
+        android:maxLines="1" />
+
+    <TextView
+        style="@style/SheetRowSubtitle"
+        android:paddingHorizontal="@dimen/space_ml"
+        android:text="@string/card_note_saved_hint" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_ml"
+                android:layout_marginVertical="@dimen/space_ms"
+                android:hint="@string/card_note_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/noteText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="top|start"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:minLines="3" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                style="@style/SheetSectionLabel"
+                android:text="@string/card_note_checklist" />
+
+            <LinearLayout
+                android:id="@+id/noteItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/space_ms" />
+
+            <Button
+                android:id="@+id/noteAddItem"
+                style="@style/Widget.Supernova.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_ms"
+                android:text="@string/card_note_add_item" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_ml"
+        tools:ignore="ButtonOrder">
+
+        <Button
+            android:id="@+id/noteClearTicked"
+            style="@style/Widget.Supernova.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/card_note_clear_ticked" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/noteDone"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/card_note_done" />
+    </LinearLayout>
+</LinearLayout>

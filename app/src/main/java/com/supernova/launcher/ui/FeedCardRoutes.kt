@@ -32,9 +32,10 @@ class FeedCardRoutes(
         bind = { info, cardId -> widgets().bindToCard(info, cardId) }
     )
 
-    fun edit(card: FeedCard?, newPlaces: Boolean = false, newCountdowns: Boolean = false) {
+    fun edit(card: FeedCard?, newPlaces: Boolean = false, newCountdowns: Boolean = false, newNotes: Boolean = false) {
         CustomCardEditorSheet.show(
-            activity, viewModel, card, widgetFlow = widgetFlow, newPlaces = newPlaces, newCountdowns = newCountdowns
+            activity, viewModel, card, widgetFlow = widgetFlow,
+            newPlaces = newPlaces, newCountdowns = newCountdowns, newNotes = newNotes
         )
     }
 
@@ -46,6 +47,7 @@ class FeedCardRoutes(
             onShortcuts = { edit(null) },
             onPlaces = { edit(null, newPlaces = true) },
             onCountdowns = { edit(null, newCountdowns = true) },
+            onNotes = { edit(null, newNotes = true) },
             requestCalendar = requestCalendar,
             requestContacts = requestContacts,
             requestPictures = requestPictures
@@ -62,7 +64,7 @@ class FeedCardRoutes(
         when (type) {
             FeaturedType.APP -> actions().launchApp(target)
             FeaturedType.SHORTCUT -> actions().launchShortcut(target)
-            FeaturedType.WIDGET, FeaturedType.PLACES, FeaturedType.COUNTDOWNS -> Unit
+            FeaturedType.WIDGET, FeaturedType.PLACES, FeaturedType.COUNTDOWNS, FeaturedType.NOTES -> Unit
         }
     }
 
@@ -119,6 +121,50 @@ class FeedCardRoutes(
         }
     }
 
+    // A notes card's note, straight from the card: a tap on it (or Edit
+    // note in its menu) opens the note sheet, which saves as it goes, each
+    // save against the card as it is stored then. A tick on the card saves
+    // at once; Clear ticked items offers Undo.
+    private fun editNote(card: FeedCard) {
+        fun stored() = viewModel.feedCards().firstOrNull { it.id == card.id }
+        val current = stored() ?: card
+        NoteSheet.show(
+            activity,
+            current.name.trim().ifEmpty { activity.getString(R.string.card_notes_label) },
+            com.supernova.launcher.feed.CardNotes.of(current)
+        ) { note ->
+            // A card removed meanwhile stays removed.
+            val now = stored() ?: return@show
+            viewModel.upsertFeedCard(com.supernova.launcher.feed.CardNotes.withNote(now, note))
+        }
+    }
+
+    private fun tickNote(card: FeedCard, index: Int, item: com.supernova.launcher.feed.CardCheckItem) {
+        val stored = viewModel.feedCards().firstOrNull { it.id == card.id } ?: return
+        viewModel.upsertFeedCard(com.supernova.launcher.feed.CardNotes.toggled(stored, index, item))
+    }
+
+    private fun clearTicked(card: FeedCard) {
+        fun stored() = viewModel.feedCards().firstOrNull { it.id == card.id }
+        val before = stored() ?: return
+        val beforeNote = com.supernova.launcher.feed.CardNotes.of(before)
+        val cleared = com.supernova.launcher.feed.CardNotes.clearedTicked(beforeNote)
+        viewModel.upsertFeedCard(before.copy(note = cleared))
+        com.google.android.material.snackbar.Snackbar
+            .make(
+                activity.findViewById(android.R.id.content), R.string.card_note_cleared,
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            )
+            .setAction(R.string.undo) {
+                // Back as the note was, if nothing else changed it meanwhile.
+                val now = stored() ?: return@setAction
+                if (com.supernova.launcher.feed.CardNotes.of(now) == cleared) {
+                    viewModel.upsertFeedCard(now.copy(note = beforeNote))
+                }
+            }
+            .show()
+    }
+
     // One binder per surface: the look is shared, the after-launch step is
     // not (search and the drawer close themselves, the feed stays). In the
     // feed a long-press picks the card up and opens its menu at once
@@ -143,7 +189,9 @@ class FeedCardRoutes(
                 labelForTarget = ::labelForCardTarget,
                 onMenu = { card, anchor, at -> showCardMenu(card, anchor, at, onResize, moves?.invoke()) },
                 onOpenPlace = { place, _ -> if (openPlace(place)) afterLaunch?.invoke() },
-                onCountdown = ::editCountdown
+                onCountdown = ::editCountdown,
+                onNote = ::editNote,
+                onNoteTick = ::tickNote
             ),
             longPressMenu = !inFeed
         )
@@ -225,6 +273,9 @@ class FeedCardRoutes(
         val rows = menuRows(
             widget = widget,
             countdowns = com.supernova.launcher.feed.CardCountdowns.isCountdowns(card),
+            notes = com.supernova.launcher.feed.CardNotes.isNotes(card),
+            notesTicked = com.supernova.launcher.feed.CardNotes.isNotes(card) &&
+                com.supernova.launcher.feed.CardNotes.hasTicked(com.supernova.launcher.feed.CardNotes.of(card)),
             fillPage = card.fillPage,
             canResize = onResize != null,
             widgetSettings = widget && widgets().isReconfigurable(card.appWidgetId),
@@ -238,6 +289,8 @@ class FeedCardRoutes(
                 MenuRow.ADD -> add()
                 MenuRow.EDIT -> edit(card)
                 MenuRow.ADD_COUNTDOWN -> addCountdown(card)
+                MenuRow.EDIT_NOTE -> editNote(card)
+                MenuRow.CLEAR_TICKED -> clearTicked(card)
                 MenuRow.RESIZE -> onResize?.invoke(card, anchor)
                 MenuRow.FULLSCREEN, MenuRow.FULLSCREEN_OFF ->
                     viewModel.upsertFeedCard(card.copy(fillPage = !card.fillPage))
@@ -256,6 +309,8 @@ class FeedCardRoutes(
         ADD(R.string.card_menu_add),
         EDIT(R.string.card_menu_edit),
         ADD_COUNTDOWN(R.string.card_countdown_add),
+        EDIT_NOTE(R.string.card_note_edit),
+        CLEAR_TICKED(R.string.card_note_clear_ticked),
         RESIZE(R.string.card_menu_resize),
         FULLSCREEN(R.string.card_menu_fullscreen),
         FULLSCREEN_OFF(R.string.card_menu_fullscreen_off),
@@ -276,10 +331,13 @@ class FeedCardRoutes(
         // widget offers it once placed. steps are the moves the card can
         // make in the feed (none elsewhere), just before Remove, and moveTo
         // a Move to… list after them (#109) when it has somewhere to go. A
-        // countdowns card takes a new date from here, under Edit.
+        // countdowns card takes a new date from here, under Edit; a notes
+        // card opens its note, and clears its ticked items while it has any.
         internal fun menuRows(
             widget: Boolean,
             countdowns: Boolean = false,
+            notes: Boolean = false,
+            notesTicked: Boolean = false,
             fillPage: Boolean,
             canResize: Boolean,
             widgetSettings: Boolean,
@@ -289,6 +347,8 @@ class FeedCardRoutes(
             add(MenuRow.ADD)
             add(MenuRow.EDIT)
             if (countdowns) add(MenuRow.ADD_COUNTDOWN)
+            if (notes) add(MenuRow.EDIT_NOTE)
+            if (notes && notesTicked) add(MenuRow.CLEAR_TICKED)
             if (widget && canResize && !fillPage) add(MenuRow.RESIZE)
             if (widget) add(if (fillPage) MenuRow.FULLSCREEN_OFF else MenuRow.FULLSCREEN)
             if (widget && widgetSettings) add(MenuRow.WIDGET_SETTINGS)

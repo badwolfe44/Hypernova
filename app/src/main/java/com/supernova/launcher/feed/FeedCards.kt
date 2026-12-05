@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 //               flattened provider component for post-restore rebinds.
 //   PLACES   -> no target: the card's places list is its content.
 //   COUNTDOWNS -> no target: the card's countdowns list is its content.
+//   NOTES    -> no target: the card's note is its content.
 @Serializable
 data class FeedCard(
     val id: String,
@@ -57,7 +58,11 @@ data class FeedCard(
     // A countdowns card's dates (featuredType COUNTDOWNS), counted down to
     // on the card (CardCountdowns). Empty, as every older store and backup
     // has it, and on every other kind of card.
-    val countdowns: List<CardCountdown> = emptyList()
+    val countdowns: List<CardCountdown> = emptyList(),
+    // A notes card's note and checklist (featuredType NOTES), typed in on
+    // the card (CardNotes). Null, as every older store and backup has it,
+    // and on every other kind of card; a notes card without one is empty.
+    val note: CardNote? = null
 ) {
     // The stored widget height, kept to the stepper's range: a backup or an
     // old store may hold anything.
@@ -83,6 +88,9 @@ data class FeedCard(
 
         // A countdowns card not yet holding any date: the editor fills it.
         fun newCountdownsCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.COUNTDOWNS.name)
+
+        // A notes card with nothing written on it yet.
+        fun newNotesCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.NOTES.name)
     }
 }
 
@@ -93,7 +101,9 @@ enum class FeaturedType {
     // A list of saved places (FeedCard.places), never an action.
     PLACES,
     // A list of dates counted down to (FeedCard.countdowns), never an action.
-    COUNTDOWNS;
+    COUNTDOWNS,
+    // A plain-text note and a checklist (FeedCard.note), never an action.
+    NOTES;
 
     companion object {
         fun fromName(name: String?): FeaturedType? =
@@ -134,6 +144,21 @@ data class CardCountdown(
     val date: String = "",
     val minute: Int? = null,
     val yearly: Boolean = false
+)
+
+// A notes card's content: a plain-text note, and a checklist under it,
+// each item its text and whether it is ticked. Typed in by the user and
+// kept on the phone (CardNotes).
+@Serializable
+data class CardNote(
+    val text: String = "",
+    val items: List<CardCheckItem> = emptyList()
+)
+
+@Serializable
+data class CardCheckItem(
+    val text: String = "",
+    val done: Boolean = false
 )
 
 // One tappable chip under a card. type/target reuse the FeaturedType names and

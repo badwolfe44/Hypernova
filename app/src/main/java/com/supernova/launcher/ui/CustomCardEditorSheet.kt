@@ -17,6 +17,7 @@ import com.supernova.launcher.databinding.SheetCardEditorBinding
 import com.supernova.launcher.feed.CardAction
 import com.supernova.launcher.feed.CardCountdowns
 import com.supernova.launcher.feed.CardItems
+import com.supernova.launcher.feed.CardNotes
 import com.supernova.launcher.feed.CardPlace
 import com.supernova.launcher.feed.CardPlaces
 import com.supernova.launcher.feed.FeaturedType
@@ -34,7 +35,9 @@ import java.util.UUID
 // - places: a live preview and the list of saved places, each a name and
 //   an address or coordinates, typed in (CardPlaces);
 // - countdowns: a live preview and the list of dates, each a title, a day,
-//   an optional time and Every year (CardCountdowns).
+//   an optional time and Every year (CardCountdowns);
+// - notes: a live preview and Edit note, which opens the note sheet; the
+//   card's name is the note's title (CardNotes).
 // Only Save commits; Cancel and Back leave the card as it was. Remove offers
 // Undo.
 object CustomCardEditorSheet {
@@ -62,6 +65,8 @@ object CustomCardEditorSheet {
         // A countdowns card's dates, less those whose day is over (the
         // card no longer shows them), so a save drops them.
         val countdowns = CardCountdowns.current(base.countdowns, java.time.LocalDate.now()).toMutableList()
+        // A notes card's note.
+        var note = CardNotes.of(base)
     }
 
     fun show(
@@ -76,7 +81,9 @@ object CustomCardEditorSheet {
         // and shortcuts.
         newPlaces: Boolean = false,
         // Or a countdowns card.
-        newCountdowns: Boolean = false
+        newCountdowns: Boolean = false,
+        // Or a notes card.
+        newNotes: Boolean = false
     ) {
         val binding = SheetCardEditorBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -91,12 +98,14 @@ object CustomCardEditorSheet {
             when {
                 newPlaces -> FeedCard.newPlacesCard(id)
                 newCountdowns -> FeedCard.newCountdownsCard(id)
+                newNotes -> FeedCard.newNotesCard(id)
                 else -> FeedCard(id = id)
             }
         }
         val widget = CardItems.isWidget(base)
         val places = CardPlaces.isPlaces(base)
         val countdowns = CardCountdowns.isCountdowns(base)
+        val notes = CardNotes.isNotes(base)
         val draft = Draft(base)
         binding.cardName.setText(base.name)
         binding.cardFrame.isChecked = base.showFrame
@@ -111,7 +120,8 @@ object CustomCardEditorSheet {
                 drawerSchedule = draft.drawerSchedule,
                 feedSchedule = draft.feedSchedule,
                 places = if (places) CardPlaces.cleaned(draft.places) else base.places,
-                countdowns = if (countdowns) CardCountdowns.cleaned(draft.countdowns) else base.countdowns
+                countdowns = if (countdowns) CardCountdowns.cleaned(draft.countdowns) else base.countdowns,
+                note = if (notes) CardNotes.cleaned(draft.note) else base.note
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -121,7 +131,7 @@ object CustomCardEditorSheet {
         val shortcutsOnly = if (widget) View.GONE else View.VISIBLE
         val widgetOnly = if (widget) View.VISIBLE else View.GONE
         binding.cardPreviewWell.visibility = shortcutsOnly
-        binding.cardLargeTileRow.visibility = if (places || countdowns) View.GONE else shortcutsOnly
+        binding.cardLargeTileRow.visibility = if (places || countdowns || notes) View.GONE else shortcutsOnly
         binding.cardWidgetRow.visibility = widgetOnly
         binding.cardFrameRow.visibility = widgetOnly
         binding.cardFullscreenRow.visibility = widgetOnly
@@ -134,6 +144,7 @@ object CustomCardEditorSheet {
                 widget -> R.string.card_widget_items
                 places -> R.string.card_places_label
                 countdowns -> R.string.card_countdowns_label
+                notes -> R.string.card_notes_label
                 else -> R.string.card_items_label
             }
         )
@@ -208,8 +219,11 @@ object CustomCardEditorSheet {
 
         // An apps-and-shortcuts card saves once it holds one: empty, it was
         // a blank plate in the feed. A places card, once it holds a place;
-        // a countdowns card, once it holds a date.
-        if (countdowns) {
+        // a countdowns card, once it holds a date. A notes card saves empty:
+        // it asks for its note on the card.
+        if (notes) {
+            bindNote(activity, binding, draft) { refreshPreview() }
+        } else if (countdowns) {
             bindCountdowns(activity, binding, draft) {
                 refreshPreview()
                 binding.cardSave.isEnabled = draft.countdowns.isNotEmpty()
@@ -617,6 +631,33 @@ object CustomCardEditorSheet {
         refresh()
     }
 
+    // ---- Notes ----
+    // Edit note opens the note sheet on the draft: what it writes shows in
+    // the preview, and the editor's Save keeps it.
+    private fun bindNote(
+        activity: AppCompatActivity,
+        binding: SheetCardEditorBinding,
+        draft: Draft,
+        onChanged: () -> Unit
+    ) {
+        binding.cardItems.removeAllViews()
+        binding.cardItemsCount.text = ""
+        binding.cardItems.addView(
+            actionChip(activity, activity.getString(R.string.card_note_edit)) {
+                NoteSheet.show(
+                    activity,
+                    binding.cardName.text?.toString()?.trim().orEmpty()
+                        .ifEmpty { activity.getString(R.string.card_notes_label) },
+                    draft.note
+                ) {
+                    draft.note = it
+                    onChanged()
+                }
+            }
+        )
+        onChanged()
+    }
+
     private fun itemChip(
         context: Context,
         icon: android.graphics.drawable.Drawable?,
@@ -664,8 +705,11 @@ object CustomCardEditorSheet {
         )
     }
 
-    private fun addChip(context: Context, onTap: () -> Unit): View = TextView(context).apply {
-        text = context.getString(R.string.card_items_add)
+    private fun addChip(context: Context, onTap: () -> Unit): View =
+        actionChip(context, context.getString(R.string.card_items_add), onTap)
+
+    private fun actionChip(context: Context, label: String, onTap: () -> Unit): View = TextView(context).apply {
+        text = label
         gravity = Gravity.CENTER
         minHeight = context.dp(44)
         setPadding(context.dp(16), 0, context.dp(16), 0)

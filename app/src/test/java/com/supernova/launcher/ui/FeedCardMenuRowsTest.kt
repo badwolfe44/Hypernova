@@ -18,6 +18,22 @@ class FeedCardMenuRowsTest {
     }
 
     @Test
+    fun notesCardOpensItsNoteAndClearsTickedOnlyWithSome() {
+        assertEquals(
+            listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.EDIT_NOTE, MenuRow.REMOVE),
+            FeedCardRoutes.menuRows(
+                widget = false, notes = true, fillPage = false, canResize = true, widgetSettings = false
+            )
+        )
+        assertEquals(
+            listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.EDIT_NOTE, MenuRow.CLEAR_TICKED, MenuRow.REMOVE),
+            FeedCardRoutes.menuRows(
+                widget = false, notes = true, notesTicked = true, fillPage = false, canResize = true, widgetSettings = false
+            )
+        )
+    }
+
+    @Test
     fun countdownsCardAddsADateUnderEdit() {
         assertEquals(
             listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.ADD_COUNTDOWN, MenuRow.REMOVE),

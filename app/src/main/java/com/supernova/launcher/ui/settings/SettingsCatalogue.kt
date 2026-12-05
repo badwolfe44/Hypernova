@@ -3355,6 +3355,7 @@ object SettingsCatalogue {
                     com.supernova.launcher.feed.CardCountdowns.current(card.countdowns, java.time.LocalDate.now()).size.let {
                         context.resources.getQuantityString(R.plurals.card_countdowns_summary, it, it)
                     }
+                com.supernova.launcher.feed.CardNotes.isNotes(card) -> notesSummary(context, card)
                 else -> com.supernova.launcher.feed.CardItems.of(card).size.let {
                     context.resources.getQuantityString(R.plurals.card_items_summary, it, it)
                 }
@@ -3363,8 +3364,21 @@ object SettingsCatalogue {
         return parts.joinToString(" \u00b7 ")
     }
 
+    // A notes card's row: its to-dos when it has a checklist, else "Note",
+    // or "Empty note" with nothing written.
+    private fun notesSummary(context: Context, card: com.supernova.launcher.feed.FeedCard): String {
+        val note = com.supernova.launcher.feed.CardNotes.of(card)
+        val items = com.supernova.launcher.feed.CardNotes.shownItems(note).size
+        return when {
+            items > 0 -> context.resources.getQuantityString(R.plurals.card_notes_items_summary, items, items)
+            note.text.isNotBlank() -> context.getString(R.string.card_notes_summary_text)
+            else -> context.getString(R.string.card_notes_summary_empty)
+        }
+    }
+
     // An unnamed card's row: its featured app or widget, "Places" for a
-    // places card, "Countdowns" for a countdowns card, else "Card".
+    // places card, "Countdowns" for a countdowns card, "Note" for a notes
+    // card, else "Card".
     private fun cardFallbackName(context: Context, card: com.supernova.launcher.feed.FeedCard): String {
         val widgetId = card.appWidgetId
         val label = if (com.supernova.launcher.feed.CardItems.isWidget(card) && widgetId != null) {
@@ -3380,6 +3394,9 @@ object SettingsCatalogue {
         }
         if (label == null && com.supernova.launcher.feed.CardCountdowns.isCountdowns(card)) {
             return context.getString(R.string.card_countdowns_label)
+        }
+        if (label == null && com.supernova.launcher.feed.CardNotes.isNotes(card)) {
+            return context.getString(R.string.card_notes_label)
         }
         return label ?: context.getString(R.string.card_untitled)
     }

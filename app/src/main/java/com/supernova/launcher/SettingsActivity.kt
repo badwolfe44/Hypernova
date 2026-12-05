@@ -877,6 +877,13 @@ class SettingsActivity : AppCompatActivity() {
                             newCountdowns = true
                         )
                     },
+                    onNotes = {
+                        com.supernova.launcher.ui.CustomCardEditorSheet.show(
+                            this, viewModel, null,
+                            undoAnchor = binding.settingsTabs.takeIf { it.isVisible },
+                            newNotes = true
+                        )
+                    },
                     requestCalendar = ::requestFeedCalendarIfNeeded,
                     requestContacts = ::requestFeedContactsIfNeeded,
                     requestPictures = ::requestFeedPicturesIfNeeded

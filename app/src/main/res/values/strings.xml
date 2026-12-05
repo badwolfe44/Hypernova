@@ -1743,6 +1743,26 @@
         <item quantity="one">In %d day</item>
         <item quantity="other">In %d days</item>
     </plurals>
+    <string name="feed_add_notes">Notes</string>
+    <string name="feed_add_notes_desc">A quick note and a checklist, saved as you type</string>
+    <string name="card_notes_label">Note</string>
+    <string name="card_notes_empty">Tap to write a note</string>
+    <string name="card_note_edit">Edit note</string>
+    <string name="card_note_hint">Note</string>
+    <string name="card_note_checklist">Checklist</string>
+    <string name="card_note_add_item">+  Add item</string>
+    <string name="card_note_item_hint">To-do</string>
+    <string name="card_note_clear_ticked">Clear ticked items</string>
+    <string name="card_note_cleared">Ticked items cleared</string>
+    <string name="card_note_full">This checklist is full: clear some items first</string>
+    <string name="card_note_done">Done</string>
+    <string name="card_note_saved_hint">Changes are saved as you type</string>
+    <string name="card_notes_summary_text">Note</string>
+    <string name="card_notes_summary_empty">Empty note</string>
+    <plurals name="card_notes_items_summary">
+        <item quantity="one">%d to-do</item>
+        <item quantity="other">%d to-dos</item>
+    </plurals>
     <string name="feed_ready_made">Ready-made cards</string>
     <string name="card_menu_remove">Remove</string>
     <string name="card_removed">Card removed</string>

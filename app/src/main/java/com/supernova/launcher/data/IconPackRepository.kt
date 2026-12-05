@@ -81,6 +81,12 @@ class IconPackRepository(private val context: Context) {
 
     fun loadedPack(): String? = loadedPackage
 
+    // Labs' and Data and privacy's clear: the next load works the density
+    // and the night check out afresh rather than reading them back.
+    fun forgetProbes() {
+        context.getSharedPreferences(PROBE_CACHE, Context.MODE_PRIVATE).edit(commit = true) { clear() }
+    }
+
     fun reload() {
         synchronized(browsed) { browsed.evictAll() }
         val pack = loadedPackage ?: return

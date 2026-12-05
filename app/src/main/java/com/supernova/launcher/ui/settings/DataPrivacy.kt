@@ -21,6 +21,7 @@ object DataPrivacy {
         LocalData.SHARED_FILES -> R.string.data_shared_files
         LocalData.APP_LIST -> R.string.data_app_list
         LocalData.RECOVERY_COPIES -> R.string.data_recovery_copies
+        LocalData.IMPORT_LEFTOVERS -> R.string.data_import_leftovers
     }
 
     @StringRes
@@ -34,6 +35,7 @@ object DataPrivacy {
         LocalData.SHARED_FILES -> R.string.data_shared_files_summary
         LocalData.APP_LIST -> R.string.data_app_list_summary
         LocalData.RECOVERY_COPIES -> R.string.data_recovery_copies_summary
+        LocalData.IMPORT_LEFTOVERS -> R.string.data_import_leftovers_summary
     }
 
     @StringRes
@@ -47,6 +49,7 @@ object DataPrivacy {
         LocalData.SHARED_FILES -> R.string.data_clear_shared_files_message
         LocalData.APP_LIST -> R.string.data_clear_app_list_message
         LocalData.RECOVERY_COPIES -> R.string.data_clear_recovery_copies_message
+        LocalData.IMPORT_LEFTOVERS -> R.string.data_clear_import_leftovers_message
     }
 
     // "12 apps", "3 backups · 240 kB", or a size alone for one file or a
@@ -62,7 +65,7 @@ object DataPrivacy {
                 resources.getQuantityString(R.plurals.data_amount_searches, amount.count, amount.count)
             LocalData.AUTO_BACKUPS ->
                 resources.getQuantityString(R.plurals.data_amount_backups, amount.count, amount.count)
-            LocalData.SHARED_FILES, LocalData.RECOVERY_COPIES ->
+            LocalData.SHARED_FILES, LocalData.RECOVERY_COPIES, LocalData.IMPORT_LEFTOVERS ->
                 resources.getQuantityString(R.plurals.data_amount_files, amount.count, amount.count)
             LocalData.CRASH_LOG, LocalData.ICON_CACHE, LocalData.APP_LIST -> null
         }

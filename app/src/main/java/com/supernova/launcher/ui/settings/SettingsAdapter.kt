@@ -598,6 +598,16 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                 binding.root.setOnClickListener(null)
                 binding.root.isClickable = false
             }
+            // The tap's action named, when the row's look names one and the
+            // tap is the row's own (not leading to the row it waits on).
+            val clickLabel = item.look.clickLabel
+                .takeIf { it != 0 && item.look.tappable && blocked == null && waitsFor == null }
+            androidx.core.view.ViewCompat.replaceAccessibilityAction(
+                binding.root,
+                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                clickLabel?.let(binding.root.context::getString),
+                null
+            )
             val longPress = item.onLongClick
             if (longPress != null) {
                 binding.root.setOnLongClickListener {

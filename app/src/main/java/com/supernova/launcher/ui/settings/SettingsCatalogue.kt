@@ -2436,7 +2436,8 @@ object SettingsCatalogue {
     ).apply { describedBy(summary) }
 
     // A Data and privacy row: what the data is for, then how much is kept
-    // once measured; the bin at its end says a tap clears it.
+    // once measured; the bin at its end says a tap clears it, and TalkBack
+    // says so in words ("double-tap to Clear").
     private fun localDataRow(
         context: Context,
         actions: Actions,
@@ -2450,7 +2451,7 @@ object SettingsCatalogue {
                 ?: summary
         },
         onClick = { actions.clearLocalData(kind) },
-        look = SettingItem.RowLook(end = R.drawable.glyph_clear)
+        look = SettingItem.RowLook(end = R.drawable.glyph_clear, clickLabel = R.string.data_clear)
     ).describedBy(DataPrivacy.summary(kind))
 
     // In the phone's 12- or 24-hour style.

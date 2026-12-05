@@ -507,8 +507,10 @@ class AppCatalog(
     }
 
     // Labs' Clear icon cache: the pack is read again, since it may have
-    // been updated since it was parsed, and every icon renders afresh.
+    // been updated since it was parsed, and every icon renders afresh. What
+    // was worked out about the pack goes too, so nothing of it is kept.
     fun clearIconCache() = synchronized(renderLock) {
+        iconPacks.forgetProbes()
         iconPacks.reload()
         diskIcons.clear()
         iconCache.evictAll()

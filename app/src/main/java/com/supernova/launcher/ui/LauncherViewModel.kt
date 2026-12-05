@@ -2073,8 +2073,11 @@ class LauncherViewModel(
             is PickedBackup.Own -> picked
             is PickedBackup.Other -> PickedBackup.Other(
                 picked.layout,
-                runCatching { com.supernova.launcher.data.imports.ImportSummary.of(picked.layout, ::isInstalled) }
-                    .getOrNull()
+                runCatching {
+                    com.supernova.launcher.data.imports.ImportSummary.of(
+                        picked.layout, catalog.ownUserSerial(), ::isInstalled
+                    )
+                }.getOrNull()
             )
         }
     }

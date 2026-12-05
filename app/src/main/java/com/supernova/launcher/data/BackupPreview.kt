@@ -25,7 +25,9 @@ internal data class BackupPreview(
     val layoutVersion: Int,
     // Saved by a newer Supernova: what this one doesn't know is left out.
     val newer: Boolean,
-    val adjustments: List<BackupAdjustment>
+    val adjustments: List<BackupAdjustment>,
+    // Exported with Include usage data on (#111).
+    val usage: Boolean = false
 ) {
     companion object {
         // As the repository reads a backup, so a file this refuses is one
@@ -57,7 +59,8 @@ internal data class BackupPreview(
                 exportedAtEpochMs = payload.exportedAtEpochMs.coerceAtLeast(0L),
                 layoutVersion = payload.model.version,
                 newer = payload.model.version > CURRENT_MODEL_VERSION,
-                adjustments = adjustments(migrated, clamped) + settingAdjustments(payload.prefs)
+                adjustments = adjustments(migrated, clamped) + settingAdjustments(payload.prefs),
+                usage = payload.usage?.isEmpty == false
             )
         }
 

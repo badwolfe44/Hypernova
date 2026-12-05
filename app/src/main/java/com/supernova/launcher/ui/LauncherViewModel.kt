@@ -2325,7 +2325,8 @@ class LauncherViewModel(
         regenerateSmartFolders(freshInstall = true)
     }
 
-    suspend fun exportBackup(): String = repository.exportBackup(state.value.prefs)
+    // With the usage history when Include usage data is on (#111).
+    suspend fun exportBackup(): String = repository.exportBackup(state.value.prefs, preferences.usageForExport())
 
     fun autoBackups(): List<java.io.File> = repository.autoBackups()
 
@@ -2406,8 +2407,25 @@ class LauncherViewModel(
         raw: String,
         parts: com.supernova.launcher.data.RestoreParts = com.supernova.launcher.data.RestoreParts.BOTH
     ): LauncherRepository.ImportResult = withContext(Dispatchers.IO) {
-        repository.importBackup(raw, preferences.snapshot(), ::isInstalled, widgetBoundCheck(), parts = parts)
+        val result = repository.importBackup(raw, preferences.snapshot(), ::isInstalled, widgetBoundCheck(), parts = parts)
+        result.copy(usage = result.usage?.takeIf { mergeRestoredUsage(it) })
     }
+
+    // A backup's usage history (#111) added to this phone's, after its
+    // settings have been written: the private space's entries never go in,
+    // nor the hidden apps' (the restored list) while Keep hidden apps out of
+    // history is on (#105), nor searches the restored settings keep no
+    // history of. A failure here leaves the restore itself standing; the
+    // toast then doesn't speak of usage data.
+    private suspend fun mergeRestoredUsage(usage: com.supernova.launcher.data.BackupUsage): Boolean =
+        com.supernova.launcher.runLogged("restore usage data") {
+            val privateSerial = privateSpaceFlow.value?.userSerial
+            val keepHiddenOut = preferences.keepHiddenOutOfUsage()
+            val restored = preferences.snapshot()
+            preferences.mergeUsage(usage, searches = com.supernova.launcher.search.RecentSearches.keeps(restored)) {
+                UsagePrivacy.forgets(it, privateSerial, restored.hiddenApps, keepHiddenOut)
+            }
+        }.isSuccess
 
     // A backup file the user picked: Supernova's own, or another launcher's,
     // whose home screen is brought over.

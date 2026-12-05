@@ -1070,12 +1070,15 @@ class LauncherRepository(private val context: Context) {
             deleteAutoBackupIn(autoBackupDir, file)
         }
 
-    suspend fun exportBackup(prefs: LauncherPrefs): String {
+    // usage: the usage history, for an export taken with Include usage data
+    // on (#111); automatic backups never carry it.
+    suspend fun exportBackup(prefs: LauncherPrefs, usage: BackupUsage? = null): String {
         val model = modelFlow.first()
         val payload = BackupPayload(
             exportedAtEpochMs = System.currentTimeMillis(),
             model = model,
-            prefs = prefs
+            prefs = prefs,
+            usage = usage
         )
         return json.encodeToString(payload)
     }
@@ -1089,15 +1092,24 @@ class LauncherRepository(private val context: Context) {
         // Icons kept greyed for apps not installed here (#103).
         val placeholders: Int = 0,
         // Only the settings came back (#110): no items to count.
-        val settingsOnly: Boolean = false
+        val settingsOnly: Boolean = false,
+        // The backup's usage history (#111), on this phone's user, when the
+        // file had it and its settings came back; the caller merges it.
+        val usage: BackupUsage? = null
     ) {
         // What an import tells the user: "Restored 12 items, skipped 1
         // missing app".
         fun summary(res: Resources): String = buildString {
             if (settingsOnly) {
                 append(res.getString(R.string.backup_imported_settings))
-                return@buildString
+            } else {
+                appendItems(res)
             }
+            // ", with usage data": what the backup held of it came back.
+            if (usage != null && !usage.isEmpty) append(res.getString(R.string.backup_imported_usage))
+        }
+
+        private fun StringBuilder.appendItems(res: Resources) {
             append(res.getQuantityString(R.plurals.backup_imported_count, restored, restored))
             if (droppedMissingApps > 0) {
                 append(res.getQuantityString(R.plurals.backup_dropped_apps, droppedMissingApps, droppedMissingApps))
@@ -1130,13 +1142,16 @@ class LauncherRepository(private val context: Context) {
             throw com.supernova.launcher.data.imports.UnreadableBackupException("not a launcher backup")
         }
         val read = withRetiredFolderSort(raw, payload)
-        return restore(
+        val restored = restore(
             read.copy(prefs = parts.prefs(read.prefs, currentPrefs)),
             currentPrefs, isInstalled, widgetBound, snapshotFirst,
             settingsFromFile = parts.settings,
             layoutFromFile = parts.layout,
             cardsFromFile = parts.layout
         )
+        // The usage history (#111) goes with the settings: a file without
+        // it, or Home screen layout only, leaves this phone's as it is.
+        return restored.copy(usage = UsageBackup.restored(payload.usage, parts, ownUserSerial))
     }
 
     // A backup from before the folder A-Z setting was retired, taken with it

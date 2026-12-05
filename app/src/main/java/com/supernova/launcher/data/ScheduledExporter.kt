@@ -74,7 +74,9 @@ class ScheduledExporter(
             // A folder gone is said under the row, not noted in the crash
             // log: it would be again at every hourly retry.
             val failure = try {
-                write(state.folder.toUri(), repository.exportBackup(preferences.snapshot()), state.keep, now)
+                // With the usage history when Include usage data is on (#111).
+                val payload = repository.exportBackup(preferences.snapshot(), preferences.usageForExport())
+                write(state.folder.toUri(), payload, state.keep, now)
                 null
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

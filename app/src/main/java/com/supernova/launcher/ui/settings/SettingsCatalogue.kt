@@ -129,6 +129,10 @@ object SettingsCatalogue {
         // the layout and prefs, re-run the onboarding wizard, and the
         // exit-and-relaunch process restart.
         val shareBackup: () -> Unit = {},
+        // Include usage data (#111): the export option, kept beside the
+        // settings (BackupOptions).
+        val includeUsageInBackups: () -> Boolean = { com.supernova.launcher.data.BackupOptions.DEFAULT_INCLUDE_USAGE },
+        val setIncludeUsageInBackups: (Boolean) -> Unit = {},
         // Scheduled export: its state as last read, the system's folder
         // picker, the schedule and count, and an export now.
         val scheduledExport: () -> com.supernova.launcher.data.ScheduledExport = {
@@ -2621,6 +2625,15 @@ object SettingsCatalogue {
                     onClick = actions.removeMissingApps
                 ),
                 SettingItem.Row(R.string.share_backup, onClick = actions.shareBackup),
+                // Launch counts and recents in the exports above and below
+                // (#111), off unless turned on; they come back with the
+                // settings.
+                SettingItem.Toggle(
+                    R.string.backup_include_usage,
+                    get = { actions.includeUsageInBackups() },
+                    set = actions.setIncludeUsageInBackups,
+                    subtitle = R.string.backup_include_usage_summary
+                ).keptOutside(com.supernova.launcher.data.BackupOptions.DEFAULT_INCLUDE_USAGE),
                 // A backup written into a folder of the user's on a
                 // schedule (ScheduledExport): how often, where, how many
                 // are kept there, and how the last one went.

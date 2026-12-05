@@ -37,10 +37,25 @@ object AppMatcher {
         return (exact.ifEmpty { found }).map { it.first }
     }
 
-    fun match(label: String, query: String): Match? {
+    // A name in another script also answers to its Latin form (LatinNames),
+    // when the phone has worked one out.
+    fun match(label: String, query: String): Match? = matchWith(label, query) { LatinNames.of(it) }
+
+    // The same, with the Latin form given.
+    fun match(label: String, query: String, latin: String?): Match? = matchWith(label, query) { latin }
+
+    private inline fun matchWith(label: String, query: String, latinOf: (String) -> String?): Match? {
         val q = fold(query.trim())
         if (q.isEmpty()) return null
         val l = fold(label)
+        matchFolded(l, q)?.let { return it }
+        val latin = latinOf(l) ?: return null
+        // The Latin form's letters are not the label's: it ranks the same,
+        // with nothing to embolden.
+        return matchFolded(fold(latin), q)?.let { Match(it.tier, emptyList()) }
+    }
+
+    private fun matchFolded(l: String, q: String): Match? {
         if (l.startsWith(q)) return Match(TIER_PREFIX, listOf(0 until q.length))
         val starts = wordStarts(l)
         for (s in starts) {

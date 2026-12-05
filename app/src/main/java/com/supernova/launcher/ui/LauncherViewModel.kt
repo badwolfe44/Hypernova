@@ -360,6 +360,12 @@ class LauncherViewModel(
         viewModelScope.launch {
             repository.modelFlow.map { it.appOverrides }.distinctUntilChanged().collect { overrides ->
                 withContext(Dispatchers.Default) { catalog.applyOverrides(overrides) }
+                // A name the user gave is found by its Latin form too.
+                launch(Dispatchers.Default) {
+                    com.supernova.launcher.runLogged("work out Latin app names") {
+                        com.supernova.launcher.search.LatinNames.warm(overrides.values.mapNotNull { it.customLabel })
+                    }
+                }
                 // As above: the first emission only settles the overrides.
                 val firstConfig = !overridesApplied
                 overridesApplied = true
@@ -506,6 +512,17 @@ class LauncherViewModel(
         appListCache.save(apps)
         pruneUninstalled(apps)
         catalog.warmIcons(apps)
+        warmLatinNames(apps)
+    }
+
+    // The Latin forms of names in other scripts, for search (LatinNames):
+    // worked out here, off the main thread, for the names the apps have and
+    // the ones the user gave them.
+    private suspend fun warmLatinNames(apps: List<LaunchableApp>) {
+        val custom = repository.modelFlow.first().appOverrides.values.mapNotNull { it.customLabel }
+        com.supernova.launcher.runLogged("work out Latin app names") {
+            com.supernova.launcher.search.LatinNames.warm(apps.map { it.label } + custom)
+        }
     }
 
     private val appListCache by lazy { com.supernova.launcher.data.AppListCache(getApplication()) }
@@ -643,6 +660,7 @@ class LauncherViewModel(
         // screen's icons first, after a redraw (#288); all hits otherwise.
         catalog.warmIcons(homeApps(repository.modelFlow.first()) + apps)
         if (stale) iconGeneration.value += 1
+        warmLatinNames(apps)
     }
 
     // An app was updated since the last scan: its icon may have changed.

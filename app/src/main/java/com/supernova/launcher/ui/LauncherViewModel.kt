@@ -62,7 +62,9 @@ import com.supernova.launcher.gesture.NovaGestures
 import com.supernova.launcher.onboarding.DefaultLayoutBuilder
 import com.supernova.launcher.ui.ScrollEffect
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -127,9 +129,6 @@ class LauncherViewModel(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
-
-    // Each rescan's number, so Reload app list can wait for its own.
-    private val scans = ScanTickets()
 
     // What state holds until the first real one: not loaded, but with the
     // settings as the process last read them rather than the defaults. A
@@ -251,12 +250,11 @@ class LauncherViewModel(
                 // to nothing. It also starves the rescan while a long burst
                 // keeps arriving, where this scans every COALESCE_MS.
                 if (!immediate) delay(REFRESH_COALESCE_MS)
+                // Ended only once it is done: one cancelled with its view
+                // model (Settings closed) read the apps but warmed nothing.
                 val ticket = scans.begin()
-                try {
-                    doRefresh()
-                } finally {
-                    scans.end(ticket)
-                }
+                doRefresh()
+                scans.end(ticket)
             }
         }
         // Labs' Reload app list, asked for in any activity: every view
@@ -1313,15 +1311,24 @@ class LauncherViewModel(
 
     // Labs' Reload app list (#112): every app, its name and its icon read
     // again, as a restart would, without force-stopping the launcher. The
-    // shared catalog's icons and enumerated apps go first, then every view
-    // model lists the apps afresh; onDone runs on the main thread once this
-    // one's scan, begun after the clear, has finished. Nothing is saved.
-    fun reloadAppList(onDone: () -> Unit) = viewModelScope.launch {
-        withContext(Dispatchers.Default) { catalog.forgetApps() }
-        val ticket = scans.current()
-        appListReloads.emit(Unit)
-        scans.awaitAfter(ticket)
-        onDone()
+    // shared catalog's apps and icons are read afresh first, then every view
+    // model lists the apps again; onDone runs on the main thread once a
+    // scan begun after that has finished. Nothing is saved. In the process's
+    // scope, not this view model's: leaving Settings soon after the tap
+    // cleared it, which stopped the reload part way, the launcher never
+    // told, or dropped the toast.
+    fun reloadAppList(onDone: () -> Unit) {
+        val catalog = catalog
+        reloadScope.launch {
+            catalog.forgetApps()
+            val ticket = scans.current()
+            // With no view model alive no scan follows, and none is needed:
+            // the next one to start lists the apps anyway.
+            val heard = appListReloads.subscriptionCount.value > 0
+            appListReloads.emit(Unit)
+            if (heard) scans.awaitAfter(ticket)
+            withContext(Dispatchers.Main) { onDone() }
+        }
     }
 
     // Labs' Export PNG: the drawn item, held across a recreate while the
@@ -2622,6 +2629,13 @@ class LauncherViewModel(
         // In memory only: an ask with no view model alive has nothing to
         // reload, and the next one to start lists the apps anyway.
         private val appListReloads = MutableSharedFlow<Unit>()
+
+        // Every view model's scans, numbered as one, so a reload asked in
+        // Settings can wait for the launcher's once Settings is gone.
+        private val scans = ScanTickets()
+
+        // Where a reload runs: it outlives the screen that asked for it.
+        private val reloadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         // The icon size settings' top.
         const val MAX_ICON_RESOLUTION = 2f

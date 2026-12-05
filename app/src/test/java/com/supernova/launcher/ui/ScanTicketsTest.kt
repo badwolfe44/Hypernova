@@ -49,4 +49,33 @@ class ScanTicketsTest {
         scans.awaitAfter(old)
         assertEquals(1, scans.current())
     }
+
+    // Two view models' scans overlap: the launcher's, begun after the ask,
+    // ends the wait though Settings' own (cancelled with it) never ends.
+    @Test
+    fun anotherViewModelsScanEndsTheWait() = runTest {
+        val scans = ScanTickets()
+        val ticket = scans.current()
+        val wait = async { scans.awaitAfter(ticket) }
+        scans.begin() // Settings' scan, cancelled part way: never ended
+        val launcher = scans.begin()
+        testScheduler.runCurrent()
+        assertFalse(wait.isCompleted)
+        scans.end(launcher)
+        testScheduler.runCurrent()
+        assertTrue(wait.isCompleted)
+    }
+
+    // A scan ending late doesn't take the count back past a newer one's.
+    @Test
+    fun anOlderScanEndingLastKeepsTheNewestEnd() = runTest {
+        val scans = ScanTickets()
+        val first = scans.begin()
+        val second = scans.begin()
+        scans.end(second)
+        scans.end(first)
+        val wait = async { scans.awaitAfter(first) }
+        testScheduler.runCurrent()
+        assertTrue(wait.isCompleted)
+    }
 }

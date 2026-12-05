@@ -693,7 +693,8 @@ class SettingsActivity : AppCompatActivity() {
                 viewModel.clearIconCache()
                 Toast.makeText(this, R.string.labs_icon_cache_cleared, Toast.LENGTH_SHORT).show()
             },
-            // The app's context: the listing can outlast a rotation.
+            // The app's context: the reload can outlast this screen, and its
+            // toast still shows once it is done.
             reloadAppList = {
                 val app = applicationContext
                 viewModel.reloadAppList {

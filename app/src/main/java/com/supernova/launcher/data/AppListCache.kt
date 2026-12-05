@@ -11,7 +11,7 @@ import java.io.File
 // it a moment later. Private space apps are left out: the space may be
 // locked by then, and its apps must not show.
 class AppListCache(context: Context) {
-    private val file = File(context.noBackupFilesDir, "app_list.json")
+    private val file = File(context.noBackupFilesDir, FILE)
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(LaunchableApp.serializer())
 
@@ -33,5 +33,10 @@ class AppListCache(context: Context) {
             partial.writeText(json.encodeToString(serializer, kept))
             partial.renameTo(file)
         }
+    }
+
+    companion object {
+        // In the no-backup folder, which RestoreMark reads it in too.
+        const val FILE = "app_list.json"
     }
 }

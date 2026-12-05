@@ -122,7 +122,12 @@ class FolderMemberAdapter(
             binding.label.text = label
             labelPrefs?.let { LabelStyler.apply(binding.label, it, onWallpaper = false, context = LabelContext.FOLDER) }
             binding.label.visibility = if (showLabels && own?.hideLabel != true) View.VISIBLE else View.GONE
-            binding.root.contentDescription = label
+            // A placeholder (#103) says its app is not installed.
+            binding.root.contentDescription = if (item.placeholder) {
+                binding.root.context.getString(com.supernova.launcher.R.string.placeholder_desc, label)
+            } else {
+                label
+            }
             binding.icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             // Sized, not scaled, as on the desktop: scaleX/scaleY drew a big
             // icon out past its box, where the tile's padding cut it square

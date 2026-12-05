@@ -15,6 +15,7 @@ import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.data.isLargeIcon
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.notification.BadgeTarget
 import com.supernova.launcher.notification.SupernovaNotificationListener
@@ -41,18 +42,20 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     // A home, dock or folder item's: an app shortcut's counts only the
     // notifications about it (#388).
     fun withBadge(icon: Drawable?, item: LauncherItem): Drawable? =
-        withBadge(icon, item.packageName, item.className, item.userSerial, item.shortcutId)
+        withBadge(icon, item.packageName, item.className, item.userSerial, item.shortcutId, item.placeholder)
 
     // The badge, over the icon greyed first when its work profile is paused
-    // (PausedIcon): every caller (home, dock, drawer, folders) gets both.
+    // or it is a placeholder (PausedIcon): every caller (home, dock, drawer,
+    // folders) gets both.
     fun withBadge(
         icon: Drawable?,
         packageName: String?,
         className: String?,
         userSerial: Long,
-        shortcutId: String? = null
+        shortcutId: String? = null,
+        placeholder: Boolean = false
     ): Drawable? {
-        val shown = PausedIcon.of(icon, viewModel.state.value, userSerial)
+        val shown = PausedIcon.of(icon, placeholder || userSerial in viewModel.state.value.pausedWorkProfiles)
         val prefs = viewModel.state.value.prefs
         val badges = SupernovaNotificationListener.badgeState.value
         val target = packageName
@@ -171,7 +174,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
             if (member.itemType == ItemType.FOLDER) {
                 return@mapNotNull innerFolderIcon(member, onLate, late)
             }
-            PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial)
+            PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member)
         }
         val pending = onLate != null && late?.start(viewModel.appCatalog(), onLate) == true
         return if (pending && pendingAsNull) null else composedFolderIcon(memberIcons)
@@ -188,7 +191,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
                 if (member.itemType == ItemType.FOLDER) {
                     emptySlot()
                 } else {
-                    PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member.userSerial)
+                    PausedIcon.of(previewMemberIcon(member, onLate, late), viewModel.state.value, member)
                 }
             }
         )
@@ -205,8 +208,21 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         return when {
             shortcut && look == null -> emptySlot()
             look?.icon != null -> look.icon
+            member.placeholder -> placeholderIcon(member)
             else -> appMemberIcon(member, late)
         }
+    }
+
+    // A placeholder's icon (#103): the app's own if it is still cached
+    // (never rendered here: the app isn't there to draw it from), else the
+    // first letter of its name on a plain disc. Greyed by withBadge.
+    fun placeholderIcon(item: LauncherItem): Drawable {
+        val app = item.packageName?.let { pkg ->
+            item.className?.let { LaunchableApp(pkg, it, item.label, item.userSerial) }
+        }
+        app?.let { viewModel.appCatalog().cachedIcon(it, item.appEdit, item.isLargeIcon) }?.let { return it }
+        val letter = item.label.trim().take(1).uppercase().ifEmpty { "?" }
+        return MonogramDrawable(letter, PLACEHOLDER_DISC, android.graphics.Color.WHITE)
     }
 
     // A member's app icon (a shortcut's app, for one with no icon of its own).
@@ -413,6 +429,9 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     }
 
     private companion object {
+        // A placeholder's disc, before the grey look lifts it.
+        const val PLACEHOLDER_DISC = 0xFF757575.toInt()
+
         // A folder preview's box, the base icon size.
         const val ICON_DP = 48
 

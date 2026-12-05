@@ -807,6 +807,28 @@ class LauncherRepository(private val context: Context) {
         mutate { current -> PackageRemoval.applied(current, packageName, userSerial, ownUserSerial) }
     }
 
+    // The items of these apps ("serial/package") wait for them, greyed
+    // (Placeholders): apps being installed, or not installed yet after a
+    // restore to this phone.
+    suspend fun markPlaceholders(apps: Set<String>) {
+        mutate { current ->
+            current.copy(items = Placeholders.marked(current.items) { pkg, serial -> "$serial/$pkg" in apps })
+        }
+    }
+
+    // The placeholders of these apps ("serial/package"), installed now,
+    // come alive.
+    suspend fun revivePlaceholders(apps: Set<String>) {
+        mutate { current ->
+            current.copy(items = Placeholders.revived(current.items) { pkg, serial -> "$serial/$pkg" in apps })
+        }
+    }
+
+    // Remove missing apps (#103): every placeholder goes.
+    suspend fun removePlaceholders() {
+        mutate(Placeholders::removed)
+    }
+
     suspend fun setAppOverride(key: String, transform: (AppOverride) -> AppOverride) {
         mutate { current ->
             val updated = transform(current.appOverrides[key] ?: AppOverride())
@@ -1057,7 +1079,9 @@ class LauncherRepository(private val context: Context) {
         val droppedMissingApps: Int,
         val widgetsNeedingRebind: Int,
         // Another launcher's items Supernova has no place for.
-        val leftOut: Int = 0
+        val leftOut: Int = 0,
+        // Icons kept greyed for apps not installed here (#103).
+        val placeholders: Int = 0
     ) {
         // What an import tells the user: "Restored 12 items, skipped 1
         // missing app".
@@ -1065,6 +1089,9 @@ class LauncherRepository(private val context: Context) {
             append(res.getQuantityString(R.plurals.backup_imported_count, restored, restored))
             if (droppedMissingApps > 0) {
                 append(res.getQuantityString(R.plurals.backup_dropped_apps, droppedMissingApps, droppedMissingApps))
+            }
+            if (placeholders > 0) {
+                append(res.getQuantityString(R.plurals.backup_placeholder_apps, placeholders, placeholders))
             }
             if (widgetsNeedingRebind > 0) {
                 append(res.getQuantityString(R.plurals.backup_widgets_rebind, widgetsNeedingRebind, widgetsNeedingRebind))
@@ -1143,16 +1170,14 @@ class LauncherRepository(private val context: Context) {
     ): ImportResult {
         val migrated = ModelBounds.clamped(ModelMigrations.migrate(payload.model)).let(::onOwnUser)
 
-        // Apps that vanished since the backup would render as dead icons.
-        val missing = migrated.items.filter { item ->
-            (item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT) &&
-                item.packageName?.let { !isInstalled(it, item.userSerial) } ?: false
-        }.map { it.id }.toSet()
+        // An app not installed here keeps its icons where they were, greyed
+        // until it is installed (#103): they used to be left out.
+        val settled = Placeholders.settled(migrated.items, isInstalled)
 
         // A backup can come from anyone: a direct call in it opens the
         // dialler instead (StoredIntents), on items, feed cards and the
         // gesture and Home button bindings alike (B134).
-        val kept = StoredIntents.withoutDirectCalls(migrated.items.filterNot { it.id in missing })
+        val kept = StoredIntents.withoutDirectCalls(settled)
         // A folder left empty goes, and one that held only that folder too.
         val validated = RestoredWidgets.withStaleCleared(
             migrated.copy(
@@ -1190,8 +1215,9 @@ class LauncherRepository(private val context: Context) {
 
         return ImportResult(
             restored = validated.items.size,
-            droppedMissingApps = missing.size,
-            widgetsNeedingRebind = RestoredWidgets.needingRebind(validated)
+            droppedMissingApps = 0,
+            widgetsNeedingRebind = RestoredWidgets.needingRebind(validated),
+            placeholders = Placeholders.count(validated.items)
         )
     }
 

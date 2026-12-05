@@ -41,9 +41,11 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.Placeholders
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
 import com.supernova.launcher.data.PrivateSpace
+import com.supernova.launcher.data.RestoreMark
 import com.supernova.launcher.data.TabFolders
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.data.imports.BackupFiles
@@ -409,6 +411,10 @@ class LauncherViewModel(
                     }
                 }
                 is AppChange.Added -> {
+                    // Its placeholders (#103) come alive where they wait.
+                    launchWrite(Dispatchers.Default) {
+                        revivePlaceholders(setOf("${change.userSerial}/${change.packageName}"))
+                    }
                     maybeAutoAddToHome(change.packageName, change.userSerial)
                     // New installs slot into their smart folder while enabled,
                     // from the coalesced rescan's list: each install used to
@@ -529,8 +535,10 @@ class LauncherViewModel(
         privateSpaceFlow.value = catalog.privateSpace()
         pausedWorkFlow.value = catalog.pausedWorkProfiles()
         appsFlow.value = apps
-        appListCache.save(apps)
+        // Before the list is saved: a layout restored to this phone is told
+        // by there being none yet (RestoreMark).
         pruneUninstalled(apps)
+        appListCache.save(apps)
         // Only names the cached list did not have are left to work out.
         warmLatinNames(apps)
         catalog.warmIcons(apps)
@@ -557,23 +565,66 @@ class LauncherViewModel(
     // when the app went): an item whose app is no longer installed goes, as
     // it does on onPackageRemoved. Only apps the scan didn't list are asked
     // about, and isUninstalled keeps anything that may come back. An app
-    // still being installed (a new phone restoring its apps) stays too.
+    // still being installed waits as a placeholder (#103), and so does every
+    // missing app of a layout restored to this phone (B131): a new phone has
+    // Play install them one by one. A placeholder is never pruned, and one
+    // whose app the scan lists comes alive (an install while the launcher
+    // was not running).
     private suspend fun pruneUninstalled(apps: List<LaunchableApp>) {
+        val restored = layoutRestored
         val listed = apps.mapTo(HashSet()) { "${it.userSerial}/${it.packageName}" }
+        val items = repository.modelFlow.first().items
+        revivePlaceholders(items.filter { it.placeholder }.map(Placeholders::key).filterTo(HashSet()) { it in listed })
         val pending by lazy { catalog.pendingInstalls() }
-        repository.modelFlow.first().items.asSequence()
-            .filter { it.itemType == ItemType.APP || it.itemType == ItemType.SHORTCUT }
+        val missing = items.asSequence()
+            .filter { Placeholders.needsApp(it) && !it.placeholder }
             .mapNotNull { item -> item.packageName?.let { it to item.userSerial } }
             .distinct()
-            .filter { (pkg, serial) ->
-                "$serial/$pkg" !in listed && "$serial/$pkg" !in pending && catalog.isUninstalled(pkg, serial)
-            }
+            .filter { (pkg, serial) -> "$serial/$pkg" !in listed }
             .toList()
-            .forEach { (pkg, serial) ->
+        val waiting = missing.filter { (pkg, serial) -> "$serial/$pkg" in pending }
+        val gone = (missing - waiting.toSet()).filter { (pkg, serial) -> catalog.isUninstalled(pkg, serial) }
+        val placeholders = waiting + if (restored) gone else emptyList()
+        if (placeholders.isNotEmpty()) {
+            com.supernova.launcher.runLogged("keep missing apps' items as placeholders") {
+                repository.markPlaceholders(placeholders.mapTo(HashSet()) { (pkg, serial) -> "$serial/$pkg" })
+            }
+        }
+        if (!restored) {
+            gone.forEach { (pkg, serial) ->
                 com.supernova.launcher.runLogged("remove an uninstalled app's items") {
                     repository.removeItemsForPackage(pkg, serial)
                 }
             }
+        }
+        restoreMark.settle()
+    }
+
+    // Whether this run's layout came with a restore to this phone, asked
+    // once, before the first scan saves the app list (RestoreMark).
+    private val restoreMark by lazy { RestoreMark(getApplication<Application>().noBackupFilesDir) }
+    private val layoutRestored by lazy { restoreMark.restored() }
+
+    // These apps' ("serial/package") placeholders come alive, their app
+    // shortcuts pinned again: a layout restored before the app was here
+    // could not pin them.
+    private suspend fun revivePlaceholders(apps: Set<String>) {
+        if (apps.isEmpty()) return
+        val waiting = repository.modelFlow.first().items.filter { it.placeholder && Placeholders.key(it) in apps }
+        if (waiting.isEmpty()) return
+        repository.revivePlaceholders(apps)
+        com.supernova.launcher.runLogged("pin a revived app's shortcuts") {
+            com.supernova.launcher.data.ShortcutPins.repin(getApplication(), waiting)
+        }
+    }
+
+    // Remove missing apps (#103): how many placeholders there are, and every
+    // one of them gone, after an automatic backup.
+    fun placeholderCount(): Int = Placeholders.count(state.value.model.items)
+
+    fun removePlaceholders() = persist {
+        check(repository.writeAutoBackup(state.value.prefs)) { "couldn't save a backup first" }
+        repository.removePlaceholders()
     }
 
     // Auto-add: a newly installed app of the launcher's own user (and a work
@@ -689,8 +740,8 @@ class LauncherViewModel(
         privateSpaceFlow.value = catalog.privateSpace()
         pausedWorkFlow.value = catalog.pausedWorkProfiles()
         appsFlow.value = apps
-        appListCache.save(apps)
         pruneUninstalled(apps)
+        appListCache.save(apps)
         if (smartFoldersDirty) {
             smartFoldersDirty = false
             if (state.value.prefs.smartFolders) {

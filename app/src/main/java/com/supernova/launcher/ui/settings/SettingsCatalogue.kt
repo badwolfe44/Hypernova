@@ -123,6 +123,8 @@ object SettingsCatalogue {
         val showAutoBackups: () -> Unit = {},
         val exportBackup: () -> Unit = {},
         val importBackup: () -> Unit = {},
+        // Remove missing apps (#103): confirm, then every placeholder goes.
+        val removeMissingApps: () -> Unit = {},
         // Phase 8 backup extras: ACTION_SEND a fresh export, factory-reset
         // the layout and prefs, re-run the onboarding wizard, and the
         // exit-and-relaunch process restart.
@@ -2596,6 +2598,20 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.import_backup_subtitle) },
                     onClick = actions.importBackup
                 ).describedBy(R.string.import_backup_subtitle),
+                // The greyed icons a backup or a new phone's restore left
+                // for apps not installed here yet (#103), all at once.
+                SettingItem.Row(
+                    R.string.remove_missing_apps,
+                    subtitle = { _ ->
+                        val count = viewModel.placeholderCount()
+                        if (count == 0) {
+                            context.getString(R.string.remove_missing_apps_none)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.remove_missing_apps_count, count, count)
+                        }
+                    },
+                    onClick = actions.removeMissingApps
+                ),
                 SettingItem.Row(R.string.share_backup, onClick = actions.shareBackup),
                 // A backup written into a folder of the user's on a
                 // schedule (ScheduledExport): how often, where, how many

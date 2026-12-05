@@ -90,6 +90,25 @@
         <item quantity="one">, skipped %1$d missing app</item>
         <item quantity="other">, skipped %1$d missing apps</item>
     </plurals>
+    <plurals name="backup_placeholder_apps">
+        <item quantity="one">, %1$d icon greyed until its app is installed</item>
+        <item quantity="other">, %1$d icons greyed until their apps are installed</item>
+    </plurals>
+    <!-- Placeholder icons (#103): an app or shortcut whose app is not installed here yet. -->
+    <string name="placeholder_desc">%1$s, not installed</string>
+    <string name="placeholder_message">This app is not installed on this phone. Its icon comes alive once it is installed.</string>
+    <string name="placeholder_open_store">Open store page</string>
+    <string name="remove_missing_apps">Remove missing apps</string>
+    <string name="remove_missing_apps_none">No icons waiting for an app</string>
+    <string name="remove_missing_apps_none_toast">No icon is waiting for an app</string>
+    <plurals name="remove_missing_apps_count">
+        <item quantity="one">%1$d greyed icon of an app not installed here</item>
+        <item quantity="other">%1$d greyed icons of apps not installed here</item>
+    </plurals>
+    <plurals name="remove_missing_apps_message">
+        <item quantity="one">Remove %1$d greyed icon of an app that is not installed? An automatic backup is taken first.</item>
+        <item quantity="other">Remove the %1$d greyed icons of apps that are not installed? An automatic backup is taken first.</item>
+    </plurals>
     <plurals name="backup_widgets_rebind">
         <item quantity="one">, %1$d widget may need setting up again</item>
         <item quantity="other">, %1$d widgets may need setting up again</item>
@@ -536,8 +555,8 @@
         <item quantity="other">%1$d pages</item>
     </plurals>
     <plurals name="import_summary_missing">
-        <item quantity="one">%1$d app is not installed here and will be left out: %2$s</item>
-        <item quantity="other">%1$d apps are not installed here and will be left out: %2$s</item>
+        <item quantity="one">%1$d app is not installed here: %2$s. Its icons stay greyed until it is installed.</item>
+        <item quantity="other">%1$d apps are not installed here: %2$s. Their icons stay greyed until they are installed.</item>
     </plurals>
     <plurals name="import_summary_more">
         <item quantity="one">%1$s and %2$d more</item>

@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -1534,7 +1535,7 @@ class LauncherViewModel(
     fun setAppHidden(app: LaunchableApp, hidden: Boolean) = persist {
         val key = hiddenKey(app)
         preferences.setAppHidden(key, hidden)
-        if (hidden && usagePrivacy.keepHiddenOut) preferences.forgetLaunches { it == key }
+        if (hidden && preferences.keepHiddenOutOfUsage()) preferences.forgetLaunches { it == key }
     }
 
     fun isAppHidden(app: LaunchableApp): Boolean = hiddenKey(app) in state.value.prefs.hiddenApps
@@ -1758,22 +1759,26 @@ class LauncherViewModel(
         if (app.privateSpace) return
         val hidden = isAppHidden(app)
         persist {
-            if (UsagePrivacy.records(app.privateSpace, hidden, usagePrivacy.keepHiddenOut)) {
+            if (UsagePrivacy.records(app.privateSpace, hidden, preferences.keepHiddenOutOfUsage())) {
                 preferences.recordLaunch(hiddenKey(app))
             }
         }
     }
 
-    private val usagePrivacy by lazy { UsagePrivacy(getApplication()) }
+    // The switch as the usage store holds it, for Settings' row to read
+    // without touching the disk: null until the store has been read.
+    val keepHiddenOutOfUsageState: StateFlow<Boolean?> = preferences.keepHiddenOutOfUsageFlow
+        .catch { com.supernova.launcher.Diagnostics.caught("read Keep hidden apps out of history", it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun keepHiddenOutOfUsage(): Boolean = usagePrivacy.keepHiddenOut
+    fun keepHiddenOutOfUsage(): Boolean =
+        keepHiddenOutOfUsageState.value ?: UsagePrivacy.DEFAULT_KEEP_HIDDEN_OUT
 
-    // Turned on, what was kept of the hidden apps goes as well.
+    // Turned on, what was kept of the hidden apps goes as well, in the same
+    // write.
     fun setKeepHiddenOutOfUsage(on: Boolean) {
-        usagePrivacy.keepHiddenOut = on
-        if (!on) return
         val hidden = state.value.prefs.hiddenApps
-        persist { preferences.forgetLaunches { it in hidden } }
+        persist { preferences.setKeepHiddenOutOfUsage(on, hidden) }
     }
 
     // Data and privacy > Clear usage history (#105): launch counts, recent
@@ -1788,10 +1793,10 @@ class LauncherViewModel(
     // hidden apps' while Keep hidden apps out of history is on (#105).
     private suspend fun forgetUnkeptUsage() {
         val privateSerial = privateSpaceFlow.value?.userSerial
-        val keepHiddenOut = usagePrivacy.keepHiddenOut
-        if (privateSerial == null && !keepHiddenOut) return
-        val hidden = preferences.snapshot().hiddenApps
         com.supernova.launcher.runLogged("forget usage history that is not kept") {
+            val keepHiddenOut = preferences.keepHiddenOutOfUsage()
+            if (privateSerial == null && !keepHiddenOut) return@runLogged
+            val hidden = preferences.snapshot().hiddenApps
             preferences.forgetLaunches { UsagePrivacy.forgets(it, privateSerial, hidden, keepHiddenOut) }
         }
     }

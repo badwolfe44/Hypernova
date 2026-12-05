@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -20,7 +22,8 @@ import kotlinx.coroutines.flow.first
 // home screen layout and its inline icons, and re-emitted every setting.
 //
 // Device-local, like the gate flags left in the main store: not part of
-// LauncherPrefs, never backed up, untouched by a reset.
+// LauncherPrefs, never in the launcher's backup file, untouched by a reset.
+// Android's own backup and device transfer do take it, as a file.
 //
 // An unreadable file starts again empty rather than throwing on every read,
 // which crashed the launcher at each start: these are only counters and
@@ -31,7 +34,15 @@ val Context.supernovaUsageStore by preferencesDataStore(
         com.supernova.launcher.Diagnostics.caught("read the usage store; starting it again empty", failure)
         emptyPreferences()
     },
-    produceMigrations = { context -> listOf(UsageMigration { context.supernovaStore }) }
+    produceMigrations = { context ->
+        listOf(
+            UsageMigration { context.supernovaStore },
+            // Keep hidden apps out of history, from its first home (#105).
+            SharedPreferencesMigration(
+                context, UsagePrivacy.LEGACY_FILE, setOf(UsagePrivacy.KEY_KEEP_HIDDEN_OUT)
+            )
+        )
+    }
 )
 
 object UsageKeys {
@@ -49,6 +60,11 @@ object UsageKeys {
     // Recent search queries, newest first, '\n'-joined (a string set would
     // lose recency order).
     val searchRecents: Preferences.Key<String> = stringPreferencesKey("search_recents")
+
+    // Data and privacy's Keep hidden apps out of history (#105), beside the
+    // history it governs. Not a usage kind, so no Clear takes it; never in
+    // the main store, so not in `all`.
+    val keepHiddenOut: Preferences.Key<Boolean> = booleanPreferencesKey(UsagePrivacy.KEY_KEEP_HIDDEN_OUT)
 
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
 }

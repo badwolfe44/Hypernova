@@ -767,11 +767,8 @@ class SettingsActivity : AppCompatActivity() {
             cleanUpLeftovers = ::confirmCleanUpLeftovers,
             keepHiddenOutOfUsage = viewModel::keepHiddenOutOfUsage,
             // Kept beside the settings, so no settings change redraws the
-            // rows: a reset or its Undo redraws them here.
-            setKeepHiddenOutOfUsage = { on ->
-                viewModel.setKeepHiddenOutOfUsage(on)
-                adapter.updatePrefs(viewModel.state.value.prefs)
-            },
+            // rows: the usage store's write does (onCreate's collector).
+            setKeepHiddenOutOfUsage = viewModel::setKeepHiddenOutOfUsage,
             onBadgesEnabled = {
                 com.supernova.launcher.ui.PermissionPrompts
                     .explainNotificationAccess(this, R.string.notification_access_badges)
@@ -986,6 +983,23 @@ class SettingsActivity : AppCompatActivity() {
                 exporter.flow.collect {
                     if (!searchActive && currentSection?.title == R.string.settings_section_backup) render()
                     followChanged()
+                }
+            }
+        }
+
+        // Data and privacy's Keep hidden apps out of history (#105) lives in
+        // the usage store, beside the settings: its row redraws when the
+        // store says it changed (a tap, a reset or its Undo), and the
+        // amounts are measured again, as turning it on forgets entries.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                var shown: Boolean? = null
+                viewModel.keepHiddenOutOfUsageState.collect { on ->
+                    if (on == null) return@collect
+                    val changed = shown != null && shown != on
+                    shown = on
+                    adapter.updatePrefs(viewModel.state.value.prefs)
+                    if (changed && currentSection?.title == R.string.data_privacy && !searchActive) measureLocalData()
                 }
             }
         }

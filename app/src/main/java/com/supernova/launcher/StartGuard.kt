@@ -36,8 +36,9 @@ internal class StartCounter(
 
 // The counter on this phone: one number in a small file of its own, outside
 // the settings store (whose layout is what may be failing) and outside every
-// backup, as the backup rules include files alone. Written at once, since the
-// start it counts may be about to die.
+// backup, as the backup rules include files alone. A count goes to disk at
+// once, since the start it counts may be about to die; clearing it needs no
+// wait, so it does not hold up the main thread for a second write.
 internal object StartGuard {
     private const val FILE = "start_guard"
     private const val KEY = "failed_starts"
@@ -46,7 +47,7 @@ internal object StartGuard {
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         return StartCounter(
             read = { prefs.getInt(KEY, 0) },
-            write = { prefs.edit(commit = true) { putInt(KEY, it) } }
+            write = { count -> prefs.edit(commit = count != 0) { putInt(KEY, count) } }
         )
     }
 }

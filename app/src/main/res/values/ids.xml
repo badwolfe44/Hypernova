@@ -48,6 +48,10 @@
          and the page overview (PageMoves). -->
     <item name="a11y_move_page_left" type="id" />
     <item name="a11y_move_page_right" type="id" />
+    <!-- Accessibility actions moving an app one place in an open folder's
+         order (FolderMemberAdapter). -->
+    <item name="a11y_move_earlier" type="id" />
+    <item name="a11y_move_later" type="id" />
     <!-- FeedCardOrder: a feed row carries its Move up / Move down actions. -->
     <item name="tag_feed_move_actions" type="id" />
     <!-- Steppers: the hold-to-repeat wired on a stepper button. -->

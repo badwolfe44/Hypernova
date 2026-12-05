@@ -236,7 +236,10 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         // the dark or light theme and the wallpaper's palette move too.
         val state = viewModel.state.value
         val folderLook = Styles.resolve(context, state.prefs).of(SurfaceId.FOLDER)
-        val key = "${group.hashCode()}|${members.hashCode()}|$nested|${state.iconGeneration}|" +
+        // The members as a list too: a Set's hash leaves out the order a
+        // folder of its own order (#76) shows them in.
+        val key = "${group.hashCode()}|${group.members.toList().hashCode()}|${members.hashCode()}|$nested|" +
+            "${state.iconGeneration}|" +
             "${state.prefs.hashCode()}|${state.pausedWorkProfiles.hashCode()}|" +
             "${viewModel.drawerGroups().hashCode()}|${folderLook.surface}|${folderLook.accent}"
         drawerFolderIcons.get(key)?.let { return it }

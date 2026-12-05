@@ -1539,6 +1539,9 @@
     <string name="a11y_move_to_dock">Move to dock</string>
     <string name="a11y_move_to_home">Move to home screen</string>
     <string name="a11y_moved">Moved</string>
+    <!-- Screen reader actions on an app in an open folder: one place earlier or later in the folder's order, without a drag. -->
+    <string name="a11y_move_earlier">Move earlier</string>
+    <string name="a11y_move_later">Move later</string>
     <!-- Said when a screen reader's action has moved a widget to another home screen page. %1$d is that page's number, counted from 1. -->
     <string name="a11y_moved_to_page">Moved to page %1$d</string>
     <!-- Screen reader actions on an icon with a swipe bound: running the swipe without a flick. %1$s is what the swipe runs. -->

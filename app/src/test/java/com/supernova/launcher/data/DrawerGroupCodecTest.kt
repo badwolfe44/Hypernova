@@ -170,4 +170,44 @@ class DrawerGroupCodecTest {
         assertEquals(100, ids.toSet().size)
         ids.forEach { id -> assertTrue(id.startsWith("#") && id.none { it == '|' || it == ',' || it == '%' }) }
     }
+
+    // A folder in an order of its own (#76): every entry from before the
+    // flag, of every older shape, decodes without it, in the drawer's order.
+    @Test
+    fun entriesWithoutTheOrderedFlagFollowTheDrawersOrder() {
+        listOf(
+            "Games|0/com.a/com.a.Main",
+            "Work|0/com.a/com.a.Main|2",
+            "A|k|1|FOLDER|",
+            "A|k|1|FOLDER||keep",
+            "Games|k|1|FOLDER||keep||star||",
+            "A|k|1|FOLDER|||||||#0a1b2c3d4e5f"
+        ).forEach { raw -> assertFalse(raw, DrawerGroup.decode(raw)!!.manualOrder) }
+    }
+
+    @Test
+    fun theOrderedFlagRoundTripsWithItsMembersInOrder() {
+        val group = DrawerGroup(
+            "A", linkedSetOf("0/c/c.M", "0/a/a.M", "0/b/b.M"), 1, DrawerGroupType.FOLDER, manualOrder = true
+        )
+        assertEquals("A|0/c/c.M,0/a/a.M,0/b/b.M|1|FOLDER|||||||A|ordered", group.encode())
+        val decoded = DrawerGroup.decode(group.encode())!!
+        assertEquals(group, decoded)
+        assertEquals(listOf("0/c/c.M", "0/a/a.M", "0/b/b.M"), decoded.members.toList())
+        assertEquals("A", decoded.id)
+        // With an id, an icon and a keep choice too.
+        val full = group.copy(id = "#0a1b2c3d4e5f", keepInMain = true, iconPack = "com.pack", iconName = "star")
+        assertEquals(full, DrawerGroup.decode(full.encode()))
+        // Old builds read the name and members where they always were.
+        val parts = full.encode().split('|')
+        assertEquals("A", parts[0])
+        assertEquals("0/c/c.M,0/a/a.M,0/b/b.M", parts[1])
+    }
+
+    @Test
+    fun withoutTheFlagTheEncodingIsUnchanged() {
+        val group = DrawerGroup("A", setOf("k"), 1, DrawerGroupType.FOLDER)
+        assertEquals("A|k|1|FOLDER|", group.encode())
+        assertEquals("A|k|1|FOLDER|||||||#0a1b2c3d4e5f", group.copy(id = "#0a1b2c3d4e5f").encode())
+    }
 }

@@ -16,6 +16,14 @@ internal object FolderReorderMath {
         return list.toMutableList().apply { add(to, removeAt(from)) }
     }
 
+    // Where a screen reader's Move earlier (step -1) or Move later (step 1)
+    // takes the entry at `from` in a folder of `size`: -1 where there is
+    // no place that way (it is already first, or last).
+    fun stepped(from: Int, step: Int, size: Int): Int {
+        val to = from + step
+        return if (from in 0 until size && to in 0 until size && to != from) to else -1
+    }
+
     // The slot a finger at (x, y) aims at. Grids fill row by row (a paged
     // one too, page by page), so the row is found first and the place in it
     // second: a finger in the empty end of the last row aims at the last app,

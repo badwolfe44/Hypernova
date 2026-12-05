@@ -49,8 +49,25 @@ object PicturesQuery {
     // as empty so new ones join by themselves. Otherwise the ticked ones,
     // plus stored ones it didn't list (none of their pictures readable now,
     // as with "Select photos"), which stay as they were.
-    fun albumsAfter(stored: Set<String>, listed: List<String>, ticked: Set<String>): Set<String> =
-        if (listed.all { it in ticked }) emptySet() else (stored - listed.toSet()) + ticked
+    // `partial`: only "Select photos" readable. Stored albums it didn't list
+    // may then still hold pictures not picked, so they count as chosen: every
+    // listed album ticked is every album only with none of those kept, and
+    // nothing ticked still leaves them. Null: nothing ticked and nothing
+    // kept that counts, which would show no photos (the switch's job).
+    fun albumsAfter(
+        stored: Set<String>,
+        listed: List<String>,
+        ticked: Set<String>,
+        partial: Boolean = false
+    ): Set<String>? {
+        val kept = stored - listed.toSet()
+        val keptCounts = partial && kept.isNotEmpty()
+        return when {
+            listed.none { it in ticked } && !keptCounts -> null
+            listed.all { it in ticked } && !keptCounts -> emptySet()
+            else -> kept + ticked
+        }
+    }
 
     // Every readable picture's folder name, for the checklist. Only read.
     fun readAlbums(context: android.content.Context): List<Album> = com.supernova.launcher.runLogged("read albums") {

@@ -1042,13 +1042,18 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     // The Latest photos card's albums, read from the pictures it can see;
-    // without photo access it asks for that first.
+    // without photo access it asks for that first. The unsaved ticks wait
+    // out a recreate, as the app checklists' do (B126).
     private fun showFeedPhotoAlbums() {
         if (!com.supernova.launcher.feed.PicturesQuery.hasAccess(this)) {
-            requestFeedPicturesIfNeeded()
+            if (viewModel.openChecklist?.kind == CHECKLIST_PHOTO_ALBUMS) {
+                viewModel.openChecklist = null
+            } else {
+                requestFeedPicturesIfNeeded()
+            }
             return
         }
-        com.supernova.launcher.ui.PhotoAlbumsPick.show(this, lifecycleScope, viewModel)
+        com.supernova.launcher.ui.PhotoAlbumsPick.show(this, lifecycleScope, viewModel, keep = CHECKLIST_PHOTO_ALBUMS)
     }
 
     private fun requestFeedContactsIfNeeded() {
@@ -2732,6 +2737,7 @@ class SettingsActivity : AppCompatActivity() {
             CHECKLIST_HIDDEN -> showHiddenAppsPicker()
             CHECKLIST_BADGED -> showBadgedAppsPicker()
             CHECKLIST_CALENDARS -> showSearchCalendarsEditor()
+            CHECKLIST_PHOTO_ALBUMS -> showFeedPhotoAlbums()
             else -> viewModel.openChecklist = null
         }
     }
@@ -3077,6 +3083,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val CHECKLIST_HIDDEN = "hidden_apps"
         private const val CHECKLIST_BADGED = "badged_apps"
         private const val CHECKLIST_CALENDARS = "search_calendars"
+        private const val CHECKLIST_PHOTO_ALBUMS = "feed_photo_albums"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"

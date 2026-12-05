@@ -654,8 +654,10 @@ class FeedController(
                 is PicturesCardSource.PicturesState.Pictures ->
                     // Nothing taken yet: no card beats an empty card. With
                     // only picked pictures readable and none picked, the card
-                    // stays, as the one way to pick some (B158).
-                    if (state.pictures.isNotEmpty() || state.partial) {
+                    // stays, as the one way to pick some (B158). Limited to
+                    // albums that hold none, it stays to say so, its Choose
+                    // albums menu in reach.
+                    if (state.pictures.isNotEmpty() || state.partial || state.filtered) {
                         builtIns[key] = FeedAdapter.Row.Pictures(key, state)
                     }
                 null -> Unit

@@ -13,6 +13,11 @@
     <string name="move_page_right">Move page right</string>
     <!-- Said once a page has been moved without a drag: its new place. -->
     <string name="page_moved">Moved to page %1$d of %2$d</string>
+    <!-- The page overview's small "+" before a page: a new page goes in
+         there, and is numbered as given. -->
+    <string name="insert_page_here">Add a page here, as page %1$d</string>
+    <!-- Said once a page has been put in between two: its place. -->
+    <string name="page_inserted">Added page %1$d of %2$d</string>
     <string name="settings_title">Launcher settings</string>
     <string name="search_apps">Search apps</string>
     <string name="drawer_search_hint">Search</string>

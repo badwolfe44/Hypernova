@@ -1986,6 +1986,8 @@ class LauncherViewModel(
 
     fun addPageFirst() = persist { repository.addPageFirst() }
 
+    fun insertPage(at: Int) = persist { repository.insertPage(at) }
+
     fun removePage(page: Int, onRemoved: (() -> Unit)? = null) {
         launchWrite { if (repository.removePage(page)) onRemoved?.invoke() }
     }

@@ -44,6 +44,10 @@
          (IconSwipeActions). -->
     <item name="a11y_swipe_up" type="id" />
     <item name="a11y_swipe_down" type="id" />
+    <!-- Accessibility actions moving a page one place on screen, in edit mode
+         and the page overview (PageMoves). -->
+    <item name="a11y_move_page_left" type="id" />
+    <item name="a11y_move_page_right" type="id" />
     <!-- FeedCardOrder: a feed row carries its Move up / Move down actions. -->
     <item name="tag_feed_move_actions" type="id" />
     <!-- Steppers: the hold-to-repeat wired on a stepper button. -->

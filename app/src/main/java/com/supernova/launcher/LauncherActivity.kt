@@ -681,10 +681,11 @@ class LauncherActivity :
                 }
                 refreshPreviewsSoon()
             }
-            override fun movePage(from: Int, to: Int) {
-                if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return
+            override fun movePage(from: Int, to: Int): Boolean {
+                if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return false
                 viewModel.movePage(from, to)
                 refreshPreviewsSoon()
+                return true
             }
             override fun setDefaultPage(page: Int) {
                 if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return
@@ -5818,6 +5819,20 @@ class LauncherActivity :
         if (editMode.isOpen) editMode.exit()
     }
 
+    // Edit mode's page reorder, by a drag or by Move page left / right:
+    // writes the new order, then puts the pager on the moved page.
+    private fun movePageInEdit(from: Int, to: Int, done: () -> Unit) {
+        val before = viewModel.state.value.model
+        viewModel.movePage(from, to)
+        lifecycleScope.launch {
+            withTimeoutOrNull(FOLDER_SAVE_WAIT_MS) { viewModel.state.first { it.model !== before } }
+            binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(to), false)
+            editMode.onPageChanged()
+            // The moved pages rebind on the next layout pass.
+            binding.root.postDelayed(done, PAGE_REBIND_WAIT_MS)
+        }
+    }
+
     private fun setupEditMode() {
         pageDrag = com.supernova.launcher.ui.PageDragController(
             binding.root, binding.workspacePager,
@@ -5827,17 +5842,7 @@ class LauncherActivity :
                 override fun pageView(page: Int): View? = attachedPageView(page)
                 override fun animationMs(baseMs: Long): Long =
                     Animations.duration(viewModel.state.value.prefs, baseMs)
-                override fun commit(from: Int, to: Int, done: () -> Unit) {
-                    val before = viewModel.state.value.model
-                    viewModel.movePage(from, to)
-                    lifecycleScope.launch {
-                        withTimeoutOrNull(FOLDER_SAVE_WAIT_MS) { viewModel.state.first { it.model !== before } }
-                        binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(to), false)
-                        editMode.onPageChanged()
-                        // The moved pages rebind on the next layout pass.
-                        binding.root.postDelayed(done, PAGE_REBIND_WAIT_MS)
-                    }
-                }
+                override fun commit(from: Int, to: Int, done: () -> Unit) = movePageInEdit(from, to, done)
             }
         )
         editMode = com.supernova.launcher.ui.HomeEditController(
@@ -5870,6 +5875,8 @@ class LauncherActivity :
                     workspaceAdapter.isAddPage(binding.workspacePager.currentItem)
                 override fun addPageFromSlot(then: (() -> Unit)?) = requestEditAddPage(then)
                 override fun canRemoveCurrentPage(): Boolean = workspaceAdapter.realPageCount > 1
+                override fun pageCount(): Int = workspaceAdapter.realPageCount
+                override fun moveCurrentPage(to: Int, done: () -> Unit) = movePageInEdit(currentPage(), to, done)
                 // The page before it takes its place in view, the first page
                 // the page after. A page with something on it goes with an
                 // Undo bar (#215).

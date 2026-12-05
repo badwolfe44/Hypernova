@@ -14,6 +14,8 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.runLogged
@@ -41,7 +43,8 @@ class DesktopPreviewsOverlay(
         fun jumpToPage(page: Int)
         fun addPage()
         fun removePage(page: Int)
-        fun movePage(from: Int, to: Int)
+        // False when the move was refused (Lock layout).
+        fun movePage(from: Int, to: Int): Boolean
         fun setDefaultPage(page: Int)
     }
 
@@ -150,6 +153,7 @@ class DesktopPreviewsOverlay(
                 dismiss()
             }
         }
+        addPageMoveActions(thumb, page, pages)
         val bitmap = capturePage(page, thumbWidth, thumbHeight)
         if (bitmap != null) {
             bitmaps.add(bitmap)
@@ -187,11 +191,13 @@ class DesktopPreviewsOverlay(
             ).apply { topMargin = context.dp(6) }
         }
         // The row mirrors in a right-to-left language, where the earlier
-        // page lies to the right: the arrows point the way the page goes (B82).
-        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // page lies to the right: the arrows point the way the page goes (B82),
+        // and a screen reader says that way too (#66).
+        val rtl = isRtl()
         if (page > 0) {
-            actions.addView(glyphButton(if (rtl) "▶" else "◀", R.string.move_page_left) {
-                host.movePage(page, page - 1)
+            val toEarlier = if (rtl) R.string.move_page_right else R.string.move_page_left
+            actions.addView(glyphButton(if (rtl) "▶" else "◀", toEarlier) {
+                movePage(page, page - 1, pages)
             })
         }
         actions.addView(
@@ -208,12 +214,41 @@ class DesktopPreviewsOverlay(
             })
         }
         if (page < pages - 1) {
-            actions.addView(glyphButton(if (rtl) "◀" else "▶", R.string.move_page_right) {
-                host.movePage(page, page + 1)
+            val toLater = if (rtl) R.string.move_page_left else R.string.move_page_right
+            actions.addView(glyphButton(if (rtl) "◀" else "▶", toLater) {
+                movePage(page, page + 1, pages)
             })
         }
         column.addView(actions)
         return column
+    }
+
+    private fun isRtl(): Boolean =
+        context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    // The page's own tile carries Move page left / right as actions too, so a
+    // screen reader on the page needn't hunt for the arrows under it (#66).
+    private fun addPageMoveActions(thumb: View, page: Int, pages: Int) {
+        val rtl = isRtl()
+        for ((toLeft, id, label) in listOf(
+            Triple(true, R.id.a11y_move_page_left, R.string.move_page_left),
+            Triple(false, R.id.a11y_move_page_right, R.string.move_page_right)
+        )) {
+            val to = PageMoves.target(page, pages, toLeft, rtl) ?: continue
+            ViewCompat.replaceAccessibilityAction(
+                thumb,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, null),
+                context.getString(label)
+            ) { _, _ ->
+                movePage(page, to, pages)
+                true
+            }
+        }
+    }
+
+    private fun movePage(from: Int, to: Int, pages: Int) {
+        if (!host.movePage(from, to)) return
+        overlay?.announceForAccessibility(context.getString(R.string.page_moved, to + 1, pages))
     }
 
     private fun buildAddColumn(pages: Int): View {

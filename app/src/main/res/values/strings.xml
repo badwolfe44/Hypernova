@@ -11,6 +11,8 @@
     <string name="set_default_page">Make this the home page</string>
     <string name="move_page_left">Move page left</string>
     <string name="move_page_right">Move page right</string>
+    <!-- Said once a page has been moved without a drag: its new place. -->
+    <string name="page_moved">Moved to page %1$d of %2$d</string>
     <string name="settings_title">Launcher settings</string>
     <string name="search_apps">Search apps</string>
     <string name="drawer_search_hint">Search</string>

@@ -2367,6 +2367,18 @@ class LauncherActivity :
                 }
             }
         }
+        // Android's Remove animations or animator scale changing is no change
+        // to the launcher's state, so the page-swipe effect is picked again
+        // here when this process's animators stop or start (#114 review),
+        // also on coming back home after changing it, and once the system
+        // first sets the scale after a cold start.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.supernova.launcher.ui.AnimationScale.animatorsOn.collect {
+                    lastRenderedState?.let { applyScrollEffect(scrollEffectFor(it.prefs)) }
+                }
+            }
+        }
         // A query typed before the Latin forms of names in other scripts were
         // ready runs again once they are, in the drawer and the search window.
         lifecycleScope.launch {
@@ -2554,14 +2566,7 @@ class LauncherActivity :
                     val last = lastRenderedState
                     lastRenderedState = state
                     if (last != null && state.onlyPageMovedFrom(last)) return@collect
-                    // Disable-animations forces the NONE transformer path.
-                    applyScrollEffect(
-                        if (Animations.pageEffects(state.prefs)) {
-                            state.prefs.scrollEffect
-                        } else {
-                            ScrollEffect.NONE
-                        }
-                    )
+                    applyScrollEffect(scrollEffectFor(state.prefs))
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
                     // Everything above needs no icons, so it runs as soon as
@@ -2674,6 +2679,11 @@ class LauncherActivity :
             }
         }
     }
+
+    // Disable-animations forces the NONE transformer path, as does the
+    // system's Remove animations while the launcher follows it (#114).
+    private fun scrollEffectFor(prefs: LauncherPrefs): ScrollEffect =
+        if (Animations.pageEffects(prefs)) prefs.scrollEffect else ScrollEffect.NONE
 
     private fun applyScrollEffect(effect: ScrollEffect) {
         if (effect == appliedScrollEffect) return

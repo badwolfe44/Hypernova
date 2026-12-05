@@ -3,6 +3,7 @@ package com.supernova.launcher.ui.settings
 import androidx.annotation.StringRes
 import com.supernova.launcher.R
 import com.supernova.launcher.data.DeviceProfile
+import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.Pref
@@ -19,7 +20,8 @@ import com.supernova.launcher.ui.theme.SurfaceStyle
 // What a settings page's "Reset this page to defaults" row puts back (#89):
 // the settings its rows set, and its part of a setting several pages share
 // (a search bar's slice of searchBarConfig, a page's label override, a
-// surface's radius in styleConfig). Nothing else is touched: not the layout,
+// surface's radius in styleConfig, the shared custom glass while the page
+// shows it). Nothing else is touched: not the layout,
 // not other pages' settings, and not the lists the user made (hidden apps,
 // drawer groups, badged apps, calendars and albums left out, the custom
 // search URL and icon shape), nor the desktop grid and the dock's slots and
@@ -30,7 +32,8 @@ import com.supernova.launcher.ui.theme.SurfaceStyle
 object PageDefaults {
 
     // A page's share of the settings: whole settings, and parts of shared
-    // ones, each taking the page's slice from `source` into `current`.
+    // ones, each taking the page's slice from `source` into `current`. The
+    // parts go first, in order, so each sees the page as it was shown.
     class Page(
         val settings: List<PrefSpec<*>>,
         val parts: List<(current: LauncherPrefs, source: LauncherPrefs) -> LauncherPrefs> = emptyList(),
@@ -57,8 +60,8 @@ object PageDefaults {
     // `current` with the page's settings taken from `source`: the defaults
     // for a reset, the settings as they were for its Undo.
     fun applied(current: LauncherPrefs, page: Page, source: LauncherPrefs): LauncherPrefs {
-        val whole = LauncherPreferences.copied(current, source, page.settings)
-        return page.parts.fold(whole) { prefs, part -> part(prefs, source) }
+        val parted = page.parts.fold(current) { prefs, part -> part(prefs, source) }
+        return LauncherPreferences.copied(parted, source, page.settings)
     }
 
     // Whether the page already shows its defaults, so a reset would change nothing.
@@ -105,16 +108,24 @@ object PageDefaults {
     // One field of a surface's style, the rest of it (its colors, the Style
     // tab's) kept.
     private fun style(id: SurfaceId, part: (mine: SurfaceStyle, theirs: SurfaceStyle) -> SurfaceStyle) =
+        styles(listOf(id), part)
+
+    // The same over several surfaces at once.
+    private fun styles(ids: List<SurfaceId>, part: (mine: SurfaceStyle, theirs: SurfaceStyle) -> SurfaceStyle) =
         { current: LauncherPrefs, source: LauncherPrefs ->
             val mine = StyleConfig.decode(current.styleConfig)
             val theirs = StyleConfig.decode(source.styleConfig)
-            val next = mine.with(id, part(mine.styleFor(id), theirs.styleFor(id)))
+            val next = ids.fold(mine) { config, id -> config.with(id, part(config.styleFor(id), theirs.styleFor(id))) }
             current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
         }
 
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
+
+    // What the Style tab's sheet sets: a surface's colors, opacity and
+    // minimum contrast. The radius is the Folders and Icons pages' own.
+    private val colors = { mine: SurfaceStyle, theirs: SurfaceStyle -> theirs.copy(cornerRadii = mine.cornerRadii) }
 
     // A search bar's slice of searchBarConfig.
     private fun bar(slice: (mine: SearchBarConfig, theirs: SearchBarConfig) -> SearchBarConfig) =
@@ -127,8 +138,19 @@ object PageDefaults {
             )
         }
 
-    // Custom glass's tint, sheen and grain: the icons' and both bars' rows.
+    // Custom glass's tint, sheen and grain: the icons' and both bars' rows,
+    // one set they share. A page takes them only while it shows them (its
+    // glass is Custom, before a reset or, for an Undo, as it was), so a page
+    // whose glass is something else leaves the others' glass alone.
     private val customGlass = listOf(Pref.iconGlassCustomTint, Pref.iconGlassCustomSheen, Pref.iconGlassCustomGrain)
+
+    private fun customGlassWhile(shows: (LauncherPrefs) -> Boolean) = { current: LauncherPrefs, source: LauncherPrefs ->
+        if (shows(current) || shows(source)) LauncherPreferences.copied(current, source, customGlass) else current
+    }
+
+    private val desktopGlass = customGlassWhile { IconGlass.fromName(SearchBarPrefs.desktopBar(it).glass) == IconGlass.CUSTOM }
+    private val drawerGlass = customGlassWhile { IconGlass.fromName(SearchBarPrefs.drawerBar(it).glass) == IconGlass.CUSTOM }
+    private val iconsGlass = customGlassWhile { it.iconGlass == IconGlass.CUSTOM }
 
     private val pages: Map<Int, Page> = mapOf(
         R.string.settings_section_home to Page(
@@ -184,14 +206,14 @@ object PageDefaults {
             )
         ),
         R.string.desktop_search_bar to Page(
-            customGlass,
-            listOf(bar { mine, theirs -> mine.copy(desktop = theirs.desktop) }),
-            listOf(Pref.searchBarConfig)
+            emptyList(),
+            listOf(desktopGlass, bar { mine, theirs -> mine.copy(desktop = theirs.desktop) }),
+            customGlass + Pref.searchBarConfig
         ),
         R.string.drawer_search_bar to Page(
-            customGlass + Pref.drawerActionButtons,
-            listOf(bar { mine, theirs -> mine.copy(drawer = theirs.drawer) }),
-            listOf(Pref.searchBarConfig)
+            listOf(Pref.drawerActionButtons),
+            listOf(drawerGlass, bar { mine, theirs -> mine.copy(drawer = theirs.drawer) }),
+            customGlass + Pref.searchBarConfig
         ),
         R.string.settings_section_feed to Page(
             listOf(
@@ -230,9 +252,9 @@ object PageDefaults {
                 Pref.badgePosition, Pref.badgeOnCorner, Pref.badgeScale, Pref.popupItemsHome,
                 Pref.popupItemsDrawer, Pref.popupActionIcons, Pref.popupNotifications, Pref.popupStyle,
                 Pref.popupGroupShortcuts, Pref.popupCardBg
-            ) + customGlass,
-            listOf(style(SurfaceId.POPUP, radius)),
-            listOf(Pref.styleConfig)
+            ),
+            listOf(iconsGlass, style(SurfaceId.POPUP, radius)),
+            customGlass + Pref.styleConfig
         ),
         R.string.gestures to Page(
             listOf(
@@ -244,14 +266,17 @@ object PageDefaults {
         R.string.labs to Page(
             listOf(Pref.labsShowComponent, Pref.labsBigGrid, Pref.labsExportPng, Pref.labsExportAsShown)
         ),
-        // The Style tab: the theme, and every surface's colors and shape
-        // (the Dock's and App drawer's opacity among them).
+        // The Style tab: the theme, and every surface's colors and opacity
+        // (the Dock's and App drawer's among them). The folder window's and
+        // the popup's radius stay: the Folders and Icons pages set them.
         R.string.style_tab to Page(
             listOf(
                 Pref.paletteSource, Pref.paletteSeed, Pref.themeMode, Pref.themeScheduleStart,
-                Pref.themeScheduleEnd, Pref.pureBlack, Pref.accentColor, Pref.styleConfig, Pref.drawerBgColor,
+                Pref.themeScheduleEnd, Pref.pureBlack, Pref.accentColor, Pref.drawerBgColor,
                 Pref.folderBgColor, Pref.dockBgOpacity, Pref.drawerBgOpacity
-            )
+            ),
+            listOf(styles(SurfaceId.entries, colors)),
+            listOf(Pref.styleConfig)
         )
     )
 }

@@ -2,6 +2,7 @@ package com.supernova.launcher.ui.settings
 
 import com.supernova.launcher.R
 import com.supernova.launcher.data.DeviceProfile
+import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LockMethod
@@ -187,6 +188,76 @@ class PageDefaultsTest {
         val icons = StyleConfig.decode(reset(R.string.settings_section_icons).styleConfig)
         assertNull(icons.styleFor(SurfaceId.POPUP).cornerRadii)
         assertEquals(radii, icons.styleFor(SurfaceId.FOLDER).cornerRadii)
+    }
+
+    // The Style tab's sheet sets colors and opacity, never a radius: the
+    // folder window's and popup's stay with the Folders and Icons pages.
+    @Test
+    fun theStyleTabKeepsTheFolderAndPopupRadii() {
+        val afterReset = reset(R.string.style_tab)
+        val style = StyleConfig.decode(afterReset.styleConfig)
+        assertEquals(radii, style.styleFor(SurfaceId.FOLDER).cornerRadii)
+        assertEquals(radii, style.styleFor(SurfaceId.POPUP).cornerRadii)
+        assertNull(style.styleFor(SurfaceId.DOCK).alpha)
+        assertNull(style.styleFor(SurfaceId.CARDS).alpha)
+        assertEquals(defaults.accentColor, afterReset.accentColor)
+
+        // A radius changed on the Folders page before the Undo stays.
+        val folder = StyleConfig.decode(afterReset.styleConfig)
+        val later = afterReset.copy(
+            styleConfig = folder.with(
+                SurfaceId.FOLDER, folder.styleFor(SurfaceId.FOLDER).copy(cornerRadii = List(4) { 4f })
+            ).encode()
+        )
+        val undone = StyleConfig.decode(PageDefaults.applied(later, page(R.string.style_tab), changed).styleConfig)
+        assertEquals(List(4) { 4f }, undone.styleFor(SurfaceId.FOLDER).cornerRadii)
+        assertEquals(radii, undone.styleFor(SurfaceId.POPUP).cornerRadii)
+        assertEquals(0.5f, undone.styleFor(SurfaceId.DOCK).alpha)
+        assertEquals(0.4f, undone.styleFor(SurfaceId.CARDS).alpha)
+    }
+
+    // Custom glass's tint, sheen and grain are one set the icons and both
+    // bars share: a page whose glass is not Custom does not show them, and
+    // its reset leaves them alone.
+    @Test
+    fun customGlassGoesBackOnlyFromAPageShowingIt() {
+        val iconsGlass = LauncherPreferences.applied(
+            defaults.copy(
+                iconGlass = IconGlass.CUSTOM, iconGlassCustomTint = 80,
+                searchBarConfig = SearchBarConfig(
+                    desktop = DesktopSearchBarConfig.FRESH.copy(radius = 8),
+                    drawer = DrawerSearchBarConfig(hint = false)
+                ).encode()
+            ),
+            emptyList()
+        )
+        assertEquals(80, reset(R.string.desktop_search_bar, iconsGlass).iconGlassCustomTint)
+        assertEquals(80, reset(R.string.drawer_search_bar, iconsGlass).iconGlassCustomTint)
+        val icons = reset(R.string.settings_section_icons, iconsGlass)
+        assertEquals(defaults.iconGlassCustomTint, icons.iconGlassCustomTint)
+        assertEquals(iconsGlass, PageDefaults.applied(icons, page(R.string.settings_section_icons), iconsGlass))
+
+        // A bar at its defaults says so: the icons' glass is not its to reset.
+        val barsAtDefaults = iconsGlass.copy(searchBarConfig = defaults.searchBarConfig)
+        assertTrue(PageDefaults.atDefaults(barsAtDefaults, page(R.string.desktop_search_bar), defaults))
+        assertTrue(PageDefaults.atDefaults(barsAtDefaults, page(R.string.drawer_search_bar), defaults))
+
+        // The home bar's glass is Custom: its page takes the set, the Icons
+        // page (glass Off) leaves it, and the Undo gives it back.
+        val barGlass = LauncherPreferences.applied(
+            defaults.copy(
+                iconGlassCustomTint = 80,
+                searchBarConfig = SearchBarConfig(
+                    desktop = DesktopSearchBarConfig.FRESH.copy(glass = IconGlass.CUSTOM.name)
+                ).encode()
+            ),
+            emptyList()
+        )
+        assertEquals(80, reset(R.string.settings_section_icons, barGlass).iconGlassCustomTint)
+        val desktop = reset(R.string.desktop_search_bar, barGlass)
+        assertEquals(defaults.iconGlassCustomTint, desktop.iconGlassCustomTint)
+        assertEquals(DesktopSearchBarConfig.FRESH, SearchBarConfig.decode(desktop.searchBarConfig).desktop)
+        assertEquals(barGlass, PageDefaults.applied(desktop, page(R.string.desktop_search_bar), barGlass))
     }
 
     @Test

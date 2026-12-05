@@ -44,6 +44,17 @@ class DrawerTabScroll {
             return position.coerceIn(0, (count - 1).coerceAtLeast(0))
         }
 
+        // The offset a spot takes in a tab swipe's preview, whose header is
+        // a row of its own (headerRow) or headerRoom px of its top padding;
+        // paddingShift is the list's top padding less the preview's. A spot
+        // on the header row, where the header is padding, becomes the first
+        // app's, as far below as the header reaches. null: from the top.
+        fun peekOffsetOf(spot: Spot, headerRow: Boolean, headerRoom: Int, paddingShift: Int): Int? = when {
+            spot.item >= 0 || headerRow -> spot.offset + paddingShift
+            headerRoom > 0 -> spot.offset + headerRoom + paddingShift
+            else -> null
+        }
+
         // The page a pager position shows. With wrap-around the pager's
         // positions repeat the pages over and over.
         fun pageOf(current: Int, pages: Int, infinite: Boolean): Int = when {

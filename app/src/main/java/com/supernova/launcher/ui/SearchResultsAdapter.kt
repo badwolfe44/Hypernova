@@ -23,6 +23,7 @@ import com.supernova.launcher.databinding.ItemSearchRowBinding
 import com.supernova.launcher.databinding.ItemSearchTopHitBinding
 import com.supernova.launcher.search.SearchChip
 import com.supernova.launcher.search.SearchResult
+import com.supernova.launcher.search.SearchSection
 import kotlin.math.roundToInt
 
 // The search window's list. Empty query: suggested-shortcut
@@ -30,8 +31,9 @@ import kotlin.math.roundToInt
 // every app as a grid. With a query: a calculation, the top hit as a card (its shortcuts as
 // pills), the other app matches as grid tiles with the matched letters
 // bold, apps found by package name alone as rows showing that name, then
-// cards/folders/shortcuts/contacts rows, and always
-// "Search with" and the provider marks at the end. Queries produce small
+// cards/folders/shortcuts/contacts rows, and "Search with" and the provider
+// marks at the end; the Search settings can put these groups in another
+// order (SearchSection). Queries produce small
 // lists, so every submit is a full rebind (the item animator is off).
 class SearchResultsAdapter(
     private val appCatalog: AppCatalog,
@@ -193,18 +195,58 @@ class SearchResultsAdapter(
     // The query the shown results answer: a package-name row emboldens it.
     private var lastQuery = ""
 
-    // oneRowApps: the app tiles are capped to a single grid row.
+    // oneRowApps: the app tiles are capped to a single grid row. order: the
+    // groups' order, as the Search settings put it (#73); it holds every
+    // section (SearchSection.decode), and the default is the order they
+    // always had.
     fun submitResults(
         results: List<SearchResult>,
         query: String,
         topHit: TopHit?,
-        oneRowApps: Boolean = false
+        oneRowApps: Boolean = false,
+        order: List<SearchSection> = SearchSection.entries
     ) {
         lastQuery = query
         rows.clear()
-        results.filterIsInstance<SearchResult.Calculation>().mapTo(rows) { Row.Result(it) }
-        results.filterIsInstance<SearchResult.Link>().mapTo(rows) { Row.Result(it) }
-        if (topHit != null) rows.add(Row.Top(topHit))
+        val groups = order.associateWith { sectionRows(it, results, topHit, oneRowApps) }
+        val nothingLocal = groups.values.all { it.isEmpty() }
+        for ((section, sectionRows) in groups) {
+            if (section == SearchSection.WEB) {
+                // Nothing on the phone matched: said, above the ways to search on.
+                if (nothingLocal && showNoMatches) rows.add(Row.Header(R.string.search_no_matches))
+                rows.addAll(webRows(results, query))
+            } else {
+                rows.addAll(sectionRows)
+            }
+        }
+        notifyRowsChanged()
+    }
+
+    // One group's rows; the web group's are webRows, after the No matches line.
+    private fun sectionRows(
+        section: SearchSection,
+        results: List<SearchResult>,
+        topHit: TopHit?,
+        oneRowApps: Boolean
+    ): List<Row> = when (section) {
+        SearchSection.CALCULATOR -> results.filterIsInstance<SearchResult.Calculation>().map { Row.Result(it) }
+        SearchSection.ADDRESS -> results.filterIsInstance<SearchResult.Link>().map { Row.Result(it) }
+        SearchSection.APPS -> appRows(results, topHit, oneRowApps)
+        SearchSection.CARDS -> results.filterIsInstance<SearchResult.Card>().map { Row.Result(it) }
+        SearchSection.FOLDERS -> results.filterIsInstance<SearchResult.Folder>().map { Row.Result(it) }
+        // The card already lists the top hit's shortcuts.
+        SearchSection.SHORTCUTS -> results.filterIsInstance<SearchResult.Shortcut>()
+            .filter { topHit == null || it.packageName != topHit.app.packageName }
+            .map { Row.Result(it) }
+        SearchSection.CONTACTS -> results.filterIsInstance<SearchResult.Contact>().map { Row.Result(it) }
+        SearchSection.CALENDAR -> results.filterIsInstance<SearchResult.Event>().map { Row.Result(it) }
+        SearchSection.WEB -> emptyList()
+    }
+
+    // The top hit as a card, then the other apps.
+    private fun appRows(results: List<SearchResult>, topHit: TopHit?, oneRowApps: Boolean): List<Row> {
+        val out = ArrayList<Row>()
+        if (topHit != null) out.add(Row.Top(topHit))
         val apps = results.filterIsInstance<SearchResult.App>()
             .filter { it.app != topHit?.app }
             .let { if (oneRowApps) it.take(columns) else it }
@@ -217,31 +259,23 @@ class SearchResultsAdapter(
         val asRows = com.supernova.launcher.search.AppSearchProvider
             .packageRows(byName.size, byPackage.size, columns)
         val tiles = byName + byPackage.drop(asRows)
-        if (tiles.isNotEmpty()) rows.add(Row.AppGrid(tiles))
-        byPackage.take(asRows).mapTo(rows) { Row.Result(it) }
-        results.filterIsInstance<SearchResult.Card>().mapTo(rows) { Row.Result(it) }
-        results.filterIsInstance<SearchResult.Folder>().mapTo(rows) { Row.Result(it) }
-        // The card already lists the top hit's shortcuts.
-        results.filterIsInstance<SearchResult.Shortcut>()
-            .filter { topHit == null || it.packageName != topHit.app.packageName }
-            .mapTo(rows) { Row.Result(it) }
-        results.filterIsInstance<SearchResult.Contact>().mapTo(rows) { Row.Result(it) }
-        results.filterIsInstance<SearchResult.Event>().mapTo(rows) { Row.Result(it) }
-        // Nothing on the phone matched: said, above the ways to search on.
-        if (rows.isEmpty() && showNoMatches) rows.add(Row.Header(R.string.search_no_matches))
-        // Every query ends with the providers; the web engine leads them.
-        // With every provider off it's the web engine alone, as a plain row.
-        // Only Google has a mark among them, so another engine keeps its row.
+        if (tiles.isNotEmpty()) out.add(Row.AppGrid(tiles))
+        byPackage.take(asRows).mapTo(out) { Row.Result(it) }
+        return out
+    }
+
+    // The providers, the web engine leading them (last by default).
+    // With every provider off it's the web engine alone, as a plain row.
+    // Only Google has a mark among them, so another engine keeps its row.
+    private fun webRows(results: List<SearchResult>, query: String): List<Row> {
         val webRows = results.filterIsInstance<SearchResult.Web>().map { Row.Result(it) }
-        if (SearchMarks.hasProviders(prefs)) {
-            val engine = prefs?.searchWebProvider ?: com.supernova.launcher.search.WebProvider.GOOGLE
-            if (engine != com.supernova.launcher.search.WebProvider.GOOGLE) rows.addAll(webRows)
-            rows.add(Row.Header(R.string.search_with))
-            rows.add(Row.ProviderIcons(query))
-        } else {
-            rows.addAll(webRows)
-        }
-        notifyRowsChanged()
+        if (!SearchMarks.hasProviders(prefs)) return webRows
+        val engine = prefs?.searchWebProvider ?: com.supernova.launcher.search.WebProvider.GOOGLE
+        val out = ArrayList<Row>()
+        if (engine != com.supernova.launcher.search.WebProvider.GOOGLE) out.addAll(webRows)
+        out.add(Row.Header(R.string.search_with))
+        out.add(Row.ProviderIcons(query))
+        return out
     }
 
     // An embedded surface with an empty query shows nothing of its own.

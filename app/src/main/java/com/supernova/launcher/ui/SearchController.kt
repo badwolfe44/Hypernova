@@ -480,7 +480,8 @@ class SearchController(
                 surface.lastResults = results
                 surface.adapter.submitResults(
                     results, query.trim(), topHit(surface, results, query.trim()),
-                    viewModel.state.value.prefs.searchAppsOneRow
+                    viewModel.state.value.prefs.searchAppsOneRow,
+                    sectionOrder()
                 )
                 showCompletion(surface, query, results)
             }
@@ -576,13 +577,18 @@ class SearchController(
                 if (loaded.isNotEmpty() && now == query) {
                     surface.adapter.submitResults(
                         surface.lastResults, now, topHit(surface, surface.lastResults, now),
-                        viewModel.state.value.prefs.searchAppsOneRow
+                        viewModel.state.value.prefs.searchAppsOneRow,
+                        sectionOrder()
                     )
                 }
             }
         }
         return SearchResultsAdapter.TopHit(app, shortcuts.orEmpty())
     }
+
+    // The results' groups in the order the Search settings put them (#73).
+    private fun sectionOrder(): List<com.supernova.launcher.search.SearchSection> =
+        com.supernova.launcher.search.SearchSection.decode(viewModel.state.value.prefs.searchSectionOrder)
 
     // The app tiles follow the drawer's column setting; automatic means as
     // many 72dp cells as fit.

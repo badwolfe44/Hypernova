@@ -114,6 +114,7 @@ class BackupRoundTripTest {
         searchCards = false,
         searchCalculator = false,
         searchAddresses = false,
+        searchSectionOrder = "WEB,APPS",
         searchHiddenApps = true,
         searchHistory = false,
         searchPrivateKeyboard = true,
@@ -317,6 +318,7 @@ class BackupRoundTripTest {
         assertEquals(0, decoded.prefs.drawerPaddingH)
         assertEquals(0, decoded.prefs.drawerPaddingV)
         assertEquals(true, decoded.prefs.searchAddresses)
+        assertEquals("", decoded.prefs.searchSectionOrder)
         assertEquals(com.supernova.launcher.ui.DockShadow.FOLLOW, decoded.prefs.dockShadow)
         assertEquals(false, decoded.prefs.pureBlack)
         assertEquals("NONE", decoded.prefs.backButtonAction)

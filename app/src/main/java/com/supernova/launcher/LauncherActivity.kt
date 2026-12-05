@@ -119,6 +119,7 @@ import com.supernova.launcher.ui.pagePaddingVPx
 import com.supernova.launcher.ui.CustomCardEditorSheet
 import com.supernova.launcher.ui.DockBgStyle
 import com.supernova.launcher.ui.DrawerController
+import com.supernova.launcher.ui.KeepPlace
 import com.supernova.launcher.ui.FeedController
 import com.supernova.launcher.ui.IconFitRoom
 import com.supernova.launcher.ui.IndicatorStyle
@@ -362,6 +363,17 @@ class LauncherActivity :
     private var activeFolderPopup: android.widget.PopupWindow? = null
     // The open folder's members, so a badge moving redraws them too.
     private var activeFolderAdapter: FolderMemberAdapter? = null
+    // Which folder the card open last is (a home folder by its item's id, a
+    // drawer folder by its group's id), for a theme change to open it again
+    // (#106). Counted only while that card is the open one.
+    private class OpenFolder(val window: android.widget.PopupWindow, val itemId: String?, val groupId: String?)
+    private var openFolder: OpenFolder? = null
+    // Where a theme change's recreate found the launcher (#106), from the
+    // saved instance state: put back once the layout has drawn, dropped by
+    // a home press or the screen going off first. keptPlaceScheduled: the
+    // put-back is on its way.
+    private var keptPlace: KeepPlace? = null
+    private var keptPlaceScheduled = false
     // A home folder's card, or the private space's, closed by the press the
     // system's home swipe began with: that swipe's home press counts it.
     private val cardSwipeClose = com.supernova.launcher.ui.CardSwipeClose()
@@ -788,6 +800,13 @@ class LauncherActivity :
         appliedPureBlack = com.supernova.launcher.ui.theme.PureBlack.applyTo(this, viewModel.state.value.prefs)
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        keptPlace = savedInstanceState?.let { saved ->
+            KeepPlace.read(
+                KEEP_PLACE_TOKEN,
+                { key -> if (saved.containsKey(key)) saved.getInt(key) else null },
+                saved::getString
+            )
+        }
         lifecycleScope.launch {
             viewModel.saveFailed.collect {
                 Toast.makeText(this@LauncherActivity, R.string.save_failed, Toast.LENGTH_LONG).show()
@@ -880,6 +899,85 @@ class LauncherActivity :
     override fun landscape(): Boolean = isLandscape
 
     override fun sideDockColumn(prefs: LauncherPrefs): Int = sideDockColumnPx(prefs)
+
+    // Dark mode, font size, language and accent changes rebuild the activity:
+    // where it stands goes into the saved state, to come back to (#106). A
+    // place still waiting to be put back is the one kept.
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!::binding.isInitialized || !::workspaceAdapter.isInitialized) return
+        val place = keptPlace ?: currentPlace()
+        for ((key, value) in place.entries(KEEP_PLACE_TOKEN)) {
+            when (value) {
+                is Int -> outState.putInt(key, value)
+                is String -> outState.putString(key, value)
+            }
+        }
+    }
+
+    private fun currentPlace(): KeepPlace {
+        val folder = openFolder?.takeIf { it.window === activeFolderPopup && it.window.isShowing }
+        val pages = workspaceAdapter.realPageCount
+        return KeepPlace(
+            page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
+                .coerceIn(0, (pages - 1).coerceAtLeast(0)),
+            drawer = if (::drawer.isInitialized) drawer.keptPlace() else null,
+            homeFolder = folder?.itemId,
+            drawerFolder = folder?.groupId
+        )
+    }
+
+    // Back where the recreate found the launcher (#106), once the first
+    // layout and its icons are bound: the page first, then, once that page
+    // has laid out (a home folder opens from its icon), the drawer and a
+    // folder, at once and with no slide.
+    private fun restoreKeptPlace() {
+        val place = keptPlace ?: return
+        if (keptPlaceScheduled) return
+        keptPlaceScheduled = true
+        binding.root.post {
+            if (keptPlace !== place) return@post
+            val pages = workspaceAdapter.realPageCount
+            if (place.page in 0 until pages) {
+                binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(place.page), false)
+                viewModel.setCurrentPage(place.page)
+                binding.pageIndicator.onPageScrolled(place.page, 0f)
+                updateWallpaperOffset(place.page.toFloat())
+            }
+            binding.root.doOnPreDraw {
+                binding.root.post {
+                    if (keptPlace !== place) return@post
+                    keptPlace = null
+                    reopenKeptPlace(place)
+                }
+            }
+            binding.root.invalidate()
+        }
+    }
+
+    private fun reopenKeptPlace(place: KeepPlace) {
+        place.drawer?.let {
+            animateWallpaperZoom(1f)
+            drawer.reopen(it)
+        }
+        place.homeFolder?.let { id ->
+            val folder = viewModel.state.value.model.items
+                .firstOrNull { it.id == id && it.itemType == ItemType.FOLDER } ?: return@let
+            showFolderPopup(shownItemView(binding.root, id) ?: binding.workspacePager, folder)
+        }
+        place.drawerFolder?.let { id ->
+            viewModel.drawerFolderGroups().firstOrNull { it.id == id }
+                ?.let { showDrawerFolderPopup(binding.workspacePager, it, viewModel.drawerFolderApps(it)) }
+        }
+    }
+
+    // The home or dock icon bound to an item, if it is showing.
+    private fun shownItemView(root: View, itemId: String): View? = when {
+        root.getTag(R.id.tag_item_id) == itemId && root.isShown -> root
+        root is ViewGroup ->
+            (0 until root.childCount).firstNotNullOfOrNull { shownItemView(root.getChildAt(it), itemId) }
+        else -> null
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -2497,6 +2595,7 @@ class LauncherActivity :
                         }
                     }
                     renderDock(state)
+                    restoreKeptPlace()
                 }
             }
         }
@@ -3416,6 +3515,8 @@ class LauncherActivity :
     // is looking at.
     private fun resetToHome(animate: Boolean, keepDrawer: Boolean, keepPage: Boolean = false): Boolean {
         var closed = false
+        // A theme change's place not yet put back stays closed (#106).
+        keptPlace = null
         // Home closes a choice menu as it does every other menu (B70).
         com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
         homeMenuDialog?.let {
@@ -5435,6 +5536,7 @@ class LauncherActivity :
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
+        openFolder = popup?.let { OpenFolder(it, itemId = folder.id, groupId = null) }
         if (spring == null) return null
         val window = popup ?: return null
         val inCard = reorder ?: return null
@@ -5657,6 +5759,7 @@ class LauncherActivity :
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
+        openFolder = popup?.let { OpenFolder(it, itemId = null, groupId = group.id) }
     }
 
     // Full screen over the desktop, the search window keeps it faded as the
@@ -6707,6 +6810,10 @@ class LauncherActivity :
 
     companion object {
         private const val LISTENER_REBIND_CHECK_MS = 5000L
+
+        // This process's mark on a saved place (#106): a saved state handed
+        // back after the process was killed is a cold start, not a recreate.
+        private val KEEP_PLACE_TOKEN = kotlin.random.Random.nextLong()
 
         // Every live launcher activity, for closeOtherLaunchers. Main thread
         // only.

@@ -159,6 +159,7 @@ class BackupRoundTripTest {
         transparentNav = false,
         homeRotation = true,
         homeOrientation = "LANDSCAPE",
+        homeUpsideDown = true,
         themeScheduleStart = 1200,
         themeScheduleEnd = 360,
         pureBlack = true,
@@ -323,6 +324,7 @@ class BackupRoundTripTest {
         assertEquals(com.supernova.launcher.ui.SideDockEdge.NAV_BAR, decoded.prefs.dockSideEdge)
         assertEquals(false, decoded.prefs.dockSideLargePortrait)
         assertEquals(false, decoded.prefs.dockSideSearchPill)
+        assertEquals(false, decoded.prefs.homeUpsideDown)
     }
 
     // Widget colours' custom colour and a widget's own colours came later: a

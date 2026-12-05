@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import android.animation.ValueAnimator
+import android.content.pm.ActivityInfo
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.SettingEnumSerializer
 
@@ -159,6 +160,30 @@ enum class HomeOrientation {
         fun fromPrefs(prefs: LauncherPrefs): HomeOrientation =
             entries.firstOrNull { it.name.equals(prefs.homeOrientation, ignoreCase = true) }
                 ?: if (prefs.homeRotation) AUTO_ROTATE else DEFAULT
+
+        // The window orientation the launcher asks for. DEFAULT is portrait
+        // on a phone and follows the system's auto-rotate on a wide screen,
+        // which sits in a stand or a keyboard case as often as in a hand.
+        // The forced axes use the sensor variants so the 180-degree flip
+        // still works. Auto-rotate turns only the system's way (most phones
+        // leave out upside down) unless homeUpsideDown lets it reach all
+        // four; FULL_USER still obeys the system's rotation lock.
+        fun request(prefs: LauncherPrefs, wide: Boolean): Int = when (fromPrefs(prefs)) {
+            DEFAULT ->
+                if (wide) {
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            AUTO_ROTATE ->
+                if (prefs.homeUpsideDown) {
+                    ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+            PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
     }
 }
 

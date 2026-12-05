@@ -265,7 +265,8 @@ class FeedController(
     private val homeViews: List<View> by lazy {
         listOf(
             binding.workspacePager, binding.dockBar, binding.pageIndicator,
-            binding.dockSwipeIndicator, binding.desktopSearchBar, binding.desktopSearchWidget
+            binding.dockSwipeIndicator, binding.desktopSearchBar, binding.desktopSearchWidget,
+            binding.glanceHeader
         )
     }
     private var homeAnimator: android.animation.ValueAnimator? = null

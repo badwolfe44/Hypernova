@@ -254,6 +254,7 @@ class HomeEditController(
         binding.dockBar.animate().alpha(0f).setDuration(duration).start()
         binding.dockSwipeIndicator.animate().alpha(0f).setDuration(duration).start()
         binding.desktopSearchBar.animate().alpha(0f).setDuration(duration).start()
+        binding.glanceHeader.animate().alpha(0f).setDuration(duration).start()
         binding.pageIndicator.animate().alpha(0f).setDuration(duration).start()
 
         // The sheet wears the drawer surface color, and the nav bar takes the
@@ -321,6 +322,7 @@ class HomeEditController(
         binding.dockBar.animate().alpha(1f).setDuration(duration).start()
         binding.dockSwipeIndicator.animate().alpha(1f).setDuration(duration).start()
         binding.desktopSearchBar.animate().alpha(1f).setDuration(duration).start()
+        binding.glanceHeader.animate().alpha(1f).setDuration(duration).start()
         binding.pageIndicator.animate().alpha(1f).setDuration(duration).start()
         // Mirror applySystemChrome's resting nav-bar state.
         activity.window.navigationBarColor =

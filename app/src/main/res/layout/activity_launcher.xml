@@ -99,6 +99,16 @@
         android:layout_marginBottom="@dimen/space_md"
         android:visibility="gone" />
 
+    <!-- At a glance (#128): GONE until turned on; applyDockChrome places it
+         at the top, under a top search bar if there is one, and moves the
+         workspace down by its height. GlanceHeaderController fills it. -->
+    <com.supernova.launcher.ui.GlanceHeaderView
+        android:id="@+id/glanceHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:visibility="gone" />
+
     <!-- Dims the wallpaper in step with the drawer coming up (the scrim
          behind its sheet). DrawerController drives its alpha from the
          open progress and keeps it GONE while the drawer is closed; clickable

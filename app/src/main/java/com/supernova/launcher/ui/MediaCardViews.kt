@@ -107,7 +107,8 @@ object MediaCardViews {
     }
 
     // The session's own screen (what its notification opens); else the app.
-    private fun open(view: View, state: MediaCardSource.MediaState): Boolean {
+    // The At a glance header's song (#128) opens the same way.
+    fun open(view: View, state: MediaCardSource.MediaState): Boolean {
         val session = runCatching { state.controller.sessionActivity }.getOrNull()
         if (session != null && runLogged("open media player") { PendingStarts.send(session) }.isSuccess) {
             return true

@@ -87,7 +87,13 @@ data class StyleConfig(
     // the pause before an app picked for it counts down. Kept here, and so
     // in backups, for the same lack of room. Missing = 5 seconds; no app
     // pauses until the user picks one, so nothing changes until then.
-    val pauseSeconds: Int = PAUSE_SECONDS
+    val pauseSeconds: Int = PAUSE_SECONDS,
+    // Home screen's At a glance header (#128, ui/GlanceHeader): the switch,
+    // and how many hours ahead a calendar event may start and still show.
+    // Kept here, and so in backups, for the same lack of room. Missing =
+    // off, 12 hours: no header, the grid where it always was.
+    val glanceHeader: Boolean = false,
+    val glanceEventHours: Int = GLANCE_EVENT_HOURS
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -113,6 +119,7 @@ data class StyleConfig(
         const val GREY_START = 21 * 60
         const val GREY_END = 7 * 60
         const val PAUSE_SECONDS = 5
+        const val GLANCE_EVENT_HOURS = 12
 
         val EMPTY = StyleConfig()
         private val EMPTY_SURFACE = SurfaceStyle()
@@ -136,13 +143,16 @@ data class StyleConfig(
         // rebound every home page, which put back a widget's saved colours
         // under its open picker. Greyscale icons (#121) redraws the icons on
         // its own (GreyIcons), at its hours' boundaries too. The pause
-        // length (#123) draws nothing either.
+        // length (#123) draws nothing either, and nor does the At a glance
+        // header (#128) on any page: it stands above them, and the chrome
+        // pass, which reads the whole text, shows it and makes room for it.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
             val drawn = config.copy(
                 pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false,
                 loadAllPages = false, greyIcons = false, greyIconsTimed = false,
-                greyIconsStart = GREY_START, greyIconsEnd = GREY_END, pauseSeconds = PAUSE_SECONDS
+                greyIconsStart = GREY_START, greyIconsEnd = GREY_END, pauseSeconds = PAUSE_SECONDS,
+                glanceHeader = false, glanceEventHours = GLANCE_EVENT_HOURS
             )
             return if (drawn == config) raw else drawn.encode()
         }

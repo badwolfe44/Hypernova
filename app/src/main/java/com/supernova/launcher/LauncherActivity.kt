@@ -234,6 +234,12 @@ class LauncherActivity :
         )
     }
 
+    // Home screen's At a glance header (#128): it listens only while the
+    // launcher is started and the header is on.
+    private val glance by lazy {
+        com.supernova.launcher.ui.GlanceHeaderController(this, binding.glanceHeader, lifecycleScope)
+    }
+
     // The Private space action's card (#75), a folder card of the space's
     // apps over the home screen.
     private val privateSpaceCard by lazy {
@@ -1389,6 +1395,7 @@ class LauncherActivity :
         if (java.time.LocalDate.now() != iconsDrawnFor) redrawForNewDay()
         // Clocks drawn before the launcher was left show the time it was.
         redrawClockIcons()
+        glance.start()
         // Turned over while away: the side dock stands at the new bottom edge.
         sideDockRotation = displayRotation()
         getSystemService(android.hardware.display.DisplayManager::class.java)
@@ -1425,6 +1432,7 @@ class LauncherActivity :
         if (!viewModel.state.value.prefs.dockRememberPosition) showMainDockPage(animate = false)
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
+        glance.stop()
         MainStallWatch.stop()
         finishStart()
         super.onStop()
@@ -2627,6 +2635,7 @@ class LauncherActivity :
                     applyScrollEffect(scrollEffectFor(state.prefs))
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
+                    glance.onPrefs(state.prefs)
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
                     // icons: doing that before the catalog is configured and
@@ -3299,7 +3308,9 @@ class LauncherActivity :
             systemInsets, dockHeightPx, isLandscape,
             // A search pill beside the side dock is as long as the window
             // is tall: a rotation applies before the new height is laid out.
-            pillRootHeight(prefs, edge)
+            pillRootHeight(prefs, edge),
+            // The At a glance band's height follows the font size.
+            resources.configuration.fontScale
         )
         if (appliedDockChrome == key) return
         appliedDockChrome = key
@@ -3529,9 +3540,30 @@ class LauncherActivity :
                 bottomMargin = chrome.arrowBottom
             }
         }
+        // At a glance (#128): a band of its own at the top, under a top
+        // search bar if there is one, and the workspace starts below it, as
+        // it does below that bar; every page keeps its rows.
+        val glanceOn = com.supernova.launcher.ui.GlanceHeader.enabled(prefs)
+        val glancePlace = if (glanceOn) {
+            com.supernova.launcher.ui.GlanceHeader.place(
+                systemInsets.top, topBar?.pagerTop,
+                com.supernova.launcher.ui.GlanceHeader.heightPx(density, resources.configuration.fontScale)
+            )
+        } else {
+            null
+        }
+        binding.glanceHeader.visibility = if (glancePlace != null) View.VISIBLE else View.GONE
+        if (glancePlace != null) {
+            binding.glanceHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = glancePlace.top
+                height = glancePlace.pagerTop - glancePlace.top
+                leftMargin = systemInsets.left + reserveLeft
+                rightMargin = systemInsets.right + reserveRight
+            }
+        }
         val pagerParams = binding.workspacePager.layoutParams as ViewGroup.MarginLayoutParams
         pagerParams.bottomMargin = chrome.pagerBottom
-        pagerParams.topMargin = topBar?.pagerTop ?: systemInsets.top
+        pagerParams.topMargin = glancePlace?.pagerTop ?: topBar?.pagerTop ?: systemInsets.top
         pagerParams.leftMargin = systemInsets.left + reserveLeft
         pagerParams.rightMargin = systemInsets.right + reserveRight
         binding.workspacePager.layoutParams = pagerParams
@@ -5991,7 +6023,10 @@ class LauncherActivity :
         } else {
             View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
-        listOf(binding.workspacePager, binding.dockBar, binding.desktopSearchBar, binding.pageIndicator)
+        listOf(
+            binding.workspacePager, binding.dockBar, binding.desktopSearchBar, binding.pageIndicator,
+            binding.glanceHeader
+        )
             .forEach { it.importantForAccessibility = mode }
     }
 

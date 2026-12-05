@@ -1167,6 +1167,28 @@
     <string name="load_all_pages">Load all home pages at start</string>
     <string name="load_all_pages_summary">Every page\'s icons are made ready just after the home screen first shows, so your first swipe finds them drawn. Uses a little more memory</string>
     <string name="load_all_pages_keywords">preload prepare warm icons pages swipe pop in startup cache memory</string>
+    <!-- Home screen > Layout: a band at the top of the home screen (#128). -->
+    <string name="glance_header">At a glance</string>
+    <string name="glance_header_summary">The date, your next event and alarm, the battery while it charges and the song playing, in a band at the top of the home screen. Events need calendar access; the song needs notification access</string>
+    <string name="glance_header_keywords">header top date today calendar event meeting alarm clock battery charging music song now playing widget</string>
+    <!-- How far ahead an event may start and still show in the header. -->
+    <string name="glance_event_hours">Show events starting within</string>
+    <plurals name="glance_event_hours_value">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <!-- The header's event under way. %1$s is its title. -->
+    <string name="glance_event_now">Now: %1$s</string>
+    <!-- The header's next event. %1$s is when it starts, %2$s its title. -->
+    <string name="glance_event_at">%1$s %2$s</string>
+    <!-- An event saved with no title. -->
+    <string name="glance_event_untitled">Event</string>
+    <!-- The battery's level while charging. %1$d is the percentage. -->
+    <string name="glance_charging">%1$d%%</string>
+    <!-- Screen reader text for the header's items. -->
+    <string name="glance_charging_description">Charging, %1$d%%</string>
+    <string name="glance_alarm_description">Next alarm, %1$s</string>
+    <string name="glance_song_description">Playing, %1$s</string>
     <string name="indicator_none">None</string>
     <string name="indicator_dots">Dots</string>
     <string name="indicator_line">Line</string>

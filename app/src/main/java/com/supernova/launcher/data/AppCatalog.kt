@@ -168,8 +168,12 @@ class AppCatalog(
         // A pack calendar icon is cached under its own day key, and a shape
         // change (or Reset custom icons) left the old one showing until the
         // day turned.
+        // A pack clock icon (#82) likewise, under its minute.
         val calendarKeys = iconCache.snapshot().keys.filter { key ->
-            changed.any { key.startsWith("$it@cal") || key.startsWith("$it$LARGE_KEY@cal") }
+            changed.any {
+                key.startsWith("$it@cal") || key.startsWith("$it$LARGE_KEY@cal") ||
+                    key.startsWith("$it$CLOCK_KEY") || key.startsWith("$it$LARGE_KEY$CLOCK_KEY")
+            }
         }
         calendarKeys.forEach(iconCache::remove)
         overrides = next
@@ -243,7 +247,8 @@ class AppCatalog(
         // thread, and the resolve below is a binder call when the app isn't
         // in the enumeration yet. An icon is cached under its own key, or a
         // date icon under today's (yesterday's no longer matches).
-        (iconCache.get(baseKey) ?: iconCache.get("$baseKey@cal${today()}"))?.let { return it }
+        (iconCache.get(baseKey) ?: iconCache.get("$baseKey@cal${today()}") ?: cachedClock(baseKey))
+            ?.let { return it }
         if (cachedOnly) return null
         val user = userForSerial(app.userSerial) ?: return null
         // An app's own date icon (#266) is cached under the day too, so the
@@ -284,7 +289,7 @@ class AppCatalog(
     // renderIcon's render, under renderLock, into the job's cache entry.
     private fun renderLocked(job: RenderJob): Drawable? {
         val override = job.own ?: overrides[job.appKey]
-        val ready = packCalendarIcon(job, override) ?: storedIcon(job, override)
+        val ready = packCalendarIcon(job, override) ?: packClockIcon(job, override) ?: storedIcon(job, override)
         return ready ?: drawEdited(job.app, job.user, override)?.let { rendered ->
             storeIcon(job, override, rendered)
             if (job.own == null && LARGE_KEY !in job.cacheKey) {
@@ -378,6 +383,60 @@ class AppCatalog(
                     ?: rendered).also { iconCache.put(calKey, it) }
             }
     }
+
+    // Live clock icons (#82): as a calendar icon is, drawn into an entry of
+    // its own keyed by the minute it shows, so the next minute's lookup
+    // misses and draws the hands afresh. Null (the pack's still icon) when
+    // the app's pack icon is no clock, or the clock can't be drawn. Only for
+    // an app whose icon the user left alone, drawn as the pack's own art.
+    private fun packClockIcon(job: RenderJob, override: AppOverride?): Drawable? {
+        val app = job.app
+        val iconEdited = override?.iconBase64 != null || override?.iconDrawableName != null ||
+            override?.iconVariant != null
+        if (iconEdited) return null
+        val clock = iconPacks.clockFor(app.packageName, app.className) ?: return null
+        val now = java.util.Calendar.getInstance()
+        val hour = now.get(java.util.Calendar.HOUR_OF_DAY)
+        val minute = now.get(java.util.Calendar.MINUTE)
+        val key = "${job.cacheKey}$CLOCK_KEY${PackClock.minuteOfDay(hour, minute)}"
+        return iconCache.get(key) ?: iconPacks.clockDrawable(clock, hour, minute)
+            ?.let { face ->
+                runLogged("render clock icon") {
+                    iconRenderer.renderPackArt(face, shapeFor(override), customShapeSpec)
+                }.getOrNull()
+            }
+            ?.let { rendered ->
+                (runLogged("badge icon for its profile") { badged(rendered, job.user) }.getOrNull()
+                    ?: rendered).also { iconCache.put(key, it) }
+            }
+    }
+
+    // A clock icon already drawn for this minute; null without a clock pack.
+    private fun cachedClock(baseKey: String): Drawable? {
+        if (!iconPacks.hasClocks()) return null
+        return iconCache.get("$baseKey$CLOCK_KEY${clockMinute()}")
+    }
+
+    private fun clockMinute(): Int {
+        val now = java.util.Calendar.getInstance()
+        return PackClock.minuteOfDay(now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE))
+    }
+
+    // The minute turned (#82): the clock icons drawn for an earlier one go.
+    // True when there were any, so the clocks on screen have to redraw.
+    // Free for a pack with no clocks. The cache is thread-safe on its own,
+    // so this doesn't wait behind a render on the main thread.
+    fun onMinuteChanged(): Boolean {
+        if (!iconPacks.hasClocks()) return false
+        val current = "$CLOCK_KEY${clockMinute()}"
+        val stale = iconCache.snapshot().keys.filter { CLOCK_KEY in it && !it.endsWith(current) }
+        stale.forEach(iconCache::remove)
+        return stale.isNotEmpty()
+    }
+
+    // Whether an app's icon is a live clock: what a minute passing redraws.
+    fun showsClock(packageName: String?, className: String?): Boolean =
+        packageName != null && className != null && iconPacks.clockFor(packageName, className) != null
 
     // An app's icon as it would look with `override` saved, for Edit's
     // preview: drawn now, never cached.
@@ -1081,6 +1140,9 @@ class AppCatalog(
 
         // Marks a Large icon's copy in a cache key.
         const val LARGE_KEY = "^large"
+
+        // Marks a pack clock icon's entry, followed by its minute (#82).
+        const val CLOCK_KEY = "@clk"
 
         // The size charged for a cached icon that reports none of its own.
         private const val FALLBACK_ICON_PX = 192

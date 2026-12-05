@@ -267,6 +267,12 @@ class FeedAdapter(
             return when (com.supernova.launcher.feed.CalendarDays.dayOf(timeMs)) {
                 com.supernova.launcher.feed.CalendarDays.Day.TODAY -> context.getString(R.string.today)
                 com.supernova.launcher.feed.CalendarDays.Day.TOMORROW -> context.getString(R.string.tomorrow)
+                // Over a week away (a longer Days ahead): the weekday and date.
+                com.supernova.launcher.feed.CalendarDays.Day.LATER -> DateUtils.formatDateTime(
+                    context, timeMs,
+                    DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or
+                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
+                )
                 else -> DateUtils.formatDateTime(
                     context, timeMs,
                     DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY

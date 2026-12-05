@@ -1855,6 +1855,38 @@ object SettingsCatalogue {
                         }
                     ).waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // The calendar card's look-ahead, its most events and its
+                // declined invitations (#87); a week, five and shown until
+                // changed.
+                add(
+                    SettingItem.Slider(
+                        R.string.feed_calendar_days,
+                        min = 1, max = Pref.FEED_CALENDAR_DAYS_MAX,
+                        get = { it.feedCalendarDays },
+                        set = { viewModel.set(Pref.feedCalendarDays, it) },
+                        display = { context.resources.getQuantityString(R.plurals.feed_calendar_days_value, it, it) }
+                    ).hiddenWhen { needsOn(R.string.feed_calendar_title, !it.feedShowCalendar) }
+                        .waitsOn(R.string.feed_enabled, feedOff).nested()
+                )
+                add(
+                    SettingItem.Slider(
+                        R.string.feed_calendar_events,
+                        min = 1, max = Pref.FEED_CALENDAR_EVENTS_MAX,
+                        get = { it.feedCalendarEvents },
+                        set = { viewModel.set(Pref.feedCalendarEvents, it) },
+                        display = { context.resources.getQuantityString(R.plurals.feed_calendar_events_value, it, it) }
+                    ).hiddenWhen { needsOn(R.string.feed_calendar_title, !it.feedShowCalendar) }
+                        .waitsOn(R.string.feed_enabled, feedOff).nested()
+                )
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_calendar_hide_declined,
+                        subtitle = R.string.feed_calendar_hide_declined_summary,
+                        get = { it.feedCalendarHideDeclined },
+                        set = { viewModel.set(Pref.feedCalendarHideDeclined, it) }
+                    ).hiddenWhen { needsOn(R.string.feed_calendar_title, !it.feedShowCalendar) }
+                        .waitsOn(R.string.feed_enabled, feedOff).nested()
+                )
                 add(
                     SettingItem.Toggle(
                         R.string.feed_contacts_title,

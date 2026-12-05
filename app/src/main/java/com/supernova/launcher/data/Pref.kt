@@ -142,6 +142,11 @@ object Pref {
     // slider reads it too.
     const val FEED_CONTACTS_MAX = 16
 
+    // The calendar card's longest look-ahead in days and most events; the
+    // settings sliders read them too.
+    const val FEED_CALENDAR_DAYS_MAX = 30
+    const val FEED_CALENDAR_EVENTS_MAX = 20
+
     // Dock pages; the settings slider reads it too.
     const val DOCK_PAGES_MAX = 5
 
@@ -398,6 +403,9 @@ object Pref {
     val feedShowShortcuts = bool("feed_show_shortcuts")
     val feedShowMedia = bool("feed_show_media")
     val feedShowCalendar = bool("feed_show_calendar")
+    val feedCalendarDays = int("feed_calendar_days", 1..FEED_CALENDAR_DAYS_MAX)
+    val feedCalendarEvents = int("feed_calendar_events", 1..FEED_CALENDAR_EVENTS_MAX)
+    val feedCalendarHideDeclined = bool("feed_calendar_hide_declined")
     val feedShowContacts = bool("feed_show_contacts")
     val feedContactsCount = int("feed_contacts_count", 1..FEED_CONTACTS_MAX)
     val feedShowPhotos = bool("feed_show_photos")

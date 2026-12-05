@@ -29,4 +29,15 @@ class CalendarDaysTest {
         assertEquals(CalendarDays.Day.OTHER, CalendarDays.dayOf(at("2026-03-30"), today, london))
         assertEquals(CalendarDays.Day.TOMORROW, CalendarDays.dayOf(at("2026-03-29", "23:30"), today, london))
     }
+
+    // A longer Days ahead (#87): up to a week away a weekday is enough, past
+    // it the label needs the date, as the weekday would repeat.
+    @Test
+    fun overAWeekAwayIsLater() {
+        val today = LocalDate.parse("2026-06-10")
+        assertEquals(CalendarDays.Day.OTHER, CalendarDays.dayOf(at("2026-06-16"), today, london))
+        assertEquals(CalendarDays.Day.OTHER, CalendarDays.dayOf(at("2026-06-17", "23:59"), today, london))
+        assertEquals(CalendarDays.Day.LATER, CalendarDays.dayOf(at("2026-06-18"), today, london))
+        assertEquals(CalendarDays.Day.LATER, CalendarDays.dayOf(at("2026-07-09"), today, london))
+    }
 }

@@ -1344,6 +1344,19 @@
     <string name="cards_media_title">Media controls</string>
     <string name="feed_show_calendar">Show upcoming events</string>
     <string name="feed_show_contacts">Show starred contacts</string>
+    <!-- The feed's calendar card: how far ahead it looks, how many events it lists, and whether it leaves out declined invitations. -->
+    <string name="feed_calendar_days">Days ahead</string>
+    <plurals name="feed_calendar_days_value">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="feed_calendar_events">Events shown</string>
+    <plurals name="feed_calendar_events_value">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <string name="feed_calendar_hide_declined">Hide declined invitations</string>
+    <string name="feed_calendar_hide_declined_summary">Leave out events you said no to</string>
     <string name="feed_contacts_count">Starred contacts shown</string>
     <plurals name="feed_contacts_count_value">
         <item quantity="one">%1$d contact</item>

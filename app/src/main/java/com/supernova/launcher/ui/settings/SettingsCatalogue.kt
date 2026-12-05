@@ -1248,6 +1248,13 @@ object SettingsCatalogue {
                     get = { it.searchPrivateKeyboard },
                     set = { viewModel.set(Pref.searchPrivateKeyboard, it) },
                     subtitle = R.string.search_private_keyboard_summary
+                ),
+                // Recent searches in the empty window, kept and shown or not.
+                SettingItem.Toggle(
+                    R.string.search_history,
+                    get = { it.searchHistory },
+                    set = { viewModel.set(Pref.searchHistory, it) },
+                    subtitle = R.string.search_history_summary
                 )
             )
         ),

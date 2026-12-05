@@ -174,10 +174,11 @@ class SearchController(
     // window opens (the store is read off the main thread).
     private var recentQueries: List<String> = emptyList()
 
-    // Not while the keyboard is in private mode: nothing typed is kept then.
+    // Not with Search history off, nor while the keyboard is in private mode:
+    // nothing typed is kept then.
     private fun rememberQuery(query: String) {
         val trimmed = query.trim()
-        if (trimmed.isEmpty() || viewModel.state.value.prefs.searchPrivateKeyboard) return
+        if (trimmed.isEmpty() || !com.supernova.launcher.search.RecentSearches.keeps(viewModel.state.value.prefs)) return
         viewModel.recordSearch(trimmed)
         recentQueries = (listOf(trimmed) + recentQueries.filterNot { it.equals(trimmed, ignoreCase = true) })
             .take(com.supernova.launcher.data.LauncherPreferences.MAX_RECENT_SEARCHES)
@@ -738,7 +739,8 @@ class SearchController(
         ) { it.label }
         val surface = overlaySurface ?: return
         styleSurface(surface)
-        surface.adapter.submitZeroState(shortcuts, frequent, allApps, folders, recentQueries)
+        val recents = com.supernova.launcher.search.RecentSearches.shown(viewModel.state.value.prefs, recentQueries)
+        surface.adapter.submitZeroState(shortcuts, frequent, allApps, folders, recents)
     }
 
     private fun openContact(contact: SearchResult.Contact) {

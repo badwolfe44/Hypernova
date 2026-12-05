@@ -152,6 +152,14 @@ class LauncherActivity :
     private lateinit var binding: ActivityLauncherBinding
     private val viewModel: LauncherViewModel by viewModels { LauncherViewModel.Factory(appGraph) }
 
+    // Require unlock to show hidden apps (#117): the All tab's Show hidden
+    // apps and Hide apps ask for the screen lock first.
+    private val hiddenGate = com.supernova.launcher.ui.HiddenAppsGate(this) { viewModel }
+
+    // The All tab's Hide apps list while it is up, closed when the launcher
+    // comes back from the background locked.
+    private var hiddenAppsChecklist: android.app.Dialog? = null
+
     override lateinit var workspaceAdapter: WorkspacePagerAdapter
     private lateinit var drawer: DrawerController
     private lateinit var drag: LiveDragController
@@ -1383,6 +1391,7 @@ class LauncherActivity :
         getSystemService(android.hardware.display.DisplayManager::class.java)
             ?.registerDisplayListener(sideDockWatch, null)
         viewModel.state.value.takeIf { it.iconsReady }?.let { renderDock(it) }
+        relockHiddenApps()
         // A listener with access but no connection a while after start is
         // one the system dropped: no badge would ever come (#344).
         if (viewModel.state.value.prefs.badges) {
@@ -1390,6 +1399,17 @@ class LauncherActivity :
                 SupernovaNotificationListener.rebindIfDropped(applicationContext)
             }, LISTENER_REBIND_CHECK_MS)
         }
+    }
+
+    // Back from the background with Require unlock to show hidden apps on
+    // (#117): the unlock has ended, so what showed hidden apps goes (the
+    // All tab's peek, the Hide apps list) and search runs its query again
+    // without them.
+    private fun relockHiddenApps() {
+        if (hiddenGate.mayShow()) return
+        if (::drawer.isInitialized && drawer.hiddenAppsShown) drawer.toggleHiddenApps()
+        hiddenAppsChecklist?.takeIf { it.isShowing }?.dismiss()
+        if (::search.isInitialized && viewModel.state.value.prefs.searchHiddenApps) search.refresh()
     }
 
     override fun onStop() {
@@ -5906,9 +5926,17 @@ class LauncherActivity :
             if (drawer.hiddenAppsShown) {
                 menu.addRow(getString(R.string.hide_hidden_apps), R.drawable.ic_menu_hide) { drawer.toggleHiddenApps() }
             } else {
-                menu.addRow(getString(R.string.show_hidden_apps), R.drawable.ic_menu_show) { drawer.toggleHiddenApps() }
+                menu.addRow(getString(R.string.show_hidden_apps), R.drawable.ic_menu_show) {
+                    // Not on a drawer closed meanwhile: its next opening
+                    // would show them.
+                    hiddenGate.reveal {
+                        if (!drawer.hiddenAppsShown && drawer.isVisible && !drawer.isClosing) drawer.toggleHiddenApps()
+                    }
+                }
             }
-            menu.addRow(getString(R.string.hide_apps), R.drawable.ic_menu_hide) { showHiddenAppsChecklist() }
+            menu.addRow(getString(R.string.hide_apps), R.drawable.ic_menu_hide) {
+                hiddenGate.reveal(then = ::showHiddenAppsChecklist)
+            }
         } else {
             // Same rows, same order as a drawer folder's menu (#241).
             menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
@@ -5950,7 +5978,7 @@ class LauncherActivity :
         val checklist = com.supernova.launcher.ui.AppChecklist(
             this, apps, checked.copyOf(), viewModel.appCatalog()::iconFor, LaunchableApp::label
         )
-        checklist.show(getString(R.string.hidden_apps)) { ticks ->
+        hiddenAppsChecklist = checklist.show(getString(R.string.hidden_apps)) { ticks ->
             apps.indices.filter { ticks[it] != checked[it] }.forEach { viewModel.setAppHidden(apps[it], ticks[it]) }
         }
     }

@@ -763,6 +763,14 @@
     <string name="group_settings">Group settings</string>
     <string name="show_hidden_apps">Show hidden apps</string>
     <string name="hide_hidden_apps">Hide hidden apps again</string>
+    <!-- App drawer > Require unlock to show hidden apps (#117). -->
+    <string name="hidden_apps_lock">Require unlock to show hidden apps</string>
+    <string name="hidden_apps_lock_summary">The Hidden apps list, Show hidden apps and Hide apps ask for this phone\'s screen lock first, and search leaves hidden apps out until then. Unlocked, they stay unlocked until you leave the launcher.</string>
+    <string name="hidden_apps_lock_no_screen_lock_title">No screen lock</string>
+    <string name="hidden_apps_lock_no_screen_lock">This phone has no screen lock, so there is nothing to ask for. Set a PIN, pattern or password in the phone\'s settings first, then turn this on.</string>
+    <!-- Under the title of the phone's own unlock screen, which reads "Show hidden apps". -->
+    <string name="hidden_apps_unlock_message">Unlock to see the apps you hid.</string>
+    <string name="hidden_apps_unlock_failed">Couldn\'t open the screen lock</string>
     <string name="app_hidden">%1$s hidden from the drawer</string>
     <string name="hide_apps">Hide apps</string>
     <string name="new_folder_group">New folder</string>

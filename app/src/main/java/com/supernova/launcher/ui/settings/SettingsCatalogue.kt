@@ -111,6 +111,11 @@ object SettingsCatalogue {
         // Gestures page: confirm, then set every gesture like Nova's defaults.
         val applyNovaGestures: () -> Unit = {},
         val editHiddenApps: () -> Unit = {},
+        // Require unlock to show hidden apps (#117), kept beside the
+        // settings in the usage store (HiddenAppsLock); turning it on or off
+        // is the activity's (a screen lock to check, an unlock to ask for).
+        val hiddenAppsLock: () -> Boolean = { com.supernova.launcher.data.HiddenAppsLock.DEFAULT_REQUIRE_UNLOCK },
+        val setHiddenAppsLock: (Boolean) -> Unit = {},
         val editSearchChips: () -> Unit = {},
         val editSearchSectionOrder: () -> Unit = {},
         val pickDrawerGrid: () -> Unit = {},
@@ -1458,6 +1463,14 @@ object SettingsCatalogue {
                     },
                     onClick = actions.editHiddenApps
                 ),
+                // The list above, the All tab's Show hidden apps and search's
+                // hidden apps ask for the phone's screen lock first (#117).
+                SettingItem.Toggle(
+                    R.string.hidden_apps_lock,
+                    get = { actions.hiddenAppsLock() },
+                    set = actions.setHiddenAppsLock,
+                    subtitle = R.string.hidden_apps_lock_summary
+                ).keptOutside(com.supernova.launcher.data.HiddenAppsLock.DEFAULT_REQUIRE_UNLOCK),
                 // A page of its own (ui/settings/groups); the row counts
                 // what it holds.
                 SettingItem.Row(

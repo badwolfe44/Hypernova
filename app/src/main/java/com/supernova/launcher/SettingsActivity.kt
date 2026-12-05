@@ -96,6 +96,10 @@ class SettingsActivity : AppCompatActivity() {
     // Folder icons for a tab's Select apps.
     private val itemIcons by lazy { com.supernova.launcher.ui.ItemIcons(this, viewModel) }
 
+    // Require unlock to show hidden apps (#117): the Hidden apps list, and
+    // the switch turned off, ask for the screen lock first.
+    private val hiddenGate = com.supernova.launcher.ui.HiddenAppsGate(this) { viewModel }
+
     // The Drawer groups page, in place of the list while it is open; made
     // on its first showing.
     private var groupsPane: com.supernova.launcher.ui.settings.groups.DrawerGroupsPane? = null
@@ -749,7 +753,11 @@ class SettingsActivity : AppCompatActivity() {
             pickLockMethod = ::showLockMethodPicker,
             applyNovaGestures = ::confirmNovaGestures,
             resetPage = ::confirmResetPage,
-            editHiddenApps = ::showHiddenAppsPicker,
+            editHiddenApps = { hiddenGate.reveal(then = ::showHiddenAppsPicker) },
+            hiddenAppsLock = viewModel::hiddenAppsLock,
+            // Kept beside the settings, so no settings change redraws the
+            // row: the usage store's write does (onCreate's collector).
+            setHiddenAppsLock = ::setHiddenAppsLock,
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
@@ -1019,6 +1027,17 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        // App drawer's Require unlock to show hidden apps (#117) lives in
+        // the usage store too: its row redraws when the store says it
+        // changed (a tap, a reset to its default or its Undo).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.hiddenAppsLockState.collect { on ->
+                    if (on != null) adapter.updatePrefs(viewModel.state.value.prefs)
+                }
+            }
+        }
+
         // Backup's Include usage data (#111) lives in the usage store too:
         // its row redraws when the store says it changed (a tap, a reset to
         // its default (#91) or its Undo).
@@ -1199,6 +1218,13 @@ class SettingsActivity : AppCompatActivity() {
         // than leak as windows of a screen that is gone (B126).
         com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
         super.onDestroy()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Back from the background with hidden apps locked (#117): their
+        // list goes, to be unlocked again.
+        hiddenAppsPicker?.takeIf { it.isShowing && !hiddenGate.mayShow() }?.dismiss()
     }
 
     override fun onStop() {
@@ -3658,7 +3684,7 @@ class SettingsActivity : AppCompatActivity() {
         apps: List<LaunchableApp>,
         checked: (LaunchableApp) -> Boolean,
         onSave: (Map<LaunchableApp, Boolean>) -> Unit
-    ) {
+    ): android.app.Dialog? {
         val states = apps.map(checked).toBooleanArray()
         val keys = apps.map(::checklistKey)
         val ticks = states.copyOf()
@@ -3677,13 +3703,14 @@ class SettingsActivity : AppCompatActivity() {
         }
         if (dialog == null) {
             viewModel.openChecklist = null
-            return
+            return null
         }
         // Closed by Save, Cancel or Back, or with the screen for good: the
         // ticks go. Closed by a recreate, they wait for the next screen.
         dialog.setOnDismissListener {
             if (!isChangingConfigurations && viewModel.openChecklist === open) viewModel.openChecklist = null
         }
+        return dialog
     }
 
     private fun checklistKey(app: LaunchableApp) = "${app.userSerial}/${app.packageName}/${app.className}"
@@ -3691,7 +3718,12 @@ class SettingsActivity : AppCompatActivity() {
     // The checklist a recreate closed, open again over the new screen.
     private fun reopenChecklist() {
         when (viewModel.openChecklist?.kind) {
-            CHECKLIST_HIDDEN -> showHiddenAppsPicker()
+            // Left in the background meanwhile, a locked list asks again.
+            CHECKLIST_HIDDEN -> if (hiddenGate.mayShow()) {
+                showHiddenAppsPicker()
+            } else {
+                viewModel.openChecklist = null
+            }
             CHECKLIST_BADGED -> showBadgedAppsPicker()
             CHECKLIST_CALENDARS -> showSearchCalendarsEditor()
             CHECKLIST_PHOTO_ALBUMS -> showFeedPhotoAlbums()
@@ -3728,8 +3760,33 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // The Hidden apps list while it is up: closed when the launcher comes
+    // back from the background locked (#117).
+    private var hiddenAppsPicker: android.app.Dialog? = null
+
+    // App drawer's Require unlock to show hidden apps (#117). On only with
+    // a screen lock to ask for; off only once the screen lock is confirmed.
+    // A switch left as it was is drawn again as it is.
+    private fun setHiddenAppsLock(on: Boolean) {
+        val redraw = { binding.root.post { adapter.updatePrefs(viewModel.state.value.prefs) } }
+        if (!on) {
+            hiddenGate.reveal(denied = { redraw() }) { viewModel.setHiddenAppsLock(false) }
+            return
+        }
+        if (com.supernova.launcher.ui.HiddenAppsGate.deviceSecure(this)) {
+            viewModel.setHiddenAppsLock(true)
+            return
+        }
+        redraw()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.hidden_apps_lock_no_screen_lock_title)
+            .setMessage(R.string.hidden_apps_lock_no_screen_lock)
+            .setPositiveButton(R.string.ok, null)
+            .show()
+    }
+
     private fun showHiddenAppsPicker() {
-        showAppChecklist(
+        hiddenAppsPicker = showAppChecklist(
             kind = CHECKLIST_HIDDEN,
             title = getString(R.string.hidden_apps),
             apps = viewModel.state.value.apps,

@@ -92,16 +92,16 @@ class AccessibleMovesTest {
         val first = widget("w", 0, 0, 0)
         val middle = widget("m", 1, 0, 0)
         val model = LauncherModel(pageCount = 3, items = listOf(first, middle))
-        assertEquals(listOf(Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, first))
-        assertEquals(listOf(Move.PREVIOUS_PAGE, Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, middle))
-        assertEquals(emptyList<Move>(), AccessibleMoves.widgetPageMoves(LauncherModel(items = listOf(first)), first))
+        assertEquals(listOf(Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, first, grid))
+        assertEquals(listOf(Move.PREVIOUS_PAGE, Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, middle, grid))
+        assertEquals(emptyList<Move>(), AccessibleMoves.widgetPageMoves(LauncherModel(items = listOf(first)), first, grid))
     }
 
     @Test
     fun `an icon's page moves aren't a widget's`() {
         val icon = app("a", 0, 0, 0)
         val model = LauncherModel(pageCount = 2, items = listOf(icon))
-        assertEquals(emptyList<Move>(), AccessibleMoves.widgetPageMoves(model, icon))
+        assertEquals(emptyList<Move>(), AccessibleMoves.widgetPageMoves(model, icon, grid))
         assertNull(AccessibleMoves.widgetTarget(model, icon, Move.NEXT_PAGE, grid))
     }
 
@@ -135,5 +135,24 @@ class AccessibleMovesTest {
         val moving = widget("w", 0, 0, 0, spanX = 4, spanY = 5)
         val model = LauncherModel(pageCount = 2, items = listOf(moving, app("a", 1, 3, 4)))
         assertNull(AccessibleMoves.widgetTarget(model, moving, Move.NEXT_PAGE, grid))
+    }
+
+    @Test
+    fun `a widget a grid change pushed to the next page moves from the page it is shown on`() {
+        // Stored on page 1 hanging over the right edge, where every cell it
+        // could be pulled into is taken: it is shown on page 2 instead.
+        val moving = widget("w", 0, 3, 0)
+        val icons = (0 until grid.rows).flatMap { y -> (0 until grid.cols).map { x -> x to y } }
+            .filterNot { (x, y) -> x == 3 && y < 2 }
+            .map { (x, y) -> app("a$x$y", 0, x, y) }
+        val model = LauncherModel(pageCount = 3, items = listOf(moving) + icons)
+        assertEquals(1, WorkspaceGeometry.fitted(model, grid.cols, grid.rows).items.first { it.id == "w" }.page)
+        assertEquals(listOf(Move.PREVIOUS_PAGE, Move.NEXT_PAGE), AccessibleMoves.widgetPageMoves(model, moving, grid))
+        assertEquals(
+            AccessibleMoves.WidgetSpot(2, WorkspaceGeometry.CellRect(0f, 0f, 2f, 2f)),
+            AccessibleMoves.widgetTarget(model, moving, Move.NEXT_PAGE, grid)
+        )
+        // Page 1 is full, so there is no room to move back.
+        assertNull(AccessibleMoves.widgetTarget(model, moving, Move.PREVIOUS_PAGE, grid))
     }
 }

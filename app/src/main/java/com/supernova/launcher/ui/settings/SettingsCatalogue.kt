@@ -178,7 +178,10 @@ object SettingsCatalogue {
         val openSection: (Int) -> Unit = {},
         // Search bar Placement > Widget with no search widget picked yet:
         // the launcher's search widget picker.
-        val pickSearchBarWidget: () -> Unit = {}
+        val pickSearchBarWidget: () -> Unit = {},
+        // A page's Reset this page to defaults, by the page's title: confirm,
+        // then reset with an Undo (PageDefaults).
+        val resetPage: (Int) -> Unit = {}
     )
 
     // Builds the rows whose tap offers one value out of a list. The pick
@@ -2751,7 +2754,28 @@ object SettingsCatalogue {
                 )
             }
         )
-    )
+    ).map { withResetRow(context, it, actions) }
+    }
+
+    // A page with options of its own ends with Reset this page to defaults
+    // (#89), in a group of its own so no accordion folds it away. Its title
+    // is text, not a resource, which keeps the one row per page out of the
+    // settings search.
+    private fun withResetRow(context: Context, section: SettingsSection, actions: Actions): SettingsSection {
+        if (PageDefaults.of(section.title) == null) return section
+        return SettingsSection(
+            section.title,
+            section.items + listOf(
+                SettingItem.Header(R.string.group_page_defaults),
+                SettingItem.Row(
+                    0,
+                    subtitle = { context.getString(R.string.reset_page_summary) },
+                    onClick = { actions.resetPage(section.title) },
+                    titleText = context.getString(R.string.reset_page),
+                    look = SettingItem.RowLook(end = 0)
+                )
+            )
+        )
     }
 
     // The Style bottom tab. Theme and accent moved here from Look & feel; the
@@ -2829,7 +2853,7 @@ object SettingsCatalogue {
             ),
             SettingItem.StyleTarget(R.string.settings, SurfaceId.SETTINGS, { actions.openStylePicker(SurfaceId.SETTINGS) })
         )
-    )
+    ).let { withResetRow(context, it, actions) }
     }
 
     // A row saying what a setting still needs (a permission, a service):

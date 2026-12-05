@@ -1546,6 +1546,14 @@
     <string name="reset_to_default_message">This clears the home screen layout and resets every preference. A snapshot is saved to Automatic backups first, so it can be restored.</string>
     <string name="reset_done">Launcher reset to defaults</string>
     <string name="reset_failed">Reset failed: %1$s</string>
+    <!-- #89: the last row of each settings page, which resets only that page -->
+    <string name="group_page_defaults">Defaults</string>
+    <string name="reset_page">Reset this page to defaults</string>
+    <string name="reset_page_summary">Only this page\'s options. The layout and the other pages stay as they are.</string>
+    <string name="reset_page_title">Reset this page?</string>
+    <string name="reset_page_message">The switches, sliders and choices on %1$s go back to how a fresh install has them. Your home screen layout, the lists you made (hidden apps, drawer groups, badged apps) and the other pages stay as they are. You can undo it right after.</string>
+    <string name="reset_page_done">%1$s reset to defaults</string>
+    <string name="reset_page_already">%1$s is already at its defaults</string>
     <string name="quick_start">Quick start</string>
     <string name="quick_start_subtitle">Run the first-run setup again</string>
     <string name="restart_supernova">Restart Supernova</string>

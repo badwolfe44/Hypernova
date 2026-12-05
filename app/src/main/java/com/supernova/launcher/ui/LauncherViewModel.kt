@@ -1181,6 +1181,13 @@ class LauncherViewModel(
     class OpenChecklist(val kind: String, val keys: List<String>, val ticks: BooleanArray)
     var openChecklist: OpenChecklist? = null
 
+    // A settings page's reset still offering its Undo (#89): the page, and
+    // the settings as they were. A reset that changes the accent recreates
+    // the screen, which drops the snackbar; the new screen offers it again
+    // from this. Held in memory only, and cleared once the snackbar goes.
+    class PageUndo(@androidx.annotation.StringRes val title: Int, val before: LauncherPrefs)
+    var pageUndo: PageUndo? = null
+
     // A widget part way through being added (LauncherActivity's
     // PendingWidget), held across a recreate while the system's bind or the
     // widget's own setup screen is up.
@@ -1367,6 +1374,28 @@ class LauncherViewModel(
     // Undoes applyNovaGestures: the gestures and the Home button as they were.
     fun restoreGestures(snapshot: com.supernova.launcher.data.LauncherPreferences.GestureSnapshot) =
         persist { preferences.restoreGestures(snapshot) }
+
+    // What a fresh install on this screen starts with (resetToDefaults, and
+    // a settings page's Reset this page).
+    fun freshSettings(): LauncherPrefs =
+        com.supernova.launcher.ui.settings.PageDefaults.fresh(DeviceProfile.forDevice(getApplication()))
+
+    // A settings page's options back to their defaults, in one write (#89).
+    // onReset gets the settings as they were, for restorePage.
+    fun resetPage(page: com.supernova.launcher.ui.settings.PageDefaults.Page, onReset: (LauncherPrefs) -> Unit) {
+        val defaults = freshSettings()
+        launchWrite {
+            val before = preferences.rewrite(page.written) {
+                com.supernova.launcher.ui.settings.PageDefaults.applied(it, page, defaults)
+            }
+            onReset(before)
+        }
+    }
+
+    // Undoes resetPage: the page's options as they were, the rest as they are now.
+    fun restorePage(page: com.supernova.launcher.ui.settings.PageDefaults.Page, before: LauncherPrefs) = persist {
+        preferences.rewrite(page.written) { com.supernova.launcher.ui.settings.PageDefaults.applied(it, page, before) }
+    }
 
     fun shortcutsFor(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo> =
         catalog.shortcutsFor(packageName, userSerial)
@@ -2086,9 +2115,7 @@ class LauncherViewModel(
     // fresh install makes, over an empty home screen. Without them the
     // drawer had none until the next start, which then made the full set.
     suspend fun resetToDefaults() {
-        val fresh = DeviceProfile.forDevice(getApplication()).applyTo(LauncherPrefs()).copy(
-            searchBarConfig = SearchBarConfig(desktop = DesktopSearchBarConfig.FRESH).encode()
-        )
+        val fresh = freshSettings()
         repository.resetToDefaults(preferences.snapshot(), fresh)
         if (!fresh.smartFolders) return
         // regenerateSmartFolders reads the groups and hidden apps from the

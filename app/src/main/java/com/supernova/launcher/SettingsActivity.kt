@@ -714,6 +714,7 @@ class SettingsActivity : AppCompatActivity() {
             },
             pickLockMethod = ::showLockMethodPicker,
             applyNovaGestures = ::confirmNovaGestures,
+            resetPage = ::confirmResetPage,
             editHiddenApps = ::showHiddenAppsPicker,
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
@@ -854,6 +855,12 @@ class SettingsActivity : AppCompatActivity() {
             binding.root.post { if (!isFinishing && !isDestroyed) reopenChecklist() }
         } else {
             viewModel.openChecklist = null
+        }
+        // A page reset's Undo the recreate (its new accent) dropped (#89).
+        if (savedInstanceState != null) {
+            binding.root.post(::offerResetPageUndo)
+        } else {
+            viewModel.pageUndo = null
         }
 
         binding.settingsRecycler.layoutManager = LinearLayoutManager(this)
@@ -2678,6 +2685,54 @@ class SettingsActivity : AppCompatActivity() {
                 com.google.android.material.snackbar.Snackbar.LENGTH_LONG
             )
             .setAction(R.string.undo) { viewModel.restoreGestures(before) }
+            .apply { binding.settingsTabs.takeIf { it.isVisible }?.let { anchorView = it } }
+            .show()
+    }
+
+    // A page's Reset this page to defaults (#89): asked first, naming the
+    // page, then only that page's options go back, with an Undo that puts
+    // them as they were. A page already at its defaults just says so.
+    private fun confirmResetPage(title: Int) {
+        val page = com.supernova.launcher.ui.settings.PageDefaults.of(title) ?: return
+        val pageName = getString(title)
+        val defaults = viewModel.freshSettings()
+        if (com.supernova.launcher.ui.settings.PageDefaults.atDefaults(viewModel.state.value.prefs, page, defaults)) {
+            Toast.makeText(this, getString(R.string.reset_page_already, pageName), Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reset_page_title)
+            .setMessage(getString(R.string.reset_page_message, pageName))
+            .setPositiveButton(R.string.reset) { _, _ ->
+                viewModel.resetPage(page) { before ->
+                    viewModel.pageUndo = LauncherViewModel.PageUndo(title, before)
+                    offerResetPageUndo()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // As the gesture preset's Undo: the page's options as they were before
+    // the reset. A recreate (the Style page's new accent) offers it again;
+    // it ends when the snackbar times out, is swiped away or is used.
+    private fun offerResetPageUndo() {
+        val undo = viewModel.pageUndo ?: return
+        val page = com.supernova.launcher.ui.settings.PageDefaults.of(undo.title) ?: return
+        if (isFinishing || isDestroyed) return
+        com.google.android.material.snackbar.Snackbar
+            .make(
+                findViewById(android.R.id.content),
+                getString(R.string.reset_page_done, getString(undo.title)),
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            )
+            .setAction(R.string.undo) { viewModel.restorePage(page, undo.before) }
+            .addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {
+                override fun onDismissed(bar: com.google.android.material.snackbar.Snackbar?, event: Int) {
+                    // MANUAL is the screen going away, which offers it again.
+                    if (event != DISMISS_EVENT_MANUAL && viewModel.pageUndo === undo) viewModel.pageUndo = null
+                }
+            })
             .apply { binding.settingsTabs.takeIf { it.isVisible }?.let { anchorView = it } }
             .show()
     }

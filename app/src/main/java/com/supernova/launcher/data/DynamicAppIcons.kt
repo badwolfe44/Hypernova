@@ -36,6 +36,9 @@ class DynamicAppIcons(private val pm: PackageManager, private val iconDensity: I
         arrays.keys.filter { it.startsWith("$packageName/") }.forEach(arrays::remove)
     }
 
+    // Labs' Reload app list: every app is asked again.
+    fun forgetAll() = arrays.clear()
+
     private fun arrayId(info: LauncherActivityInfo): Int {
         val component = info.componentName
         // Per user: an app installed only in another profile isn't visible to

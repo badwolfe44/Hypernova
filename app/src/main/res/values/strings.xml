@@ -1297,6 +1297,9 @@
     <string name="turn_off">Turn off</string>
     <string name="labs_clear_icon_cache_summary">Draw every icon again, reading the icon pack afresh</string>
     <string name="labs_icon_cache_cleared">Cleared icon cache</string>
+    <string name="labs_reload_app_list">Reload app list</string>
+    <string name="labs_reload_app_list_summary">Read every app, its name and its icon again, as a restart would</string>
+    <string name="labs_app_list_reloaded">Reloaded the app list</string>
     <string name="style_min_contrast">Minimum contrast</string>
     <string name="style_min_contrast_summary">Text shades lighter or darker to stay this far from the surface</string>
     <string name="style_min_contrast_value">%dΔ</string>

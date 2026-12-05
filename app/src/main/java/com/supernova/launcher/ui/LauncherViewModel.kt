@@ -128,6 +128,9 @@ class LauncherViewModel(
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
 
+    // Each rescan's number, so Reload app list can wait for its own.
+    private val scans = ScanTickets()
+
     // What state holds until the first real one: not loaded, but with the
     // settings as the process last read them rather than the defaults. A
     // screen that took the default accent color from here drew itself, then
@@ -248,7 +251,21 @@ class LauncherViewModel(
                 // to nothing. It also starves the rescan while a long burst
                 // keeps arriving, where this scans every COALESCE_MS.
                 if (!immediate) delay(REFRESH_COALESCE_MS)
-                doRefresh()
+                val ticket = scans.begin()
+                try {
+                    doRefresh()
+                } finally {
+                    scans.end(ticket)
+                }
+            }
+        }
+        // Labs' Reload app list, asked for in any activity: every view
+        // model lists the apps again and redraws their icons.
+        viewModelScope.launch {
+            appListReloads.collect {
+                SearchMarks.forget()
+                requestRefresh(immediate = true)
+                iconGeneration.value += 1
             }
         }
         viewModelScope.launch {
@@ -723,7 +740,12 @@ class LauncherViewModel(
     // back on, or either profile coming or going: their apps show or vanish
     // with it.
     private val profileReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = requestRefresh(immediate = true)
+        override fun onReceive(context: Context, intent: Intent) {
+            // A new language: the search row's provider marks are read again
+            // too, as after an app change (B152).
+            if (intent.action == Intent.ACTION_LOCALE_CHANGED) SearchMarks.forget()
+            requestRefresh(immediate = true)
+        }
     }
 
     init {
@@ -1272,6 +1294,19 @@ class LauncherViewModel(
     fun setPopupActionIcons(value: Boolean) = persist { preferences.setPopupActionIcons(value) }
 
     fun clearIconCache() = persist { preferences.requestIconCacheClear() }
+
+    // Labs' Reload app list (#112): every app, its name and its icon read
+    // again, as a restart would, without force-stopping the launcher. The
+    // shared catalog's icons and enumerated apps go first, then every view
+    // model lists the apps afresh; onDone runs on the main thread once this
+    // one's scan, begun after the clear, has finished. Nothing is saved.
+    fun reloadAppList(onDone: () -> Unit) = viewModelScope.launch {
+        withContext(Dispatchers.Default) { catalog.forgetApps() }
+        val ticket = scans.current()
+        appListReloads.emit(Unit)
+        scans.awaitAfter(ticket)
+        onDone()
+    }
 
     // Labs' Export PNG: the drawn item, held across a recreate while the
     // file picker is open (LauncherActivity.exportPngLauncher).
@@ -2544,6 +2579,11 @@ class LauncherViewModel(
         // Whether a failed save has been told this run (tellSaveFailed).
         @Volatile
         private var saveFailureTold = false
+
+        // Labs' Reload app list, heard by every activity's view model.
+        // In memory only: an ask with no view model alive has nothing to
+        // reload, and the next one to start lists the apps anyway.
+        private val appListReloads = MutableSharedFlow<Unit>()
 
         // The icon size settings' top.
         const val MAX_ICON_RESOLUTION = 2f

@@ -370,6 +370,7 @@ object Pref {
     val transparentStatus = bool("transparent_status")
     val homeRotation = bool("home_rotation")
     val homeOrientation = text("home_orientation")
+    val homeUpsideDown = bool("home_upside_down")
     val feedEnabled = bool("feed_enabled")
     val feedEdgeSwipe = bool("feed_edge_swipe")
     val feedShowSearch = bool("feed_show_search")

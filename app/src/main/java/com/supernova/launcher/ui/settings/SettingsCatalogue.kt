@@ -666,6 +666,25 @@ object SettingsCatalogue {
                             com.supernova.launcher.data.DeviceProfile.isWide(context)
                     }
                 }.searchableBy(R.string.home_orientation_keywords),
+                // Only Auto-rotate leaves the turn to the sensor; the forced
+                // axes already flip both ways.
+                SettingItem.Toggle(
+                    R.string.home_upside_down,
+                    get = { it.homeUpsideDown },
+                    set = { viewModel.set(Pref.homeUpsideDown, it) },
+                    subtitle = R.string.home_upside_down_summary
+                ).hiddenWhen {
+                    dependsOn(
+                        R.string.home_orientation,
+                        com.supernova.launcher.ui.HomeOrientation.fromPrefs(it) !=
+                            com.supernova.launcher.ui.HomeOrientation.AUTO_ROTATE
+                    )
+                }.blockedWhen {
+                    R.string.orientation_system_owned.takeIf { _ ->
+                        android.os.Build.VERSION.SDK_INT >= ANDROID_16 &&
+                            com.supernova.launcher.data.DeviceProfile.isWide(context)
+                    }
+                }.searchableBy(R.string.home_upside_down_keywords),
                 SettingItem.Header(R.string.group_pages),
                 rows.choice(
                     R.string.page_indicator, IndicatorStyle.entries,

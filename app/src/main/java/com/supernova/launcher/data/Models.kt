@@ -608,6 +608,9 @@ data class LauncherPrefs(
     // HomeOrientation name (DEFAULT/AUTO_ROTATE/PORTRAIT/LANDSCAPE); ""
     // derives from the legacy homeRotation flag (true = AUTO_ROTATE).
     val homeOrientation: String = "",
+    // Auto-rotate may also turn the home screen upside down (reverse
+    // portrait). Off keeps the system's own rotations, as before.
+    val homeUpsideDown: Boolean = false,
     // Feed page (Phase 7): master toggle, the left-edge-swipe open path, and
     // which built-in sections/cards render. Calendar/contacts stay off by
     // default because they are permission-gated. The page itself starts on.

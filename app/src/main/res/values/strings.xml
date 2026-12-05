@@ -830,6 +830,10 @@
     <string name="orientation_auto_rotate">Auto-rotate</string>
     <string name="orientation_portrait">Force portrait</string>
     <string name="orientation_landscape">Force landscape</string>
+    <string name="home_upside_down">Allow upside down</string>
+    <string name="home_upside_down_summary">Auto-rotate can also turn the home screen upside down</string>
+    <!-- More words settings search finds Allow upside down by. -->
+    <string name="home_upside_down_keywords">upside down reverse portrait rotate rotation flip 180</string>
     <string name="overlap_when_placing">Allow overlap when placing</string>
     <string name="overlap_when_placing_summary">A dropped item may land on top of another</string>
     <string name="mode_on">On</string>

@@ -5,7 +5,6 @@ import android.app.WallpaperManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
@@ -2293,7 +2292,7 @@ class LauncherActivity :
         val key = listOf(
             prefs.hideStatusBar, lightBars, lightNav, prefs.transparentNav,
             prefs.transparentStatus, prefs.homeRotation,
-            prefs.homeOrientation
+            prefs.homeOrientation, prefs.homeUpsideDown
         )
         if (appliedSystemChrome == key) return
         appliedSystemChrome = key
@@ -2330,22 +2329,10 @@ class LauncherActivity :
 
     // Landscape keeps the portrait grid: every icon stays in its cell,
     // and the cells reshape to the wider window. The manifest doesn't pin
-    // orientation; this is the one pin. DEFAULT is portrait on a phone
-    // and follows the system's auto-rotate on a tablet, which sits in a
-    // stand or a keyboard case as often as in a hand (Android 16 ignores
-    // a portrait pin on large screens anyway). The forced axes use the
-    // sensor variants so the 180-degree flip still works.
-    private fun homeOrientationRequest(prefs: LauncherPrefs): Int = when (HomeOrientation.fromPrefs(prefs)) {
-        HomeOrientation.DEFAULT ->
-            if (com.supernova.launcher.data.DeviceProfile.isWide(this)) {
-                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
-        HomeOrientation.AUTO_ROTATE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        HomeOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        HomeOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-    }
+    // orientation; this is the one pin (HomeOrientation.request). Android
+    // 16 ignores a portrait pin on large screens anyway.
+    private fun homeOrientationRequest(prefs: LauncherPrefs): Int =
+        HomeOrientation.request(prefs, com.supernova.launcher.data.DeviceProfile.isWide(this))
 
     // The feed page asks for the status bar while a full-page card has the
     // screen; it is ORed with the user's own "Hide status bar".

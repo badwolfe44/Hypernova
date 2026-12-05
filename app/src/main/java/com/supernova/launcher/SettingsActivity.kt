@@ -2921,7 +2921,9 @@ class SettingsActivity : AppCompatActivity() {
 
     // Clean up leftovers (#108): counted off the main thread, then each kind
     // with its count. Placeholder icons (#103) are a tick of their own, off,
-    // so they stay unless picked. An automatic backup is taken first.
+    // so they stay unless picked; ticked, the counts take in what is kept
+    // for their apps too. An automatic backup is taken first, which launch
+    // counts are not in.
     private var leftoversJob: kotlinx.coroutines.Job? = null
 
     private fun confirmCleanUpLeftovers() {
@@ -2940,26 +2942,32 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showLeftovers(found: com.supernova.launcher.data.Leftovers.Found) {
-        val counts = listOf(
+        fun counts(withPlaceholders: Boolean) = listOf(
             R.plurals.leftovers_icons to found.icons.size,
-            R.plurals.leftovers_widgets to found.widgets.size,
-            R.plurals.leftovers_overrides to found.overrides(false).size,
-            R.plurals.leftovers_hidden to found.hidden(false).size,
-            R.plurals.leftovers_usage to found.usage(false).size
+            R.plurals.leftovers_widgets to found.widgets.size + found.cards.size,
+            R.plurals.leftovers_overrides to found.overrides(withPlaceholders).size,
+            R.plurals.leftovers_hidden to found.hidden(withPlaceholders).size,
+            R.plurals.leftovers_usage to found.usage(withPlaceholders).size
         ).filter { it.second > 0 }
-        val message = buildString {
+        fun message(withPlaceholders: Boolean) = buildString {
+            val counts = counts(withPlaceholders)
             if (counts.isEmpty()) append(getString(R.string.leftovers_only_placeholders))
             counts.forEach { (plural, count) ->
                 if (isNotEmpty()) append('\n')
                 append(getString(R.string.leftovers_line, resources.getQuantityString(plural, count, count)))
             }
             append("\n\n").append(getString(R.string.leftovers_backup_first))
+            if (found.usage(withPlaceholders).isNotEmpty()) {
+                append(' ').append(getString(R.string.leftovers_usage_not_in_backup))
+            }
         }
+        val anyCounted = counts(false).isNotEmpty()
         var withPlaceholders = false
+        var dialog: androidx.appcompat.app.AlertDialog? = null
         var cleanButton: android.widget.Button? = null
         // The dialog buttons' colour has no disabled state, so dim by hand.
         fun updateClean() = cleanButton?.run {
-            isEnabled = counts.isNotEmpty() || withPlaceholders
+            isEnabled = anyCounted || withPlaceholders
             alpha = if (isEnabled) 1f else DISABLED_ALPHA
         }
         val density = resources.displayMetrics.density
@@ -2975,20 +2983,22 @@ class SettingsActivity : AppCompatActivity() {
                     setPaddingRelative(dpPx(12), paddingTop, paddingEnd, paddingBottom)
                     setOnCheckedChangeListener { _, checked ->
                         withPlaceholders = checked
+                        dialog?.setMessage(message(checked))
                         updateClean()
                     }
                 })
             }
         }
-        val dialog = MaterialAlertDialogBuilder(this)
+        val shown = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.leftovers_clean_up)
-            .setMessage(message)
+            .setMessage(message(false))
             .apply { tick?.let { setView(it) } }
             .setPositiveButton(R.string.leftovers_clean) { _, _ -> cleanUpLeftovers(withPlaceholders) }
             .setNegativeButton(R.string.cancel, null)
             .show()
+        dialog = shown
         // Removing is destructive: red.
-        cleanButton = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).apply {
+        cleanButton = shown.getButton(android.content.DialogInterface.BUTTON_POSITIVE).apply {
             setTextColor(getColor(R.color.accentRedText))
         }
         updateClean()

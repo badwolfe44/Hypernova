@@ -58,4 +58,21 @@ class IconRecentsTest {
         // App icons are always there.
         assertEquals(AppIconSource.PACK, IconRecents.openOn(AppIconSource.PACK, emptySet()))
     }
+
+    @Test
+    fun aGoneSourceIsDroppedButAnUnknownOneIsOnlyHidden() {
+        val recents = listOf(calendar, chrome, camera)
+        // The pack left: its icons go from the row and from the saved list.
+        val (shown, kept) = IconRecents.sift(recents, installed = { it.pack != calendar.pack }, known = { true })
+        assertEquals(listOf(chrome), shown)
+        assertEquals(listOf(chrome), kept)
+        // No app list yet: the app icon is hidden but stays saved.
+        val (hidden, saved) = IconRecents.sift(
+            recents,
+            installed = { !AppIconSource.isAppIcon(it.pack) },
+            known = { !AppIconSource.isAppIcon(it.pack) }
+        )
+        assertEquals(listOf(calendar, camera), hidden)
+        assertEquals(recents, saved)
+    }
 }

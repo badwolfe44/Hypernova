@@ -908,6 +908,8 @@
     <string name="data_crash_log_summary">Problems the app ran into, kept for a bug report</string>
     <string name="data_icon_cache">Icon cache</string>
     <string name="data_icon_cache_summary">Drawn icons, kept so they show at once after a restart</string>
+    <string name="data_icon_picks">Recent icons</string>
+    <string name="data_icon_picks_summary">The icons you picked lately, and the source the icon picker opens on</string>
     <string name="data_auto_backups_summary">Copies of your home screen and settings, taken as Supernova starts</string>
     <string name="data_shared_files">Shared files</string>
     <string name="data_shared_files_summary">Copies left from sharing a backup or the crash log</string>
@@ -941,6 +943,7 @@
     <string name="data_clear_recent_searches_message">The search window forgets what you searched for.</string>
     <string name="data_clear_crash_log_message">The log a bug report would share is deleted.</string>
     <string name="data_clear_icon_cache_message">Icons are drawn again from each app, which can take a moment.</string>
+    <string name="data_clear_icon_picks_message">The icon picker forgets its Recent row and opens on the list of sources.</string>
     <string name="data_clear_auto_backups_message">Every automatic backup is deleted. A new one is taken the next time Supernova starts.</string>
     <string name="data_clear_shared_files_message">The copies left from sharing are deleted. Anything you already sent is not affected.</string>
     <string name="data_clear_app_list_message">The drawer lists your apps afresh the next time Supernova starts.</string>

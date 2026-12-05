@@ -17,6 +17,7 @@ object DataPrivacy {
         LocalData.RECENT_SEARCHES -> R.string.data_recent_searches
         LocalData.CRASH_LOG -> R.string.crash_log
         LocalData.ICON_CACHE -> R.string.data_icon_cache
+        LocalData.ICON_PICKS -> R.string.data_icon_picks
         LocalData.AUTO_BACKUPS -> R.string.auto_backups
         LocalData.SHARED_FILES -> R.string.data_shared_files
         LocalData.APP_LIST -> R.string.data_app_list
@@ -31,6 +32,7 @@ object DataPrivacy {
         LocalData.RECENT_SEARCHES -> R.string.data_recent_searches_summary
         LocalData.CRASH_LOG -> R.string.data_crash_log_summary
         LocalData.ICON_CACHE -> R.string.data_icon_cache_summary
+        LocalData.ICON_PICKS -> R.string.data_icon_picks_summary
         LocalData.AUTO_BACKUPS -> R.string.data_auto_backups_summary
         LocalData.SHARED_FILES -> R.string.data_shared_files_summary
         LocalData.APP_LIST -> R.string.data_app_list_summary
@@ -45,6 +47,7 @@ object DataPrivacy {
         LocalData.RECENT_SEARCHES -> R.string.data_clear_recent_searches_message
         LocalData.CRASH_LOG -> R.string.data_clear_crash_log_message
         LocalData.ICON_CACHE -> R.string.data_clear_icon_cache_message
+        LocalData.ICON_PICKS -> R.string.data_clear_icon_picks_message
         LocalData.AUTO_BACKUPS -> R.string.data_clear_auto_backups_message
         LocalData.SHARED_FILES -> R.string.data_clear_shared_files_message
         LocalData.APP_LIST -> R.string.data_clear_app_list_message
@@ -67,7 +70,7 @@ object DataPrivacy {
                 resources.getQuantityString(R.plurals.data_amount_backups, amount.count, amount.count)
             LocalData.SHARED_FILES, LocalData.RECOVERY_COPIES, LocalData.IMPORT_LEFTOVERS ->
                 resources.getQuantityString(R.plurals.data_amount_files, amount.count, amount.count)
-            LocalData.CRASH_LOG, LocalData.ICON_CACHE, LocalData.APP_LIST -> null
+            LocalData.CRASH_LOG, LocalData.ICON_CACHE, LocalData.ICON_PICKS, LocalData.APP_LIST -> null
         }
         return when {
             counted != null && size != null -> context.getString(R.string.data_amount_with_size, counted, size)

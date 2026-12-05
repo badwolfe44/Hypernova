@@ -34,6 +34,18 @@ object IconRecents {
     // or a pack no longer on the phone. App icons are always there.
     fun openOn(last: String?, packs: Collection<String>): String? =
         last?.takeIf { AppIconSource.isAppIcon(it) || it in packs }
+
+    // The recents to show, and those to keep saved. One whose pack (or app)
+    // is gone is dropped; one that can't be told yet (`known` false: the
+    // app list still loading) is only hidden, and stays saved.
+    fun sift(
+        recents: List<RecentIcon>,
+        installed: (RecentIcon) -> Boolean,
+        known: (RecentIcon) -> Boolean
+    ): Pair<List<RecentIcon>, List<RecentIcon>> {
+        val shown = recents.filter(installed)
+        return shown to recents.filter { it in shown || !known(it) }
+    }
 }
 
 // Kept on this phone only: its own file under shared_prefs, which neither
@@ -57,19 +69,27 @@ class IconPickerMemory(context: Context) {
     }
 
     // The recents still on the phone; those whose pack (or app) is gone are
-    // dropped quietly, and forgotten.
-    fun kept(installed: (RecentIcon) -> Boolean): List<RecentIcon> {
+    // dropped quietly, and forgotten (IconRecents.sift). Reads the file:
+    // callers run it off the main thread.
+    fun kept(installed: (RecentIcon) -> Boolean, known: (RecentIcon) -> Boolean): List<RecentIcon> {
         val all = recents()
-        val kept = all.filter(installed)
+        val (shown, kept) = IconRecents.sift(all, installed, known)
         if (kept.size != all.size) {
             runCatching { prefs.edit { putString(KEY_RECENTS, IconRecents.encode(kept)) } }
         }
-        return kept
+        return shown
     }
 
-    private companion object {
+    // Data and privacy's clear: the copy held in memory goes too, so the
+    // next pick doesn't write the old recents back.
+    fun forget() {
+        runCatching { prefs.edit(commit = true) { clear() } }
+    }
+
+    companion object {
+        // Listed in Data and privacy (LocalData.ICON_PICKS).
         const val FILE = "icon_picker_state"
-        const val KEY_LAST_SOURCE = "last_source"
-        const val KEY_RECENTS = "recent_icons"
+        private const val KEY_LAST_SOURCE = "last_source"
+        private const val KEY_RECENTS = "recent_icons"
     }
 }

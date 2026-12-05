@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import com.supernova.launcher.data.imports.BackupFiles
+import com.supernova.launcher.ui.IconPickerMemory
 import java.io.File
 
 // Settings > Data and privacy: what the launcher keeps on the phone besides
@@ -15,6 +16,7 @@ enum class LocalData(val inUsageStore: Boolean = false) {
     RECENT_SEARCHES(inUsageStore = true),
     CRASH_LOG,
     ICON_CACHE,
+    ICON_PICKS,
     AUTO_BACKUPS,
     SHARED_FILES,
     APP_LIST,
@@ -75,8 +77,8 @@ internal object UsageData {
 // The kinds kept as files, where each one lives. The names follow the code
 // that writes them: SupernovaApp.crashLog, IconDiskCache, the repository's
 // automatic backups and unreadable-layout copy, the activity's share folder,
-// AppListCache, StoreRecovery, IconPackRepository's probe cache and
-// BackupFiles' import staging.
+// AppListCache, StoreRecovery, IconPackRepository's probe cache,
+// IconPickerMemory and BackupFiles' import staging.
 class LocalDataFiles(
     private val filesDir: File,
     private val cacheDir: File,
@@ -95,6 +97,8 @@ class LocalDataFiles(
             File(cacheDir, "icons"),
             File(prefsDir, "${IconPackRepository.PROBE_CACHE}.xml")
         )
+        // The icon picker's Recent row and the source it opens on (#102).
+        LocalData.ICON_PICKS -> listOf(File(prefsDir, "${IconPickerMemory.FILE}.xml"))
         LocalData.AUTO_BACKUPS -> listOf(File(filesDir, "auto_backups"))
         LocalData.SHARED_FILES -> listOf(File(cacheDir, "share"))
         LocalData.APP_LIST -> listOf(File(noBackupDir, "app_list.json"), File(noBackupDir, "app_list.json.part"))

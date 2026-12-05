@@ -1,7 +1,5 @@
 package com.supernova.launcher.data
 
-import android.content.Context
-import androidx.core.content.edit
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.serialization.Serializable
@@ -104,22 +102,25 @@ internal object UsageBackup {
     }
 }
 
-// The export's Include usage data tick, off unless it was turned on: a
-// SharedPreferences file of its own, since LauncherPrefs has no room left
-// for a field (a JVM method takes at most 255 arguments). An export option
-// of this phone's, not a setting: no backup carries it.
+// The export's Include usage data tick, off unless it was turned on. An
+// export option of this phone's, not a setting: no backup file carries it.
+//
+// Kept in the usage store beside the history it exports
+// (UsageKeys.includeUsage), so Android's cloud backup and device transfer
+// take it along with that history, and it is read off the main thread, as
+// DataStore reads. It is not a usage kind, so no Clear empties it.
+// LauncherPrefs has no room left for a field (a JVM method takes at most
+// 255 arguments). A store without the key reads as off, today's behaviour.
 object BackupOptions {
-    const val FILE = "supernova_backup_options"
-    const val KEY_INCLUDE_USAGE = "include_usage"
     const val DEFAULT_INCLUDE_USAGE = false
 
-    fun includeUsage(context: Context): Boolean = runCatching {
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getBoolean(KEY_INCLUDE_USAGE, DEFAULT_INCLUDE_USAGE)
-    }.getOrDefault(DEFAULT_INCLUDE_USAGE)
+    // Where the tick was first kept, a SharedPreferences file that no backup
+    // took: moved into the usage store on its first read
+    // (supernovaUsageStore's migrations), under the same key name.
+    const val LEGACY_FILE = "supernova_backup_options"
+    const val KEY_INCLUDE_USAGE = "include_usage"
 
-    fun setIncludeUsage(context: Context, on: Boolean) {
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .edit { putBoolean(KEY_INCLUDE_USAGE, on) }
-    }
+    // The tick as the usage store holds it: missing reads as the default.
+    fun includeUsage(values: Preferences): Boolean =
+        values[UsageKeys.includeUsage] ?: DEFAULT_INCLUDE_USAGE
 }

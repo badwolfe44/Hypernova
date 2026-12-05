@@ -1847,6 +1847,20 @@ class LauncherViewModel(
         persist { preferences.setKeepHiddenOutOfUsage(on, hidden) }
     }
 
+    // Backup's Include usage data (#111) as the usage store holds it, for
+    // Settings' row to read without touching the disk: null until the store
+    // has been read.
+    val includeUsageInBackupsState: StateFlow<Boolean?> = preferences.includeUsageInBackupsFlow
+        .catch { com.supernova.launcher.Diagnostics.caught("read Include usage data", it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun includeUsageInBackups(): Boolean =
+        includeUsageInBackupsState.value ?: com.supernova.launcher.data.BackupOptions.DEFAULT_INCLUDE_USAGE
+
+    fun setIncludeUsageInBackups(on: Boolean) {
+        persist { preferences.setIncludeUsageInBackups(on) }
+    }
+
     // Data and privacy > Clear usage history (#105): launch counts, recent
     // apps and recent searches in one go.
     suspend fun clearUsageHistory(): Boolean = withContext(Dispatchers.IO) {

@@ -752,13 +752,10 @@ class SettingsActivity : AppCompatActivity() {
             exportBackup = backup::pickExportFile,
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
-            includeUsageInBackups = { com.supernova.launcher.data.BackupOptions.includeUsage(this) },
+            includeUsageInBackups = viewModel::includeUsageInBackups,
             // Kept beside the settings, so no settings change redraws the
-            // row: a reset to its default (#91) is shown here.
-            setIncludeUsageInBackups = { on ->
-                com.supernova.launcher.data.BackupOptions.setIncludeUsage(this, on)
-                binding.root.post { adapter.updatePrefs(viewModel.state.value.prefs) }
-            },
+            // row: the usage store's write does (onCreate's collector).
+            setIncludeUsageInBackups = viewModel::setIncludeUsageInBackups,
             scheduledExport = { exporter.latest },
             pickExportFolder = { pickExportFolder() },
             setExportFrequency = ::setExportFrequency,
@@ -1014,6 +1011,17 @@ class SettingsActivity : AppCompatActivity() {
                     shown = on
                     adapter.updatePrefs(viewModel.state.value.prefs)
                     if (changed && currentSection?.title == R.string.data_privacy && !searchActive) measureLocalData()
+                }
+            }
+        }
+
+        // Backup's Include usage data (#111) lives in the usage store too:
+        // its row redraws when the store says it changed (a tap, a reset to
+        // its default (#91) or its Undo).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.includeUsageInBackupsState.collect { on ->
+                    if (on != null) adapter.updatePrefs(viewModel.state.value.prefs)
                 }
             }
         }

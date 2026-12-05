@@ -40,6 +40,10 @@ val Context.supernovaUsageStore by preferencesDataStore(
             // Keep hidden apps out of history, from its first home (#105).
             SharedPreferencesMigration(
                 context, UsagePrivacy.LEGACY_FILE, setOf(UsagePrivacy.KEY_KEEP_HIDDEN_OUT)
+            ),
+            // Backup's Include usage data, from its first home (#111).
+            SharedPreferencesMigration(
+                context, BackupOptions.LEGACY_FILE, setOf(BackupOptions.KEY_INCLUDE_USAGE)
             )
         )
     }
@@ -65,6 +69,11 @@ object UsageKeys {
     // history it governs. Not a usage kind, so no Clear takes it; never in
     // the main store, so not in `all`.
     val keepHiddenOut: Preferences.Key<Boolean> = booleanPreferencesKey(UsagePrivacy.KEY_KEEP_HIDDEN_OUT)
+
+    // Backup's Include usage data (#111), beside the history an export
+    // carries. Not a usage kind, so no Clear takes it; never in the main
+    // store, so not in `all`.
+    val includeUsage: Preferences.Key<Boolean> = booleanPreferencesKey(BackupOptions.KEY_INCLUDE_USAGE)
 
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
 }

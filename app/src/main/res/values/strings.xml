@@ -656,6 +656,9 @@
     <string name="search_apps_one_row_summary">App results in one row that scrolls sideways</string>
     <string name="contact_call">Call</string>
     <string name="contact_message">Message</string>
+    <string name="contact_choose_number">Choose number</string>
+    <!-- A number in the contact's number chooser: its type (Mobile, Work) and the number. -->
+    <string name="contact_number_row">%1$s · %2$s</string>
     <string name="search_contact_cards">Contact card view</string>
     <string name="about">About</string>
     <string name="section_about_subtitle">Version, what\'s new and reporting an issue</string>

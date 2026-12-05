@@ -49,6 +49,9 @@ class SearchResultsAdapter(
         val onContact: (SearchResult.Contact) -> Unit,
         val onContactCall: (String) -> Unit,
         val onContactMessage: (String) -> Unit,
+        // A long press on Call or Message (#72): the contact's numbers to
+        // pick from; message is false for Call.
+        val onContactChooseNumber: (contact: SearchResult.Contact, message: Boolean) -> Unit = { _, _ -> },
         val onChip: (SearchChip, String) -> Unit,
         val onWeb: (SearchResult.Web) -> Unit,
         val onCopyCalculation: (String) -> Unit,
@@ -666,19 +669,32 @@ class SearchResultsAdapter(
             binding.root.contentDescription = contact.name
             binding.root.setOnClickListener { callbacks.onContact(contact) }
             // Card view (D4): call/message actions when a number is known.
+            // Each uses the default number; a long press picks another (#72).
             contact.phoneNumber?.let { number ->
-                addActionButton(R.drawable.ic_action_phone, R.string.contact_call) {
+                addActionButton(
+                    R.drawable.ic_action_phone, R.string.contact_call,
+                    onLongClick = { callbacks.onContactChooseNumber(contact, false) }
+                ) {
                     callbacks.onContactCall(number)
                 }
-                addActionButton(R.drawable.ic_action_message, R.string.contact_message) {
+                addActionButton(
+                    R.drawable.ic_action_message, R.string.contact_message,
+                    onLongClick = { callbacks.onContactChooseNumber(contact, true) }
+                ) {
                     callbacks.onContactMessage(number)
                 }
             }
         }
 
         // Appends a tinted, borderless action to the row's end; reset() must
-        // remove these before the holder is reused.
-        private fun addActionButton(iconRes: Int, labelRes: Int, onClick: () -> Unit) {
+        // remove these before the holder is reused. onLongClick, when given,
+        // is read out as Choose number.
+        private fun addActionButton(
+            iconRes: Int,
+            labelRes: Int,
+            onLongClick: (() -> Unit)? = null,
+            onClick: () -> Unit
+        ) {
             val context = binding.root.context
             val button = android.widget.ImageButton(context).apply {
                 tag = ACTION_TAG
@@ -687,6 +703,20 @@ class SearchResultsAdapter(
                 contentDescription = context.getString(labelRes)
                 imageTintList = ColorStateList.valueOf(accentColor)
                 setOnClickListener { onClick() }
+            }
+            onLongClick?.let { longClick ->
+                button.setOnLongClickListener {
+                    longClick()
+                    true
+                }
+                androidx.core.view.ViewCompat.replaceAccessibilityAction(
+                    button,
+                    androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    context.getString(R.string.contact_choose_number)
+                ) { _, _ ->
+                    longClick()
+                    true
+                }
             }
             val size = (40 * context.resources.displayMetrics.density).toInt()
             (binding.root as ViewGroup).addView(button, ViewGroup.LayoutParams(size, size))

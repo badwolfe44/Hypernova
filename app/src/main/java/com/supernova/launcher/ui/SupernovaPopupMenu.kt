@@ -491,10 +491,20 @@ class SupernovaPopupMenu(
         popup.width = cardWidth + pad * 2
         popup.height = cardHeight + pad * 2
 
+        // A turned anchor (the search pill beside a side dock) opens its menu
+        // beside its real bounds, in this window's space like location.
+        val turned = TurnedAnchor.boundsInWindow(anchor)?.apply {
+            val own = IntArray(2).also(anchor::getLocationInWindow)
+            offset(location[0] - own[0], location[1] - own[1])
+        }
         val edge = context.dp(8)
-        val cardLeft = (touchX?.toInt() ?: location[0])
-            .coerceIn(edge, maxOf(edge, window.width - cardWidth - edge))
         val gap = context.dp(2)
+        val cardLeft = if (turned != null) {
+            TurnedAnchor.besideLeft(turned.left, turned.right, cardWidth, window.width, edge, gap)
+        } else {
+            (touchX?.toInt() ?: location[0])
+                .coerceIn(edge, maxOf(edge, window.width - cardWidth - edge))
+        }
         // The window runs under the navigation bar, whose buttons draw over
         // anything there: a menu reaching into it (one off the drawer's
         // bottom tab bar) had its last row under them.
@@ -514,6 +524,8 @@ class SupernovaPopupMenu(
         val below = location[1] + anchor.height + gap
         val above = location[1] - cardHeight - gap
         val cardTop = when {
+            turned != null ->
+                TurnedAnchor.besideTop(turned.top, turned.bottom, cardHeight, topLimit, bottomLimit)
             spaceBelow >= cardHeight + gap -> below
             spaceAbove >= cardHeight + gap -> above
             spaceBelow >= spaceAbove -> below

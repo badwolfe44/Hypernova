@@ -229,7 +229,7 @@ object SettingsCatalogue {
             subtitle = subtitle,
             onClick = { pick(title, values, values.indexOf(current(viewModel.state.value.prefs)), label, onPick) },
             visibleIf = visibleIf
-        )
+        ).holding(current, onPick)
 
         // Custom glass's tint, sheen and grain, under a glass choice while it
         // is Custom. Icons, folders and the search bars share the one set.
@@ -279,7 +279,7 @@ object SettingsCatalogue {
             subtitle = subtitle,
             onClick = { actions.pickColor(title, current(viewModel.state.value.prefs), default, onPick) },
             look = SettingItem.RowLook(swatch = { swatchOf(current(it)) })
-        )
+        ).holding(current, onPick)
 
         // Shows the choice now: for rows built by hand and for controls that
         // are not rows (the Label card's font).

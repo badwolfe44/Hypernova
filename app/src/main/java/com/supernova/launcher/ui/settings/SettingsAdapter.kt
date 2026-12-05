@@ -37,6 +37,10 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     // leads (SettingItem.waitsOn).
     var onShowRow: ((Int) -> Unit)? = null
 
+    // A long press, or TalkBack's Reset to default, on a switch, slider or
+    // choice: put its setting back to its default (SettingReset, #91).
+    var onResetRow: ((SettingItem) -> Unit)? = null
+
     private var items: List<SettingItem> = emptyList()
     private var visible: List<SettingItem> = emptyList()
 
@@ -241,9 +245,11 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
             TYPE_TOGGLE -> ToggleHolder(
-                ItemSettingToggleBinding.inflate(inflater, parent, false), ::toggleAccordion, ::showRow
+                ItemSettingToggleBinding.inflate(inflater, parent, false), ::toggleAccordion, ::showRow, ::resetRow
             )
-            TYPE_SLIDER -> SliderHolder(ItemSettingSliderBinding.inflate(inflater, parent, false), previews, ::showRow)
+            TYPE_SLIDER -> SliderHolder(
+                ItemSettingSliderBinding.inflate(inflater, parent, false), previews, ::showRow, ::resetRow
+            )
             TYPE_PREVIEW -> PreviewHolder(ItemSettingPreviewBinding.inflate(inflater, parent, false), previews)
             TYPE_HEADER -> GroupLabelHolder(ItemSettingGroupLabelBinding.inflate(inflater, parent, false))
             TYPE_ACCORDION -> AccordionHolder(ItemSettingAccordionBinding.inflate(inflater, parent, false), ::toggleAccordion)
@@ -257,7 +263,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                 ItemSettingSectionBinding.inflate(inflater, parent, false)
             ) { onRowTapped?.invoke(it) }
             else -> GroupRowHolder(
-                ItemSettingGroupRowBinding.inflate(inflater, parent, false), ::showRow
+                ItemSettingGroupRowBinding.inflate(inflater, parent, false), ::showRow, ::resetRow
             ) { onRowTapped?.invoke(it) }
         }
     }
@@ -283,6 +289,10 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
 
     private fun showRow(@StringRes title: Int) {
         onShowRow?.invoke(title)
+    }
+
+    private fun resetRow(item: SettingItem) {
+        onResetRow?.invoke(item)
     }
 
     private fun nestOf(item: SettingItem): Nest? =
@@ -345,7 +355,8 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     private class ToggleHolder(
         private val binding: ItemSettingToggleBinding,
         private val onToggleNest: (Int) -> Unit,
-        private val onShowRow: (Int) -> Unit
+        private val onShowRow: (Int) -> Unit,
+        private val onReset: (SettingItem) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SettingItem.Toggle, prefs: LauncherPrefs, tiled: Boolean, nest: Nest?) {
             // On a tiled page it is an option of the tiled row above (Theme's
@@ -393,6 +404,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             binding.settingSwitch.contentDescription =
                 if (ownTaps) binding.root.context.getString(item.title).takeIf { item.title != 0 } ?: item.titleText else null
             bindGreyed(blocked != null, waitsFor != null)
+            bindReset(binding.root, item.takeIf { blocked == null }, onReset)
         }
 
         // Greyed: the title and switch fade, the reason stays readable. A
@@ -445,7 +457,8 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     private class SliderHolder(
         private val binding: ItemSettingSliderBinding,
         private val previews: PreviewController,
-        private val onShowRow: (Int) -> Unit
+        private val onShowRow: (Int) -> Unit,
+        private val onReset: (SettingItem) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
         // The bound item's max: Big grid can raise it, and a value set while
         // it was on keeps its room after it goes off, so a step from there
@@ -503,6 +516,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                 Steppers.hold(binding.stepDown, { step(item, -item.step) }, commit)
                 Steppers.hold(binding.stepUp, { step(item, item.step) }, commit)
             }
+            bindReset(binding.root, item, onReset)
         }
 
         // Waiting on another row: all of it fades, the bar ignores touches
@@ -548,6 +562,7 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     private class GroupRowHolder(
         private val binding: ItemSettingGroupRowBinding,
         private val onShowRow: (Int) -> Unit,
+        private val onReset: (SettingItem) -> Unit,
         private val onTap: (View) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
         // The layout's accent tint, which a warning's amber replaces.
@@ -612,16 +627,18 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
                 clickLabel?.let(binding.root.context::getString),
                 null
             )
+            // A long press of the row's own (About's version) stays; a
+            // choice's resets it (#91).
             val longPress = item.onLongClick
             if (longPress != null) {
+                bindReset(binding.root, null, onReset)
                 binding.root.setOnLongClickListener {
                     it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                     longPress()
                     true
                 }
             } else {
-                binding.root.setOnLongClickListener(null)
-                binding.root.isLongClickable = false
+                bindReset(binding.root, item.takeIf { blocked == null }, onReset)
             }
         }
 
@@ -900,5 +917,30 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
         const val TWO_LINE_PADDING_DP = 12
         // A greyed row's title and control: Material's disabled emphasis.
         const val BLOCKED_ALPHA = 0.38f
+    }
+}
+
+// A long press on a switch, slider or choice row puts its setting back to its
+// default (#91), and TalkBack offers the same as an action of the row. `item`
+// null, or a row with no reset, takes both away: rows are reused.
+private fun bindReset(view: View, item: SettingItem?, onReset: (SettingItem) -> Unit) {
+    if (item == null || !SettingReset.resettable(item)) {
+        view.setOnLongClickListener(null)
+        view.isLongClickable = false
+        androidx.core.view.ViewCompat.removeAccessibilityAction(view, R.id.a11y_reset_setting)
+        return
+    }
+    view.setOnLongClickListener {
+        it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        onReset(item)
+        true
+    }
+    androidx.core.view.ViewCompat.replaceAccessibilityAction(
+        view,
+        androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(R.id.a11y_reset_setting, null),
+        view.context.getString(R.string.reset_setting_action)
+    ) { _, _ ->
+        onReset(item)
+        true
     }
 }

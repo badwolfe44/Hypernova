@@ -70,6 +70,7 @@ import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.ui.settings.PreviewController
 import com.supernova.launcher.ui.settings.PreviewKind
 import com.supernova.launcher.ui.settings.SettingItem
+import com.supernova.launcher.ui.settings.SettingReset
 import com.supernova.launcher.ui.settings.SettingsAdapter
 import com.supernova.launcher.ui.settings.SettingsCatalogue
 import com.supernova.launcher.ui.settings.SettingsSearchIndex
@@ -647,6 +648,7 @@ class SettingsActivity : AppCompatActivity() {
         adapter = SettingsAdapter(previews)
         adapter.onRowTapped = { menuAnchor = it }
         adapter.onShowRow = ::showRow
+        adapter.onResetRow = ::resetSetting
 
         val actions = SettingsCatalogue.Actions(
             pickColor = { title, current, default, onPick ->
@@ -878,11 +880,14 @@ class SettingsActivity : AppCompatActivity() {
         } else {
             viewModel.openChecklist = null
         }
-        // A page reset's Undo the recreate (its new accent) dropped (#89).
+        // A page reset's Undo the recreate (its new accent) dropped (#89),
+        // or one setting's (#91).
         if (savedInstanceState != null) {
             binding.root.post(::offerResetPageUndo)
+            binding.root.post { offerResetSettingUndo() }
         } else {
             viewModel.pageUndo = null
+            viewModel.settingUndo = null
         }
 
         binding.settingsRecycler.layoutManager = LinearLayoutManager(this)
@@ -2893,6 +2898,48 @@ class SettingsActivity : AppCompatActivity() {
                 override fun onDismissed(bar: com.google.android.material.snackbar.Snackbar?, event: Int) {
                     // MANUAL is the screen going away, which offers it again.
                     if (event != DISMISS_EVENT_MANUAL && viewModel.pageUndo === undo) viewModel.pageUndo = null
+                }
+            })
+            .apply { binding.settingsTabs.takeIf { it.isVisible }?.let { anchorView = it } }
+            .show()
+    }
+
+    // A long press on a switch, slider or choice (#91): that one setting
+    // back to its default, the page reset's, with an Undo that puts it as it
+    // was. One already at its default just says so.
+    private fun resetSetting(row: SettingItem) {
+        val prefs = viewModel.state.value.prefs
+        val defaults = viewModel.freshSettings()
+        if (SettingReset.atDefault(row, prefs, defaults)) {
+            Toast.makeText(this, R.string.reset_setting_already, Toast.LENGTH_SHORT).show()
+            return
+        }
+        SettingReset.takeFrom(row, defaults)
+        viewModel.settingUndo = LauncherViewModel.SettingUndo(shownPageTitle(), row.title, prefs)
+        offerResetSettingUndo(row)
+    }
+
+    // As the page reset's Undo. A recreate (a theme or accent put back)
+    // finds the row again on the new screen's page.
+    private fun offerResetSettingUndo(shown: SettingItem? = null) {
+        val undo = viewModel.settingUndo ?: return
+        if (isFinishing || isDestroyed) return
+        val row = shown ?: SettingReset.find(sections + styleSection, undo.page, undo.row)
+        if (row == null) {
+            viewModel.settingUndo = null
+            return
+        }
+        com.google.android.material.snackbar.Snackbar
+            .make(
+                findViewById(android.R.id.content),
+                getString(R.string.reset_setting_done, getString(undo.row)),
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            )
+            .setAction(R.string.undo) { SettingReset.takeFrom(row, undo.before) }
+            .addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {
+                override fun onDismissed(bar: com.google.android.material.snackbar.Snackbar?, event: Int) {
+                    // MANUAL is the screen going away, which offers it again.
+                    if (event != DISMISS_EVENT_MANUAL && viewModel.settingUndo === undo) viewModel.settingUndo = null
                 }
             })
             .apply { binding.settingsTabs.takeIf { it.isVisible }?.let { anchorView = it } }

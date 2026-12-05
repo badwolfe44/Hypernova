@@ -2597,56 +2597,92 @@ class SettingsActivity : AppCompatActivity() {
 
     // Which of the phone's calendars calendar search looks in, all ticked
     // until one is left out. The calendars are only read, off the main
-    // thread; without calendar access it asks for that first.
+    // thread; without calendar access it asks for that first. Calendars the
+    // settings leave out that aren't on the phone now are listed after the
+    // rest, marked so, so the count on the row can always be undone. The
+    // unsaved ticks wait out a recreate, as the app checklists' do (B126).
     private fun showSearchCalendarsEditor() {
         if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            requestSearchCalendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
+            if (viewModel.openChecklist?.kind == CHECKLIST_CALENDARS) {
+                viewModel.openChecklist = null
+            } else {
+                requestSearchCalendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
+            }
             return
         }
         lifecycleScope.launch {
             val calendars = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 com.supernova.launcher.search.CalendarSearchOptions.read(contentResolver)
-            }.distinctBy { it.key }
+            }
             if (isFinishing || isDestroyed) return@launch
-            if (calendars.isEmpty()) {
+            val stored = viewModel.state.value.prefs.searchCalendarExcluded
+            val entries = com.supernova.launcher.search.CalendarSearchOptions.checklist(calendars, stored)
+            if (entries.isEmpty()) {
+                if (viewModel.openChecklist?.kind == CHECKLIST_CALENDARS) viewModel.openChecklist = null
                 Toast.makeText(this@SettingsActivity, R.string.search_calendar_calendars_none_found, Toast.LENGTH_LONG)
                     .show()
                 return@launch
             }
-            val stored = viewModel.state.value.prefs.searchCalendarExcluded
-            val labels = calendars.map { calendar ->
-                if (calendar.account.isEmpty() || calendar.account == calendar.name) {
-                    calendar.name
+            val labels = entries.map { entry ->
+                val name = if (entry.nth > 1) {
+                    getString(R.string.search_calendar_calendar_nth, entry.name, entry.nth)
                 } else {
-                    getString(R.string.search_calendar_calendar_label, calendar.name, calendar.account)
+                    entry.name
                 }
+                val label = if (entry.account.isEmpty() || entry.account == entry.name) {
+                    name
+                } else {
+                    getString(R.string.search_calendar_calendar_label, name, entry.account)
+                }
+                if (entry.missing) getString(R.string.search_calendar_calendar_missing, label) else label
             }.toTypedArray()
-            val checked = BooleanArray(calendars.size) { calendars[it].key !in stored }
-            MaterialAlertDialogBuilder(this@SettingsActivity)
+            val keys = entries.map { it.key }
+            val ticks = BooleanArray(entries.size) { keys[it] !in stored }
+            viewModel.openChecklist?.takeIf { it.kind == CHECKLIST_CALENDARS }?.let { kept ->
+                val byKey = kept.keys.indices.associate { kept.keys[it] to kept.ticks[it] }
+                keys.forEachIndexed { index, key -> byKey[key]?.let { ticks[index] = it } }
+            }
+            val open = LauncherViewModel.OpenChecklist(CHECKLIST_CALENDARS, keys, ticks)
+            viewModel.openChecklist = open
+            val dialog = MaterialAlertDialogBuilder(this@SettingsActivity)
                 .setTitle(R.string.search_calendar_calendars)
-                .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-                .setPositiveButton(R.string.ok) { _, _ ->
-                    // None ticked would search nothing: that is the switch's job.
-                    if (checked.none { it }) {
+                .setMultiChoiceItems(labels, ticks) { _, which, isChecked -> ticks[which] = isChecked }
+                .setPositiveButton(R.string.ok, null)
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            // OK is taken over so a refusal leaves the checklist open with
+            // its ticks, rather than closing it as a dialog button would.
+            dialog.setOnShowListener {
+                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    // None of the phone's calendars ticked would search
+                    // nothing: that is the switch's job.
+                    val anyHere = entries.indices.any { !entries[it].missing }
+                    if (anyHere && entries.indices.none { !entries[it].missing && ticks[it] }) {
                         Toast.makeText(
                             this@SettingsActivity, R.string.search_calendar_calendars_none_ticked, Toast.LENGTH_LONG
                         ).show()
-                        return@setPositiveButton
+                        return@setOnClickListener
                     }
-                    val keys = calendars.map { it.key }
                     viewModel.set(
                         Pref.searchCalendarExcluded,
                         com.supernova.launcher.search.CalendarSearchOptions.excludedAfter(
                             viewModel.state.value.prefs.searchCalendarExcluded,
                             keys,
-                            keys.filterIndexed { index, _ -> checked[index] }.toSet()
+                            keys.filterIndexed { index, _ -> ticks[index] }.toSet()
                         )
                     )
+                    dialog.dismiss()
                 }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
+            }
+            // Closed by OK, Cancel or Back, or with the screen for good: the
+            // ticks go. Closed by a recreate, they wait for the next screen.
+            dialog.setOnDismissListener {
+                if (!isChangingConfigurations && viewModel.openChecklist === open) viewModel.openChecklist = null
+            }
+            dialog.show()
+            com.supernova.launcher.ui.OpenDialogs.track(dialog)
         }
     }
 
@@ -2695,6 +2731,7 @@ class SettingsActivity : AppCompatActivity() {
         when (viewModel.openChecklist?.kind) {
             CHECKLIST_HIDDEN -> showHiddenAppsPicker()
             CHECKLIST_BADGED -> showBadgedAppsPicker()
+            CHECKLIST_CALENDARS -> showSearchCalendarsEditor()
             else -> viewModel.openChecklist = null
         }
     }
@@ -3039,6 +3076,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val BACK_BUTTON_TARGET = "back_button"
         private const val CHECKLIST_HIDDEN = "hidden_apps"
         private const val CHECKLIST_BADGED = "badged_apps"
+        private const val CHECKLIST_CALENDARS = "search_calendars"
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"

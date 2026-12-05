@@ -1255,11 +1255,12 @@ object SettingsCatalogue {
                     subtitle = R.string.search_calendar_summary
                 ),
                 // How far ahead it looks, and which of the phone's calendars.
+                // Hidden while the switch reads off, calendar access missing too.
                 rows.choice(
                     R.string.search_calendar_range, com.supernova.launcher.search.CalendarSearchRange.entries,
                     { it.searchCalendarRange }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.searchCalendarRange, it) }
-                    .hiddenWhen { needsOn(R.string.search_calendar, !it.searchCalendar) }.nested(),
+                    .hiddenWhen { searchCalendarOff(context, it) }.nested(),
                 SettingItem.Row(
                     R.string.search_calendar_calendars,
                     subtitle = {
@@ -1271,7 +1272,7 @@ object SettingsCatalogue {
                         }
                     },
                     onClick = actions.editSearchCalendars
-                ).hiddenWhen { needsOn(R.string.search_calendar, !it.searchCalendar) }.nested(),
+                ).hiddenWhen { searchCalendarOff(context, it) }.nested(),
                 SettingItem.Toggle(
                     R.string.search_shortcuts,
                     get = { it.searchShortcuts },
@@ -2623,6 +2624,13 @@ object SettingsCatalogue {
         }
         return label ?: context.getString(R.string.card_untitled)
     }
+
+    // What hides the calendar search rows: the Calendar events switch as it
+    // reads, off while calendar access is missing even with the pref on.
+    private fun searchCalendarOff(context: Context, prefs: LauncherPrefs): SettingItem.HiddenBy? = needsOn(
+        R.string.search_calendar,
+        !(prefs.searchCalendar && granted(context, android.Manifest.permission.READ_CALENDAR))
+    )
 
     private fun granted(context: Context, permission: String): Boolean =
         context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED

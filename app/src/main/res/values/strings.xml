@@ -1554,6 +1554,11 @@
     <string name="reset_page_message">The switches, sliders and choices on %1$s go back to how a fresh install has them. Your home screen layout, the lists you made (hidden apps, drawer groups, badged apps) and the other pages stay as they are. You can undo it right after.</string>
     <string name="reset_page_done">%1$s reset to defaults</string>
     <string name="reset_page_already">%1$s is already at its defaults</string>
+    <!-- #90: a page listing every setting changed from its default, by page -->
+    <string name="changed_settings">Changed settings</string>
+    <string name="changed_settings_subtitle">Every option you changed from its default, by page</string>
+    <string name="changed_settings_none">Every setting is at its default</string>
+    <string name="changed_settings_value">%1$s · default %2$s</string>
     <string name="quick_start">Quick start</string>
     <string name="quick_start_subtitle">Run the first-run setup again</string>
     <string name="restart_supernova">Restart Supernova</string>

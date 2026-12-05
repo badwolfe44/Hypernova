@@ -37,8 +37,12 @@ class PinRequestActivity : AppCompatActivity() {
     private var pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var pendingSpanX = 2
     private var pendingSpanY = 2
+    // This instance opened the bind dialog and its answer has not come. A
+    // new instance starts without one: the answer reaches it before onResume.
+    private var answerOut = false
 
     private val bindLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        answerOut = false
         val widgetId = pendingWidgetId
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
         val request = pinRequest()
@@ -195,6 +199,7 @@ class PinRequestActivity : AppCompatActivity() {
                 }
             )
         }.isSuccess
+        if (launched) answerOut = true
         if (!launched) {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetHost.deleteAppWidgetId(widgetId)
@@ -251,6 +256,31 @@ class PinRequestActivity : AppCompatActivity() {
         val height = metrics.heightPixels * PAGE_HEIGHT_SHARE - 2 * paddingVDp * metrics.density
         return (width / cols.coerceAtLeast(1)).toInt().coerceAtLeast(1) to
             (height / rows.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+    }
+
+    // Back holding a widget id with the bind dialog's answer lost (a process
+    // death under it): the id is released and, while the asking app's
+    // request still stands, its "Add to Home" question is asked again, so the
+    // add is finished or dropped instead of this screen waiting on nothing
+    // with the id allocated (#107).
+    override fun onResume() {
+        super.onResume()
+        // Posted: recreated behind the see-through bind dialog, this screen
+        // is resumed and paused at once with the answer still to come.
+        window.decorView.post {
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) finishCutShortBind()
+        }
+    }
+
+    private fun finishCutShortBind() {
+        val held = pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID
+        if (!com.supernova.launcher.ui.InterruptedAdd.cutShort(held, answerOut, placing = false, prompting = false)) return
+        widgetHost.deleteAppWidgetId(pendingWidgetId)
+        pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        val request = pinRequest()?.takeIf {
+            runCatching { it.isValid && it.requestType == PinItemRequest.REQUEST_TYPE_APPWIDGET }.getOrDefault(false)
+        }
+        if (request != null) confirmWidget(request) else finish()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

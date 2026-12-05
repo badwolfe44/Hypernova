@@ -71,6 +71,10 @@
     <string name="dropped_on_page">No room here, put on page %1$d</string>
     <string name="widget_span">%1$d × %2$d</string>
     <string name="widget_add_interrupted">Widget setup was interrupted, please try again</string>
+    <string name="finish_adding_title">Finish adding “%1$s”?</string>
+    <string name="finish_adding_message">Adding this widget was cut short before it reached the home screen.</string>
+    <string name="finish_adding">Finish adding</string>
+    <string name="discard">Discard</string>
     <string name="widget_settings">Widget settings</string>
     <string name="widget_bind_failed">Couldn\'t add the widget</string>
     <string name="widget_configure_failed">Couldn\'t open widget settings</string>

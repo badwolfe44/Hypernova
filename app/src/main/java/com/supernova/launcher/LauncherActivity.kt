@@ -818,6 +818,8 @@ class LauncherActivity :
         viewModel.refreshThemedIcons()
 
         widgets = WidgetController(this, binding, viewModel, host = this)
+        // A shortcut screen's drop cell kept across a process death (B137).
+        shortcutPlacer.restorePending()
 
         // Without this, back falls through to the system's task-root handling,
         // which re-delivers a home intent - a full onNewIntent reset just to
@@ -1371,6 +1373,16 @@ class LauncherActivity :
         // Settings > Backup > Scheduled export: written now if one is owed.
         // Nothing else wakes for it, so no alarm or permission is needed.
         appGraph.scheduledExporter.runIfDue()
+        // An add whose answer was lost: one "Finish adding" prompt (#107).
+        // Posted: a screen recreated behind a see-through one (the allow
+        // dialog) is resumed and paused at once, with that dialog's answer
+        // still to come; only a resume that lasts counts.
+        binding.root.post {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                widgets.onResumed()
+                shortcutPlacer.onResumed()
+            }
+        }
     }
 
     override fun onPause() {

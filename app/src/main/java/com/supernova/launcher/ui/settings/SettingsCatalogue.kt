@@ -132,7 +132,7 @@ object SettingsCatalogue {
         // exit-and-relaunch process restart.
         val shareBackup: () -> Unit = {},
         // Include usage data (#111): the export option, kept beside the
-        // settings (BackupOptions).
+        // settings in the usage store (BackupOptions).
         val includeUsageInBackups: () -> Boolean = { com.supernova.launcher.data.BackupOptions.DEFAULT_INCLUDE_USAGE },
         val setIncludeUsageInBackups: (Boolean) -> Unit = {},
         // Scheduled export: its state as last read, the system's folder

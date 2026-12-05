@@ -183,4 +183,43 @@ class UsageBackupTest {
         assertFalse("0/p1/c" in merged.recentApps)
         assertEquals((1..LauncherPreferences.MAX_RECENT_SEARCHES).map { "q$it" }, merged.recentSearches)
     }
+
+    @Test
+    fun `a usage store without the export tick reads as off, as before the tick`() {
+        assertFalse(BackupOptions.includeUsage(mutablePreferencesOf()))
+        // A store written before the tick: history and dock page only.
+        assertFalse(
+            BackupOptions.includeUsage(
+                mutablePreferencesOf(
+                    UsageKeys.launchCounts to setOf("0/com.a/Main=3"),
+                    UsageKeys.recentLaunches to setOf("0/com.a/Main=200"),
+                    UsageKeys.searchRecents to "maps",
+                    UsageKeys.dockPageState to 1,
+                    UsageKeys.keepHiddenOut to true
+                )
+            )
+        )
+        assertTrue(BackupOptions.includeUsage(mutablePreferencesOf(UsageKeys.includeUsage to true)))
+        assertFalse(BackupOptions.includeUsage(mutablePreferencesOf(UsageKeys.includeUsage to false)))
+    }
+
+    @Test
+    fun `the tick keeps the key name its first file used, so that file's value moves across`() {
+        assertEquals(BackupOptions.KEY_INCLUDE_USAGE, UsageKeys.includeUsage.name)
+        assertFalse(UsageKeys.includeUsage in UsageKeys.all)
+    }
+
+    @Test
+    fun `clearing usage history leaves the tick on, and a backup never carries it`() {
+        val values = mutablePreferencesOf(
+            UsageKeys.launchCounts to setOf("0/com.a/Main=7"),
+            UsageKeys.includeUsage to true
+        )
+
+        UsageData.forget(values) { true }
+        UsageData.clearAll(values)
+
+        assertTrue(BackupOptions.includeUsage(values))
+        assertTrue(UsageBackup.read(values).isEmpty)
+    }
 }

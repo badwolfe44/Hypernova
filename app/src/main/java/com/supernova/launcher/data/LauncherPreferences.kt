@@ -379,9 +379,20 @@ class LauncherPreferences(private val context: Context) {
     }
 
     // Include usage data (#111): the usage history an export carries, or
-    // null while the export's tick is off.
-    suspend fun usageForExport(): BackupUsage? =
-        if (BackupOptions.includeUsage(context)) UsageBackup.read(context.supernovaUsageStore.data.first()) else null
+    // null while the export's tick is off. One read of the usage store,
+    // which holds both.
+    suspend fun usageForExport(): BackupUsage? {
+        val values = context.supernovaUsageStore.data.first()
+        return if (BackupOptions.includeUsage(values)) UsageBackup.read(values) else null
+    }
+
+    val includeUsageInBackupsFlow: Flow<Boolean> = context.supernovaUsageStore.data
+        .map { BackupOptions.includeUsage(it) }
+        .distinctUntilChanged()
+
+    suspend fun setIncludeUsageInBackups(on: Boolean) {
+        context.supernovaUsageStore.edit { it[UsageKeys.includeUsage] = on }
+    }
 
     // A restored backup's usage history merged into this phone's (#111).
     suspend fun mergeUsage(usage: BackupUsage, searches: Boolean, drop: (String) -> Boolean) {

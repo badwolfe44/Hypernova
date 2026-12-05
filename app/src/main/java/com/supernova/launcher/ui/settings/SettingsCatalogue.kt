@@ -55,6 +55,7 @@ import com.supernova.launcher.ui.NavBarButtons
 import com.supernova.launcher.ui.StatusBarIcons
 import com.supernova.launcher.ui.theme.AccentColor
 import com.supernova.launcher.ui.theme.PaletteSourceMode
+import com.supernova.launcher.ui.theme.PureBlack
 import com.supernova.launcher.ui.theme.SurfaceId
 import com.supernova.launcher.ui.theme.ThemeMode
 import com.supernova.launcher.ui.LauncherViewModel
@@ -2329,14 +2330,15 @@ object SettingsCatalogue {
                 onClick = actions.editThemeSchedule,
                 look = SettingItem.RowLook(R.drawable.ic_style_schedule)
             ).hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode != ThemeMode.SCHEDULE) },
-            // Only the dark theme's shades turn black (PureBlack), so a
-            // Light theme has nothing for it to do.
+            // Only dark shades turn black (PureBlack), so a Light theme has
+            // nothing for it to do - unless the feed is held Dark, whose
+            // cards and bar it still reaches (PureBlack.reachable).
             SettingItem.Toggle(
                 R.string.pure_black,
                 get = { it.pureBlack },
                 set = { viewModel.set(Pref.pureBlack, it) },
                 subtitle = R.string.pure_black_summary
-            ).hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode == ThemeMode.LIGHT) },
+            ).hiddenWhen { dependsOn(R.string.theme_mode, !PureBlack.reachable(it)) },
             accentRow(context, viewModel, actions),
             SettingItem.Header(R.string.style_group_surfaces),
             SettingItem.StyleTarget(

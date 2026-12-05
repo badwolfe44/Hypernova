@@ -7,7 +7,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.core.animation.doOnCancel
 import androidx.core.animation.doOnEnd
 import androidx.viewpager2.widget.ViewPager2
@@ -50,6 +53,13 @@ enum class IndicatorStyle {
 // rest. The fade goes through the paint and never the view's alpha, which the
 // drawer, the feed and edit mode use to fade the home screen away - a page
 // moving under them must not bring the indicator back.
+//
+// With touchEnabled (the home screen's "Tap or drag the page indicator",
+// #78) it takes presses on its marks: a tap picks a page, a sideways drag
+// scrubs through them, a long-press asks for the page overview, each handed
+// to touchListener. A press that turns into an up or down swipe is let go,
+// so the home screen's swipe from there still runs. Off, as it is by default
+// and in a folder, it takes no touches at all.
 class PageIndicatorView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -85,6 +95,46 @@ class PageIndicatorView @JvmOverloads constructor(
 
     // The page count the dot was last placed for.
     private var dotCount = -1
+
+    // Where the pages a press picks go. Set once by the home screen.
+    interface TouchListener {
+        // A tap on a page's mark.
+        fun onPageTapped(page: Int)
+
+        // A press became a scrub: the home screen's own swipes leave the
+        // rest of the stream alone.
+        fun onScrubStart()
+
+        // The scrub reached another page's mark.
+        fun onScrubTo(page: Int)
+
+        // A press held on the indicator.
+        fun onLongPress()
+    }
+
+    var touchListener: TouchListener? = null
+
+    var touchEnabled = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value) endPress()
+        }
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val touchSpan = FloatArray(2)
+    private var press = PRESS_NONE
+    private var pressed = false
+    private var downX = 0f
+    private var downY = 0f
+    private var scrubPage = -1
+    private val longPress = Runnable {
+        if (press == PRESS_DOWN) {
+            press = PRESS_DONE
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            touchListener?.onLongPress()
+        }
+    }
 
     fun configure(style: IndicatorStyle, pageCount: Int, autoHide: Boolean, color: Int, motion: Float) {
         val count = pageCount.coerceAtLeast(1)
@@ -152,12 +202,102 @@ class PageIndicatorView @JvmOverloads constructor(
     // it stays in sight, however still the page is.
     fun onScrollStateChanged(state: Int) {
         dragging = state == ViewPager2.SCROLL_STATE_DRAGGING
-        if (dragging) removeCallbacks(hide) else scheduleHide()
+        if (dragging || pressed) removeCallbacks(hide) else scheduleHide()
     }
 
     private fun show() {
         fadeTo(1f, FADE_IN_MS)
-        if (dragging) removeCallbacks(hide) else scheduleHide()
+        if (dragging || pressed) removeCallbacks(hide) else scheduleHide()
+    }
+
+    // Whether a press at this point, in the view's own coordinates, is one
+    // on the indicator: it takes touches, is on screen and not faded away
+    // with the home screen (edit mode, the drawer, the feed), and the press
+    // is on its row of dots or along its line. Auto-hidden at rest it still
+    // takes them, and the press brings it into sight.
+    fun takesTouchAt(x: Float, y: Float): Boolean {
+        if (!touchEnabled || touchListener == null || !isShown || alpha <= 0f) return false
+        if (style == IndicatorStyle.NONE || pageCount <= 1) return false
+        if (x < 0f || y < 0f || x >= width || y >= height) return false
+        PageIndicatorMath.touchSpan(width.toFloat(), pageCount, dotSpacing(), dp(MIN_TOUCH_WIDTH_DP), touchSpan)
+        return x >= touchSpan[0] && x <= touchSpan[1]
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val listener = touchListener
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (listener == null || !takesTouchAt(event.x, event.y)) return false
+                press = PRESS_DOWN
+                pressed = true
+                downX = event.x
+                downY = event.y
+                scrubPage = -1
+                fadeTo(1f, FADE_IN_MS)
+                removeCallbacks(hide)
+                postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> when (press) {
+                PRESS_DOWN -> {
+                    val dx = abs(event.x - downX)
+                    val dy = abs(event.y - downY)
+                    if (dx > touchSlop && dx >= dy) {
+                        removeCallbacks(longPress)
+                        press = PRESS_SCRUB
+                        listener?.onScrubStart()
+                        scrubTo(event.x)
+                    } else if (dy > touchSlop) {
+                        // An up or down swipe: the home screen's, not ours.
+                        endPress()
+                    }
+                }
+                PRESS_SCRUB -> scrubTo(event.x)
+            }
+            MotionEvent.ACTION_UP -> {
+                if (press == PRESS_DOWN) {
+                    performClick()
+                    listener?.onPageTapped(pageAt(event.x))
+                }
+                endPress()
+            }
+            MotionEvent.ACTION_CANCEL -> endPress()
+        }
+        return true
+    }
+
+    // The tap itself is handed to touchListener, with the page it picked.
+    override fun performClick(): Boolean = super.performClick()
+
+    private fun scrubTo(x: Float) {
+        val page = pageAt(x)
+        if (page == scrubPage) return
+        if (scrubPage >= 0) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        scrubPage = page
+        touchListener?.onScrubTo(page)
+    }
+
+    private fun pageAt(x: Float): Int = PageIndicatorMath.pageAt(
+        x, width.toFloat(), pageCount, dotSpacing(), layoutDirection == LAYOUT_DIRECTION_RTL
+    )
+
+    private fun endPress() {
+        removeCallbacks(longPress)
+        val wasPressed = pressed
+        press = PRESS_NONE
+        pressed = false
+        if (wasPressed && !dragging) scheduleHide()
+    }
+
+    private fun dotScale(): Float = PageIndicatorMath.dotScale(
+        pageCount, width.toFloat(), dp(DOT_RADIUS_DP), dp(DOT_RADIUS_DP) * DOT_SPACING_RADII, dp(DOT_MARGIN_DP)
+    )
+
+    // The dots' centres apart as onDraw lays them out, or 0 when the marks
+    // are the line: the LINE style, or dots too many to tell apart.
+    private fun dotSpacing(): Float {
+        if (style == IndicatorStyle.LINE) return 0f
+        val scale = dotScale()
+        return if (scale < PageIndicatorMath.MIN_DOT_SCALE) 0f else dp(DOT_RADIUS_DP) * scale * DOT_SPACING_RADII
     }
 
     private fun scheduleHide() {
@@ -216,6 +356,9 @@ class PageIndicatorView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         removeCallbacks(hide)
+        removeCallbacks(longPress)
+        press = PRESS_NONE
+        pressed = false
         fade?.cancel()
         dotWalk?.cancel()
         super.onDetachedFromWindow()
@@ -244,9 +387,7 @@ class PageIndicatorView @JvmOverloads constructor(
         val baseAlpha = Color.alpha(color)
         // Many pages on a narrow screen: the dots draw closer and smaller to
         // keep the row on screen, and as a line once they would be too small.
-        val scale = PageIndicatorMath.dotScale(
-            pageCount, width.toFloat(), dp(DOT_RADIUS_DP), dp(DOT_RADIUS_DP) * DOT_SPACING_RADII, dp(DOT_MARGIN_DP)
-        )
+        val scale = dotScale()
         if (style == IndicatorStyle.LINE || scale < PageIndicatorMath.MIN_DOT_SCALE) {
             val half = dp(LINE_HEIGHT_DP) / 2f
             val left = PageIndicatorMath.lineLeft(scroll, pageCount, width.toFloat())
@@ -285,6 +426,18 @@ class PageIndicatorView @JvmOverloads constructor(
     companion object {
         // The indicator's height: the strip the marks centre in.
         const val HEIGHT_DP = 24f
+        // Its height while it takes touches: the marks stay centred where
+        // they were, the strip reaching further above and below them.
+        const val TOUCH_HEIGHT_DP = 48f
+        // The least width a row of dots takes presses across.
+        private const val MIN_TOUCH_WIDTH_DP = 48f
+
+        // A press: none, down and not yet a tap, scrub or long-press, a
+        // scrub, or done (a long-press ran) and waiting for the lift.
+        private const val PRESS_NONE = 0
+        private const val PRESS_DOWN = 1
+        private const val PRESS_SCRUB = 2
+        private const val PRESS_DONE = 3
         // The tallest mark drawn, the CIRCLE style's current page, for the
         // room the home screen keeps it.
         const val MARK_HEIGHT_DP = 12f

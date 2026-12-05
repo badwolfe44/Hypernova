@@ -741,6 +741,14 @@ object SettingsCatalogue {
                     subtitle = R.string.page_indicator_auto_hide_summary
                 ).hiddenWhen { dependsOn(R.string.page_indicator, it.pageIndicatorStyle == IndicatorStyle.NONE) },
                 SettingItem.Toggle(
+                    R.string.page_indicator_touch,
+                    get = { it.pageIndicatorTouch },
+                    set = { viewModel.set(Pref.pageIndicatorTouch, it) },
+                    subtitle = R.string.page_indicator_touch_summary
+                ).hiddenWhen {
+                    dependsOn(R.string.page_indicator, it.pageIndicatorStyle == IndicatorStyle.NONE)
+                }.searchableBy(R.string.page_indicator_touch_keywords),
+                SettingItem.Toggle(
                     R.string.infinite_scroll,
                     get = { it.infiniteScroll },
                     set = { viewModel.set(Pref.infiniteScroll, it) },

@@ -125,7 +125,6 @@ object Pref {
     private const val ICON_SCALE_MAX = 2f
     private const val BADGE_SCALE_MIN = 0.6f
     private const val BADGE_SCALE_MAX = 1.6f
-    private const val DOCK_COUNT_MIN = 3
     private const val DESKTOP_PADDING_MAX = 48
     private const val WIDGET_PADDING_MAX = 24
     private const val WIDGET_RADIUS_MAX = 32
@@ -139,6 +138,10 @@ object Pref {
 
     // Dock pages; the settings slider reads it too.
     const val DOCK_PAGES_MAX = 5
+
+    // The fewest dock slots: a dock of one or two icons is allowed. The
+    // settings slider reads it too.
+    const val DOCK_COUNT_MIN = 1
 
     private val specs = mutableListOf<PrefSpec<*>>()
     val all: List<PrefSpec<*>> get() = specs

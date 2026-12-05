@@ -674,7 +674,7 @@ object SettingsCatalogue {
                 ),
                 SettingItem.Slider(
                     R.string.dock_count,
-                    min = 3, max = com.supernova.launcher.data.GridLimits.DOCK,
+                    min = Pref.DOCK_COUNT_MIN, max = com.supernova.launcher.data.GridLimits.DOCK,
                     bigGridMax = com.supernova.launcher.data.GridLimits.DOCK_BIG,
                     get = { it.dockCount },
                     set = { viewModel.set(Pref.dockCount, it) },

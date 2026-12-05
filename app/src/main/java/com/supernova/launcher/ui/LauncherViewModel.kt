@@ -1125,8 +1125,8 @@ class LauncherViewModel(
 
     // Save APK's source while the save picker is up: kept here, not in the
     // screen, so a recreate meanwhile still writes the file (B39). The APK
-    // path, and whether the app is split (only its base is saved).
-    var pendingApk: Pair<String, Boolean>? = null
+    // paths: the base, then a split app's splits (saved as one archive).
+    var pendingApk: List<String>? = null
 
     // The same for the phone permission's Direct dial (the call to place
     // once it is answered) and for an icon swipe set from an app's shortcut

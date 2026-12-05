@@ -409,6 +409,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             "${prefs.showLabels}|${prefs.subgrid}|${prefs.desktopPaddingH},${prefs.desktopPaddingV}|" +
             "${prefs.widgetPadding},${prefs.widgetCornerRadius}|${com.supernova.launcher.widget.WidgetColors.key(prefs)}|" +
             "${prefs.labelSize},${prefs.labelColor},${prefs.labelShadow},${prefs.labelFont},${prefs.labelSingleLine}|" +
+            // A new custom font file is a new name: the labels redraw with it.
+            "${LabelConfig.decode(prefs.labelConfig).customFont}|" +
             "${prefs.iconSwipeIndicator}|" +
             // A rotation changes the padding and the cell arithmetic below,
             // and nothing in the prefs announces it.

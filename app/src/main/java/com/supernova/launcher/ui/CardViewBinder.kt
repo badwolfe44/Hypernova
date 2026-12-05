@@ -44,7 +44,10 @@ class CardViewBinder(
         // The long-press menu; null for none (the previews).
         // The card's menu, at the point it was asked for (window
         // coordinates), or null for a surface that has none.
-        val onMenu: ((FeedCard, View, android.graphics.PointF) -> Unit)?
+        val onMenu: ((FeedCard, View, android.graphics.PointF) -> Unit)?,
+        // A places card's place tapped: open it in the maps app. Null for
+        // none (the editor's preview).
+        val onOpenPlace: ((com.supernova.launcher.feed.CardPlace, View) -> Unit)? = null
     )
 
     // The room one card has on this surface (the list's whole box and its
@@ -283,10 +286,82 @@ class CardViewBinder(
                     true
                 }
             }
+            FeaturedType.PLACES -> {
+                val list = placesList(context, card)
+                if (list == null) {
+                    false
+                } else {
+                    container.addView(
+                        list,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                    )
+                    true
+                }
+            }
             null -> false
         }
         container.visibility = if (shown) View.VISIBLE else View.GONE
         return shown
+    }
+
+    // A places card: one row per place, a pin, its name and under it the
+    // address or coordinates, the whole row opening it. Null with no place.
+    private fun placesList(context: Context, card: FeedCard): View? {
+        val places = card.places.take(com.supernova.launcher.feed.CardPlaces.MAX)
+            .filter { it.name.isNotBlank() || it.address.isNotBlank() }
+        if (places.isEmpty()) return null
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        places.forEach { place ->
+            val name = place.name.trim()
+            val address = place.address.trim()
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = context.dp(PLACE_ROW_MIN_DP)
+                foreground = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ripple_icon)
+                contentDescription = listOf(name, address).filter { it.isNotEmpty() }.joinToString(", ")
+                setOnClickListener { view -> callbacks.onOpenPlace?.invoke(place, view) }
+            }
+            val pinSize = context.dp(PLACE_PIN_DP)
+            row.addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_place)
+                    imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+                },
+                LinearLayout.LayoutParams(pinSize, pinSize).apply { marginEnd = context.dp(PLACE_PIN_GAP_DP) }
+            )
+            val texts = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+            }
+            texts.addView(
+                FadingTextView(context).apply {
+                    text = name.ifEmpty { address }
+                    setTextColor(textColor)
+                    textSizeOf(R.dimen.text_body)
+                    typeface = MEDIUM
+                    maxLines = 1
+                }
+            )
+            if (name.isNotEmpty() && address.isNotEmpty()) {
+                texts.addView(
+                    FadingTextView(context).apply {
+                        text = address
+                        setTextColor((PLACE_SECONDARY_ALPHA shl 24) or (textColor and 0xFFFFFF))
+                        textSizeOf(R.dimen.text_secondary)
+                        maxLines = 1
+                    }
+                )
+            }
+            row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            list.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        return list
     }
 
     private fun bindActions(binding: ItemFeedCustomBinding, card: FeedCard): Boolean {
@@ -296,7 +371,7 @@ class CardViewBinder(
         var count = 0
         card.actions.take(FeedCard.MAX_ACTIONS).forEach { action ->
             val type = FeaturedType.fromName(action.type) ?: return@forEach
-            if (type == FeaturedType.WIDGET) return@forEach
+            if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES) return@forEach
             val label = action.label.ifBlank {
                 callbacks.labelForTarget(action.target)
                     ?: com.supernova.launcher.data.LaunchTarget.split(action.target).first.substringBefore('/')
@@ -317,6 +392,14 @@ class CardViewBinder(
         // above instead, so it stands off the card before it like any
         // other (FeedFillPages).
         const val CARD_GAP_DP = 6
+
+        // A places card's rows: a full touch target each, the pin beside
+        // the text, the address dimmer than the name.
+        private const val PLACE_ROW_MIN_DP = 48
+        private const val PLACE_ROW_PAD_DP = 6
+        private const val PLACE_PIN_DP = 24
+        private const val PLACE_PIN_GAP_DP = 14
+        private const val PLACE_SECONDARY_ALPHA = 0xB3
 
         // An icon + label pill; also the feed's suggested-shortcut chip, so
         // both read as one family. The fill is a tint of the text color and

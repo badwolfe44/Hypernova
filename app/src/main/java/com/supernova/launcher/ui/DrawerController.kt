@@ -145,6 +145,11 @@ class DrawerController(
 
     private var populated = false
     private var needsRefresh = false
+    // The sort and the launch counts and recents the list was last sorted
+    // by (submit). A launch from the open drawer moves the usage without a
+    // re-sort, and sections from the live usage then split the list's runs:
+    // B, Recent, C.
+    private var sectionBasis: Pair<DrawerSort, AppUsage>? = null
     // A badge moved while the sheet was closed; the next open rebinds rows.
     private var badgesStale = false
     // Icons re-rendered while the sheet was closed; the list rebinds.
@@ -2201,6 +2206,8 @@ class DrawerController(
     private fun submit(replace: Boolean = false) {
         val prefs = viewModel.state.value.prefs
         val tab = selectedTab
+        // The order and usage this list is sorted by, for its sections.
+        sectionBasis = prefs.drawerSort to viewModel.appUsage()
         val content = tabContent(tab, prefs)
         adapter.emptyState = content.emptyState
         val section = tab == null && privateSectionActive(prefs)
@@ -2299,7 +2306,8 @@ class DrawerController(
             recent = context.getString(R.string.drawer_section_recent),
             letter = LabelSections::of
         )
-        return DrawerSections.labeler(viewModel.state.value.prefs.drawerSort, viewModel.appUsage(), labels)
+        val (sort, usage) = sectionBasis ?: (viewModel.state.value.prefs.drawerSort to viewModel.appUsage())
+        return DrawerSections.labeler(sort, usage, labels)
     }
 
     // The top row above the list: All tab only, hidden while a query

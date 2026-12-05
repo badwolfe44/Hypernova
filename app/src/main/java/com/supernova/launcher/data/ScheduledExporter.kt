@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 // Runs Settings > Backup > Scheduled export (ScheduledExport). Nothing wakes
 // the phone for it: no alarm, no job, no permission. The launcher asks
@@ -152,8 +153,11 @@ class ScheduledExporter(
     }
 
     // The folder the picker gave: its grant kept across restarts, the one
-    // for the folder it replaces let go, and its name for the row.
-    suspend fun setFolder(tree: Uri) {
+    // for the folder it replaces let go, and its name for the row. Off the
+    // main thread: the grants are calls to the system, and the name is asked
+    // of the folder's provider, which for a sync app's folder can be slow or
+    // offline (as the backup import's name, E8).
+    suspend fun setFolder(tree: Uri) = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         resolver.takePersistableUriPermission(tree, flags)

@@ -173,23 +173,37 @@ class SettingsActivity : AppCompatActivity() {
     // written to says so straight away.
     private val exporter get() = appGraph.scheduledExporter
 
+    // Export to folder now with no folder yet goes on to choose one, and
+    // the export asked for runs once it is chosen, schedule or not. Kept
+    // across a recreate while the picker is open.
+    private var exportAfterPick = false
+
     private val exportFolderLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val exportNow = exportAfterPick
+            exportAfterPick = false
             if (uri == null) return@registerForActivityResult
             val app = applicationContext
             lifecycleScope.launch {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                     runLogged("keep the export folder") { exporter.setFolder(uri) }
                 }.onSuccess {
-                    exporter.runIfDue()
+                    if (exportNow) {
+                        Toast.makeText(app, R.string.scheduled_export_started, Toast.LENGTH_SHORT).show()
+                        exporter.runNow()
+                    } else {
+                        exporter.runIfDue()
+                    }
                 }.onFailure {
                     Toast.makeText(app, R.string.scheduled_export_folder_failed, Toast.LENGTH_LONG).show()
                 }
             }
         }
 
-    private fun pickExportFolder() {
+    private fun pickExportFolder(exportNow: Boolean = false) {
+        exportAfterPick = exportNow
         runLogged("open export folder picker") { exportFolderLauncher.launch(null) }.onFailure {
+            exportAfterPick = false
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -205,7 +219,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun exportToFolderNow() {
         if (exporter.latest.folder.isEmpty()) {
-            pickExportFolder()
+            pickExportFolder(exportNow = true)
             return
         }
         Toast.makeText(this, R.string.scheduled_export_started, Toast.LENGTH_SHORT).show()
@@ -679,7 +693,7 @@ class SettingsActivity : AppCompatActivity() {
             importBackup = backup::pickImportFile,
             shareBackup = ::shareBackup,
             scheduledExport = { exporter.latest },
-            pickExportFolder = ::pickExportFolder,
+            pickExportFolder = { pickExportFolder() },
             setExportFrequency = ::setExportFrequency,
             setExportKeep = { keep -> lifecycleScope.launch { exporter.setKeep(keep) } },
             exportToFolderNow = ::exportToFolderNow,
@@ -795,6 +809,7 @@ class SettingsActivity : AppCompatActivity() {
             drawerLanding = state.getString(STATE_DRAWER_LANDING)
             searchActive = state.getBoolean(STATE_SEARCH_ACTIVE, false)
             pendingShortcutTarget = state.getString(STATE_SHORTCUT_TARGET)
+            exportAfterPick = state.getBoolean(STATE_EXPORT_AFTER_PICK, false)
             // A section's search field shows again with its text, which
             // Android puts back.
             if (searchActive && currentSection != null) {
@@ -1042,6 +1057,7 @@ class SettingsActivity : AppCompatActivity() {
         outState.putBoolean(STATE_STYLE_FROM_LIST, styleFromList)
         outState.putBoolean(STATE_CAME_FROM_DRAWER, cameFromDrawer)
         drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
+        outState.putBoolean(STATE_EXPORT_AFTER_PICK, exportAfterPick)
     }
 
     override fun onDestroy() {
@@ -3146,6 +3162,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_TAB = "settings_tab"
         private const val STATE_SEARCH_ACTIVE = "settings_search_active"
         private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
+        private const val STATE_EXPORT_AFTER_PICK = "settings_export_after_pick"
         private const val HOME_BUTTON_TARGET = "home_button"
         private const val BACK_BUTTON_TARGET = "back_button"
         private const val CHECKLIST_HIDDEN = "hidden_apps"

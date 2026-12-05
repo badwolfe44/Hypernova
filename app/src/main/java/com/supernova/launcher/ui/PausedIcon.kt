@@ -61,10 +61,14 @@ object PausedIcon {
 
 private val sharedFilter by lazy { ColorMatrixColorFilter(PausedIcon.matrix()) }
 
-private class PausedIconDrawable(private val icon: Drawable) : Drawable() {
+// Also Greyscale icons' (#121, GreyIcons), with its own filter.
+internal class PausedIconDrawable(
+    private val icon: Drawable,
+    filter: ColorFilter = sharedFilter
+) : Drawable() {
 
-    // One shared grey filter, not one per bind (E34).
-    private val paint = Paint().apply { colorFilter = sharedFilter }
+    // One shared filter, not one per bind (E34).
+    private val paint = Paint().apply { colorFilter = filter }
 
     override fun draw(canvas: Canvas) {
         // The icon may be the catalog's shared instance, drawn elsewhere at

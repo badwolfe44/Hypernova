@@ -42,8 +42,9 @@ class SearchResultsAdapter(
     private val pausedProfiles: () -> Set<Long> = { emptySet() }
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
+    // Grey while Greyscale icons is on (#121), as everywhere else.
     private fun iconFor(app: LaunchableApp) =
-        PausedIcon.of(appCatalog.iconFor(app), app.userSerial in pausedProfiles())
+        GreyIcons.of(appCatalog.iconFor(app), app.userSerial in pausedProfiles())
 
     class Callbacks(
         val onApp: (View, LaunchableApp) -> Unit,
@@ -442,14 +443,14 @@ class SearchResultsAdapter(
             binding.topHitDivider.setBackgroundColor((0x33 shl 24) or (cardTextColor and 0xFFFFFF))
             val flow = binding.topHitShortcuts
             val key = hit.shortcuts.map { listOf(it.userSerial, it.packageName, it.shortcutId, it.label) } +
-                cardTextColor
+                cardTextColor + GreyIcons.shown
             if (key != pillsKey || flow.childCount != hit.shortcuts.size) {
                 pillsKey = key
                 flow.removeAllViews()
                 hit.shortcuts.forEach { shortcut ->
                     flow.addView(
                         CardViewBinder.pill(
-                            context, shortcut.icon, shortcut.label, cardTextColor,
+                            context, GreyIcons.of(shortcut.icon), shortcut.label, cardTextColor,
                             onLongPress = { view -> callbacks.onShortcutLongPress(view, shortcut) }
                         ) { view ->
                             callbacks.onShortcut(view, shortcut)
@@ -490,7 +491,7 @@ class SearchResultsAdapter(
                 val tile = ItemDrawerAppBinding.bind(grid.getChildAt(index))
                 tile.root.alpha = 1f
                 if (folder.icon != null) {
-                    tile.appIcon.setImageDrawable(folder.icon)
+                    tile.appIcon.setImageDrawable(GreyIcons.of(folder.icon))
                 } else {
                     tile.appIcon.setImageResource(R.drawable.ic_folder)
                 }
@@ -689,7 +690,7 @@ class SearchResultsAdapter(
 
         fun bindShortcut(shortcut: SearchResult.Shortcut) {
             reset()
-            binding.resultIcon.setImageDrawable(shortcut.icon)
+            binding.resultIcon.setImageDrawable(GreyIcons.of(shortcut.icon))
             binding.resultLabel.text = shortcut.label
             // Its app under the label: the same chat often comes from
             // several apps under the same name (#361).
@@ -904,7 +905,7 @@ class SearchResultsAdapter(
         fun bindFolder(folder: SearchResult.Folder) {
             reset()
             if (folder.icon != null) {
-                binding.resultIcon.setImageDrawable(folder.icon)
+                binding.resultIcon.setImageDrawable(GreyIcons.of(folder.icon))
             } else {
                 binding.resultIcon.setImageResource(R.drawable.ic_folder)
                 tintIcon()

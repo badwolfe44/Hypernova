@@ -122,13 +122,8 @@ object ThemeEngine {
         return (1440 - minute) * 60_000L - now.get(java.util.Calendar.SECOND) * 1000L + 2_000L
     }
 
-    private fun nextBoundaryDelayMs(minute: Int, start: Int, end: Int, second: Int): Long {
-        fun minutesUntil(target: Int): Int = ((target - minute) % 1440 + 1440) % 1440
-        val until = listOf(minutesUntil(start), minutesUntil(end))
-            .map { if (it == 0) 1440 else it }
-            .min()
-        return until * 60_000L - second * 1000L + 2_000L
-    }
+    private fun nextBoundaryDelayMs(minute: Int, start: Int, end: Int, second: Int): Long =
+        DayWindow.untilNextEdgeMs(minute, second, start, end)
 
     // Call before setContentView.
     fun applyAccent(activity: Activity, accent: AccentColor) {

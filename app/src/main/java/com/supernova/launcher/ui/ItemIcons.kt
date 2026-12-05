@@ -45,8 +45,9 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         withBadge(icon, item.packageName, item.className, item.userSerial, item.shortcutId, item.placeholder)
 
     // The badge, over the icon greyed first when its work profile is paused
-    // or it is a placeholder (PausedIcon): every caller (home, dock, drawer,
-    // folders) gets both.
+    // or it is a placeholder (PausedIcon), or Greyscale icons is on
+    // (GreyIcons): every caller (home, dock, drawer, folders) gets both.
+    // The badge keeps its colour.
     fun withBadge(
         icon: Drawable?,
         packageName: String?,
@@ -55,7 +56,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         shortcutId: String? = null,
         placeholder: Boolean = false
     ): Drawable? {
-        val shown = PausedIcon.of(icon, placeholder || userSerial in viewModel.state.value.pausedWorkProfiles)
+        val shown = GreyIcons.of(icon, placeholder || userSerial in viewModel.state.value.pausedWorkProfiles)
         val prefs = viewModel.state.value.prefs
         val badges = SupernovaNotificationListener.badgeState.value
         val target = packageName
@@ -103,17 +104,27 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         return SupernovaNotificationListener.badgeState.value.sum(targets)
     }
 
+    // A home, dock or nested folder's icon as shown: grey with Greyscale
+    // icons on (GreyIcons), under its members' summed count when folder
+    // badges are on.
+    fun folderWithBadge(icon: Drawable?, folder: LauncherItem): Drawable? {
+        val shown = GreyIcons.of(icon) ?: return null
+        val count = folderBadgeCount(folder)
+        return if (count > 0) badgeDrawable(shown, count) else shown
+    }
+
     // Wraps an icon in a badge with a known count. Folders have no single
     // app, so a Dynamic badge is a dot in the badge color there.
     fun badgeDrawable(icon: Drawable, count: Int): Drawable =
         BadgeLook(viewModel.state.value.prefs, context.resources.displayMetrics.density).wrap(icon, count)
 
     // A drawer folder's icon with its members' summed count, when folder
-    // badges are on.
+    // badges are on; grey with Greyscale icons on (GreyIcons).
     fun withFolderBadge(
-        icon: Drawable,
+        folderIcon: Drawable,
         members: List<LaunchableApp>
     ): Drawable {
+        val icon = GreyIcons.of(folderIcon) ?: folderIcon
         val prefs = viewModel.state.value.prefs
         if (!prefs.badges || !prefs.folderBadges) return icon
         val count = members.sumOf { app ->

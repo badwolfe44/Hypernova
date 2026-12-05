@@ -715,6 +715,7 @@ class SettingsActivity : AppCompatActivity() {
             editBadgedApps = ::showBadgedAppsPicker,
             postTestBadge = ::postTestBadge,
             editThemeSchedule = ::showThemeScheduleEditor,
+            editGreyIconHours = ::showGreyIconHoursEditor,
             editThemeLocation = ::showThemeLocationChoice,
             // About > Open-source licenses: Supernova's notice, then each
             // library and its bundled license text.
@@ -2210,6 +2211,24 @@ class SettingsActivity : AppCompatActivity() {
     // Two chained time pickers: dark-from, then dark-until (D1).
     private fun showThemeScheduleEditor() {
         val prefs = viewModel.state.value.prefs
+        pickHours(
+            prefs.themeScheduleStart, prefs.themeScheduleEnd, R.string.theme_schedule_from, R.string.theme_schedule_until
+        ) { start, end -> viewModel.setThemeSchedule(start, end) }
+    }
+
+    // Greyscale icons' hours (#121), picked as the theme schedule's are.
+    private fun showGreyIconHoursEditor() {
+        val setting = com.supernova.launcher.ui.GreyIcons.setting(viewModel.state.value.prefs)
+        pickHours(setting.start, setting.end, R.string.grey_icons_from, R.string.grey_icons_until) { start, end ->
+            viewModel.set(
+                Pref.styleConfig,
+                com.supernova.launcher.ui.GreyIcons.hoursInto(viewModel.state.value.prefs.styleConfig, start, end)
+            )
+        }
+    }
+
+    // A daily window's start, then its end, in minutes since midnight.
+    private fun pickHours(start: Int, end: Int, fromTitle: Int, untilTitle: Int, onPicked: (Int, Int) -> Unit) {
         // The phone's own 12- or 24-hour clock.
         val is24Hour = android.text.format.DateFormat.is24HourFormat(this)
         android.app.TimePickerDialog(
@@ -2217,14 +2236,12 @@ class SettingsActivity : AppCompatActivity() {
             { _, startHour, startMin ->
                 android.app.TimePickerDialog(
                     this,
-                    { _, endHour, endMin ->
-                        viewModel.setThemeSchedule(startHour * 60 + startMin, endHour * 60 + endMin)
-                    },
-                    prefs.themeScheduleEnd / 60, prefs.themeScheduleEnd % 60, is24Hour
-                ).apply { setTitle(getString(R.string.theme_schedule_until)) }.show()
+                    { _, endHour, endMin -> onPicked(startHour * 60 + startMin, endHour * 60 + endMin) },
+                    end / 60, end % 60, is24Hour
+                ).apply { setTitle(getString(untilTitle)) }.show()
             },
-            prefs.themeScheduleStart / 60, prefs.themeScheduleStart % 60, is24Hour
-        ).apply { setTitle(getString(R.string.theme_schedule_from)) }.show()
+            start / 60, start % 60, is24Hour
+        ).apply { setTitle(getString(fromTitle)) }.show()
     }
 
     // Where Auto's sunset and sunrise are for (#98): the time zone's

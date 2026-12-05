@@ -146,7 +146,9 @@ class FeedController(
             gameIcon = { app -> viewModel.appCatalog().cachedIcon(app) },
             onLaunchApp = { app, view -> host.launchApp(app, view) },
             appIcon = { app ->
-                PausedIcon.of(viewModel.appCatalog().cachedIcon(app), viewModel.state.value, app.userSerial)
+                GreyIcons.of(
+                    viewModel.appCatalog().cachedIcon(app), app.userSerial in viewModel.state.value.pausedWorkProfiles
+                )
             },
             onFeedSettings = { host.openFeedSettings() },
             onAddWidget = { host.addWidgetCard() },

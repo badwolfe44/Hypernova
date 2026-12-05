@@ -723,8 +723,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         val icon = (fresh?.also { lastHomeIcons[item.id] = it } ?: lastHomeIcons[item.id])?.copied() ?: return
         view.setImageDrawable(
             if (item.itemType == ItemType.FOLDER) {
-                val count = icons.folderBadgeCount(item)
-                if (count > 0) icons.badgeDrawable(icon, count) else icon
+                icons.folderWithBadge(icon, item) ?: icon
             } else {
                 icons.withBadge(icon, item) ?: icon
             }

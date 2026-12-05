@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 18 November 2026. Applies to the Supernova launcher app
+Effective 5 December 2026. Applies to the Supernova launcher app
 (`com.supernova.launcher`) wherever it is installed from: Google Play,
 F-Droid or GitHub.
 
@@ -23,6 +23,7 @@ most are off until you turn the feature on.
 | Notification access | Notification badges, notifications in an app's long-press menu, and the feed's media card | Only when you turn on one of these |
 | Accessibility service | Locking the screen, opening Recent apps and opening Quick settings from a gesture. It reads no screen content and nothing you type | Only after you agree in Supernova's dialog and switch it on in Android's settings |
 | Device admin (force lock only) | Locking the screen from a gesture, as an alternative to the accessibility service. It can't wipe data or change passwords | Only if you choose this lock method |
+| Set alarms (`SET_ALARM`) | Search's Set alarm row, which hands the time you typed to your clock app to set | Granted at install; used only when you tap that row |
 | Phone (`CALL_PHONE`) | Direct dial shortcuts placed on the home screen | The first time you tap one |
 | Post notifications | The "Test notification badge" row in Settings | Only when you tap that row |
 | Private space apps (`ACCESS_HIDDEN_PROFILES`) | Showing Android 15+ private space apps while Supernova is your home app | Granted at install |

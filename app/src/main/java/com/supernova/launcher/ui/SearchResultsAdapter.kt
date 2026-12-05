@@ -62,6 +62,8 @@ class SearchResultsAdapter(
         val onReuseCalculation: (String) -> Unit = {},
         // A typed web or IP address: open it.
         val onOpenLink: (String) -> Unit = {},
+        // A row for a typed number, email address, timer or alarm (#118).
+        val onAction: (SearchResult.Action) -> Unit = {},
         // A calendar event found by title: open it.
         val onEvent: (SearchResult.Event) -> Unit = {},
         val onFrequentApp: (View, LaunchableApp) -> Unit,
@@ -170,6 +172,7 @@ class SearchResultsAdapter(
         is Row.Result -> when (val result = row.result) {
             is SearchResult.Calculation -> "calc"
             is SearchResult.Link -> "link/${result.url}"
+            is SearchResult.Action -> "action/${result.kind}"
             is SearchResult.Card -> "card/${result.card.id}"
             is SearchResult.Folder -> "folder/${result.itemId}/${result.groupId}"
             is SearchResult.Shortcut -> "shortcut/${result.userSerial}/${result.packageName}/${result.shortcutId}"
@@ -234,6 +237,7 @@ class SearchResultsAdapter(
     ): List<Row> = when (section) {
         SearchSection.CALCULATOR -> results.filterIsInstance<SearchResult.Calculation>().map { Row.Result(it) }
         SearchSection.ADDRESS -> results.filterIsInstance<SearchResult.Link>().map { Row.Result(it) }
+        SearchSection.ACTIONS -> results.filterIsInstance<SearchResult.Action>().map { Row.Result(it) }
         SearchSection.APPS -> appRows(results, topHit, oneRowApps)
         SearchSection.CARDS -> results.filterIsInstance<SearchResult.Card>().map { Row.Result(it) }
         SearchSection.FOLDERS -> results.filterIsInstance<SearchResult.Folder>().map { Row.Result(it) }
@@ -374,6 +378,7 @@ class SearchResultsAdapter(
                 is SearchResult.Shortcut -> (holder as RowHolder).bindShortcut(result)
                 is SearchResult.Contact -> (holder as RowHolder).bindContact(result)
                 is SearchResult.Event -> (holder as RowHolder).bindEvent(result)
+                is SearchResult.Action -> (holder as RowHolder).bindAction(result)
                 is SearchResult.Folder -> (holder as RowHolder).bindFolder(result)
                 is SearchResult.Card -> (holder as CardHolder).bind(result)
                 is SearchResult.Web -> (holder as RowHolder).bindWeb(result)
@@ -730,6 +735,66 @@ class SearchResultsAdapter(
             binding.root.contentDescription = "${event.title}, $whenText"
             binding.root.setOnClickListener { callbacks.onEvent(event) }
         }
+
+        // A typed number, address, timer or alarm (#118): what the row does
+        // over what it does it with.
+        fun bindAction(action: SearchResult.Action) {
+            reset()
+            val context = binding.root.context
+            val (icon, label) = when (action.kind) {
+                com.supernova.launcher.search.TypedActions.Kind.CALL -> R.drawable.ic_action_phone to R.string.search_action_call
+                com.supernova.launcher.search.TypedActions.Kind.MESSAGE -> R.drawable.ic_action_message to R.string.search_action_message
+                com.supernova.launcher.search.TypedActions.Kind.SAVE_CONTACT ->
+                    R.drawable.ic_search_person_add to R.string.search_action_save_contact
+                com.supernova.launcher.search.TypedActions.Kind.EMAIL -> R.drawable.ic_search_email to R.string.search_action_email
+                com.supernova.launcher.search.TypedActions.Kind.TIMER -> R.drawable.ic_search_timer to R.string.search_action_timer
+                com.supernova.launcher.search.TypedActions.Kind.ALARM -> R.drawable.ic_search_alarm to R.string.search_action_alarm
+            }
+            binding.resultIcon.setImageResource(icon)
+            tintIcon()
+            val title = context.getString(label)
+            val detail = actionDetail(context, action.match)
+            binding.resultLabel.text = title
+            binding.resultApp.text = detail
+            binding.resultApp.setTextColor(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, APP_NAME_ALPHA)
+            )
+            binding.resultApp.visibility = View.VISIBLE
+            binding.root.contentDescription = "$title, $detail"
+            binding.root.setOnClickListener { callbacks.onAction(action) }
+        }
+
+        // The number or address as typed (left to right in a right-to-left
+        // list too), the timer's length in words, the alarm's time as the
+        // phone shows times.
+        private fun actionDetail(
+            context: android.content.Context,
+            match: com.supernova.launcher.search.TypedActions.Match
+        ): String = when (match) {
+            is com.supernova.launcher.search.TypedActions.Match.Phone -> ltr(match.number)
+            is com.supernova.launcher.search.TypedActions.Match.Email -> ltr(match.address)
+            is com.supernova.launcher.search.TypedActions.Match.Timer -> {
+                val res = context.resources
+                val h = match.seconds / 3600
+                val m = match.seconds % 3600 / 60
+                val s = match.seconds % 60
+                listOfNotNull(
+                    h.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.search_action_hours, it, it) },
+                    m.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.search_action_minutes, it, it) },
+                    s.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.search_action_seconds, it, it) }
+                ).joinToString(" ")
+            }
+            is com.supernova.launcher.search.TypedActions.Match.Alarm -> {
+                val time = java.util.Calendar.getInstance().apply {
+                    set(java.util.Calendar.HOUR_OF_DAY, match.hour)
+                    set(java.util.Calendar.MINUTE, match.minute)
+                }
+                android.text.format.DateFormat.getTimeFormat(context).format(time.time)
+            }
+        }
+
+        private fun ltr(text: String): String = androidx.core.text.BidiFormatter.getInstance()
+            .unicodeWrap(text, androidx.core.text.TextDirectionHeuristicsCompat.LTR)
 
         fun bindContact(contact: SearchResult.Contact) {
             reset()

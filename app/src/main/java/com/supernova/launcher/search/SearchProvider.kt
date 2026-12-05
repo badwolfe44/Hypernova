@@ -21,6 +21,9 @@ sealed class SearchResult {
     ) : SearchResult()
     // A web or IP address typed in full (LinkParser); a tap opens it in the browser.
     data class Link(val url: String) : SearchResult()
+    // Something to do with the typed text itself (#118): call or message a
+    // number, write to an address, set a timer or an alarm. One row per kind.
+    data class Action(val kind: TypedActions.Kind, val match: TypedActions.Match) : SearchResult()
     // highlight: the label ranges the query matched (AppMatcher), which
     // the search window emboldens. byPackage: found by its package name
     // alone, so the window shows that name under the label, to say why.
@@ -92,6 +95,20 @@ class LinkSearchProvider : SearchProvider {
 
     companion object {
         const val ID = "link"
+    }
+}
+
+// The rows for a typed phone number, email address, timer or alarm (#118).
+class ActionSearchProvider : SearchProvider {
+    override val id: String = ID
+
+    override fun search(query: String): List<SearchResult> {
+        val match = TypedActions.parse(query) ?: return emptyList()
+        return TypedActions.kinds(match).map { SearchResult.Action(it, match) }
+    }
+
+    companion object {
+        const val ID = "actions"
     }
 }
 

@@ -92,7 +92,7 @@ class SearchOrchestrator(
         results.sortedBy(::sectionRank)
 
     private fun sectionRank(result: SearchResult): Int = when (result) {
-        is SearchResult.Calculation, is SearchResult.Link -> 0
+        is SearchResult.Calculation, is SearchResult.Link, is SearchResult.Action -> 0
         is SearchResult.App -> 1
         is SearchResult.Card -> 2
         is SearchResult.Folder -> 3

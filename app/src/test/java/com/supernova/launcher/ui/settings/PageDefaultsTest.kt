@@ -216,6 +216,25 @@ class PageDefaultsTest {
         assertEquals(0.4f, undone.styleFor(SurfaceId.CARDS).alpha)
     }
 
+    // Auto's place (#98) is the Style tab's: its reset goes back to the time
+    // zone's estimate, keeping the pinned colours, the Folders page leaves
+    // it, and the Undo brings it back.
+    @Test
+    fun theStyleTabResetsAutosPlaceAndItsUndoBringsItBack() {
+        val config = StyleConfig.decode(changed.styleConfig)
+        val placed = changed.copy(
+            styleConfig = config.copy(nightLocation = "48.8566,2.3522", pinnedColors = listOf("#112233")).encode()
+        )
+        val afterReset = PageDefaults.applied(placed, page(R.string.style_tab), defaults)
+        val style = StyleConfig.decode(afterReset.styleConfig)
+        assertEquals("", style.nightLocation)
+        assertEquals(listOf("#112233"), style.pinnedColors)
+        assertEquals(placed, PageDefaults.applied(afterReset, page(R.string.style_tab), placed))
+
+        val folders = PageDefaults.applied(placed, page(R.string.settings_section_folders), defaults)
+        assertEquals("48.8566,2.3522", StyleConfig.decode(folders.styleConfig).nightLocation)
+    }
+
     // Custom glass's tint, sheen and grain are one set the icons and both
     // bars share: a page whose glass is not Custom does not show them, and
     // its reset leaves them alone.

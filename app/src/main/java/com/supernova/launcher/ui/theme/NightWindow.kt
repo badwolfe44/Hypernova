@@ -5,9 +5,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-// When Night mode's Auto is dark today: from sunset to sunrise where the phone
-// is, estimated from the time zone, which puts sunset within about an hour of
-// the real one.
+// When Night mode's Auto is dark today: from sunset to sunrise at the place
+// set for it (#98), or where the phone is, estimated from the time zone, which
+// puts sunset within about an hour of the real one.
 object NightWindow {
 
     sealed interface Tonight {
@@ -18,25 +18,36 @@ object NightWindow {
         data class AllDay(val dark: Boolean) : Tonight
     }
 
-    private class Cached(val date: LocalDate, val zone: ZoneId, val tonight: Tonight)
+    private class Cached(
+        val date: LocalDate,
+        val zone: ZoneId,
+        val place: NightLocation.Place?,
+        val tonight: Tonight
+    )
 
     @Volatile
     private var cached: Cached? = null
 
     // Called on every settings emission, so a day's answer is kept until the
-    // date or the time zone changes.
-    fun today(now: ZonedDateTime = ZonedDateTime.now()): Tonight {
+    // date, the time zone or the place changes. No place: the time zone's
+    // estimate.
+    fun today(place: NightLocation.Place? = null, now: ZonedDateTime = ZonedDateTime.now()): Tonight {
         val date = now.toLocalDate()
-        cached?.let { if (it.date == date && it.zone == now.zone) return it.tonight }
-        val place = estimate(now.zone)
-        val day = SolarTimes.of(date, place.first, place.second, now.zone)
-        val tonight = if (day == null) {
-            Tonight.AllDay(SolarTimes.polarNight(date, place.first))
+        cached?.let { if (it.date == date && it.zone == now.zone && it.place == place) return it.tonight }
+        val tonight = of(date, now.zone, place)
+        cached = Cached(date, now.zone, place, tonight)
+        return tonight
+    }
+
+    // The night of a date at a place, or at the zone's estimate without one.
+    fun of(date: LocalDate, zone: ZoneId, place: NightLocation.Place?): Tonight {
+        val (latitude, longitude) = place?.let { it.latitude to it.longitude } ?: estimate(zone)
+        val day = SolarTimes.of(date, latitude, longitude, zone)
+        return if (day == null) {
+            Tonight.AllDay(SolarTimes.polarNight(date, latitude))
         } else {
             Tonight.Window(day.sunset, day.sunrise)
         }
-        cached = Cached(date, now.zone, tonight)
-        return tonight
     }
 
     // The zone's standard offset gives the longitude, 15 degrees an hour.

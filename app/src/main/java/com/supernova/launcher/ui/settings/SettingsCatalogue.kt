@@ -59,6 +59,8 @@ import com.supernova.launcher.ui.LaunchAnimation
 import com.supernova.launcher.ui.NavBarButtons
 import com.supernova.launcher.ui.StatusBarIcons
 import com.supernova.launcher.ui.theme.AccentColor
+import com.supernova.launcher.ui.theme.NightLocation
+import com.supernova.launcher.ui.theme.NightWindow
 import com.supernova.launcher.ui.theme.PaletteSourceMode
 import com.supernova.launcher.ui.theme.PureBlack
 import com.supernova.launcher.ui.theme.SurfaceId
@@ -97,6 +99,7 @@ object SettingsCatalogue {
         val managePermission: (LabsPermission) -> Unit = {},
         val pickDesktopGrid: () -> Unit = {},
         val editThemeSchedule: () -> Unit = {},
+        val editThemeLocation: () -> Unit = {},
         val showLicense: () -> Unit = {},
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
@@ -2860,6 +2863,16 @@ object SettingsCatalogue {
                 onClick = actions.editThemeSchedule,
                 look = SettingItem.RowLook(R.drawable.ic_style_schedule)
             ).hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode != ThemeMode.SCHEDULE) },
+            // Where Auto's sunset and sunrise are for (#98); a long press
+            // goes back to the time zone's estimate.
+            SettingItem.Row(
+                R.string.theme_location,
+                subtitle = { themeLocationSummary(context, NightLocation.storedIn(it)) },
+                onClick = actions.editThemeLocation,
+                look = SettingItem.RowLook(R.drawable.ic_place)
+            ).holding({ NightLocation.storedIn(it) }) {
+                viewModel.set(Pref.styleConfig, NightLocation.into(viewModel.state.value.prefs.styleConfig, it))
+            }.hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode != ThemeMode.AUTO) },
             // Only dark shades turn black (PureBlack), so a Light theme has
             // nothing for it to do - unless the feed is held Dark, whose
             // cards and bar it still reaches (PureBlack.reachable).
@@ -2935,6 +2948,25 @@ object SettingsCatalogue {
         onClick = { actions.clearLocalData(kind) },
         look = SettingItem.RowLook(end = R.drawable.glyph_clear, clickLabel = R.string.data_clear)
     ).describedBy(DataPrivacy.summary(kind))
+
+    // The place Auto uses and tonight's dark hours there: the city, the
+    // coordinates typed in, or the time zone's estimate.
+    private fun themeLocationSummary(context: Context, stored: String): String {
+        val place = NightLocation.parse(stored)
+        val name = when {
+            place == null -> context.getString(R.string.theme_location_estimate)
+            else -> NightLocation.cityOf(stored)?.label
+                ?: NightLocation.coordinates(place).let { (lat, lon) ->
+                    context.getString(R.string.theme_location_coordinates, lat, lon)
+                }
+        }
+        val tonight = NightWindow.today(place)
+        if (tonight !is NightWindow.Tonight.Window) return name
+        return context.getString(
+            R.string.theme_location_summary,
+            name, formatMinute(context, tonight.sunset), formatMinute(context, tonight.sunrise)
+        )
+    }
 
     // In the phone's 12- or 24-hour style.
     private fun formatMinute(context: Context, minute: Int): String {

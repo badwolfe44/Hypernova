@@ -119,6 +119,14 @@ object PageDefaults {
             current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
         }
 
+    // Night mode's Auto's place (#98), the rest of the style settings kept.
+    private val nightLocation = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(nightLocation = theirs.nightLocation)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -275,7 +283,7 @@ object PageDefaults {
                 Pref.themeScheduleEnd, Pref.pureBlack, Pref.accentColor, Pref.drawerBgColor,
                 Pref.folderBgColor, Pref.dockBgOpacity, Pref.drawerBgOpacity
             ),
-            listOf(styles(SurfaceId.entries, colors)),
+            listOf(styles(SurfaceId.entries, colors), nightLocation),
             listOf(Pref.styleConfig)
         )
     )

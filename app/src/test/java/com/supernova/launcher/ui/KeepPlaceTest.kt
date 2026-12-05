@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -63,6 +64,37 @@ class KeepPlaceTest {
             KeepPlace(1, KeepPlace.Drawer(KeepPlace.TAB_ALL, DrawerTabScroll.Spot(0, 0, 0))),
             read(entries)
         )
+    }
+
+    private val drawer = KeepPlace.Drawer(KeepPlace.groupTab("g1"), DrawerTabScroll.Spot(item = 9, offset = -4, page = 0))
+
+    @Test
+    fun `a home press from an app keeps the page and the spared drawer, never a folder`() {
+        val place = KeepPlace(page = 3, drawer = drawer, homeFolder = "folder-7")
+        assertEquals(KeepPlace(page = 3, drawer = drawer), place.keptThrough(keepPage = true, keepDrawer = true))
+        assertEquals(KeepPlace(page = 3), place.keptThrough(keepPage = true, keepDrawer = false))
+        assertEquals(KeepPlace(page = null, drawer = drawer), place.keptThrough(keepPage = false, keepDrawer = true))
+    }
+
+    @Test
+    fun `a reset that keeps nothing of the place leaves nothing to put back`() {
+        assertNull(KeepPlace(page = 3, drawerFolder = "group-3").keptThrough(keepPage = false, keepDrawer = true))
+        assertNull(KeepPlace(page = 3, drawer = drawer).keptThrough(keepPage = false, keepDrawer = false))
+    }
+
+    @Test
+    fun `a place without its page writes none and comes back without one`() {
+        val place = KeepPlace(page = null, drawer = drawer)
+        val entries = place.entries(token)
+        assertFalse(KeepPlace.KEY_PAGE in entries)
+        assertEquals(place, read(entries))
+        assertNull(read(mapOf(KeepPlace.KEY_TOKEN to token.toString())))
+    }
+
+    @Test
+    fun `the save count beside the place leaves it reading the same`() {
+        val place = KeepPlace(page = 2, homeFolder = "folder-7")
+        assertEquals(place, read(place.entries(token) + (KeepPlace.KEY_SAVE to 5)))
     }
 
     @Test

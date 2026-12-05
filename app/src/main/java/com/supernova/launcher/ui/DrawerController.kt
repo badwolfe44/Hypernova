@@ -19,6 +19,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.GridLayoutManager
@@ -1276,6 +1277,9 @@ class DrawerController(
     // while the drawer is closed or closing.
     fun keptPlace(): KeepPlace.Drawer? {
         if (!isExpanded || isClosing) return null
+        if (positionReset) {
+            return KeepPlace.Drawer(keptTabKey(selectedTab), DrawerTabScroll.Spot(-1, 0, 0))
+        }
         saveTabSpot()
         return KeepPlace.Drawer(
             keptTabKey(selectedTab), tabScroll.spotFor(selectedTab) ?: DrawerTabScroll.Spot(0, 0, 0)
@@ -1336,7 +1340,14 @@ class DrawerController(
         showDefaultTab(prefs)
         tabScroll.clear()
         scrollToStart()
+        // The launcher is stopped and lays nothing out: until it does, the
+        // list still shows the old place, which keptPlace must not take.
+        positionReset = true
+        binding.root.doOnNextLayout { positionReset = false }
     }
+
+    // resetPosition's top of the default tab, not yet laid out (#106).
+    private var positionReset = false
 
     // Notes where the tab showing was left, before another replaces it. Not
     // while a query filters the list: that place is in the matches.

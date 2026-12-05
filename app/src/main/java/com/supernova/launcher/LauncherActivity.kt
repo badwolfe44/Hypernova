@@ -369,11 +369,14 @@ class LauncherActivity :
     private class OpenFolder(val window: android.widget.PopupWindow, val itemId: String?, val groupId: String?)
     private var openFolder: OpenFolder? = null
     // Where a theme change's recreate found the launcher (#106), from the
-    // saved instance state: put back once the layout has drawn, dropped by
-    // a home press or the screen going off first. keptPlaceScheduled: the
-    // put-back is on its way.
+    // saved instance state: put back once the layout has drawn, trimmed by
+    // a home press or the screen going off first to what that keeps.
+    // keptPlaceScheduled: the put-back is on its way.
     private var keptPlace: KeepPlace? = null
     private var keptPlaceScheduled = false
+    // The number of the state saved as this launcher last stopped, until
+    // it starts again (see rewriteSavedPlace).
+    private var savedPlaceSave: Int? = null
     // A home folder's card, or the private space's, closed by the press the
     // system's home swipe began with: that swipe's home press counts it.
     private val cardSwipeClose = com.supernova.launcher.ui.CardSwipeClose()
@@ -804,11 +807,14 @@ class LauncherActivity :
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
         keptPlace = savedInstanceState?.let { saved ->
-            KeepPlace.read(
+            val bundled = KeepPlace.read(
                 KEEP_PLACE_TOKEN,
                 { key -> if (saved.containsKey(key)) saved.getInt(key) else null },
                 saved::getString
-            )
+            ) ?: return@let null
+            // The place as it changed after this state was saved, if it did.
+            val save = saved.getInt(KeepPlace.KEY_SAVE, 0)
+            if (rewrittenPlaces.containsKey(save)) rewrittenPlaces.remove(save) else bundled
         }
         lifecycleScope.launch {
             viewModel.saveFailed.collect {
@@ -903,50 +909,79 @@ class LauncherActivity :
     // place still waiting to be put back is the one kept.
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (!::binding.isInitialized || !::workspaceAdapter.isInitialized) return
-        val place = keptPlace ?: currentPlace()
+        val place = placeToSave() ?: return
         for ((key, value) in place.entries(KEEP_PLACE_TOKEN)) {
             when (value) {
                 is Int -> outState.putInt(key, value)
                 is String -> outState.putString(key, value)
             }
         }
+        // This state is saved as the launcher stops, and not again until it
+        // stops once more: a later change has to be noted apart from it.
+        forgetRewrittenPlace()
+        val save = ++keepPlaceSaves
+        savedPlaceSave = save
+        outState.putInt(KeepPlace.KEY_SAVE, save)
     }
+
+    // The place to save: one still waiting to be put back, on the page the
+    // pager shows when a reset to home moved it, else the place as it is.
+    private fun placeToSave(): KeepPlace? {
+        if (!::binding.isInitialized || !::workspaceAdapter.isInitialized) return null
+        return keptPlace?.let { if (it.page == null) it.copy(page = shownRealPage()) else it } ?: currentPlace()
+    }
+
+    private fun shownRealPage(): Int = workspaceAdapter.realPage(binding.workspacePager.currentItem)
+        .coerceIn(0, (workspaceAdapter.realPageCount - 1).coerceAtLeast(0))
 
     private fun currentPlace(): KeepPlace {
         val folder = openFolder?.takeIf { it.window === activeFolderPopup && it.window.isShowing }
-        val pages = workspaceAdapter.realPageCount
         return KeepPlace(
-            page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
-                .coerceIn(0, (pages - 1).coerceAtLeast(0)),
+            page = shownRealPage(),
             drawer = if (::drawer.isInitialized) drawer.keptPlace() else null,
             homeFolder = folder?.itemId,
             drawerFolder = folder?.groupId
         )
     }
 
+    // A reset to home while the launcher is stopped behind an app (the
+    // screen going off) changes the place after its state was saved, and
+    // that state can't be saved again: the place as it is now is noted for
+    // a recreate to read instead, so a theme change doesn't bring back a
+    // folder, page or drawer place that reset had closed.
+    private fun rewriteSavedPlace() {
+        val save = savedPlaceSave ?: return
+        rewrittenPlaces[save] = placeToSave() ?: return
+    }
+
+    private fun forgetRewrittenPlace() {
+        savedPlaceSave?.let { rewrittenPlaces.remove(it) }
+        savedPlaceSave = null
+    }
+
     // Back where the recreate found the launcher (#106), once the first
     // layout and its icons are bound: the page first, then, once that page
     // has laid out (a home folder opens from its icon), the drawer and a
     // folder, at once and with no slide.
+    // A reset to home before then trims it to what that reset keeps
+    // (keptThrough), so each step reads it afresh.
     private fun restoreKeptPlace() {
-        val place = keptPlace ?: return
-        if (keptPlaceScheduled) return
+        if (keptPlace == null || keptPlaceScheduled) return
         keptPlaceScheduled = true
         binding.root.post {
-            if (keptPlace !== place) return@post
-            val pages = workspaceAdapter.realPageCount
-            if (place.page in 0 until pages) {
-                binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(place.page), false)
-                viewModel.setCurrentPage(place.page)
-                binding.pageIndicator.onPageScrolled(place.page, 0f)
-                updateWallpaperOffset(place.page.toFloat())
+            val place = keptPlace ?: return@post
+            val page = place.page
+            if (page != null && page in 0 until workspaceAdapter.realPageCount) {
+                binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(page), false)
+                viewModel.setCurrentPage(page)
+                binding.pageIndicator.onPageScrolled(page, 0f)
+                updateWallpaperOffset(page.toFloat())
             }
             binding.root.doOnPreDraw {
                 binding.root.post {
-                    if (keptPlace !== place) return@post
+                    val left = keptPlace ?: return@post
                     keptPlace = null
-                    reopenKeptPlace(place)
+                    reopenKeptPlace(left)
                 }
             }
             binding.root.invalidate()
@@ -1212,6 +1247,8 @@ class LauncherActivity :
         // Sheets open over this screen go with it, not leak (B126).
         com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
         liveLaunchers.removeAll { it.get() == null || it.get() === this }
+        // A recreate reads it once this is gone; any other end leaves no one to.
+        if (!isChangingConfigurations) forgetRewrittenPlace()
         // A recreate (a theme flip, an accent change) can come with the feed
         // showing; its media and calendar listeners are registered with the
         // system and would keep this activity alive for good.
@@ -1306,11 +1343,15 @@ class LauncherActivity :
             val keepPage = !viewModel.state.value.prefs.homeReturnToDefaultPage
             resetToHome(animate = false, keepDrawer = drawerKeptBehindLaunch, keepPage = keepPage)
             if (drawerKeptBehindLaunch && ::drawer.isInitialized) drawer.resetPosition()
+            // The drawer's reset counts too (#106).
+            rewriteSavedPlace()
         }
     }
 
     override fun onStart() {
         super.onStart()
+        // Started without a recreate: the saved place's rewrite is not needed.
+        forgetRewrittenPlace()
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
@@ -3533,8 +3574,10 @@ class LauncherActivity :
     // is looking at.
     private fun resetToHome(animate: Boolean, keepDrawer: Boolean, keepPage: Boolean = false): Boolean {
         var closed = false
-        // A theme change's place not yet put back stays closed (#106).
-        keptPlace = null
+        // A theme change's place not yet put back (#106) keeps what this
+        // reset would have kept: the page with keepPage, the drawer with
+        // keepDrawer. Its folder stays closed.
+        keptPlace = keptPlace?.keptThrough(keepPage, keepDrawer)
         // Home closes a choice menu as it does every other menu (B70).
         com.supernova.launcher.ui.ChoiceMenu.dismissCurrent()
         homeMenuDialog?.let {
@@ -3577,6 +3620,7 @@ class LauncherActivity :
             closed = true
         }
         if (!keepPage) binding.workspacePager.setCurrentItem(defaultPagePosition(), animate)
+        rewriteSavedPlace()
         return closed
     }
 
@@ -6832,6 +6876,12 @@ class LauncherActivity :
         // This process's mark on a saved place (#106): a saved state handed
         // back after the process was killed is a cold start, not a recreate.
         private val KEEP_PLACE_TOKEN = kotlin.random.Random.nextLong()
+
+        // Saves of a launcher's state counted (KeepPlace.KEY_SAVE), and the
+        // places that changed after their save, by that count, for the
+        // recreate to read instead (rewriteSavedPlace). Main thread only.
+        private var keepPlaceSaves = 0
+        private val rewrittenPlaces = mutableMapOf<Int, KeepPlace>()
 
         // Every live launcher activity, for closeOtherLaunchers. Main thread
         // only.

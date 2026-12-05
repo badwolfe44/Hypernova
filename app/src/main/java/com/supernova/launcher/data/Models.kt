@@ -602,6 +602,10 @@ data class LauncherPrefs(
     val dropTargetsZoom: Boolean = false,
     // The workspace rocks gently while an item is dragged. On: it always did.
     val dragWiggle: Boolean = true,
+    // A drag let go on a home page with no room lands on the next page with
+    // room (a new one under the page limit), as a tapped add does. Off: it
+    // flies back with "No room on this page", as it always did.
+    val dropToNextPage: Boolean = false,
     // Undo snackbar after a workspace item removal.
     val undoRemove: Boolean = true,
     // Master animation kill switch consulted via ui/Animations.enabled.

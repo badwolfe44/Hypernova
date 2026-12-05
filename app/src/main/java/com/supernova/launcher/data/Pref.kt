@@ -364,6 +364,7 @@ object Pref {
     val dropTargets = bool("drop_targets")
     val dropTargetsZoom = bool("drop_targets_zoom")
     val dragWiggle = bool("drag_wiggle")
+    val dropToNextPage = bool("drop_to_next_page")
     val undoRemove = bool("undo_remove")
     val disableAnimations = bool("disable_animations")
     val animationSpeed = choice("animation_speed", AnimationSpeed.entries)

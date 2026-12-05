@@ -788,6 +788,12 @@ object SettingsCatalogue {
                     subtitle = R.string.drag_wiggle_summary
                 ).waitsOn(R.string.disable_animations, noAnimations),
                 SettingItem.Toggle(
+                    R.string.drop_to_next_page,
+                    get = { it.dropToNextPage },
+                    set = { viewModel.set(Pref.dropToNextPage, it) },
+                    subtitle = R.string.drop_to_next_page_summary
+                ),
+                SettingItem.Toggle(
                     R.string.undo_remove,
                     get = { it.undoRemove },
                     set = { viewModel.set(Pref.undoRemove, it) }

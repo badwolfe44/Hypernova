@@ -286,6 +286,27 @@ object WorkspaceGeometry {
         return null
     }
 
+    data class Spot(val page: Int, val cellX: Int, val cellY: Int)
+
+    // Where a tapped add puts something, and a drop on a full page with
+    // "Full page drops go to the next page" on: the page given when it has
+    // room, else the next page with room (then the ones before it), else a
+    // new page after the last. Null only when no page has room and no more
+    // pages can be added.
+    fun firstRoomFrom(model: LauncherModel, page: Int, spanX: Int, spanY: Int, cols: Int, rows: Int): Spot? {
+        val shown = maxOf(
+            1,
+            model.pageCount,
+            (model.items.filter { it.container == ContainerType.WORKSPACE }.maxOfOrNull { it.page } ?: -1) + 1
+        )
+        val start = page.coerceIn(0, shown - 1)
+        for (p in (start until shown) + (0 until start)) {
+            findFreeCell(model, p, spanX, spanY, cols, rows)?.let { return Spot(p, it.first, it.second) }
+        }
+        val fits = spanX <= cols && spanY <= rows
+        return if (fits && shown < LauncherRepository.MAX_PAGES) Spot(shown, 0, 0) else null
+    }
+
     // Free cell whose centre lies closest to a point (in cell units).
     fun nearestFreeCell(
         model: LauncherModel,

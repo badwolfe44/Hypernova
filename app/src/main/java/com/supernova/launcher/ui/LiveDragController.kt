@@ -109,6 +109,11 @@ class LiveDragController(
             rawCellX: Float,
             rawCellY: Float
         ): Boolean
+
+        // Whether the drop just taken went somewhere other than the cell
+        // under the finger (a full page passing it on, dropToNextPage): the
+        // picture then has no cell there to settle into, and fades instead.
+        val droppedElsewhere: Boolean
     }
 
     interface Host {
@@ -1510,6 +1515,11 @@ class LiveDragController(
                     val accepted = drops.onDropToWorkspace(
                         payload, target.page, p[0].toInt(), p[1].toInt(), p[2], p[3], p[4], p[5]
                     )
+                    if (accepted && drops.droppedElsewhere) {
+                        dropHaptic(landed = true)
+                        dragLayer.consume(rawX, rawY, settleMs) { finishDrag(accepted = true) }
+                        return
+                    }
                     if (accepted) {
                         dropHaptic(landed = true)
                         markSettling(payload)

@@ -71,6 +71,9 @@ class WorkspaceDrops(
         val folder: Boolean
     )
 
+    override var droppedElsewhere = false
+        private set
+
     // Commits a drop; false means nothing was written (the picture flies
     // back instead of settling).
     override fun onDropToWorkspace(
@@ -84,6 +87,7 @@ class WorkspaceDrops(
         rawCellY: Float
     ): Boolean {
         cancelReorderPreview(animate = false)
+        droppedElsewhere = false
         if (viewModel.state.value.prefs.desktopLocked) return false
         val model = viewModel.state.value.model
         val prefs = viewModel.state.value.prefs
@@ -116,8 +120,18 @@ class WorkspaceDrops(
                     model, page, target, prefs.gridCols, prefs.gridRows, setOf(movingItem.id)
                 )
                 if (moves == null && !pageHasRoom(model, page, target, spanX, spanY, setOf(movingItem.id))) {
-                    Toast.makeText(context, R.string.no_room_on_page, Toast.LENGTH_SHORT).show()
-                    return false
+                    val spot = elsewhere(page, spanX, spanY) ?: return false
+                    if (widget) {
+                        viewModel.moveWidget(
+                            payload.itemId, spot.page,
+                            WorkspaceGeometry.cellRect(spot.cellX, spot.cellY, spanX, spanY), emptyList()
+                        )
+                    } else {
+                        viewModel.moveItemToWorkspace(
+                            payload.itemId, spot.page, spot.cellX, spot.cellY, mergeFolders = false
+                        )
+                    }
+                    return true
                 }
                 if (widget) {
                     viewModel.moveWidget(payload.itemId, page, target, moves.orEmpty())
@@ -164,8 +178,24 @@ class WorkspaceDrops(
                     model, page, target, prefs.gridCols, prefs.gridRows, emptySet()
                 )
                 if (moves == null && !pageHasRoom(model, page, target, 1, 1, emptySet())) {
-                    Toast.makeText(context, R.string.no_room_on_page, Toast.LENGTH_SHORT).show()
-                    return false
+                    val spot = elsewhere(page, 1, 1) ?: return false
+                    when (payload) {
+                        is DragPayload.DrawerApp -> viewModel.addAppToWorkspace(
+                            payload.app, spot.page, spot.cellX, spot.cellY, mergeFolders = false
+                        )
+                        is DragPayload.DrawerShortcut -> {
+                            val item = host.shortcutItem(payload)
+                            viewModel.addShortcutToWorkspace(
+                                item.owner, payload.shortcutId, payload.label, spot.page, spot.cellX, spot.cellY,
+                                iconBase64 = item.iconBase64, mergeFolders = false
+                            )
+                        }
+                        is DragPayload.DrawerFolder -> viewModel.addFolderToWorkspace(
+                            payload.group, payload.apps, spot.page, spot.cellX, spot.cellY
+                        )
+                        else -> Unit
+                    }
+                    return true
                 }
                 val displace = moves.orEmpty()
                 when (payload) {
@@ -195,8 +225,9 @@ class WorkspaceDrops(
                 val moves = WorkspaceGeometry.solveReorder(
                     model, page, target, prefs.gridCols, prefs.gridRows, emptySet()
                 ) ?: run {
-                    Toast.makeText(context, R.string.no_room_on_page, Toast.LENGTH_SHORT).show()
-                    return false
+                    val spot = elsewhere(page, payload.spanX, payload.spanY) ?: return false
+                    host.bindWidget(payload.info, WidgetController.Target.Workspace(spot.page, spot.cellX, spot.cellY))
+                    return true
                 }
                 host.bindWidget(payload.info, WidgetController.Target.Workspace(page, anchorX, anchorY, moves))
                 return true
@@ -209,8 +240,9 @@ class WorkspaceDrops(
                 val moves = WorkspaceGeometry.solveReorder(
                     model, page, target, prefs.gridCols, prefs.gridRows, emptySet()
                 ) ?: run {
-                    Toast.makeText(context, R.string.no_room_on_page, Toast.LENGTH_SHORT).show()
-                    return false
+                    val spot = elsewhere(page, 1, 1) ?: return false
+                    host.placeShortcut(payload.target, ShortcutPlacer.DropCell(spot.page, spot.cellX, spot.cellY))
+                    return true
                 }
                 host.placeShortcut(
                     payload.target, ShortcutPlacer.DropCell(page, cellX, cellY, workspaceX, workspaceY, moves)
@@ -218,6 +250,24 @@ class WorkspaceDrops(
                 return true
             }
         }
+    }
+
+    // A drop that found no room on its page: with dropToNextPage on, where
+    // a tapped add would put it instead (this page's free area, else the
+    // next page with room, else a new one), said when it is another page.
+    // Off, or with no room on any page: null after the reason, and the
+    // picture flies back.
+    private fun elsewhere(page: Int, spanX: Int, spanY: Int): LauncherViewModel.FreeSpot? {
+        val passOn = viewModel.state.value.prefs.dropToNextPage
+        val spot = if (passOn) viewModel.freeSpotFrom(page, spanX, spanY) else null
+        val message = when {
+            spot == null -> context.getString(if (passOn) R.string.no_room_anywhere else R.string.no_room_on_page)
+            spot.page != page -> context.getString(R.string.dropped_on_page, spot.page + 1)
+            else -> null
+        }
+        message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        droppedElsewhere = spot != null
+        return spot
     }
 
     // Where a placed widget dropped here lands, in cells, keeping its size:

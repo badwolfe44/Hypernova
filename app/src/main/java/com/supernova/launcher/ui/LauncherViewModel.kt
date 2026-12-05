@@ -2182,24 +2182,14 @@ class LauncherViewModel(
 
     data class FreeSpot(val page: Int, val cellX: Int, val cellY: Int)
 
-    // Where a tapped "Add to Home" puts something: the page given when it has
-    // room, else the next page with room (then the ones before it), else a
-    // new page after the last, which the pager shows once the item is on it.
-    // Null only when no page has room and no more pages can be added.
+    // Where a tapped "Add to Home" puts something (WorkspaceGeometry.firstRoomFrom):
+    // this page, else the next with room, else a new page after the last,
+    // which the pager shows once the item is on it. Null when there is none.
     fun freeSpotFrom(page: Int, spanX: Int = 1, spanY: Int = 1): FreeSpot? {
         val current = state.value
-        val model = current.model
-        val shown = maxOf(
-            1,
-            model.pageCount,
-            (model.items.filter { it.container == ContainerType.WORKSPACE }.maxOfOrNull { it.page } ?: -1) + 1
-        )
-        val start = page.coerceIn(0, shown - 1)
-        for (p in (start until shown) + (0 until start)) {
-            firstFreeWorkspaceCell(p, spanX, spanY)?.let { return FreeSpot(p, it.first, it.second) }
-        }
-        val fits = spanX <= current.prefs.gridCols && spanY <= current.prefs.gridRows
-        return if (fits && shown < LauncherRepository.MAX_PAGES) FreeSpot(shown, 0, 0) else null
+        return WorkspaceGeometry.firstRoomFrom(
+            current.model, page, spanX, spanY, current.prefs.gridCols, current.prefs.gridRows
+        )?.let { FreeSpot(it.page, it.cellX, it.cellY) }
     }
 
     // Null when the page has no free area of the requested size.

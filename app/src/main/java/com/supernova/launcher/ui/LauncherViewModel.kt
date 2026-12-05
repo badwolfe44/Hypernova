@@ -804,6 +804,9 @@ class LauncherViewModel(
     // Null goes back to following the setting.
     fun setWidgetPadding(itemId: String, paddingDp: Int?) = persist { repository.setWidgetPadding(itemId, paddingDp) }
 
+    // A widget's own colours (WidgetColors); null follows the setting.
+    fun setWidgetColors(itemId: String, colors: String?) = persist { repository.setWidgetColors(itemId, colors) }
+
     fun addAppToWorkspace(
         app: LaunchableApp,
         page: Int,

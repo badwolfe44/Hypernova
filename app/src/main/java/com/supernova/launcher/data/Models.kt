@@ -79,6 +79,9 @@ data class LauncherItem(
     // Widgets only, per-widget padding: this widget's inset in dp
     // inside its cells. Null follows the Widget padding setting.
     val widgetPadding: Int? = null,
+    // Widgets only, the widget's own colours (WidgetColors): null follows the
+    // Widget colours setting, else "own", "launcher" or a colour as #AARRGGBB.
+    val widgetColors: String? = null,
     // Widgets only: cellX/cellY/spanX/spanY count half cells, for a widget
     // placed or sized with subgrid positioning on. WorkspaceGeometry.itemRect
     // reads it; nothing else should use those four fields raw.
@@ -438,6 +441,8 @@ data class LauncherPrefs(
     // Colours for the widgets that use the system palette (Android 14 and up).
     val widgetColorMode: WidgetColorMode = WidgetColorMode.DEFAULT,
     val widgetColorAccent: com.supernova.launcher.ui.theme.AccentColor = com.supernova.launcher.ui.theme.AccentColor.BLUE,
+    // The Custom colour mode's colour as #AARRGGBB ("" wears widgetColorAccent).
+    val widgetColorCustom: String = "",
     // The status bar's shade; the dock's follows it until its own switch
     // is used (DockShadow).
     val showScrims: Boolean = false,

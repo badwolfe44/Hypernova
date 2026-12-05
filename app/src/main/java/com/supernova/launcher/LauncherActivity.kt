@@ -4160,6 +4160,12 @@ class LauncherActivity :
                     menu.addRow(getString(R.string.padding), R.drawable.ic_menu_padding) {
                         widgets.showPaddingDialog(item, anchor)
                     }
+                    // Only Android 14 lets a host answer a widget's colour resources.
+                    if (com.supernova.launcher.widget.WidgetColors.supported()) {
+                        menu.addRow(getString(R.string.widget_colors_menu), R.drawable.ic_style_accent) {
+                            widgets.showColorsDialog(item)
+                        }
+                    }
                     // The quickmenu pair, for a widget that overlaps other
                     // items: which of them draws on top and takes the touch.
                     // Each row is offered only when it would change something.

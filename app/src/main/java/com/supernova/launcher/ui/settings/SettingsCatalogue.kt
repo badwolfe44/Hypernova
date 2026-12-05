@@ -11,7 +11,9 @@ import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LockMethod
 import com.supernova.launcher.data.Pref
+import com.supernova.launcher.data.PrefWrite
 import com.supernova.launcher.data.SearchWindowMode
+import com.supernova.launcher.data.WidgetColorMode
 import com.supernova.launcher.data.autoBackupStamp
 import kotlin.math.roundToInt
 import com.supernova.launcher.ui.BadgePosition
@@ -59,6 +61,7 @@ import com.supernova.launcher.ui.theme.AccentColor
 import com.supernova.launcher.ui.theme.PaletteSourceMode
 import com.supernova.launcher.ui.theme.PureBlack
 import com.supernova.launcher.ui.theme.SurfaceId
+import com.supernova.launcher.ui.theme.ThemeEngine
 import com.supernova.launcher.ui.theme.ThemeMode
 import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.settings.groups.GroupListBuilder
@@ -319,6 +322,89 @@ object SettingsCatalogue {
             },
             look = SettingItem.RowLook(
                 R.drawable.ic_style_accent, swatch = { context.getColor(it.accentColor.colorRes) }
+            )
+        )
+    }
+
+    // The widgets' preset: the accents, then the widget-only presets. An
+    // accent is the Accent colour mode's; a widget-only preset is a named
+    // Custom colour, so picking one switches the mode to that.
+    private fun widgetPresetRow(context: Context, viewModel: LauncherViewModel, actions: Actions): SettingItem.Row {
+        val accents = AccentColor.entries
+        val extras = com.supernova.launcher.widget.WidgetColors.EXTRA_PRESETS
+        fun selected(prefs: LauncherPrefs): Int = when (prefs.widgetColorMode) {
+            WidgetColorMode.ACCENT -> accents.indexOf(prefs.widgetColorAccent)
+            else -> extras.indexOfFirst {
+                it.second == com.supernova.launcher.widget.WidgetColors.parseColor(prefs.widgetColorCustom)
+            }.takeIf { it >= 0 }?.let { accents.size + it } ?: -1
+        }
+        return SettingItem.Row(
+            R.string.widget_color_accent,
+            subtitle = { prefs ->
+                selected(prefs).takeIf { it >= 0 }?.let {
+                    com.supernova.launcher.widget.WidgetColors.presets(context)[it].first
+                }
+            },
+            onClick = {
+                val presets = com.supernova.launcher.widget.WidgetColors.presets(context)
+                actions.pickChoice(
+                    Choice(
+                        R.string.widget_color_accent, presets.map { it.first },
+                        selected(viewModel.state.value.prefs),
+                        { index ->
+                            val accent = accents.getOrNull(index)
+                            viewModel.setAll(
+                                if (accent != null) {
+                                    listOf(
+                                        PrefWrite(Pref.widgetColorMode, WidgetColorMode.ACCENT),
+                                        PrefWrite(Pref.widgetColorAccent, accent)
+                                    )
+                                } else {
+                                    listOf(
+                                        PrefWrite(Pref.widgetColorMode, WidgetColorMode.CUSTOM),
+                                        PrefWrite(
+                                            Pref.widgetColorCustom,
+                                            com.supernova.launcher.widget.WidgetColors.format(presets[index].second)
+                                        )
+                                    )
+                                }
+                            )
+                        },
+                        swatches = presets.map { it.second }
+                    )
+                )
+            },
+            visibleIf = {
+                com.supernova.launcher.widget.WidgetColors.supported() &&
+                    (it.widgetColorMode == WidgetColorMode.ACCENT || it.widgetColorMode == WidgetColorMode.CUSTOM)
+            }
+        )
+    }
+
+    // The Custom colour mode's colour, any colour in the colour sheet; its
+    // Default wears the preset accent.
+    private fun widgetCustomColorRow(context: Context, viewModel: LauncherViewModel, actions: Actions): SettingItem.Row {
+        val accentOf = { prefs: LauncherPrefs -> ThemeEngine.accentColor(context, prefs.widgetColorAccent) }
+        return SettingItem.Row(
+            R.string.widget_color_custom,
+            subtitle = { prefs ->
+                val custom = com.supernova.launcher.widget.WidgetColors.parseColor(prefs.widgetColorCustom)
+                com.supernova.launcher.widget.WidgetColors.EXTRA_PRESETS.firstOrNull { it.second == custom }
+                    ?.let { context.getString(it.first) }
+                    ?: colorLabel(context, prefs.widgetColorCustom, accentOf(prefs))
+            },
+            onClick = {
+                val prefs = viewModel.state.value.prefs
+                actions.pickColor(R.string.widget_color_custom, prefs.widgetColorCustom, accentOf(prefs)) {
+                    viewModel.set(Pref.widgetColorCustom, it)
+                }
+            },
+            visibleIf = {
+                com.supernova.launcher.widget.WidgetColors.supported() &&
+                    it.widgetColorMode == WidgetColorMode.CUSTOM
+            },
+            look = SettingItem.RowLook(
+                swatch = { com.supernova.launcher.widget.WidgetColors.parseColor(it.widgetColorCustom) ?: accentOf(it) }
             )
         )
     }
@@ -692,14 +778,8 @@ object SettingsCatalogue {
                     },
                     visibleIf = { com.supernova.launcher.widget.WidgetColors.supported() }
                 ) { viewModel.set(Pref.widgetColorMode, it) },
-                rows.choice(
-                    R.string.widget_color_accent, AccentColor.entries,
-                    { it.widgetColorAccent }, { EnumLabels.of(it) },
-                    visibleIf = {
-                        com.supernova.launcher.widget.WidgetColors.supported() &&
-                            it.widgetColorMode == com.supernova.launcher.data.WidgetColorMode.ACCENT
-                    }
-                ) { viewModel.set(Pref.widgetColorAccent, it) }
+                widgetPresetRow(context, viewModel, actions),
+                widgetCustomColorRow(context, viewModel, actions)
             )
         ),
         SettingsSection(

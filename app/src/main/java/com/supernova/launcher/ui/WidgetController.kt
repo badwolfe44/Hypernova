@@ -33,8 +33,13 @@ import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.ui.settings.ColorSheet
+import com.supernova.launcher.ui.settings.EnumLabels
+import com.supernova.launcher.ui.theme.PaletteFactory
+import com.supernova.launcher.ui.theme.ThemeEngine
 import com.supernova.launcher.widget.SupernovaWidgetHost
 import com.supernova.launcher.widget.SupernovaWidgetHostView
+import com.supernova.launcher.widget.WidgetColors
 import com.supernova.launcher.widget.WidgetFeatures
 import com.supernova.launcher.widget.WidgetHostRestore
 import com.supernova.launcher.widget.WidgetResizeFrame
@@ -561,6 +566,56 @@ class WidgetController(
             }
     }
 
+    // Per-widget colours: follow the Widget colours setting, the widget's own
+    // colours, the launcher's palette, a preset, or any colour.
+    fun showColorsDialog(item: LauncherItem) {
+        val prefs = viewModel.state.value.prefs
+        val presets = WidgetColors.presets(activity)
+        val labels = listOf(
+            activity.getString(R.string.widget_colors_follow, activity.getString(EnumLabels.of(prefs.widgetColorMode))),
+            activity.getString(R.string.widget_colors_default),
+            activity.getString(R.string.widget_colors_launcher)
+        ) + presets.map { it.first } + activity.getString(R.string.widget_colors_pick)
+        val values: List<String?> = listOf(null, WidgetColors.OWN, WidgetColors.LAUNCHER) +
+            presets.map { WidgetColors.format(it.second) }
+        val current = item.widgetColors
+        // A colour that is no preset is the custom one; a choice this build
+        // cannot read follows the setting, as it draws.
+        val selected = values.indexOf(current).takeIf { it >= 0 }
+            ?: if (current != null && WidgetColors.parseColor(current) != null) labels.lastIndex else 0
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.widget_colors)
+            .setSingleChoiceItems(labels.toTypedArray(), selected) { dialog, which ->
+                dialog.dismiss()
+                if (which == labels.lastIndex) {
+                    pickWidgetColor(item)
+                } else if (values[which] != current) {
+                    viewModel.setWidgetColors(item.id, values[which])
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    // Any colour for one widget, in the colour sheet: the widget wears each
+    // pick as it is made, and the last is kept when the sheet closes.
+    // Default goes back to following the setting.
+    private fun pickWidgetColor(item: LauncherItem) {
+        val prefs = viewModel.state.value.prefs
+        val palette = PaletteFactory.resolve(
+            activity, prefs.paletteSource, prefs.paletteSeed, ThemeEngine.accentColor(activity, prefs.accentColor)
+        )
+        val hostView = item.appWidgetId?.let { widgetHostViews[it] }
+        val current = item.widgetColors?.takeIf { WidgetColors.parseColor(it) != null }.orEmpty()
+        var picked = item.widgetColors
+        ColorSheet(activity, palette, ThemeEngine.accentColor(activity, prefs.widgetColorAccent))
+            .onDismiss { if (picked != item.widgetColors) viewModel.setWidgetColors(item.id, picked) }
+            .show(R.string.widget_color_custom, current) { value ->
+                picked = WidgetColors.parseColor(value)?.let(WidgetColors::format)
+                hostView?.let { WidgetColors.apply(it, activity, viewModel.state.value.prefs, picked) }
+            }
+    }
+
     // Overlays a draggable resize frame on top of the widget's host view; the
     // frame snaps to whole cells and commits the span on release. It stays up
     // for the next drag, through the commit's rebind (onPageBound), until a
@@ -677,11 +732,16 @@ class WidgetController(
         return hostView
     }
 
-    // The colours the Widget colours setting asks the widget to wear; only a
-    // widget that uses the system palette answers them.
+    // The colours the Widget colours setting, or a home screen widget's own
+    // choice (Colours in its menu), asks the widget to wear; only a widget
+    // that uses the system palette answers them.
     private fun applyWidgetColors(view: View) {
         val hostView = view as? AppWidgetHostView ?: return
-        com.supernova.launcher.widget.WidgetColors.apply(hostView, activity, viewModel.state.value.prefs)
+        val state = viewModel.state.value
+        val own = state.model.items.firstOrNull {
+            it.itemType == ItemType.WIDGET && it.appWidgetId == hostView.appWidgetId
+        }?.widgetColors
+        WidgetColors.apply(hostView, activity, state.prefs, own)
     }
 
     fun buildWidgetView(item: LauncherItem): View {

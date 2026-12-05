@@ -141,6 +141,7 @@ class BackupRoundTripTest {
         feedShowFrequentShortcuts = true,
         widgetColorMode = com.supernova.launcher.data.WidgetColorMode.ACCENT,
         widgetColorAccent = com.supernova.launcher.ui.theme.AccentColor.TEAL,
+        widgetColorCustom = "#FF8D6E63",
         folderRows = 3,
         drawerFrequentShortcuts = true,
         frequentShortcutsHidden = setOf("com.a|compose@0"),
@@ -243,7 +244,8 @@ class BackupRoundTripTest {
                 spanY = 2,
                 appWidgetId = 42,
                 widgetProvider = "com.w/com.w.Provider",
-                widgetPadding = 12
+                widgetPadding = 12,
+                widgetColors = "#FF607D8B"
             ),
             // A launcher-action item and an activity item exercise the new
             // intentUri/iconBase64 fields through the backup round-trip.
@@ -321,6 +323,25 @@ class BackupRoundTripTest {
         assertEquals(com.supernova.launcher.ui.SideDockEdge.NAV_BAR, decoded.prefs.dockSideEdge)
         assertEquals(false, decoded.prefs.dockSideLargePortrait)
         assertEquals(false, decoded.prefs.dockSideSearchPill)
+    }
+
+    // Widget colours' custom colour and a widget's own colours came later: a
+    // backup without them wears what it did, each widget following the
+    // setting and the setting at its mode with no custom colour.
+    @Test
+    fun widgetColoursMissingFollowTheSetting() {
+        val raw = """
+            {"version":1,"exportedAtEpochMs":1,
+             "model":{"version":5,"items":[
+               {"id":"w","itemType":"WIDGET","appWidgetId":7,"widgetProvider":"p/c","spanX":2,"spanY":2}
+             ],"pageCount":1,"defaultPage":0},
+             "prefs":{"widgetColorMode":"ACCENT","widgetColorAccent":"RED"}}
+        """.trimIndent()
+        val decoded = json.decodeFromString<BackupPayload>(raw)
+        assertEquals(null, decoded.model.items.single().widgetColors)
+        assertEquals("", decoded.prefs.widgetColorCustom)
+        assertEquals(WidgetColorMode.ACCENT, decoded.prefs.widgetColorMode)
+        assertEquals(com.supernova.launcher.ui.theme.AccentColor.RED, decoded.prefs.widgetColorAccent)
     }
 
     // Latest photos' albums came later: a store without the key shows every

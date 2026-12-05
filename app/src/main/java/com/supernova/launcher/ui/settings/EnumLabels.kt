@@ -191,6 +191,7 @@ object EnumLabels {
         com.supernova.launcher.data.WidgetColorMode.DEFAULT -> R.string.widget_colors_default
         com.supernova.launcher.data.WidgetColorMode.LAUNCHER -> R.string.widget_colors_launcher
         com.supernova.launcher.data.WidgetColorMode.ACCENT -> R.string.widget_colors_accent
+        com.supernova.launcher.data.WidgetColorMode.CUSTOM -> R.string.widget_colors_custom
     }
 
     fun of(accent: AccentColor): Int = when (accent) {

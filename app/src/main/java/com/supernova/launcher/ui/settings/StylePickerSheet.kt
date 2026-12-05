@@ -330,7 +330,12 @@ object StylePickerSheet {
                 live
             }
             val before = shown.copy(styleConfig = config.with(surfaceId, style).encode())
-            val after = SurfaceStyleCopy.copied(before, surfaceId, targets)
+            // The opacity this surface is drawn at, in whole percents as
+            // the slider shows it, for the Dock and the drawer to take.
+            val drawnOpacity = Math.round(
+                (resolvedNow().surface ushr ALPHA_SHIFT) * FULL_OPACITY / ALPHA_MAX.toFloat()
+            ) / FULL_OPACITY.toFloat()
+            val after = SurfaceStyleCopy.copied(before, surfaceId, targets, drawnOpacity)
             fun write(next: com.supernova.launcher.data.LauncherPrefs) {
                 config = StyleConfig.decode(next.styleConfig)
                 viewModel.setAll(

@@ -251,7 +251,9 @@ class AppDrawerAdapter(
                 LabelStyler.evenRows(LabelContext.DRAWER, prefs) ||
                 labelPrefs?.labelConfig != prefs.labelConfig ||
                 // Unset, the label color is the drawer surface's text color.
-                labelPrefs?.styleConfig != prefs.styleConfig ||
+                // The picker's pins draw nothing, so a pin rebinds no label.
+                labelPrefs?.styleConfig?.let(com.supernova.launcher.ui.theme.StyleConfig::drawnKey) !=
+                com.supernova.launcher.ui.theme.StyleConfig.drawnKey(prefs.styleConfig) ||
                 labelPrefs?.drawerBgColor != prefs.drawerBgColor ||
                 labelPrefs?.paletteSource != prefs.paletteSource ||
                 labelPrefs?.paletteSeed != prefs.paletteSeed

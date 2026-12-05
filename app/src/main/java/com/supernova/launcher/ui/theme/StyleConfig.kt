@@ -100,5 +100,18 @@ data class StyleConfig(
             last = raw to decoded
             return decoded
         }
+
+        // The part of the settings anything is drawn from, for a bind's
+        // signature: the picker's pins and the night location draw nothing,
+        // and pinning a colour rebound every home page, which put back a
+        // widget's saved colours under its open picker.
+        fun drawnKey(raw: String): String {
+            val config = decode(raw)
+            return if (config.pinnedColors.isEmpty() && config.nightLocation.isEmpty()) {
+                raw
+            } else {
+                config.copy(pinnedColors = emptyList(), nightLocation = "").encode()
+            }
+        }
     }
 }

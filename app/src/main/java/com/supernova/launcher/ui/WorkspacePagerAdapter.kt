@@ -422,7 +422,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             // The window's order and columns pick the preview's members.
             "${prefs.folderColumns},${prefs.folderMode}," +
             "${prefs.folderIconScale},${prefs.folderMatchDesktop}," +
-            "${prefs.styleConfig}|" +
+            // Not the picker's pins, which draw nothing here.
+            "${com.supernova.launcher.ui.theme.StyleConfig.drawnKey(prefs.styleConfig)}|" +
             "${prefs.badgeTextColor},${prefs.badgeCornerRadius},${prefs.badgeOutline},${prefs.badgeOnCorner}|" +
             // The rest of the badge settings belong here too. They were
             // missing, and the only thing that applied them was the badge

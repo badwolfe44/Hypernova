@@ -36,7 +36,16 @@ object SurfaceStyleCopy {
     // `prefs` with the source's colours and opacity on each target. The Dock's
     // and the drawer's opacity is their page's setting (SurfaceOpacity), so
     // there it is that setting that changes; elsewhere it is the style's own.
-    fun copied(prefs: LauncherPrefs, source: SurfaceId, targets: Collection<SurfaceId>): LauncherPrefs {
+    // `shownOpacity` is the opacity the source is drawn at, 0 to 1, as its
+    // sheet's slider shows it: a colour picked with the slider left alone
+    // stores no opacity yet is drawn solid, and that is what the Dock and
+    // the drawer take, not their factory default.
+    fun copied(
+        prefs: LauncherPrefs,
+        source: SurfaceId,
+        targets: Collection<SurfaceId>,
+        shownOpacity: Float? = null
+    ): LauncherPrefs {
         var config = StyleConfig.decode(prefs.styleConfig)
         val from = config.styleFor(source)
         // null: the surface's own default opacity.
@@ -44,6 +53,8 @@ object SurfaceStyleCopy {
             SurfaceOpacity.handles(source) -> from.alpha ?: opacityPref(prefs, source)
             else -> from.alpha
         }
+        // A source left at Default gives the targets their own default.
+        val pageOpacity = opacity ?: shownOpacity?.takeUnless { from.surface.isDefault }?.coerceIn(0f, 1f)
         var result = prefs
         for (target in targets) {
             if (target == source) continue
@@ -52,7 +63,7 @@ object SurfaceStyleCopy {
             if (hasAccent(source) && hasAccent(target)) style = style.copy(accent = from.accent)
             if (source in OPACITY_SURFACES && target in OPACITY_SURFACES) {
                 if (SurfaceOpacity.handles(target)) {
-                    result = withOpacityPref(result, target, opacity ?: opacityPref(LauncherPrefs(), target))
+                    result = withOpacityPref(result, target, pageOpacity ?: opacityPref(LauncherPrefs(), target))
                     style = style.copy(alpha = null)
                 } else {
                     style = style.copy(alpha = opacity)

@@ -61,9 +61,32 @@ class SurfaceStyleCopyTest {
     }
 
     @Test
-    fun aDefaultOpacityCopiesAsTheTargetsOwnDefault() {
-        val before = prefs(SurfaceId.FOLDER to SurfaceStyle(surface = red), dock = 0.2f)
-        val after = SurfaceStyleCopy.copied(before, SurfaceId.FOLDER, listOf(SurfaceId.DOCK, SurfaceId.CARDS))
+    fun aColourWithTheSliderLeftAloneGoesToTheDockAtTheOpacityItIsDrawnAt() {
+        // The folder's red is drawn solid, though no opacity is stored.
+        val before = prefs(SurfaceId.FOLDER to SurfaceStyle(surface = red), dock = 0.8f)
+        val after = SurfaceStyleCopy.copied(
+            before, SurfaceId.FOLDER, listOf(SurfaceId.DOCK, SurfaceId.DRAWER, SurfaceId.CARDS), shownOpacity = 1f
+        )
+        assertEquals(1f, after.dockBgOpacity)
+        assertEquals(1f, after.drawerBgOpacity)
+        assertNull(after.style(SurfaceId.DOCK).alpha)
+        // The cards take the same red with no opacity, and so are drawn solid too.
+        assertNull(after.style(SurfaceId.CARDS).alpha)
+    }
+
+    @Test
+    fun aStoredOpacityWinsOverTheDrawnOne() {
+        val before = prefs(SurfaceId.FOLDER to SurfaceStyle(surface = red, alpha = 0.4f))
+        val after = SurfaceStyleCopy.copied(before, SurfaceId.FOLDER, listOf(SurfaceId.DOCK), shownOpacity = 1f)
+        assertEquals(0.4f, after.dockBgOpacity)
+    }
+
+    @Test
+    fun aSurfaceLeftAtDefaultGivesTheTargetsTheirOwnDefault() {
+        val before = prefs(SurfaceId.FOLDER to SurfaceStyle(text = white), dock = 0.2f)
+        val after = SurfaceStyleCopy.copied(
+            before, SurfaceId.FOLDER, listOf(SurfaceId.DOCK, SurfaceId.CARDS), shownOpacity = 1f
+        )
         assertEquals(LauncherPrefs().dockBgOpacity, after.dockBgOpacity)
         assertNull(after.style(SurfaceId.CARDS).alpha)
     }

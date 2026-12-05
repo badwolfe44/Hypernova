@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Right-to-left layouts: the feed parks before the first page, which is
+     on the right there (FeedSide), so its edge swipe is from the right. -->
+<resources>
+    <string name="feed_edge_swipe">Open with a right-edge swipe</string>
+</resources>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The feed pane: a full-height sibling overlay of the workspace, parked at
-     translationX = -width while closed (FeedController owns the parking and
+     translationX = -width while closed (+width in a right-to-left layout,
+     FeedSide; FeedController owns the parking and
      the open/close translate animation). clickable so touches never leak
      through to the workspace; elevation below the drawer sheet (12dp) so an
      open drawer still wins. Its background is a wallpaper dim, set by the

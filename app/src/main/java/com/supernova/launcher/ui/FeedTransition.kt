@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import com.supernova.launcher.data.SettingEnumSerializer
+import kotlin.math.abs
 
 // How the feed comes in (feedTransition pref). OVERLAY, the default, is the
 // pane sliding over the desktop while the desktop fades out under it, as the
@@ -31,5 +32,37 @@ enum class FeedTransition {
 
     companion object {
         fun fromName(name: String): FeedTransition = Names.parse(name)
+    }
+}
+
+// The side the feed parks on: before the first page, which is the left in a
+// left-to-right layout and the right in a right-to-left one (the pager puts
+// page 1 to the left of page 0 there). Everything the pane does - where it
+// parks, the edge gutter, which way a finger brings it in or sends it back,
+// and which way the desktop is pushed on Page - is taken from this.
+enum class FeedSide(
+    // The physical direction (+1 rightward) a finger moves to bring the pane in.
+    val opening: Float
+) {
+    LEFT(1f),
+    RIGHT(-1f);
+
+    // The pane's translation while closed: one width off this side.
+    fun parkedX(width: Float): Float = -opening * width
+
+    // A dragged translation held between parked and open (0).
+    fun clamp(translationX: Float, width: Float): Float =
+        if (this == LEFT) translationX.coerceIn(-width, 0f) else translationX.coerceIn(0f, width)
+
+    // How far in the pane is by its translation (0 parked, 1 open).
+    fun shown(translationX: Float, width: Float): Float =
+        if (width <= 0f) 0f else ((width - abs(translationX)) / width).coerceIn(0f, 1f)
+
+    // Whether a press at x is in the edge gutter on this side.
+    fun inEdgeGutter(x: Float, screenWidth: Float, gutter: Float): Boolean =
+        if (this == LEFT) x <= gutter else x >= screenWidth - gutter
+
+    companion object {
+        fun of(rtl: Boolean): FeedSide = if (rtl) RIGHT else LEFT
     }
 }

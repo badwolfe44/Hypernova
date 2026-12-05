@@ -34,12 +34,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-// Owns the feed page: a ViewStub-lazy sibling overlay pane on the workspace's
-// left (never a page inside the pager's infinite-scroll trick), following the
-// DrawerController pattern. Open paths: the OPEN_FEED action, the left-edge
-// swipe (driven from LauncherActivity.dispatchTouchEvent through onTouch),
-// and the pager's left overscroll. Card sources are strictly dormant while
-// the pane is hidden.
+// Owns the feed page: a ViewStub-lazy sibling overlay pane before the
+// workspace's first page - on its left, or its right in a right-to-left
+// layout (FeedSide) - never a page inside the pager's infinite-scroll trick,
+// following the DrawerController pattern. Open paths: the OPEN_FEED action,
+// the edge swipe on the feed's side (driven from
+// LauncherActivity.dispatchTouchEvent through onTouch), and the page-0 pull.
+// Card sources are strictly dormant while the pane is hidden.
 //
 // Cards: every enabled card is in the feed, the built-in ones among them,
 // in the user's order, with a fullscreen card last (FeedOrder).
@@ -152,17 +153,17 @@ class FeedController(
 
     // Swipe state. The drag path mutates translationX only - no allocations
     // per frame (the VelocityTracker is obtained once per gesture). Three
-    // gestures share it: the left-edge swipe, the page-0 pull (both open the
-    // pane under the finger) and, while open, a leftward swipe that drags it
-    // back out - together they make the feed feel like the page before the
-    // first.
+    // gestures share it: the edge swipe, the page-0 pull (both open the
+    // pane under the finger) and, while open, a swipe back towards the feed's
+    // side that drags it out - together they make the feed feel like the page
+    // before the first. All mirror in a right-to-left layout (FeedSide).
     private var edgeTracking = false
     // Armed by the page-0 pull rather than the edge gutter.
     private var pullTracking = false
-    // Armed while open: a leftward swipe closes.
+    // Armed while open: a swipe towards the feed's side closes.
     private var closeTracking = false
     private var dragging = false
-    // translationX at the drag's start (0 open, -width closed).
+    // translationX at the drag's start (0 open, parkedX() closed).
     private var dragOrigin = 0f
     private var downX = 0f
     private var downY = 0f
@@ -186,7 +187,7 @@ class FeedController(
         pane.doOnLayout {
             if (!isOpen) return@doOnLayout
             if (Animations.enabled(viewModel.state.value.prefs)) {
-                if (pane.translationX == 0f) pane.translationX = -paneWidth().toFloat()
+                if (pane.translationX == 0f) pane.translationX = parkedX()
                 val duration = Animations.duration(viewModel.state.value.prefs, OPEN_MS)
                 slidePane(pane, open = true, duration, DecelerateInterpolator(), DecelerateInterpolator())
             } else {
@@ -217,7 +218,6 @@ class FeedController(
         stopTracking()
         endShown()
         val pane = ui?.root ?: return
-        val width = paneWidth().toFloat()
         pane.animate().cancel()
         if (Animations.enabled(viewModel.state.value.prefs)) {
             val duration = Animations.duration(viewModel.state.value.prefs, CLOSE_MS)
@@ -225,7 +225,7 @@ class FeedController(
             // it was last given, and that may be a swipe's settle.
             slidePane(pane, open = false, duration, DecelerateInterpolator(), null)
         } else {
-            pane.translationX = -width
+            pane.translationX = parkedX()
             pane.visibility = View.GONE
             applyHomeFade(0f)
         }
@@ -253,17 +253,26 @@ class FeedController(
 
     private fun transition(): FeedTransition = viewModel.state.value.prefs.feedTransition
 
+    // Before the first page: the left, or the right in a right-to-left
+    // layout, read from the pager as the page swipes are (B119).
+    private fun side(): FeedSide =
+        FeedSide.of(binding.workspacePager.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+
+    // The pane's translation while closed: one width off the feed's side.
+    private fun parkedX(): Float = side().parkedX(paneWidth().toFloat())
+
     private fun applyHomeFade(shown: Float) {
         homeAnimator?.cancel()
         drawHome(shown)
     }
 
-    // The pane parks at -width (on the left); the desktop moves away from it.
+    // The pane parks one width off the feed's side; the desktop moves away
+    // from it.
     private fun drawHome(shown: Float) {
         homeShown = shown.coerceIn(0f, 1f)
         val transition = transition()
         val alpha = transition.homeAlpha(homeShown)
-        val shift = transition.homeShiftX(homeShown, -paneWidth().toFloat())
+        val shift = transition.homeShiftX(homeShown, parkedX())
         for (view in homeViews) {
             view.alpha = alpha
             view.translationX = shift
@@ -298,7 +307,7 @@ class FeedController(
         homeInterpolator: android.view.animation.Interpolator?
     ) {
         val animator = pane.animate()
-            .translationX(if (open) 0f else -paneWidth().toFloat())
+            .translationX(if (open) 0f else parkedX())
             .setDuration(duration)
             .setInterpolator(interpolator)
         if (transition() == FeedTransition.PAGE) {
@@ -313,12 +322,9 @@ class FeedController(
     }
 
     // How far in the pane is by its translation (0 parked, 1 open).
-    private fun paneShown(pane: View): Float {
-        val width = paneWidth().toFloat()
-        return (width + pane.translationX) / width
-    }
+    private fun paneShown(pane: View): Float = side().shown(pane.translationX, paneWidth().toFloat())
 
-    // ---- Left-edge swipe (fed by LauncherActivity.dispatchTouchEvent) ----
+    // ---- Edge swipe (fed by LauncherActivity.dispatchTouchEvent) ---------
 
     // True while a swipe that began on the workspace may still become a
     // feed pull; the pager's overscroll opener stands down for it.
@@ -336,7 +342,8 @@ class FeedController(
                 if (isOpen) {
                     closeTracking = true
                 } else {
-                    edgeTracking = prefs.feedEdgeSwipe && ev.x <= context.dp(EDGE_GUTTER_DP)
+                    edgeTracking = prefs.feedEdgeSwipe &&
+                        side().inEdgeGutter(ev.x, binding.root.width.toFloat(), context.dp(EDGE_GUTTER_DP).toFloat())
                     pullTracking = !edgeTracking && canPullFromWorkspace(ev.x, ev.y)
                 }
                 if (edgeTracking || pullTracking || closeTracking) {
@@ -369,7 +376,9 @@ class FeedController(
                     val dx = ev.x - downX
                     val dy = ev.y - downY
                     val opening = edgeTracking || pullTracking
-                    val towards = if (opening) dx else -dx
+                    // Towards the far side to open, back to the feed's to close.
+                    val inward = dx * side().opening
+                    val towards = if (opening) inward else -inward
                     // ViewPager's rule: horizontal wins only when it clearly
                     // dominates (2:1), so a vertical swipe that drifts
                     // sideways never becomes a feed drag.
@@ -426,7 +435,7 @@ class FeedController(
         if (isOpen) {
             dragOrigin = 0f
         } else {
-            dragOrigin = -paneWidth().toFloat()
+            dragOrigin = parkedX()
             beginShown()
             pane.visibility = View.VISIBLE
         }
@@ -435,8 +444,7 @@ class FeedController(
 
     private fun dragTo(x: Float) {
         val pane = ui?.root ?: return
-        val width = paneWidth().toFloat()
-        pane.translationX = (dragOrigin + (x - downX)).coerceIn(-width, 0f)
+        pane.translationX = side().clamp(dragOrigin + (x - downX), paneWidth().toFloat())
         applyHomeFade(paneShown(pane))
     }
 
@@ -451,21 +459,25 @@ class FeedController(
         }
         recycleVelocityTracker()
         if (pane == null) return
+        val side = side()
         val width = paneWidth().toFloat()
+        // The finger's speed towards open (away from the feed's side).
+        val inward = xVelocity * side.opening
         val shouldOpen = when {
             // A cancelled stream leaves things as they were.
             cancelled -> dragOrigin == 0f
-            xVelocity > minFlingVelocity -> true
-            xVelocity < -minFlingVelocity -> false
-            else -> pane.translationX > -width / 2f
+            inward > minFlingVelocity -> true
+            inward < -minFlingVelocity -> false
+            else -> side.shown(pane.translationX, width) > 0.5f
         }
         // The pane carries on from the finger's own speed rather than leaping
         // into a fixed slide (SwipeSettle).
         val nominal = Animations.duration(viewModel.state.value.prefs, SwipeSettle.NOMINAL_MS)
+        val toOpen = abs(pane.translationX)
         val settle = if (shouldOpen) {
-            SwipeSettle.of(-pane.translationX, xVelocity, nominal)
+            SwipeSettle.of(toOpen, inward, nominal)
         } else {
-            SwipeSettle.of(width + pane.translationX, -xVelocity, nominal)
+            SwipeSettle.of(width - toOpen, -inward, nominal)
         }
         val duration = settle.durationMs
         if (shouldOpen) {
@@ -485,7 +497,7 @@ class FeedController(
             if (Animations.enabled(viewModel.state.value.prefs)) {
                 slidePane(pane, open = false, duration, settle, settle)
             } else {
-                pane.translationX = -width
+                pane.translationX = side.parkedX(width)
                 pane.visibility = View.GONE
                 applyHomeFade(0f)
             }
@@ -847,7 +859,7 @@ class FeedController(
         // changes) - but never fight an active drag or the open state.
         root.addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
             if (!isOpen && !dragging) {
-                view.translationX = -(right - left).toFloat()
+                view.translationX = side().parkedX((right - left).toFloat())
             } else if (isOpen && !dragging && transition() == FeedTransition.PAGE) {
                 // A new width (rotation, a window resize): the desktop moves
                 // by the new one, or its edge would show under the page.

@@ -606,7 +606,8 @@
     <!-- Feed page pane: a SIBLING overlay of the workspace pager (never a
          page inside its infinite-scroll position trick). Stub-lazy: zero
          cost until the feed first opens; the inflated pane parks at
-         translationX = -width while closed. -->
+         translationX = -width while closed (+width in a right-to-left
+         layout, FeedSide). -->
     <ViewStub
         android:id="@+id/feedStub"
         android:layout_width="match_parent"

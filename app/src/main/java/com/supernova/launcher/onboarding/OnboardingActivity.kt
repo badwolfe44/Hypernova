@@ -73,7 +73,8 @@ import kotlin.random.Random
 
 // The first-run wizard. A welcome page (the import line, Design my home
 // screen, the privacy policy), then seven choices - a starting look, a colour,
-// the icons' shape and finish, how much a page holds, the app names, the
+// the icons' shape and finish (and an icon pack, when one is installed),
+// how much a page holds, the app names, the
 // search bar's place with the drawer's style, and search - each
 // a few tiles under a live preview of the home screen over the real
 // wallpaper, and last the finished home with Set as my home screen. Every
@@ -204,6 +205,7 @@ class OnboardingActivity : AppCompatActivity() {
             binding.onboardingProgress.addView(View(this), params)
         }
         showStep(animate = false)
+        loadIconPacks()
         // A backup pick or restore that a recreate cut across (B27).
         backup.watch()
 
@@ -707,7 +709,71 @@ class OnboardingActivity : AppCompatActivity() {
                 choose(finish.writes(prefs, night()))
             }
         }
-        return tiles.grid(FINISH_COLUMNS, views)
+        val finishes = tiles.grid(FINISH_COLUMNS, views)
+        val packs = packChoices.orEmpty()
+        val options = OnboardingChoices.iconPackOptions(packs.map { it.packageName })
+        if (options.isEmpty()) return finishes
+        val column = tiles.vertical()
+        column.addView(finishes, tiles.matchWrap())
+        column.addView(heading(R.string.icon_pack), tiles.matchWrap().apply { topMargin = dp(SECTION_GAP_DP) })
+        val row = LinearLayout(this)
+        options.forEachIndexed { index, pack ->
+            val choice = packs.firstOrNull { it.packageName == pack }
+            val label = choice?.label ?: getString(R.string.onboarding_pack_system)
+            // System shows the sample app's own icon; a pack, its app icon.
+            val icon = if (choice == null) source?.constantState?.newDrawable(resources) ?: source else choice.icon
+            val content = icon?.let { drawable ->
+                val holder = FrameLayout(this)
+                holder.addView(ImageView(this).apply {
+                    setImageDrawable(drawable)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, FrameLayout.LayoutParams(dp(PACK_ICON_DP), dp(PACK_ICON_DP), Gravity.CENTER))
+                holder
+            }
+            val tile = tiles.tile(label, content, PACK_TILE_DP, { it.iconPack == pack }) {
+                choose(OnboardingChoices.iconPackWrites(pack))
+            }
+            row.addView(tile, LinearLayout.LayoutParams(dp(PACK_TILE_W_DP), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                if (index > 0) marginStart = dp(OnboardingTiles.GAP_DP)
+            })
+        }
+        column.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(row)
+        }, tiles.matchWrap().apply { topMargin = dp(HEADING_GAP_DP) })
+        // The packs push past the options box: it scrolls, its bar in sight
+        // to show there is more (as on the search bar step).
+        return android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(column)
+        }
+    }
+
+    // An installed icon pack as the Finish step's row shows it.
+    private class PackChoice(val packageName: String, val label: String, val icon: Drawable?)
+
+    // The installed icon packs, found the way the icon pack setting finds
+    // them, off the main thread once a run; null until then.
+    private var packChoices: List<PackChoice>? = null
+
+    private fun loadIconPacks() {
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.Default) {
+                viewModel.availableIconPacks().map { pack ->
+                    val icon = runCatching { packageManager.getApplicationIcon(pack.packageName) }.getOrNull()
+                    PackChoice(pack.packageName, pack.label, icon)
+                }
+            }
+            packChoices = found
+            // Found while the Finish step is up: the row joins it.
+            if (step == STEP_FINISH && found.isNotEmpty()) {
+                buildStep()
+                refreshChoices(prefs)
+            }
+        }
     }
 
     // The first dock app's own icon, unshaped, to show each finish on.
@@ -1022,6 +1088,9 @@ class OnboardingActivity : AppCompatActivity() {
         private const val FINISH_TILE_DP = 104
         private const val FINISH_PLATE_DP = 50
         private const val FINISH_ICON_DP = 36
+        private const val PACK_TILE_DP = 76
+        private const val PACK_TILE_W_DP = 84
+        private const val PACK_ICON_DP = 32
 
         private const val DENSITY_TILE_DP = 132
         private const val GRID_W_DP = 54

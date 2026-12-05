@@ -130,4 +130,41 @@ class ActivityRowsTest {
         // "NekoLand" then ".neko.NekoLand": the end of one and the start of the other.
         assertEquals(emptyList<ActivityApp>(), ActivityRows.Search(listOf(egg)).matching("land.neko"))
     }
+
+    // The action picker's Activities tab: what its empty space says.
+
+    @Test
+    fun aListWithRowsSaysNothing() {
+        assertEquals(null, ActivityRows.empty(loaded = true, query = "neko", rowCount = 3))
+    }
+
+    @Test
+    fun anEmptyListBeforeTheAppsArriveIsLoadingWhateverIsTyped() {
+        assertEquals(ActivityRows.Empty.LOADING, ActivityRows.empty(loaded = false, query = "", rowCount = 0))
+        assertEquals(ActivityRows.Empty.LOADING, ActivityRows.empty(loaded = false, query = "neko", rowCount = 0))
+    }
+
+    @Test
+    fun anEmptyListWithNoSearchHasNoActivities() {
+        assertEquals(ActivityRows.Empty.NONE, ActivityRows.empty(loaded = true, query = "  ", rowCount = 0))
+    }
+
+    @Test
+    fun anEmptyListWithASearchMatchedNothing() {
+        assertEquals(ActivityRows.Empty.NO_MATCHES, ActivityRows.empty(loaded = true, query = "zzz", rowCount = 0))
+    }
+
+    @Test
+    fun aSearchByAppNameOrActivityNameFindsTheActivitiesUnderTheirApp() {
+        val search = ActivityRows.Search(listOf(egg, camera, settings))
+        // By the app's name: the card and all its activities, open.
+        val byApp = search.matching("easter")
+        assertEquals(listOf(egg), byApp)
+        assertEquals(
+            listOf(Row.App(egg, true)) + egg.activities.map { Row.Activity(egg, it) },
+            ActivityRows.flatten(byApp, byApp.mapTo(HashSet()) { it.packageName })
+        )
+        // By an activity's name: that activity alone under its app.
+        assertEquals(listOf(egg.copy(activities = listOf(egg.activities[0]))), search.matching("nekoland"))
+    }
 }

@@ -19,15 +19,20 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.withStyledAttributes
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.supernova.launcher.R
+import com.supernova.launcher.data.ActivityCatalog
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.search.AppMatcher
 import com.supernova.launcher.ui.settings.EnumLabels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // What the action picker hands back. A Legacy pick still has to run the
 // app's own shortcut screen (ACTION_CREATE_SHORTCUT) for the intent it makes,
@@ -40,7 +45,7 @@ sealed class ActionPick {
     data class Shortcut(val app: LaunchableApp, val shortcutId: String, val label: String) : ActionPick()
     data class Legacy(val component: ComponentName, val label: String) : ActionPick()
 
-    // Any exported activity of any app, from the Activities tab's browser.
+    // Any exported activity of any app, from the Activities tab.
     data class Activity(val component: ComponentName, val label: String) : ActionPick() {
         // The intent that opens it, stored as a gesture's or a swipe's target
         // the way an app's own shortcut screen's intent is.
@@ -54,8 +59,8 @@ sealed class ActionPick {
 // The action picker for gestures and icon swipes: four tabs, each a list
 // with icons - the launcher's own actions, every app (hidden ones too; an app
 // kept out of the drawer is exactly the one a gesture should reach), the
-// apps' shortcut screens (a direct dial, a Maps route, a Gmail label), and a
-// door to every activity any app exports.
+// apps' shortcut screens (a direct dial, a Maps route, a Gmail label), and
+// every activity any app exports, under a card per app.
 class ActionPickerSheet private constructor(
     private val context: Context,
     private val viewModel: LauncherViewModel,
@@ -67,18 +72,62 @@ class ActionPickerSheet private constructor(
 
     // keys: what a search matches - the label, plus the app's name for a
     // shortcut screen.
-    // pinned: kept whatever is typed (the Activities tab's one row, which
-    // opens a browser of its own rather than being an answer to match).
     private class Row(
         val icon: Drawable?,
         val label: CharSequence,
         val keys: List<String> = listOf(label.toString()),
-        val pinned: Boolean = false,
         val onClick: () -> Unit
     )
 
     private val sheet = Sheets.open(context)
     private val adapter = RowAdapter(context.getColor(R.color.textPrimary))
+    private val list by lazy {
+        RecyclerView(context).apply {
+            layoutManager = LinearLayoutManager(context)
+            adapter = this@ActionPickerSheet.adapter
+        }
+    }
+
+    // What the list's space says when it has no rows.
+    private val empty by lazy {
+        TextView(context).apply {
+            setTextColor(context.getColor(R.color.textSecondary))
+            textSize = LABEL_SP
+            gravity = Gravity.CENTER
+            val gutter = context.dp(ROW_GUTTER_DP)
+            setPadding(gutter, 0, gutter, 0)
+            visibility = View.GONE
+        }
+    }
+
+    // The Activities tab: every app's exported activities under the
+    // Activities picker's collapsible app cards, which the search above
+    // narrows by app name, activity name or class (B14). The apps, their
+    // names and icons load off the main thread, the first time the tab
+    // shows. None without an activity to load them in.
+    private val activityList: ActivityListAdapter? by lazy {
+        val host = context as? androidx.activity.ComponentActivity ?: return@lazy null
+        ActivityListAdapter(
+            host,
+            host.lifecycleScope,
+            WidgetPickerIcons.of(viewModel.appCatalog()),
+            onPick = { app, choice ->
+                picked(ActionPick.Activity(ComponentName(app.packageName, choice.className), choice.label))
+            },
+            onListChanged = { newQuery ->
+                // Only while the tab shows: another tab has its own rows.
+                (list.adapter as? ActivityListAdapter)?.let { shown ->
+                    if (newQuery) list.scrollToPosition(0)
+                    showActivitiesEmpty(shown)
+                }
+            }
+        ).also { activities ->
+            host.lifecycleScope.launch {
+                val apps = withContext(Dispatchers.IO) { ActivityCatalog.load(host.packageManager, host.packageName) }
+                if (sheet.isShowing) activities.submit(apps)
+            }
+        }
+    }
 
     private fun picked(pick: ActionPick) {
         sheet.dismiss()
@@ -92,17 +141,13 @@ class ActionPickerSheet private constructor(
         }
         LayoutInflater.from(context).inflate(R.layout.sheet_handle, root, true)
         root.addView(TextView(context, null, 0, R.style.SheetTitle).apply { text = title })
-        val list = RecyclerView(context).apply {
-            layoutManager = LinearLayoutManager(context)
-            adapter = this@ActionPickerSheet.adapter
-        }
         val search = LayoutInflater.from(context).inflate(R.layout.sheet_picker_search, root, false) as EditText
         root.addView(search)
         if (appsOnly) {
             // Built once: each keystroke filters this list, where it used to
             // build and sort every app again (E31).
             val apps = appRows()
-            showSearchable(root, search, list) { apps }
+            showSearchable(root, search) { apps }
             return
         }
         // The search sits over the tabs and narrows whichever one is showing;
@@ -128,7 +173,11 @@ class ActionPickerSheet private constructor(
         // thread, shown empty for that moment, then filled in.
         var shortcutsLoading = false
         lateinit var refilterLater: () -> Unit
-        val refilter = showSearchable(root, search, list) {
+        val refilter = showSearchable(
+            root,
+            search,
+            activities = { if (tabs.selectedTabPosition == ACTIVITIES_TAB) activityList else null }
+        ) {
             val tab = tabs.selectedTabPosition.coerceAtLeast(0)
             built[tab] ?: if (tab == SHORTCUTS_TAB) {
                 if (!shortcutsLoading) {
@@ -157,20 +206,14 @@ class ActionPickerSheet private constructor(
     // keyboard waits for a tap on the field, and the window shrinks over it
     // with the list, as the Activities picker's does. Returns the re-filter,
     // for when the rows themselves change (a tab switch).
+    // activities: the Activities tab's list while that tab shows; it runs
+    // the search itself, off the main thread.
     private fun showSearchable(
         root: LinearLayout,
         search: EditText,
-        list: RecyclerView,
+        activities: () -> ActivityListAdapter? = { null },
         rows: () -> List<Row>
     ): () -> Unit {
-        val empty = TextView(context).apply {
-            setTextColor(context.getColor(R.color.textSecondary))
-            textSize = LABEL_SP
-            gravity = Gravity.CENTER
-            val gutter = context.dp(ROW_GUTTER_DP)
-            setPadding(gutter, 0, gutter, 0)
-            visibility = View.GONE
-        }
         val match = ViewGroup.LayoutParams.MATCH_PARENT
         val frame = FrameLayout(context).apply {
             addView(list, FrameLayout.LayoutParams(match, match))
@@ -180,16 +223,19 @@ class ActionPickerSheet private constructor(
         root.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeight))
         val refilter = {
             val query = search.text?.toString()?.trim().orEmpty()
-            val all = rows()
-            adapter.rows = if (query.isEmpty()) {
-                all
+            val activityList = activities()
+            if (activityList != null) {
+                if (list.adapter !== activityList) list.adapter = activityList
+                activityList.filter(query)
+                showActivitiesEmpty(activityList)
             } else {
-                val matched = AppMatcher.filterAny(all.filterNot { it.pinned }, query) { it.keys }
-                all.filter { it.pinned } + matched
+                if (list.adapter !== adapter) list.adapter = adapter
+                val all = rows()
+                adapter.rows = if (query.isEmpty()) all else AppMatcher.filterAny(all, query) { it.keys }
+                list.scrollToPosition(0)
+                empty.text = context.getString(R.string.widget_search_no_matches, query)
+                empty.visibility = if (adapter.rows.isEmpty()) View.VISIBLE else View.GONE
             }
-            list.scrollToPosition(0)
-            empty.text = context.getString(R.string.widget_search_no_matches, query)
-            empty.visibility = if (adapter.rows.isEmpty()) View.VISIBLE else View.GONE
         }
         search.doAfterTextChanged { refilter() }
         // The keyboard's Search key just puts it away: the list is the answer.
@@ -216,24 +262,26 @@ class ActionPickerSheet private constructor(
         }
     }
 
+    // The Activities tab has a list of its own (activityList); rows for it
+    // come only where there is none to load.
     private fun rowsFor(tab: Int): List<Row> = when (tab) {
         0 -> launcherRows()
         1 -> appRows()
         2 -> shortcutRows()
-        else -> activityRows()
+        else -> emptyList()
     }
 
-    // One row: the activities browser, where any app's activity is picked.
-    private fun activityRows(): List<Row> {
-        val host = context as? androidx.activity.ComponentActivity ?: return emptyList()
-        return listOf(
-            // Pinned: a query typed in another tab used to empty this one (B14).
-            Row(null, context.getString(R.string.picker_choose_activity), pinned = true) {
-                ActivitiesPickerSheet.show(host, WidgetPickerIcons.of(viewModel.appCatalog())) { pick ->
-                    picked(ActionPick.Activity(pick.component, pick.label))
-                }
-            }
-        )
+    // The Activities tab's empty space: loading, none at all, or nothing
+    // matching the search.
+    private fun showActivitiesEmpty(activities: ActivityListAdapter) {
+        val state = ActivityRows.empty(activities.loaded, activities.query, activities.itemCount)
+        empty.text = when (state) {
+            ActivityRows.Empty.LOADING -> context.getString(R.string.picker_activities_loading)
+            ActivityRows.Empty.NONE -> context.getString(R.string.no_activities)
+            ActivityRows.Empty.NO_MATCHES -> context.getString(R.string.widget_search_no_matches, activities.query)
+            null -> ""
+        }
+        empty.visibility = if (state == null) View.GONE else View.VISIBLE
     }
 
     private fun launcherRows(): List<Row> {
@@ -372,8 +420,9 @@ class ActionPickerSheet private constructor(
     }
 
     companion object {
-        // The Shortcuts tab's place in the bar (rowsFor).
+        // The Shortcuts and Activities tabs' places in the bar (rowsFor).
         private const val SHORTCUTS_TAB = 2
+        private const val ACTIVITIES_TAB = 3
 
         private const val LIST_HEIGHT_DP = 440
         private const val BOTTOM_PADDING_DP = 8

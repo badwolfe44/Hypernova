@@ -62,6 +62,18 @@ internal object ActivityRows {
 
     private const val KEY_SEPARATOR = '\u0000'
 
+    // What an empty list says in the action picker's Activities tab.
+    enum class Empty { LOADING, NONE, NO_MATCHES }
+
+    // Nothing while there are rows; "loading" until the apps arrive, then
+    // "no activities" with no search, and "nothing matches" with one.
+    fun empty(loaded: Boolean, query: String, rowCount: Int): Empty? = when {
+        rowCount > 0 -> null
+        !loaded -> Empty.LOADING
+        query.isBlank() -> Empty.NONE
+        else -> Empty.NO_MATCHES
+    }
+
     // The fast scrollbar's letters: one per app card, at its position, the
     // way the drawer gives one per app.
     fun sections(rows: List<Row>, letter: (String) -> String): List<FastScrollMath.Section> =

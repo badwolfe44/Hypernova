@@ -772,6 +772,9 @@ class LauncherActivity :
     // This start's count (#104), until it has drawn its layout.
     private var unfinishedStart: StartCounter? = null
 
+    // Whether the clear waits on the first frame of the bound layout.
+    private var finishStartScheduled = false
+
     // A start that drew, or that was covered before it could (the screen
     // turned off, an app opened over it) and so did not fail.
     private fun finishStart() {
@@ -864,13 +867,6 @@ class LauncherActivity :
         lifecycleScope.launch {
             viewModel.state.first { it.loaded }
             handleAddFeedWidget(intent) || handleSearchBarWidgetPick(intent)
-        }
-        // The start went well once the loaded layout has drawn a frame: the
-        // post runs after that frame's drawing.
-        lifecycleScope.launch {
-            viewModel.state.first { it.loaded }
-            binding.root.doOnPreDraw { binding.root.post(::finishStart) }
-            binding.root.invalidate()
         }
         widgets.adoptRestoredIdsAndSweep()
         observeBadges()
@@ -2608,6 +2604,16 @@ class LauncherActivity :
                     }
                     renderDock(state)
                     restoreKeptPlace()
+                    // The start went well once the layout is bound and has
+                    // drawn a frame (#104): not at `loaded`, whose first
+                    // frame is an empty pager, the icon warm-up still to
+                    // come. The pages bind in the layout pass before the
+                    // pre-draw; the post runs after that frame's drawing.
+                    if (!finishStartScheduled && unfinishedStart != null) {
+                        finishStartScheduled = true
+                        binding.root.doOnPreDraw { binding.root.post(::finishStart) }
+                        binding.root.invalidate()
+                    }
                 }
             }
         }

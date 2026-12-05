@@ -5,16 +5,21 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.addCallback
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.data.AutoBackupEntry
 import com.supernova.launcher.data.StoreRecovery
 import com.supernova.launcher.data.autoBackupStamp
 import com.supernova.launcher.databinding.ActivitySafeModeBinding
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,6 +32,10 @@ class SafeModeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySafeModeBinding
 
+    // The action under way, kept past a rotation or a theme change, which
+    // recreate this screen while it runs.
+    private val work: SafeModeWork by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySafeModeBinding.inflate(layoutInflater)
@@ -36,6 +45,8 @@ class SafeModeActivity : AppCompatActivity() {
         binding.restoreBackup.setOnClickListener { pickBackup() }
         binding.resetLayout.setOnClickListener { confirmReset() }
         binding.continueAnyway.setOnClickListener { openHome() }
+        // Recreated mid-action: still busy, and this screen sees it through.
+        work.running?.let(::await)
     }
 
     // The automatic backups as Settings lists them: each one's date, then
@@ -100,21 +111,37 @@ class SafeModeActivity : AppCompatActivity() {
     }
 
     // One action at a time, off the main thread and seen through if the
-    // screen goes meanwhile; on success its message shows and the home
-    // screen opens, on failure the buttons come back.
+    // screen goes meanwhile. It runs in the screen's view model, so a
+    // recreated screen picks up its outcome: on success its message shows
+    // and the home screen opens, on failure the buttons come back.
     private fun perform(failed: Int, action: suspend (Context) -> String) {
-        if (binding.progress.isVisible) return
+        if (work.running != null) return
+        val app = applicationContext
+        val running = SafeModeWork.Running(
+            failed,
+            work.viewModelScope.async {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    runLogged("safe mode") { action(app) }
+                }
+            }
+        )
+        work.running = running
+        await(running)
+    }
+
+    // Only the screen showing takes the outcome: a screen torn down while
+    // waiting leaves it for the one that replaces it.
+    private fun await(running: SafeModeWork.Running) {
         showBusy(true)
         val app = applicationContext
         lifecycleScope.launch {
-            val outcome = withContext(NonCancellable + Dispatchers.IO) {
-                runLogged("safe mode") { action(app) }
-            }
+            val outcome = running.outcome.await()
+            work.running = null
             outcome.onSuccess { message ->
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()
                 openHome()
             }.onFailure {
-                Toast.makeText(app, app.getString(failed, it.message ?: "unknown"), Toast.LENGTH_LONG).show()
+                Toast.makeText(app, app.getString(running.failed, it.message ?: "unknown"), Toast.LENGTH_LONG).show()
                 if (!isDestroyed) showBusy(false)
             }
         }
@@ -145,4 +172,11 @@ class SafeModeActivity : AppCompatActivity() {
             )
         }
     }
+}
+
+// Safe mode's action under way, past the screen being recreated.
+internal class SafeModeWork : ViewModel() {
+    class Running(val failed: Int, val outcome: Deferred<Result<String>>)
+
+    var running: Running? = null
 }

@@ -1231,9 +1231,11 @@ class LauncherRepository(private val context: Context) {
     // may be stopping the home screen, every setting kept. A snapshot goes
     // first where the layout can still be read, but it is no condition, as
     // it is for Reset to default: that layout may be what fails to read.
-    // Whether the snapshot was saved.
+    // Whether the snapshot was saved. None of an unreadable one: it would be
+    // the empty stand-in, pushing a real backup out of the newest five, as
+    // an import's snapshot would (its snapshotFirst).
     suspend fun clearLayout(prefs: LauncherPrefs): Boolean {
-        val saved = writeAutoBackup(prefs, skipIfUnchanged = true)
+        val saved = modelReadable() && writeAutoBackup(prefs, skipIfUnchanged = true)
         lock.withLock {
             context.supernovaStore.edit { target ->
                 target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))

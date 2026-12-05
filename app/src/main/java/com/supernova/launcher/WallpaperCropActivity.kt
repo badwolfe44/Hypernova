@@ -6,8 +6,11 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
+import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +23,8 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.databinding.ActivityWallpaperCropBinding
 import com.supernova.launcher.ui.WallpaperCrop
+import com.supernova.launcher.ui.WallpaperEffects
+import com.supernova.launcher.ui.applyWallpaperEffects
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.theme.ThemeEngine
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +39,8 @@ import kotlin.math.roundToInt
 // screen to be moved and zoomed into place, and Set wallpaper asks where it
 // goes: the home screen, the lock screen, or both. The system's own crop
 // screen set both with no choice on many phones (One UI's among them), so
-// the launcher sets it itself.
+// the launcher sets it itself. Dim and Blur, both 0 to start, darken and
+// soften it, shown live and baked into the bitmap that is set (#100).
 class WallpaperCropActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityWallpaperCropBinding
@@ -61,15 +67,36 @@ class WallpaperCropActivity : AppCompatActivity() {
         setContentView(binding.root)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.setWallpaper.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            binding.controls.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = bars.bottom + dp(BUTTON_GAP_DP)
             }
             binding.scrim.updateLayoutParams { height = bars.bottom + dp(SCRIM_DP) }
             insets
         }
         binding.setWallpaper.setOnClickListener { askWhere(uri) }
+        setUpSlider(binding.dimSeek, binding.dimValue, WallpaperEffects.MAX_DIM_PERCENT)
+        setUpSlider(binding.blurSeek, binding.blurValue, WallpaperEffects.MAX_BLUR_PERCENT)
         load(uri)
     }
+
+    private fun setUpSlider(seek: SeekBar, value: TextView, max: Int) {
+        seek.max = max
+        value.text = getString(R.string.opacity_percent, seek.progress)
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                value.text = getString(R.string.opacity_percent, progress)
+                binding.cropView.setEffects(dimFraction(), blurSigma())
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+    }
+
+    private fun dimFraction() = WallpaperEffects.dimFraction(binding.dimSeek.progress)
+
+    private fun blurSigma() = WallpaperEffects.blurSigma(binding.blurSeek.progress, resources.displayMetrics.density)
 
     private fun load(uri: Uri) {
         val longSide = resources.displayMetrics.run { max(widthPixels, heightPixels) }
@@ -85,14 +112,19 @@ class WallpaperCropActivity : AppCompatActivity() {
             }
             landscape = image.width > image.height
             binding.cropView.setImage(image)
+            binding.cropView.setEffects(dimFraction(), blurSigma())
             binding.scrim.isVisible = true
-            binding.setWallpaper.isVisible = true
+            binding.controls.isVisible = true
         }
     }
 
-    // The image to frame, at no less than the screen's resolution.
+    // The image to frame, at no less than the screen's resolution. Below
+    // API 31 the crop view blurs a copy of it off the main thread, which a
+    // hardware bitmap can't be drawn into, so it is decoded to software
+    // memory there.
     private fun decodePreview(uri: Uri, longSide: Int): Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val size = info.size
             val rows = max(size.width, size.height).toFloat()
             decoder.setTargetSampleSize(WallpaperCrop.sampleSize(size.width, size.height, rows, longSide))
@@ -131,7 +163,13 @@ class WallpaperCropActivity : AppCompatActivity() {
         }
         val frameHeight = binding.cropView.height
         val landscape = landscape
+        // The frame's pixels are the saved bitmap's (cut scales it to the
+        // frame's height), so the preview's sigma carries over as it is.
+        val dim = dimFraction()
+        val blurRadius = WallpaperEffects.boxRadius(blurSigma())
         binding.setWallpaper.isEnabled = false
+        binding.dimSeek.isEnabled = false
+        binding.blurSeek.isEnabled = false
         binding.progress.isVisible = true
         val manager = WallpaperManager.getInstance(this)
         lifecycleScope.launch {
@@ -140,9 +178,11 @@ class WallpaperCropActivity : AppCompatActivity() {
                     check(manager.isSetWallpaperAllowed) { "setting the wallpaper is not allowed" }
                     val whole = decodeFull(uri, framed.height, frameHeight, landscape)
                     for ((flags, crop) in pieces) {
-                        val bitmap = cut(whole, crop, frameHeight)
+                        val piece = cut(whole, crop, frameHeight)
+                        val bitmap = withEffects(piece, whole, dim, blurRadius)
                         manager.setBitmap(bitmap, null, true, flags)
                         if (bitmap !== whole) bitmap.recycle()
+                        if (piece !== whole && piece !== bitmap) piece.recycle()
                     }
                     whole.recycle()
                 }.isSuccess
@@ -153,6 +193,8 @@ class WallpaperCropActivity : AppCompatActivity() {
             }
             binding.progress.isVisible = false
             binding.setWallpaper.isEnabled = true
+            binding.dimSeek.isEnabled = true
+            binding.blurSeek.isEnabled = true
             Toast.makeText(this@WallpaperCropActivity, R.string.wallpaper_set_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -181,6 +223,17 @@ class WallpaperCropActivity : AppCompatActivity() {
         return Bitmap.createBitmap(whole, left, top, right - left, bottom - top, matrix, true)
     }
 
+    // The piece dimmed and blurred, in a mutable copy unless it already is
+    // one of its own: the whole image is shared by both pieces, and a
+    // decoded or cut bitmap may be immutable.
+    private fun withEffects(piece: Bitmap, whole: Bitmap, dim: Float, blurRadius: Int): Bitmap {
+        if (dim <= 0f && blurRadius <= 0) return piece
+        val target = if (piece.isMutable && piece !== whole) piece
+        else piece.copy(Bitmap.Config.ARGB_8888, true)
+        target.applyWallpaperEffects(dim, blurRadius)
+        return target
+    }
+
     companion object {
         // Where the home page sits across a scrolling wallpaper (0..1), from
         // WallpaperScrollMode.offset; absent when the wallpaper doesn't
@@ -188,6 +241,6 @@ class WallpaperCropActivity : AppCompatActivity() {
         const val EXTRA_HOME_OFFSET = "com.supernova.launcher.extra.HOME_OFFSET"
 
         private const val BUTTON_GAP_DP = 24
-        private const val SCRIM_DP = 160
+        private const val SCRIM_DP = 280
     }
 }

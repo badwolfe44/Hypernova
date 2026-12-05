@@ -2934,8 +2934,9 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.reset_setting_already, Toast.LENGTH_SHORT).show()
             return
         }
-        SettingReset.takeFrom(row, defaults)
-        viewModel.settingUndo = LauncherViewModel.SettingUndo(shownPageTitle(), row.title, prefs)
+        val before = SettingReset.valueOf(row, prefs)
+        SettingReset.reset(row, defaults)
+        viewModel.settingUndo = LauncherViewModel.SettingUndo(shownPageTitle(), row.title, before)
         offerResetSettingUndo(row)
     }
 
@@ -2955,7 +2956,7 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.reset_setting_done, getString(undo.row)),
                 com.google.android.material.snackbar.Snackbar.LENGTH_LONG
             )
-            .setAction(R.string.undo) { SettingReset.takeFrom(row, undo.before) }
+            .setAction(R.string.undo) { SettingReset.put(row, undo.before) }
             .addCallback(object : com.google.android.material.snackbar.Snackbar.Callback() {
                 override fun onDismissed(bar: com.google.android.material.snackbar.Snackbar?, event: Int) {
                     // MANUAL is the screen going away, which offers it again.

@@ -1189,11 +1189,11 @@ class LauncherViewModel(
     var pageUndo: PageUndo? = null
 
     // As PageUndo, for one setting a long press put back (#91): the page
-    // and row it was on, and the settings as they were.
+    // and row it was on, and the value it had (SettingReset.valueOf).
     class SettingUndo(
         @androidx.annotation.StringRes val page: Int,
         @androidx.annotation.StringRes val row: Int,
-        val before: LauncherPrefs
+        val before: Any?
     )
     var settingUndo: SettingUndo? = null
 

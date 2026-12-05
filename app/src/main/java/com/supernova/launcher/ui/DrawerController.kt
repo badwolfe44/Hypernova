@@ -1228,7 +1228,9 @@ class DrawerController(
         dateButton?.text = SearchBarButtons.dateText(context)
     }
 
-    private fun prepareContent(prefs: LauncherPrefs) {
+    // keepPlace: a recreate putting the drawer back (reopen), which keeps
+    // its tab and scroll whatever the remember pref says.
+    private fun prepareContent(prefs: LauncherPrefs, keepPlace: Boolean = false) {
         // The cards first: the host starts their listeners, so what the
         // refresh below shows is as fresh as it can be.
         if (!cardsShown) {
@@ -1262,11 +1264,67 @@ class DrawerController(
         // Where each tab was left goes with it: those are kept only while
         // the drawer stays open, or as long as the remember pref keeps the
         // drawer's own place.
-        if (!prefs.drawerRememberPosition) {
+        if (!prefs.drawerRememberPosition && !keepPlace) {
             showDefaultTab(prefs)
             tabScroll.clear()
             scrollToStart()
         }
+    }
+
+    // Where the open drawer stands, for the activity to come back to after
+    // a theme change recreates it (#106): its tab and that tab's place. null
+    // while the drawer is closed or closing.
+    fun keptPlace(): KeepPlace.Drawer? {
+        if (!isExpanded || isClosing) return null
+        saveTabSpot()
+        return KeepPlace.Drawer(
+            keptTabKey(selectedTab), tabScroll.spotFor(selectedTab) ?: DrawerTabScroll.Spot(0, 0, 0)
+        )
+    }
+
+    // The drawer as a recreate found it (#106): open at once, with no slide
+    // and no keyboard, on the tab it showed and where that tab was left.
+    // The remember pref is not asked: the drawer was never closed. A tab
+    // that has gone since leaves the drawer on the one it opens on.
+    fun reopen(place: KeepPlace.Drawer) {
+        val prefs = viewModel.state.value.prefs
+        prepareContent(prefs, keepPlace = true)
+        if (isPulling) return
+        isClosing = false
+        when (transition) {
+            DrawerTransition.SLIDE_UP -> slideIn(prefs, instant = true)
+            DrawerTransition.ZOOM, DrawerTransition.FADE -> revealInPlace(prefs, instant = true)
+        }
+        val tabs = binding.drawerTabs
+        val index = if (tabs.visibility == View.VISIBLE) {
+            (0 until tabs.tabCount).firstOrNull { keptTabKey(tabs.getTabAt(it)?.tag) == place.tab }
+        } else {
+            null
+        }
+        val tab = when {
+            index != null -> tabs.getTabAt(index)?.tag
+            keptTabKey(selectedTab) == place.tab -> selectedTab
+            else -> return
+        }
+        tabScroll.save(tab, place.spot)
+        if (index != null && index != tabs.selectedTabPosition) {
+            // The listener lists the tab and scrolls it to its place.
+            rebuildingTabs = true
+            try {
+                tabs.getTabAt(index)?.select()
+            } finally {
+                rebuildingTabs = false
+            }
+        } else {
+            showTabSpot()
+        }
+    }
+
+    private fun keptTabKey(tab: Any?): String = when (tab) {
+        is DrawerGroup -> KeepPlace.groupTab(tab.id)
+        WorkTab -> KeepPlace.TAB_WORK
+        PrivateTab -> KeepPlace.TAB_PRIVATE
+        else -> KeepPlace.TAB_ALL
     }
 
     // Remember position off: the default tab and the top again, in place, for
@@ -1638,7 +1696,8 @@ class DrawerController(
 
     // SLIDE_UP open: the parked sheet slides in along the same choreography
     // as the finger pull, under the animation speed pref.
-    private fun slideIn(prefs: LauncherPrefs, onSettled: (() -> Unit)? = null) {
+    // instant: on screen at once, for a drawer put back after a recreate.
+    private fun slideIn(prefs: LauncherPrefs, onSettled: (() -> Unit)? = null, instant: Boolean = false) {
         val sheet = binding.drawerSheet
         sheet.animate().cancel()
         ensureParkedExpanded()
@@ -1648,7 +1707,7 @@ class DrawerController(
         if (sheet.visibility != View.VISIBLE) setProgress(0f)
         sheet.visibility = View.VISIBLE
         animateProgress(
-            1f, Animations.duration(prefs, SLIDE_MS),
+            1f, if (instant) 0L else Animations.duration(prefs, SLIDE_MS),
             android.view.animation.DecelerateInterpolator(),
             end = onSettled
         )
@@ -1760,7 +1819,7 @@ class DrawerController(
             (state == BottomSheetBehavior.STATE_DRAGGING || state == BottomSheetBehavior.STATE_SETTLING)
     }
 
-    private fun revealInPlace(prefs: LauncherPrefs, onSettled: (() -> Unit)? = null) {
+    private fun revealInPlace(prefs: LauncherPrefs, onSettled: (() -> Unit)? = null, instant: Boolean = false) {
         val sheet = binding.drawerSheet
         sheet.animate().cancel()
         ensureParkedExpanded()
@@ -1771,7 +1830,7 @@ class DrawerController(
         sheet.scaleX = if (zoom) ZOOM_FROM else 1f
         sheet.scaleY = if (zoom) ZOOM_FROM else 1f
         sheet.visibility = View.VISIBLE
-        val duration = Animations.duration(prefs, TRANSITION_MS)
+        val duration = if (instant) 0L else Animations.duration(prefs, TRANSITION_MS)
         if (duration == 0L) {
             sheet.alpha = 1f
             sheet.scaleX = 1f

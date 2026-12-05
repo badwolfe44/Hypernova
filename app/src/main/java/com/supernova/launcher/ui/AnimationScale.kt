@@ -13,6 +13,9 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 // Supernova's animations follow its own "Disable animations" switch, not
 // the system's animation setting. Android hands every app one animator
@@ -50,6 +53,13 @@ object AnimationScale {
     // 0), for Animations.launchTransition.
     @Volatile var systemTransitionsOff = false
         private set
+
+    // Whether this process's animators run (its scale above 0), as of the
+    // last apply: the home screen picks its page-swipe effect again when
+    // this changes while it follows the system's setting (#114), as a
+    // change to the system's scale is no change to the launcher's state.
+    private val animatorsOnState = MutableStateFlow(true)
+    val animatorsOn: StateFlow<Boolean> = animatorsOnState.asStateFlow()
 
     // The scale the system last gave this process.
     @Volatile private var systemScale = 1f
@@ -128,6 +138,11 @@ object AnimationScale {
     // Puts this process's scale where it belongs now. Cheap when it already
     // is; every activity's resume calls it, after the system's first set.
     fun apply() {
+        setScale()
+        animatorsOnState.value = ValueAnimator.areAnimatorsEnabled()
+    }
+
+    private fun setScale() {
         val wanted = processScale(launcherAnimations, followSystem, systemScale)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ValueAnimator.getDurationScale() == wanted) return
         val method = setter ?: return

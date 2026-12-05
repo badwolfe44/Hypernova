@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
 import com.supernova.launcher.R
 import com.supernova.launcher.data.DrawerGroup
+import com.supernova.launcher.data.DrawerGroupCopy
 import com.supernova.launcher.data.DrawerGroupType
 import com.supernova.launcher.databinding.PaneDrawerGroupsBinding
 import com.supernova.launcher.ui.GroupChecklist
@@ -176,8 +177,43 @@ class DrawerGroupsPane(
         renamed = ::followRename,
         selectApps = ::selectApps,
         editIcon = editFolderIcon,
+        duplicate = ::duplicate,
         delete = ::delete
     )
+
+    // A copy under the first free "<name> copy" name, opened on its own page
+    // to be renamed or changed; Undo deletes it again.
+    private fun duplicate(group: DrawerGroup) {
+        val name = DrawerGroupCopy.name(viewModel.drawerGroups().map { it.name }) { number ->
+            if (number == 1) {
+                activity.getString(R.string.group_copy_name, group.name)
+            } else {
+                activity.getString(R.string.group_copy_name_numbered, group.name, number)
+            }
+        }
+        val copy = viewModel.duplicateGroup(group, name)
+        editing = copy.id
+        title = copy.name
+        awaiting = copy.id
+        refresh()
+        onTitleChanged()
+        // Its name, at the top, is what to change first.
+        binding.groupEdit.root.smoothScrollTo(0, 0)
+        Snackbar.make(container, activity.getString(R.string.group_duplicated, copy.name), Snackbar.LENGTH_LONG)
+            .setAction(R.string.undo) { viewModel.removeGroup(copy) }
+            .show()
+    }
+
+    // One card's groups by name, with Undo: their order as it stood goes
+    // with the snackbar.
+    override fun sort(type: DrawerGroupType) {
+        val before = viewModel.drawerGroups().filter { it.type == type }.map { it.id }
+        viewModel.sortGroupsByName(type)
+        val done = if (type == DrawerGroupType.TAB) R.string.group_tabs_sorted else R.string.group_folders_sorted
+        Snackbar.make(container, done, Snackbar.LENGTH_LONG)
+            .setAction(R.string.undo) { viewModel.setGroupOrder(type, before) }
+            .show()
+    }
 
     // The open group goes by a new name, which the state has yet to show.
     private fun followRename(name: String) {

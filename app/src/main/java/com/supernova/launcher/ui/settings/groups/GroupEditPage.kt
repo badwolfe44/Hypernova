@@ -35,7 +35,13 @@ class GroupEditPage(
         val renamed: (String) -> Unit,
         val selectApps: (DrawerGroup) -> Unit,
         val editIcon: (DrawerGroup) -> Unit,
+        val duplicate: (DrawerGroup) -> Unit,
         val delete: (DrawerGroup) -> Unit
+    )
+
+    private val cards = listOf(
+        binding.groupMainCard, binding.groupAppsCard, binding.groupOptionsCard, binding.groupDuplicate,
+        binding.groupDelete
     )
 
     private var group: DrawerGroup? = null
@@ -57,14 +63,12 @@ class GroupEditPage(
         set(value) {
             field = value
             val tint = ColorStateList.valueOf(value)
-            listOf(binding.groupMainCard, binding.groupAppsCard, binding.groupOptionsCard, binding.groupDelete)
-                .forEach { it.backgroundTintList = tint }
+            cards.forEach { it.backgroundTintList = tint }
         }
 
     init {
         // Press ripples keep to the cards' rounded corners.
-        listOf(binding.groupMainCard, binding.groupAppsCard, binding.groupOptionsCard, binding.groupDelete)
-            .forEach { it.clipToOutline = true }
+        cards.forEach { it.clipToOutline = true }
         wireName()
         wireControls()
     }
@@ -94,6 +98,7 @@ class GroupEditPage(
         binding.groupPlaceButton.setOnClickListener { named()?.let(places::pick) }
         binding.groupApps.setOnClickListener { named()?.let(actions.selectApps) }
         binding.groupSelectApps.setOnClickListener { named()?.let(actions.selectApps) }
+        binding.groupDuplicate.setOnClickListener { named()?.let(actions.duplicate) }
         binding.groupDelete.setOnClickListener { named()?.let(actions.delete) }
         wireToggle(binding.groupKeep, R.string.group_keep_in_main, R.string.group_keep_in_main_summary) { on ->
             named()?.let { viewModel.setGroupKeepInMain(it, on) }
@@ -152,6 +157,7 @@ class GroupEditPage(
         binding.groupDefault.root.isVisible = tab
         binding.groupDefaultDivider.isVisible = tab
         binding.groupDefault.settingSwitch.isChecked = viewModel.state.value.prefs.drawerDefaultTab == next.id
+        binding.groupDuplicate.setText(if (tab) R.string.duplicate_tab else R.string.duplicate_folder_group)
         binding.groupDelete.setText(if (tab) R.string.delete_tab else R.string.delete_folder_group)
         syncing = false
     }

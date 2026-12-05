@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A card's label on the Drawer groups page, as item_setting_group_label
+     sets one, with the card's Sort A to Z at its end once it has two groups
+     or more. The label keeps to its line at the foot of the row. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="bottom"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/groupHeader"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.015"
+        android:paddingHorizontal="@dimen/space_md"
+        android:paddingBottom="@dimen/space_sm"
+        android:textColor="@color/settingsTextSecondary"
+        android:textSize="@dimen/text_secondary" />
+
+    <TextView
+        android:id="@+id/groupSort"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="bottom|end"
+        android:minHeight="40dp"
+        android:paddingHorizontal="@dimen/space_md"
+        android:paddingBottom="@dimen/space_sm"
+        android:text="@string/group_sort_a_z"
+        android:textColor="?attr/colorAccentOnRaised"
+        android:textSize="@dimen/text_secondary" />
+</LinearLayout>

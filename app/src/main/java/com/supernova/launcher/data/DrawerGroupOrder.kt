@@ -2,7 +2,7 @@ package com.supernova.launcher.data
 
 // The Drawer groups page's edits of the stored list as a whole: a drag that
 // reorders the tabs or the folders (or carries a group from one to the
-// other), and a deleted group brought back.
+// other), one type's groups sorted A to Z, and a deleted group brought back.
 object DrawerGroupOrder {
 
     // The order every surface shows groups in: by their stored order, then
@@ -24,6 +24,19 @@ object DrawerGroupOrder {
             .map { if (it.type == type) queue.removeFirst() else it }
             .mapIndexed { position, group -> group.copy(order = position) }
     }
+
+    // One type's group ids in A-Z order by name, as the page's Sort A to Z
+    // puts them; groups with the same name keep their order.
+    fun nameOrder(groups: List<DrawerGroup>, type: DrawerGroupType): List<String> =
+        LabelOrder.sorted(sorted(groups).filter { it.type == type }) { it.name }.map { it.id }
+
+    // Whether one type's groups already stand in nameOrder.
+    fun inNameOrder(groups: List<DrawerGroup>, type: DrawerGroupType): Boolean =
+        sorted(groups).filter { it.type == type }.map { it.id } == nameOrder(groups, type)
+
+    // Sort A to Z: one type's groups by name, the other type's left in place.
+    fun byName(groups: List<DrawerGroup>, type: DrawerGroupType): List<DrawerGroup> =
+        reordered(groups, type, nameOrder(groups, type))
 
     // A drag across the Drawer groups page's two cards (#267): the tabs and
     // the folders each in the order their ids give, a group dragged into the

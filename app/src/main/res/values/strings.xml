@@ -662,6 +662,19 @@
     <string name="delete_tab">Delete tab</string>
     <string name="delete_folder_group">Delete folder</string>
     <string name="group_deleted">%1$s deleted</string>
+    <!-- A drawer group's page: copies the tab or folder with its apps, icon and place. -->
+    <string name="duplicate_tab">Duplicate tab</string>
+    <string name="duplicate_folder_group">Duplicate folder</string>
+    <!-- The copy's name: the group's name, then the first number no group has. -->
+    <string name="group_copy_name">%1$s copy</string>
+    <string name="group_copy_name_numbered">%1$s copy %2$d</string>
+    <string name="group_duplicated">Copied as %1$s</string>
+    <!-- Drawer groups page: beside the Tabs and Folders labels; orders that card's groups by name. -->
+    <string name="group_sort_a_z">Sort A to Z</string>
+    <string name="group_sort_tabs_a_z">Sort tabs A to Z</string>
+    <string name="group_sort_folders_a_z">Sort folders A to Z</string>
+    <string name="group_tabs_sorted">Tabs sorted A to Z</string>
+    <string name="group_folders_sorted">Folders sorted A to Z</string>
     <string name="group_name_required">Enter a name</string>
     <string name="new_tab">New tab</string>
     <string name="group_settings">Group settings</string>

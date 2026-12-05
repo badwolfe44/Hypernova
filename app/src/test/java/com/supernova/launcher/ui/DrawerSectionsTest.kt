@@ -110,4 +110,28 @@ class DrawerSectionsTest {
             sections(apps, DrawerSort.RECENTLY_USED, usage)
         )
     }
+
+    // A launch from the open drawer moves the usage but not the list: the
+    // sections come from the usage the list was sorted by, or the app just
+    // opened makes a stray Recent in the letters.
+    @Test
+    fun sectionsFollowTheUsageTheListWasSortedBy() {
+        val maps = app("Maps")
+        val bank = app("Bank")
+        val calculator = app("Calculator")
+        val clock = app("Clock")
+        val apps = listOf(maps, bank, calculator, clock)
+        val sortedBy = usage(mapOf(maps to 3), recent = listOf(maps))
+        val sorted = DrawerOrder.sorted(apps, DrawerSort.RECENTLY_USED, sortedBy)
+        val later = usage(mapOf(maps to 3, calculator to 1), recent = listOf(calculator, maps))
+        fun sectionsBy(usage: AppUsage): List<Section> {
+            val labelOf = DrawerSections.labeler(DrawerSort.RECENTLY_USED, usage, labels)!!
+            return FastScrollMath.sections(sorted.mapIndexed { index, app -> index to labelOf(app) })
+        }
+        assertEquals(listOf(Section("Recent", 0), Section("B", 1), Section("C", 2)), sectionsBy(sortedBy))
+        assertEquals(
+            listOf(Section("Recent", 0), Section("B", 1), Section("Recent", 2), Section("C", 3)),
+            sectionsBy(later)
+        )
+    }
 }

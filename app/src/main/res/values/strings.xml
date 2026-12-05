@@ -1043,6 +1043,8 @@
     <string name="labs_export_icons">Export icons</string>
     <string name="labs_export_icons_summary">Save all app icons and an appfilter.xml to a zip</string>
     <string name="labs_export_icons_failed">Couldn\'t export icons: %1$s</string>
+    <string name="labs_export_as_shown">Export icons as shown</string>
+    <string name="labs_export_as_shown_summary">Export icons with the shape, themed colours, glass and edits you see, work apps included</string>
     <plurals name="labs_icons_exported">
         <item quantity="one">Exported %d icon</item>
         <item quantity="other">Exported %d icons</item>

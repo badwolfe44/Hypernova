@@ -402,6 +402,7 @@ object Pref {
     val labsShowComponent = bool("labs_show_component")
     val labsExportPng = bool("labs_export_png")
     val labsBigGrid = bool("labs_big_grid")
+    val labsExportAsShown = bool("labs_export_as_shown")
 
     private val byField: Map<String, PrefSpec<*>> = specs.associateBy { it.field }
 

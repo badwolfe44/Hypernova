@@ -972,6 +972,7 @@
     <string name="leftovers_line">• %1$s</string>
     <string name="leftovers_only_placeholders">Nothing else is left over.</string>
     <string name="leftovers_backup_first">An automatic backup is taken first.</string>
+    <string name="leftovers_usage_not_in_backup">Launch counts and recent entries are not in it, so those removed can\'t be brought back.</string>
     <plurals name="leftovers_icons">
         <item quantity="one">%1$d icon of an app that is gone</item>
         <item quantity="other">%1$d icons of apps that are gone</item>

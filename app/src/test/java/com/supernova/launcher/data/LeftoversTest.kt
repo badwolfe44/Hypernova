@@ -115,6 +115,44 @@ class LeftoversTest {
     }
 
     @Test
+    fun `a feed card's dead widget is counted, and the card goes unless it holds actions`() {
+        fun card(id: String, provider: String, actions: List<com.supernova.launcher.feed.CardAction> = emptyList()) =
+            com.supernova.launcher.feed.FeedCard(
+                id = id,
+                featuredType = com.supernova.launcher.feed.FeaturedType.WIDGET.name,
+                featuredTarget = "9",
+                appWidgetId = 9,
+                widgetProvider = provider,
+                actions = actions,
+                fillPage = true
+            )
+        val chip = com.supernova.launcher.feed.CardAction("APP", "com.here/com.here.Main@0", "")
+        val model = LauncherModel(
+            feedCards = listOf(
+                card("c1", "com.gone/.Clock"),
+                card("c2", "com.gone/.Clock", actions = listOf(chip)),
+                card("c3", "com.here/.Clock"),
+                com.supernova.launcher.feed.FeedCard(id = "c4", featuredType = "APP", featuredTarget = "x")
+            )
+        )
+        val found = Leftovers.find(model, emptySet(), emptySet(), gone, { false }) {
+            it.widgetProvider == "com.gone/.Clock" || it.id == "c4"
+        }
+        assertEquals(setOf("c1", "c2"), found.cards)
+        assertEquals(2, found.total)
+
+        val next = Leftovers.removed(model, found, withPlaceholders = false)
+        assertEquals(listOf("c2", "c3", "c4"), next.feedCards.map { it.id })
+        val kept = next.feedCards.first()
+        assertNull(kept.featuredType)
+        assertNull(kept.appWidgetId)
+        assertNull(kept.widgetProvider)
+        assertFalse(kept.fillPage)
+        assertEquals(listOf(chip), kept.actions)
+        assertEquals(model.feedCards.drop(2), next.feedCards.drop(1))
+    }
+
+    @Test
     fun `a folder left with one app gives way to it, and placeholders stay unless picked`() {
         val model = LauncherModel(
             items = listOf(

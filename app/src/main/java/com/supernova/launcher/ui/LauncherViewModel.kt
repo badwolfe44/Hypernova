@@ -644,12 +644,16 @@ class LauncherViewModel(
         val gone = { pkg: String, serial: Long ->
             "$serial/$pkg" !in listed && "$serial/$pkg" !in pending && catalog.isUninstalled(pkg, serial)
         }
+        val dead = deadWidgetCheck(gone)
         com.supernova.launcher.data.Leftovers.find(
             repository.modelFlow.first(),
             preferences.snapshot().hiddenApps,
             preferences.launchKeys(),
             gone,
-            deadWidgetCheck(gone)
+            { item -> dead(item.appWidgetId, item.widgetProvider, item.userSerial) },
+            // A card's widget keeps no profile: it is the launcher's own
+            // user's, as its rebind after a restore takes it to be.
+            { card -> dead(card.appWidgetId, card.widgetProvider, 0L) }
         )
     }
 
@@ -669,18 +673,21 @@ class LauncherViewModel(
     // A widget with no live id and no provider to bind again: its app gone,
     // or still here without that widget. A paused profile, or one that lists
     // no widgets at all, says nothing, and its widgets stay. Widgets saved
-    // before their profile was kept say 0, the launcher's own user.
-    private fun deadWidgetCheck(gone: (String, Long) -> Boolean): (LauncherItem) -> Boolean {
+    // before their profile was kept say 0, the launcher's own user. Asked of
+    // a home screen widget and of a feed card's featured widget alike.
+    private fun deadWidgetCheck(
+        gone: (String, Long) -> Boolean
+    ): (appWidgetId: Int?, provider: String?, userSerial: Long) -> Boolean {
         val manager = android.appwidget.AppWidgetManager.getInstance(getApplication())
         val own = catalog.ownUserSerial()
         val paused = catalog.pausedWorkProfiles()
         val providers = HashMap<Long, List<android.appwidget.AppWidgetProviderInfo>>()
-        return check@{ item ->
-            val live = item.appWidgetId?.let { id -> runCatching { manager.getAppWidgetInfo(id) }.getOrNull() }
+        return check@{ appWidgetId, provider, userSerial ->
+            val live = appWidgetId?.let { id -> runCatching { manager.getAppWidgetInfo(id) }.getOrNull() }
             if (live != null) return@check false
-            val component = item.widgetProvider?.let(android.content.ComponentName::unflattenFromString)
+            val component = provider?.let(android.content.ComponentName::unflattenFromString)
                 ?: return@check true
-            val serial = if (item.userSerial == 0L) own else item.userSerial
+            val serial = if (userSerial == 0L) own else userSerial
             if (gone(component.packageName, serial)) return@check true
             // Being installed, disabled or out of reach: kept.
             if (serial in paused || !catalog.isInstalled(component.packageName, serial)) return@check false

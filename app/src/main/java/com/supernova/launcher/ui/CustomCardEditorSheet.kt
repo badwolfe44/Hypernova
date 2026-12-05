@@ -15,6 +15,7 @@ import androidx.core.widget.doAfterTextChanged
 import com.supernova.launcher.R
 import com.supernova.launcher.databinding.SheetCardEditorBinding
 import com.supernova.launcher.feed.CardAction
+import com.supernova.launcher.feed.CardCountdowns
 import com.supernova.launcher.feed.CardItems
 import com.supernova.launcher.feed.CardPlace
 import com.supernova.launcher.feed.CardPlaces
@@ -31,7 +32,9 @@ import java.util.UUID
 // - a widget: the widget with Change, its height (Fill the page or a set
 //   height), Card background, Pin to top, and shortcuts under it;
 // - places: a live preview and the list of saved places, each a name and
-//   an address or coordinates, typed in (CardPlaces).
+//   an address or coordinates, typed in (CardPlaces);
+// - countdowns: a live preview and the list of dates, each a title, a day,
+//   an optional time and Every year (CardCountdowns).
 // Only Save commits; Cancel and Back leave the card as it was. Remove offers
 // Undo.
 object CustomCardEditorSheet {
@@ -56,6 +59,8 @@ object CustomCardEditorSheet {
         var feedSchedule = base.feedSchedule
         // A places card's places.
         val places = base.places.toMutableList()
+        // A countdowns card's dates.
+        val countdowns = base.countdowns.toMutableList()
     }
 
     fun show(
@@ -68,7 +73,9 @@ object CustomCardEditorSheet {
         undoAnchor: View? = null,
         // With no card to edit, make a places card rather than one of apps
         // and shortcuts.
-        newPlaces: Boolean = false
+        newPlaces: Boolean = false,
+        // Or a countdowns card.
+        newCountdowns: Boolean = false
     ) {
         val binding = SheetCardEditorBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -80,10 +87,15 @@ object CustomCardEditorSheet {
         dialog.onBackPressedDispatcher.addCallback(dialog) { dialog.dismiss() }
 
         val base = existing ?: UUID.randomUUID().toString().let { id ->
-            if (newPlaces) FeedCard.newPlacesCard(id) else FeedCard(id = id)
+            when {
+                newPlaces -> FeedCard.newPlacesCard(id)
+                newCountdowns -> FeedCard.newCountdownsCard(id)
+                else -> FeedCard(id = id)
+            }
         }
         val widget = CardItems.isWidget(base)
         val places = CardPlaces.isPlaces(base)
+        val countdowns = CardCountdowns.isCountdowns(base)
         val draft = Draft(base)
         binding.cardName.setText(base.name)
         binding.cardFrame.isChecked = base.showFrame
@@ -97,7 +109,8 @@ object CustomCardEditorSheet {
                 fillPage = widget && draft.fillPage,
                 drawerSchedule = draft.drawerSchedule,
                 feedSchedule = draft.feedSchedule,
-                places = if (places) CardPlaces.cleaned(draft.places) else base.places
+                places = if (places) CardPlaces.cleaned(draft.places) else base.places,
+                countdowns = if (countdowns) CardCountdowns.cleaned(draft.countdowns) else base.countdowns
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -107,7 +120,7 @@ object CustomCardEditorSheet {
         val shortcutsOnly = if (widget) View.GONE else View.VISIBLE
         val widgetOnly = if (widget) View.VISIBLE else View.GONE
         binding.cardPreviewWell.visibility = shortcutsOnly
-        binding.cardLargeTileRow.visibility = if (places) View.GONE else shortcutsOnly
+        binding.cardLargeTileRow.visibility = if (places || countdowns) View.GONE else shortcutsOnly
         binding.cardWidgetRow.visibility = widgetOnly
         binding.cardFrameRow.visibility = widgetOnly
         binding.cardFullscreenRow.visibility = widgetOnly
@@ -119,6 +132,7 @@ object CustomCardEditorSheet {
             when {
                 widget -> R.string.card_widget_items
                 places -> R.string.card_places_label
+                countdowns -> R.string.card_countdowns_label
                 else -> R.string.card_items_label
             }
         )
@@ -192,8 +206,14 @@ object CustomCardEditorSheet {
         }
 
         // An apps-and-shortcuts card saves once it holds one: empty, it was
-        // a blank plate in the feed. A places card, once it holds a place.
-        if (places) {
+        // a blank plate in the feed. A places card, once it holds a place;
+        // a countdowns card, once it holds a date.
+        if (countdowns) {
+            bindCountdowns(activity, binding, draft) {
+                refreshPreview()
+                binding.cardSave.isEnabled = draft.countdowns.isNotEmpty()
+            }
+        } else if (places) {
             bindPlaces(activity, viewModel, binding, draft) {
                 refreshPreview()
                 binding.cardSave.isEnabled = draft.places.isNotEmpty()
@@ -547,6 +567,53 @@ object CustomCardEditorSheet {
             onSaved(picked)
             dialog.dismiss()
         }
+    }
+
+    // ---- Countdowns ----
+    // The dates as chips, in the order they were added (the card itself
+    // shows them soonest first), each opening its dialog, with an x to
+    // remove it, and + Add while there is room.
+    private fun bindCountdowns(
+        activity: AppCompatActivity,
+        binding: SheetCardEditorBinding,
+        draft: Draft,
+        onChanged: () -> Unit
+    ) {
+        val countdowns = draft.countdowns
+        lateinit var refresh: () -> Unit
+        refresh = {
+            val flow = binding.cardItems
+            flow.removeAllViews()
+            countdowns.forEachIndexed { index, countdown ->
+                val icon = AppCompatResources.getDrawable(activity, R.drawable.ic_search_event)?.mutate()
+                    ?.apply { setTint(activity.getColor(R.color.textPrimary)) }
+                flow.addView(itemChip(activity, icon, countdown.title.ifBlank { countdown.date },
+                    onTap = {
+                        CountdownDialog.show(activity, countdown) {
+                            countdowns[index] = it
+                            refresh()
+                        }
+                    },
+                    onRemove = {
+                        countdowns.removeAt(index)
+                        refresh()
+                    }
+                ))
+            }
+            if (countdowns.size < CardCountdowns.MAX) {
+                flow.addView(
+                    addChip(activity) {
+                        CountdownDialog.show(activity, null) {
+                            countdowns.add(it)
+                            refresh()
+                        }
+                    }
+                )
+            }
+            binding.cardItemsCount.text = activity.getString(R.string.card_items_count, countdowns.size, CardCountdowns.MAX)
+            onChanged()
+        }
+        refresh()
     }
 
     private fun itemChip(

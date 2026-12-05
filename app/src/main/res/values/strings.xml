@@ -1688,6 +1688,28 @@
     <string name="card_place_message">Type an address, or a latitude and longitude such as 48.8584, 2.2945. Tapping the place opens it in your maps app.</string>
     <string name="card_place_empty">Type a name or an address</string>
     <string name="card_place_no_maps">No maps app to open this place</string>
+    <string name="feed_add_countdowns">Countdowns</string>
+    <string name="feed_add_countdowns_desc">Days to go until trips, birthdays and other dates</string>
+    <string name="card_countdowns_label">Countdowns</string>
+    <string name="card_countdowns_none">Nothing to count down to</string>
+    <string name="card_countdowns_full">This card is full: remove a date first</string>
+    <string name="card_countdown_add">Add countdown</string>
+    <string name="card_countdown_edit">Edit countdown</string>
+    <string name="card_countdown_delete">Delete</string>
+    <string name="card_countdown_deleted">Countdown deleted</string>
+    <string name="card_countdown_title">Title</string>
+    <string name="card_countdown_empty">Type a title</string>
+    <string name="card_countdown_date">Date: %1$s</string>
+    <string name="card_countdown_time">Time: %1$s</string>
+    <string name="card_countdown_set_time">At a set time</string>
+    <string name="card_countdown_yearly">Every year, for birthdays and anniversaries</string>
+    <string name="card_countdown_date_time">%1$s, %2$s</string>
+    <string name="card_countdown_today">Today</string>
+    <string name="card_countdown_tomorrow">Tomorrow</string>
+    <plurals name="card_countdown_in_days">
+        <item quantity="one">In %d day</item>
+        <item quantity="other">In %d days</item>
+    </plurals>
     <string name="feed_ready_made">Ready-made cards</string>
     <string name="card_menu_remove">Remove</string>
     <string name="card_removed">Card removed</string>
@@ -1704,6 +1726,10 @@
     <string name="card_large_tile">Show the first as a large tile</string>
     <string name="card_summary_widget">Widget</string>
     <string name="card_summary_fills">Widget · Fullscreen</string>
+    <plurals name="card_countdowns_summary">
+        <item quantity="one">%d countdown</item>
+        <item quantity="other">%d countdowns</item>
+    </plurals>
     <plurals name="card_places_summary">
         <item quantity="one">%d place</item>
         <item quantity="other">%d places</item>

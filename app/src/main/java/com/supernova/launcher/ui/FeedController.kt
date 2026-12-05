@@ -630,8 +630,14 @@ class FeedController(
         photosSource.refresh()
         screenshotsSource.refresh()
         // The boundary timer stops while the phone sleeps: back on the
-        // launcher, scheduled cards look at the clock again.
-        if (viewModel.feedCards().any { it.enabled && it.feedSchedule != null }) rebuild()
+        // launcher, scheduled cards look at the clock again, and countdowns
+        // at the day.
+        if (viewModel.feedCards().any {
+                it.enabled && (it.feedSchedule != null || com.supernova.launcher.feed.CardCountdowns.isCountdowns(it))
+            }
+        ) {
+            rebuild()
+        }
     }
 
     // The custom cards the feed has now: those without a feed schedule, and
@@ -642,13 +648,18 @@ class FeedController(
     }
 
     // The next start or end of any card's feed schedule, while the pane
-    // shows (it can be left open behind an app), rebuilds the feed.
+    // shows (it can be left open behind an app), rebuilds the feed; so does
+    // midnight while a countdowns card is on, to count down a day.
     private fun scheduleNextBoundary() {
         scheduleHandler.removeCallbacks(scheduleBoundary)
         if (!shown) return
         val calendar = java.util.Calendar.getInstance()
         val minute = DrawerCards.now(calendar).second
-        val minutes = DrawerCards.minutesToNextFeedBoundary(viewModel.feedCards(), minute) ?: return
+        val cards = viewModel.feedCards()
+        val minutes = listOfNotNull(
+            DrawerCards.minutesToNextFeedBoundary(cards, minute),
+            com.supernova.launcher.feed.CardCountdowns.minutesToNextDay(cards, minute)
+        ).minOrNull() ?: return
         // To the start of that minute, plus a moment so the clock has passed it.
         val delayMs = minutes * MINUTE_MS - calendar.get(java.util.Calendar.SECOND) * SECOND_MS + SETTLE_MS
         scheduleHandler.postDelayed(scheduleBoundary, delayMs.coerceAtLeast(SECOND_MS))

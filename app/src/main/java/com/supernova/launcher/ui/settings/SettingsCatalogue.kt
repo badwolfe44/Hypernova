@@ -1404,6 +1404,15 @@ object SettingsCatalogue {
                 add(SettingItem.Header(R.string.search_bar_chips))
                 SearchBarButtons.ROWS.forEach { add(feedBarButton(viewModel, it)) }
                 add(SettingItem.Header(R.string.settings_section_cards))
+                // The most launched apps in a row above every card.
+                add(
+                    SettingItem.Toggle(
+                        R.string.feed_show_frequent,
+                        subtitle = R.string.feed_show_frequent_summary,
+                        get = { it.feedShowFrequent },
+                        set = { viewModel.set(Pref.feedShowFrequent, it) }
+                    ).waitsOn(R.string.feed_enabled, feedOff)
+                )
                 viewModel.feedCards().forEach { card ->
                     add(
                         SettingItem.Toggle(

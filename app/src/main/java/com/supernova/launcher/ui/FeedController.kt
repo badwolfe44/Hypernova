@@ -80,7 +80,8 @@ class FeedController(
 
         fun openPicture(uri: android.net.Uri)
 
-        fun launchGame(app: com.supernova.launcher.data.LaunchableApp, anchor: View)
+        // An app from the Games card or the Frequently used apps row.
+        fun launchApp(app: com.supernova.launcher.data.LaunchableApp, anchor: View)
 
         fun launchShortcut(pill: SuggestedShortcuts.Pill, anchor: View)
 
@@ -115,9 +116,13 @@ class FeedController(
             onOpenContact = { contact, view -> host.openContact(contact, view) },
             onGrantPictures = { host.requestPicturesPermission() },
             onOpenPicture = { uri -> host.openPicture(uri) },
-            onLaunchGame = { app, view -> host.launchGame(app, view) },
+            onLaunchGame = { app, view -> host.launchApp(app, view) },
             onLaunchShortcut = { pill, view -> host.launchShortcut(pill, view) },
             gameIcon = { app -> viewModel.appCatalog().iconFor(app) },
+            onLaunchApp = { app, view -> host.launchApp(app, view) },
+            appIcon = { app ->
+                PausedIcon.of(viewModel.appCatalog().iconFor(app), viewModel.state.value, app.userSerial)
+            },
             onFeedSettings = { host.openFeedSettings() },
             onAddWidget = { host.addWidgetCard() },
             onAddShortcuts = { host.addShortcutsCard() },
@@ -480,6 +485,14 @@ class FeedController(
                 viewModel.state.map { it.model.feedCards to it.model.feedOrder }
                     .distinctUntilChanged().drop(1).collect { rebuild() }
             }
+            launch {
+                // A launch from the pane leaves it open behind the app: the
+                // Frequently used apps row catches up. The first value is
+                // where the counts stood as it opened.
+                viewModel.launchGeneration.drop(1).collect {
+                    if (viewModel.state.value.prefs.feedShowFrequent) rebuild()
+                }
+            }
         }
         // Opening is not a change of fullscreen card: the page goes
         // straight to it below rather than travelling there.
@@ -615,6 +628,12 @@ class FeedController(
         // alone - Add card and Feed settings live on the Feed page, which
         // the search pill's own button opens.
         if (rows.isEmpty()) rows.add(FeedAdapter.Row.Empty(readyMadeOff(prefs)))
+        // Frequently used apps: the most launched apps, a row above every
+        // card. None launched yet, no row.
+        if (prefs.feedShowFrequent) {
+            val frequent = viewModel.mostUsedApps(FeedAdapter.FREQUENT_SLOTS)
+            if (frequent.isNotEmpty()) rows.add(0, FeedAdapter.Row.Frequent(frequent))
+        }
         adapter.submit(rows)
         // The last full-page card may have gone with this rebuild.
         if (!hasFullPageCard()) pageCovered = false
@@ -768,7 +787,7 @@ class FeedController(
             configureHeader()
         }
         val rows = listOf(
-            prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts,
+            prefs.feedShowFrequent, prefs.feedShowMedia, prefs.feedShowCalendar, prefs.feedShowContacts,
             prefs.feedShowPhotos, prefs.feedShowScreenshots, prefs.feedShowGames, prefs.feedShowFrequentShortcuts,
             // Widgets in cards wear the widget colours too.
             com.supernova.launcher.widget.WidgetColors.key(prefs)

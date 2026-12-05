@@ -36,11 +36,13 @@ object DrawerOrder {
             val recent = usage.recent.mapNotNull { byKey[it] }
             if (recent.isNotEmpty()) return recent.take(limit)
         }
-        return mostUsedRow(apps, usage, limit)
+        return mostUsed(apps, usage, limit)
     }
 
-    // Only apps opened at least once: a never-opened app is not "most used".
-    private fun mostUsedRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
+    // Up to `limit` of the most launched apps (the feed's top row, and the
+    // drawer row's stand-in). Only apps opened at least once: a never-opened
+    // app is not "most used".
+    fun mostUsed(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
         byName(apps.filter { usage.count(it) > 0 }).sortedByDescending(usage::count).take(limit)
 
     // The recently opened apps newest first, then the rest by how often they

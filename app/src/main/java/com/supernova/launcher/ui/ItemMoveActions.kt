@@ -1,15 +1,20 @@
 package com.supernova.launcher.ui
 
+import android.content.Context
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.data.AccessibleMoves
 import com.supernova.launcher.data.AccessibleMoves.Move
+import com.supernova.launcher.data.AccessibleMoves.Place
 import com.supernova.launcher.data.ContainerType
+import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.WorkspaceGeometry
 
@@ -24,6 +29,7 @@ class ItemMoveActions(private val host: Host) {
         fun state(): LauncherUiState
         fun moveToCell(itemId: String, target: AccessibleMoves.Target.Cell)
         fun moveToDock(itemId: String, rank: Int)
+        fun moveIntoFolder(itemId: String, folderId: String)
         // A widget's new cells; done says whether there was room for them.
         fun placeWidget(itemId: String, rect: WorkspaceGeometry.CellRect, done: (Boolean) -> Unit)
         // A widget to the same cells on another page, found free already.
@@ -40,9 +46,14 @@ class ItemMoveActions(private val host: Host) {
                     val (id, label) = ACTIONS.getValue(move)
                     info.addAction(AccessibilityActionCompat(id, host.context.getString(label)))
                 }
+                addListAction(host, info, itemId)
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                if (action == R.id.a11y_move_to_list && hasPlaces(itemId)) {
+                    showMoveTo(host.context, itemId)
+                    return true
+                }
                 val move = MOVES_BY_ACTION[action] ?: return super.performAccessibilityAction(host, action, args)
                 perform(itemId, move)
                 return true
@@ -66,9 +77,14 @@ class ItemMoveActions(private val host: Host) {
                     val (id, label) = ACTIONS.getValue(move)
                     info.addAction(AccessibilityActionCompat(id, host.context.getString(label)))
                 }
+                addListAction(host, info, itemId)
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                if (action == R.id.a11y_move_to_list && hasPlaces(itemId)) {
+                    showMoveTo(host.context, itemId)
+                    return true
+                }
                 val pageMove = MOVES_BY_ACTION[action]?.takeIf { it in widgetPageMoves(itemId) }
                 if (pageMove != null) {
                     performWidgetPageMove(host, itemId, pageMove)
@@ -165,9 +181,92 @@ class ItemMoveActions(private val host: Host) {
         when (target) {
             is AccessibleMoves.Target.Cell -> host.moveToCell(itemId, target)
             is AccessibleMoves.Target.Dock -> host.moveToDock(itemId, target.rank)
+            is AccessibleMoves.Target.Folder -> host.moveIntoFolder(itemId, target.folderId)
             null -> Unit
         }
         host.announce(if (target == null) R.string.a11y_no_room else R.string.a11y_moved)
+    }
+
+    // Move to… (#109): the places the item can go, in a plain list, as a
+    // screen reader action and a row in its menu. None on a locked desktop.
+    private fun addListAction(view: View, info: AccessibilityNodeInfoCompat, itemId: String) {
+        if (!hasPlaces(itemId)) return
+        info.addAction(AccessibilityActionCompat(R.id.a11y_move_to_list, view.context.getString(R.string.move_to_list)))
+    }
+
+    private fun places(itemId: String): List<Place> {
+        val state = host.state()
+        return movable(state, itemId)?.let { AccessibleMoves.places(state.model, it, grid(state)) }.orEmpty()
+    }
+
+    // Whether the item's menu and actions offer Move to…
+    fun hasPlaces(itemId: String): Boolean = places(itemId).isNotEmpty()
+
+    // The list itself: a pick moves the item there at once, through the
+    // same moves a drop makes. A page with no room for it says so, and
+    // nothing moves.
+    fun showMoveTo(context: Context, itemId: String) {
+        val places = places(itemId)
+        if (places.isEmpty()) return
+        val items = host.state().model.items.associateBy { it.id }
+        val labels = places.map { place -> label(context, place, items) }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.move_to_title)
+            .setItems(labels.toTypedArray()) { _, which -> moveTo(context, itemId, places[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
+
+    private fun label(context: Context, place: Place, items: Map<String, LauncherItem>): String = when (place) {
+        is Place.Page -> context.getString(R.string.page_number, place.page + 1)
+        is Place.DockSlot -> place.occupantId?.let(items::get)?.let { nameOf(context, it) }
+            ?.let { context.getString(R.string.move_to_dock_slot_swap, place.rank + 1, it) }
+            ?: context.getString(R.string.move_to_dock_slot, place.rank + 1)
+        is Place.Folder -> items[place.folderId]?.label?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { context.getString(R.string.move_to_folder, it) }
+            ?: context.getString(R.string.move_to_folder_unnamed)
+    }
+
+    private fun nameOf(context: Context, item: LauncherItem): String? =
+        item.label.trim().takeIf { it.isNotEmpty() }
+            ?: context.getString(R.string.folder).takeIf { item.itemType == ItemType.FOLDER }
+
+    // Read again at the pick: the layout may have changed under the list.
+    private fun moveTo(context: Context, itemId: String, place: Place) {
+        val state = host.state()
+        val item = movable(state, itemId) ?: return
+        if (item.itemType == ItemType.WIDGET) {
+            val page = (place as? Place.Page)?.page ?: return
+            val spot = AccessibleMoves.widgetSpot(state.model, item, page, grid(state))
+            if (spot == null) {
+                Toast.makeText(context, R.string.no_room_on_page, Toast.LENGTH_SHORT).show()
+                return
+            }
+            host.moveWidgetToPage(itemId, spot.page, spot.rect)
+            movedToPage(context, spot.page)
+            return
+        }
+        when (val target = AccessibleMoves.placeTarget(state.model, item, place, grid(state))) {
+            is AccessibleMoves.Target.Cell -> {
+                host.moveToCell(itemId, target)
+                movedToPage(context, target.page)
+            }
+            is AccessibleMoves.Target.Dock -> {
+                host.moveToDock(itemId, target.rank)
+                host.announce(R.string.a11y_moved)
+            }
+            is AccessibleMoves.Target.Folder -> {
+                host.moveIntoFolder(itemId, target.folderId)
+                host.announce(R.string.a11y_moved)
+            }
+            null -> Toast.makeText(context, R.string.no_room_on_page, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // The item leaves the page in view, so where it went is shown as well
+    // as said.
+    private fun movedToPage(context: Context, page: Int) {
+        Toast.makeText(context, context.getString(R.string.a11y_moved_to_page, page + 1), Toast.LENGTH_SHORT).show()
     }
 
     private companion object {

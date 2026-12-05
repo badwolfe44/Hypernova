@@ -52,22 +52,33 @@ class FeedCardOrder(
         }
     }
 
-    // The moves a row carries, and the ids they were given.
-    private class MoveActions(val steps: List<FeedOrder.Step>, val ids: List<Int>)
+    // The moves a row carries, whether it has Move to…, and the ids they
+    // were given.
+    private data class MoveActions(val steps: List<FeedOrder.Step>, val list: Boolean, val ids: List<Int>)
 
     private fun setMoveActions(list: RecyclerView, view: android.view.View) {
         val key = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(view))?.key
         val steps = key?.let(::steps).orEmpty()
+        val hasList = key != null && places(key).isNotEmpty()
         val had = view.getTag(R.id.tag_feed_move_actions) as? MoveActions
-        if (had?.steps == steps) return
+        if (had != null && had.steps == steps && had.list == hasList) return
         had?.ids?.forEach { androidx.core.view.ViewCompat.removeAccessibilityAction(view, it) }
-        val ids = steps.map { step ->
+        val stepIds = steps.map { step ->
             androidx.core.view.ViewCompat.addAccessibilityAction(view, view.resources.getString(label(step))) { v, _ ->
                 val now = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(v))?.key
                 now != null && move(now, step, v)
             }
-        }.filter { it != android.view.View.NO_ID }
-        view.setTag(R.id.tag_feed_move_actions, MoveActions(steps, ids))
+        }
+        val listId = if (hasList) {
+            androidx.core.view.ViewCompat.addAccessibilityAction(view, view.resources.getString(R.string.move_to_list)) { v, _ ->
+                val now = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(v))?.key
+                now != null && showMoveTo(now, v)
+            }
+        } else {
+            android.view.View.NO_ID
+        }
+        val ids = (stepIds + listId).filter { it != android.view.View.NO_ID }
+        view.setTag(R.id.tag_feed_move_actions, MoveActions(steps, hasList, ids))
     }
 
     // The cards that can move, in the order shown: not the full-page card,
@@ -87,6 +98,45 @@ class FeedCardOrder(
         placeNextTo(key, target, after)
         view.announceForAccessibility(view.resources.getString(label(step)))
         return true
+    }
+
+    // Move to… (#109): above or below any other card, for the cards that
+    // can move, from a plain list.
+    fun places(key: String): List<Pair<String, Boolean>> = FeedOrder.places(movable(), key)
+
+    // The list; a pick stores the new order and is said. False when the
+    // card has nowhere to go.
+    fun showMoveTo(key: String, view: android.view.View): Boolean {
+        val places = places(key)
+        if (places.isEmpty()) return false
+        val context = view.context
+        val labels = places.map { (target, after) ->
+            context.getString(if (after) R.string.move_to_below_card else R.string.move_to_above_card, cardName(context, target))
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.move_to_title)
+            .setItems(labels.toTypedArray()) { _, which ->
+                // The cards may have changed while the list was up.
+                val (target, after) = places[which]
+                if (target in movable() && key in movable()) {
+                    placeNextTo(key, target, after)
+                    view.announceForAccessibility(context.getString(R.string.a11y_moved))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+        return true
+    }
+
+    // A card as the list names it: a ready-made card by its title, a custom
+    // card by its name, or else by its place among the cards.
+    private fun cardName(context: android.content.Context, key: String): String {
+        FeedAdapter.BUILT_IN_LABELS[key]?.let { return context.getString(it) }
+        val custom = adapter.rowsShown.firstNotNullOfOrNull { row ->
+            (row as? FeedAdapter.Row.Custom)?.card?.takeIf { it.id == key }
+        }
+        return custom?.name?.trim()?.takeIf { it.isNotEmpty() }
+            ?: context.getString(R.string.move_to_card_number, movable().indexOf(key) + 1)
     }
 
     // Stores `key` right before or after `target` in the full order (hidden
@@ -120,6 +170,7 @@ class FeedCardOrder(
         val rows = buildList<Pair<Int, () -> Unit>> {
             if (albums) add(R.string.feed_photos_albums_menu to { PhotoAlbumsPick.show(context, scope, viewModel) })
             steps(key).forEach { step -> add(label(step) to { move(key, step, anchor) }) }
+            if (places(key).isNotEmpty()) add(R.string.move_to_list to { showMoveTo(key, anchor) })
             add(
                 R.string.card_menu_remove to {
                     viewModel.set(pref, false)

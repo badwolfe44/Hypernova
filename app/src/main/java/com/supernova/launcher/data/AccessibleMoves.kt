@@ -14,6 +14,8 @@ object AccessibleMoves {
     sealed interface Target {
         data class Cell(val page: Int, val cellX: Int, val cellY: Int) : Target
         data class Dock(val rank: Int) : Target
+        // Into a folder, at the end of it (a Move to list's pick).
+        data class Folder(val folderId: String) : Target
     }
 
     // The grid in use and the dock's slots, all pages of it.
@@ -83,6 +85,16 @@ object AccessibleMoves {
         val shown = WorkspaceGeometry.fitted(model, grid.cols, grid.rows).items
             .firstOrNull { it.id == widget.id } ?: return null
         val page = if (move == Move.PREVIOUS_PAGE) shown.page - 1 else shown.page + 1
+        return widgetSpot(model, widget, page, grid)
+    }
+
+    // The first spot on `page` with room for the widget at the size it has
+    // now, or null when the page has none (or doesn't exist).
+    fun widgetSpot(model: LauncherModel, widget: LauncherItem, page: Int, grid: Grid): WidgetSpot? {
+        if (widget.itemType != ItemType.WIDGET || widget.container != ContainerType.WORKSPACE) return null
+        val shownModel = WorkspaceGeometry.fitted(model, grid.cols, grid.rows)
+        if (page !in 0 until pages(shownModel)) return null
+        val shown = shownModel.items.firstOrNull { it.id == widget.id } ?: return null
         val rect = WorkspaceGeometry.itemRect(shown, grid.cols, grid.rows)
         val width = rect.right - rect.left
         val height = rect.bottom - rect.top
@@ -95,6 +107,62 @@ object AccessibleMoves {
             page,
             WorkspaceGeometry.CellRect(cellX.toFloat(), cellY.toFloat(), cellX + width, cellY + height)
         )
+    }
+
+    // One place a Move to list (#109) offers an item: a home page (the
+    // first free cell there, found when it is picked), a dock slot (its
+    // icon, if any, trades places with the item, as a drop there does), or
+    // a folder (at its end).
+    sealed interface Place {
+        data class Page(val page: Int) : Place
+        data class DockSlot(val rank: Int, val occupantId: String?) : Place
+        data class Folder(val folderId: String) : Place
+    }
+
+    // Every place worth listing for a desktop or dock item, pages first,
+    // then the dock's slots, then the folders: not the page it is shown on,
+    // nor its own dock slot, nor a folder it is in or that can't hold it.
+    // A widget goes to pages only. Whether a page has room is only known
+    // when it is picked (placeTarget).
+    fun places(model: LauncherModel, item: LauncherItem, grid: Grid): List<Place> {
+        if (item.container != ContainerType.WORKSPACE && item.container != ContainerType.DOCK) return emptyList()
+        val shownModel = WorkspaceGeometry.fitted(model, grid.cols, grid.rows)
+        val shownPage = shownModel.items.firstOrNull { it.id == item.id }?.page
+            ?.takeIf { item.container == ContainerType.WORKSPACE }
+        val pages = (0 until pages(shownModel)).filter { it != shownPage }.map(Place::Page)
+        if (item.itemType == ItemType.WIDGET) {
+            return if (item.container == ContainerType.WORKSPACE) pages else emptyList()
+        }
+        val docked = model.items.filter { it.container == ContainerType.DOCK }
+        val slots = (0 until grid.dockSlots)
+            .filterNot { item.container == ContainerType.DOCK && it == item.rank }
+            .map { rank -> Place.DockSlot(rank, docked.firstOrNull { it.rank == rank && it.id != item.id }?.id) }
+        val folders = model.items
+            .filter { it.itemType == ItemType.FOLDER && it.id != item.id }
+            .filter { NestedFolders.canHold(model.items, it.id, item) }
+            .map { Place.Folder(it.id) }
+        return pages + slots + folders
+    }
+
+    // Where a picked place puts a desktop or dock icon or folder, or null
+    // when there is no room there (a full page) or the place is gone. A
+    // widget's page is widgetSpot's.
+    fun placeTarget(model: LauncherModel, item: LauncherItem, place: Place, grid: Grid): Target? {
+        if (item.itemType == ItemType.WIDGET) return null
+        return when (place) {
+            is Place.Page -> {
+                if (place.page !in 0 until pages(WorkspaceGeometry.fitted(model, grid.cols, grid.rows))) return null
+                val (spanX, spanY) = spanOf(item)
+                WorkspaceGeometry.findFreeCell(
+                    model, place.page, spanX, spanY, grid.cols, grid.rows, excludeIds = setOf(item.id)
+                )?.let { (cellX, cellY) -> Target.Cell(place.page, cellX, cellY) }
+            }
+            is Place.DockSlot -> Target.Dock(place.rank).takeIf { place.rank in 0 until grid.dockSlots }
+            is Place.Folder -> Target.Folder(place.folderId).takeIf {
+                model.items.any { it.id == place.folderId && it.itemType == ItemType.FOLDER } &&
+                    NestedFolders.canHold(model.items, place.folderId, item)
+            }
+        }
     }
 
     // A page exists once an item sits on it, whatever the stored count says.

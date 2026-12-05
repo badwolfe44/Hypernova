@@ -181,7 +181,8 @@ class FeedCardRoutes(
             fillPage = card.fillPage,
             canResize = onResize != null,
             widgetSettings = widget && widgets().isReconfigurable(card.appWidgetId),
-            steps = moves?.steps(card.id).orEmpty()
+            steps = moves?.steps(card.id).orEmpty(),
+            moveTo = moves?.places(card.id).orEmpty().isNotEmpty()
         )
         ChoiceMenu.showActions(
             anchor, viewModel.state.value.prefs, rows.map { activity.getString(it.label) }, at
@@ -196,6 +197,7 @@ class FeedCardRoutes(
                 MenuRow.MOVE_UP -> moves?.move(card.id, FeedOrder.Step.UP, anchor)
                 MenuRow.MOVE_DOWN -> moves?.move(card.id, FeedOrder.Step.DOWN, anchor)
                 MenuRow.MOVE_TOP -> moves?.move(card.id, FeedOrder.Step.TOP, anchor)
+                MenuRow.MOVE_TO -> moves?.showMoveTo(card.id, anchor)
                 MenuRow.REMOVE -> remove(card, anchor)
             }
         }
@@ -212,6 +214,7 @@ class FeedCardRoutes(
         MOVE_UP(R.string.move_up),
         MOVE_DOWN(R.string.move_down),
         MOVE_TOP(R.string.move_to_top),
+        MOVE_TO(R.string.move_to_list),
         REMOVE(R.string.card_menu_remove)
     }
 
@@ -222,13 +225,15 @@ class FeedCardRoutes(
         // resizes (only in the feed, and not while fullscreen), goes
         // fullscreen, and reopens the widget's own settings screen when the
         // widget offers it once placed. steps are the moves the card can
-        // make in the feed (none elsewhere), just before Remove.
+        // make in the feed (none elsewhere), just before Remove, and moveTo
+        // a Move to… list after them (#109) when it has somewhere to go.
         internal fun menuRows(
             widget: Boolean,
             fillPage: Boolean,
             canResize: Boolean,
             widgetSettings: Boolean,
-            steps: List<FeedOrder.Step> = emptyList()
+            steps: List<FeedOrder.Step> = emptyList(),
+            moveTo: Boolean = false
         ): List<MenuRow> = buildList {
             add(MenuRow.ADD)
             add(MenuRow.EDIT)
@@ -244,6 +249,7 @@ class FeedCardRoutes(
                     }
                 )
             }
+            if (moveTo) add(MenuRow.MOVE_TO)
             add(MenuRow.REMOVE)
         }
 

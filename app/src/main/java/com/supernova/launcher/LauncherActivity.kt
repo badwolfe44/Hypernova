@@ -319,6 +319,9 @@ class LauncherActivity :
                 viewModel.moveItemToDock(itemId, rank)
             }
 
+            override fun moveIntoFolder(itemId: String, folderId: String) =
+                viewModel.moveIntoFolder(itemId, folderId)
+
             override fun placeWidget(
                 itemId: String,
                 rect: com.supernova.launcher.data.WorkspaceGeometry.CellRect,
@@ -4604,6 +4607,7 @@ class LauncherActivity :
                     menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
                         removeItemWithUndo(item)
                     }
+                    addMoveToRow(menu, item)
                     menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
                         showFolderChecklist(item)
                     }
@@ -4637,6 +4641,7 @@ class LauncherActivity :
                     menu.addRow(getString(R.string.widget_resize), R.drawable.ic_menu_resize) {
                         widgets.showResizeFrame(item, anchor)
                     }
+                    addMoveToRow(menu, item)
                     menu.addRow(getString(R.string.padding), R.drawable.ic_menu_padding) {
                         widgets.showPaddingDialog(item, anchor)
                     }
@@ -4692,6 +4697,7 @@ class LauncherActivity :
                     menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
                         removeItemWithUndo(item)
                     }
+                    addMoveToRow(menu, item)
                 }
                 if (item.itemType == ItemType.APP && !locked &&
                     item.packageName?.let { offersWidgets(it) } == true
@@ -4741,6 +4747,16 @@ class LauncherActivity :
 
         menu.show(anchor, menuTouchX)
         return menu
+    }
+
+    // Move to… (#109), for a desktop or dock icon, folder or widget: a
+    // list of the pages, dock slots and folders it can go to, which moves it
+    // there without a drag. Not on a locked desktop, nor with nowhere to go.
+    private fun addMoveToRow(menu: SupernovaPopupMenu, item: LauncherItem) {
+        if (!itemMoves.hasPlaces(item.id)) return
+        menu.addRow(getString(R.string.move_to_list), R.drawable.ic_menu_move_right) {
+            itemMoves.showMoveTo(this, item.id)
+        }
     }
 
     // Large icon / Normal icon, for an icon or folder on the desktop: a large

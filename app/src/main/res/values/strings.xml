@@ -617,6 +617,59 @@
     <string name="crash_log_clear">Clear</string>
     <string name="crash_log_subject">Supernova crash log</string>
     <string name="crash_log_share_failed">Couldn\'t share the crash log: %1$s</string>
+    <!-- Settings > Data and privacy: what is kept on the phone, each with a Clear. -->
+    <string name="data_privacy">Data and privacy</string>
+    <string name="section_data_privacy_subtitle">What Supernova keeps on this phone</string>
+    <string name="data_group_usage">Usage</string>
+    <string name="data_group_files">Files</string>
+    <string name="data_launch_counts">Launch counts</string>
+    <string name="data_launch_counts_summary">How often each app is opened, for Most opened sorting</string>
+    <string name="data_recent_apps">Recent apps</string>
+    <string name="data_recent_apps_summary">The apps opened last, for Recently used sorting</string>
+    <string name="data_recent_searches">Recent searches</string>
+    <string name="data_recent_searches_summary">What you searched for, shown in the empty search window</string>
+    <string name="data_crash_log_summary">Problems the app ran into, kept for a bug report</string>
+    <string name="data_icon_cache">Icon cache</string>
+    <string name="data_icon_cache_summary">Drawn icons, kept so they show at once after a restart</string>
+    <string name="data_auto_backups_summary">Copies of your home screen and settings, taken as Supernova starts</string>
+    <string name="data_shared_files">Shared files</string>
+    <string name="data_shared_files_summary">Copies left from sharing a backup or the crash log</string>
+    <string name="data_app_list">App list</string>
+    <string name="data_app_list_summary">Your installed apps, kept so the drawer fills at once</string>
+    <string name="data_recovery_copies">Recovery copies</string>
+    <string name="data_recovery_copies_summary">Saved data Supernova could not read, kept for a report</string>
+    <string name="data_nothing_kept">Nothing kept</string>
+    <string name="data_amount_with_size">%1$s · %2$s</string>
+    <plurals name="data_amount_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="data_amount_searches">
+        <item quantity="one">%1$d search</item>
+        <item quantity="other">%1$d searches</item>
+    </plurals>
+    <plurals name="data_amount_backups">
+        <item quantity="one">%1$d backup</item>
+        <item quantity="other">%1$d backups</item>
+    </plurals>
+    <plurals name="data_amount_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="data_clear">Clear</string>
+    <string name="data_clear_launch_counts_message">Most opened sorting starts again from zero.</string>
+    <string name="data_clear_recent_apps_message">Recently used sorting starts again with the next app you open.</string>
+    <string name="data_clear_recent_searches_message">The search window forgets what you searched for.</string>
+    <string name="data_clear_crash_log_message">The log a bug report would share is deleted.</string>
+    <string name="data_clear_icon_cache_message">Icons are drawn again from each app, which can take a moment.</string>
+    <string name="data_clear_auto_backups_message">Every automatic backup is deleted. A new one is taken the next time Supernova starts.</string>
+    <string name="data_clear_shared_files_message">The copies left from sharing are deleted. Anything you already sent is not affected.</string>
+    <string name="data_clear_app_list_message">The drawer lists your apps afresh the next time Supernova starts.</string>
+    <string name="data_clear_recovery_copies_message">The unreadable copies are deleted.</string>
+    <string name="data_clear_keeps">Your home screen and settings stay as they are.</string>
+    <string name="data_cleared">Cleared</string>
+    <string name="data_clear_failed">Couldn\'t clear all of it</string>
+    <string name="data_nothing_to_clear">Nothing to clear</string>
     <string name="about_license_text">Supernova is free software, released under the GNU Affero General Public License v3.0. You may redistribute and modify it under the terms of that license; it comes with no warranty. The full text ships in the LICENSE file of the source repository.</string>
     <string name="section_home_subtitle">Grid, icons, labels and pages</string>
     <string name="section_dock_subtitle">Icons, background and pages</string>

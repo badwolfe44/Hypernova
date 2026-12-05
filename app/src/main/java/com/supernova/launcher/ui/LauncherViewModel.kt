@@ -1917,6 +1917,34 @@ class LauncherViewModel(
 
     suspend fun deleteAutoBackup(file: java.io.File): Boolean = repository.deleteAutoBackup(file)
 
+    // Settings > Data and privacy, all off the main thread: what each kind
+    // amounts to, and clearing one. Nothing here reaches the layout or a
+    // setting.
+    private val localDataFiles by lazy { com.supernova.launcher.data.LocalDataFiles(getApplication()) }
+
+    suspend fun measureLocalData(): Map<com.supernova.launcher.data.LocalData, com.supernova.launcher.data.LocalDataAmount> =
+        withContext(Dispatchers.IO) {
+            preferences.usageAmounts() + com.supernova.launcher.data.LocalData.entries.mapNotNull { kind ->
+                localDataFiles.amount(kind)?.let { kind to it }
+            }
+        }
+
+    // Whether it all went.
+    suspend fun clearLocalData(kind: com.supernova.launcher.data.LocalData): Boolean {
+        val cleared = withContext(Dispatchers.IO) {
+            if (kind.inUsageStore) {
+                preferences.clearUsage(kind)
+                true
+            } else {
+                localDataFiles.clear(kind)
+            }
+        }
+        // The icons held in memory go too, in every open screen, as Labs'
+        // Clear icon cache does.
+        if (kind == com.supernova.launcher.data.LocalData.ICON_CACHE) clearIconCache()
+        return cleared
+    }
+
     suspend fun restoreAutoBackup(file: java.io.File): LauncherRepository.ImportResult =
         importBackup(withContext(Dispatchers.IO) { file.readText() })
 

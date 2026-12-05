@@ -155,6 +155,8 @@ class FolderReorderDrag(
 
     override fun pictureRect(): RectF? = layer.visualRect()
 
+    override fun areaRect(): Rect = card.screenRect()
+
     // The home drag has taken over, with a picture of its own; the card
     // goes with it, so the tiles stay as they are.
     override fun handOff() {

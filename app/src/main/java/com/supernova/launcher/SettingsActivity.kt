@@ -957,8 +957,11 @@ class SettingsActivity : AppCompatActivity() {
                         if (!searchActive) render()
                     }
                     binding.settingsRecycler.followLauncherAnimations(state.prefs)
-                    adapter.updatePrefs(state.prefs)
+                    // Before the rows render: another pack's count is
+                    // dropped first, so Pack coverage says Counting rather
+                    // than the old pack's number under the new one's name.
                     followPackCoverage()
+                    adapter.updatePrefs(state.prefs)
                     groupsPane?.refresh()
                     bindPreviewPane(currentSection)
                     applySettingsSurface(state.prefs)

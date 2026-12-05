@@ -512,7 +512,10 @@ class IconPackRepository(private val context: Context) {
                 .also { pack.ids = it }
         }
         return IconPackCoverage.of(apps, byApp, calendars) { name ->
-            ids?.containsKey(name) ?: (pack.resources.getIdentifier(name, "drawable", packPackage) != 0)
+            // As the applied pack resolves a name (drawableByName): the id
+            // table first, else by name, as a walk that stopped at a gap in
+            // the ids can miss a drawable the pack still ships.
+            ids?.containsKey(name) == true || pack.resources.getIdentifier(name, "drawable", packPackage) != 0
         }
     }
 

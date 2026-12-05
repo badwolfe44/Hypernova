@@ -18,9 +18,11 @@ object LatinNames {
     // The Latin form of a folded name, or null when it has none.
     fun of(folded: String): String? = forms[folded]
 
-    // Works out the names not seen before. `transliterate` is the platform's
-    // own unless a test hands in fixed strings.
-    fun warm(labels: Collection<String>, transliterate: (String) -> String? = ::platform) {
+    // Works out the names not seen before, and says whether any came out: a
+    // query already showing is then worth running again. `transliterate` is
+    // the platform's own unless a test hands in fixed strings.
+    fun warm(labels: Collection<String>, transliterate: (String) -> String? = ::platform): Boolean {
+        var added = false
         for (label in labels) {
             if (!needsLatin(label)) continue
             val key = AppMatcher.fold(label)
@@ -29,7 +31,12 @@ object LatinNames {
             // Nothing new to match against: leave it out.
             if (latin.isNullOrEmpty() || AppMatcher.fold(latin) == key) continue
             forms[key] = latin
+            // The drawer matches the lower-cased label, which can fold to
+            // something else: a final sigma, or İ with its dot kept apart.
+            forms.putIfAbsent(AppMatcher.fold(label.lowercase()), latin)
+            added = true
         }
+        return added
     }
 
     internal fun clear() = forms.clear()
@@ -46,24 +53,30 @@ object LatinNames {
         return false
     }
 
-    // A space after each Han character that something follows, so each
-    // syllable comes out as its own word.
+    // A space on each side of a Han character, so each syllable comes out as
+    // its own word, apart from any letters next to it too: "QQ音乐" is
+    // "QQ yin yue", which "yy" finds.
     internal fun spaceHan(label: String): String {
         val out = StringBuilder(label.length * 2)
         var i = 0
         while (i < label.length) {
             val cp = label.codePointAt(i)
+            val han = Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN
+            if (han && out.isNotEmpty() && !out.last().isWhitespace()) out.append(' ')
             out.appendCodePoint(cp)
             i += Character.charCount(cp)
-            if (i < label.length && Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN) out.append(' ')
+            if (i < label.length && han) out.append(' ')
         }
         return out.toString()
     }
 
-    // One space between words, none at the ends.
-    internal fun tidy(text: String): String = text.trim().replace(WHITESPACE, " ")
+    // One space between words, none at the ends, and no apostrophes or quote
+    // marks: the soft and hard signs come out as those ("al'fa-bank" for
+    // Альфа-Банк), and "alfab" should find it as it is spelt in Latin.
+    internal fun tidy(text: String): String = text.replace(MARKS, "").trim().replace(WHITESPACE, " ")
 
     private val WHITESPACE = Regex("\\s+")
+    private val MARKS = Regex("['\"`´ʹʺʻʼʽ‘’“”′″]")
 
     // The transliterator is costly to make and not safe to share between
     // threads: one, made on first use and used under a lock.

@@ -1996,6 +1996,16 @@ class LauncherActivity :
                 }
             }
         }
+        // A query typed before the Latin forms of names in other scripts were
+        // ready runs again once they are, in the drawer and the search window.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.latinNamesGeneration.collect {
+                    if (::drawer.isInitialized) drawer.refilter()
+                    if (::search.isInitialized) search.refresh()
+                }
+            }
+        }
 
         // Page 0's outer edge (the left, or the right in a right-to-left
         // layout, where the feed parks - FeedSide) draws no overscroll glow:

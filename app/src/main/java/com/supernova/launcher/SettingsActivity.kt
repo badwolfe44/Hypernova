@@ -1991,15 +1991,24 @@ class SettingsActivity : AppCompatActivity() {
         runLogged("ask for device admin") { deviceAdminLauncher.launch(intent) }
     }
 
-    private fun showAutoBackups() {
-        val backups = viewModel.autoBackups()
-        if (backups.isEmpty()) {
-            Toast.makeText(this, R.string.no_auto_backups, Toast.LENGTH_SHORT).show()
-            return
+    // afterDelete: reopened once an entry was deleted, so the list shows
+    // what is left; an emptied list just closes, the toast said why.
+    private fun showAutoBackups(afterDelete: Boolean = false) {
+        lifecycleScope.launch {
+            val backups = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { viewModel.autoBackups() }
+            if (isFinishing || isDestroyed) return@launch
+            if (backups.isEmpty()) {
+                if (!afterDelete) Toast.makeText(this@SettingsActivity, R.string.no_auto_backups, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            showAutoBackups(backups)
         }
+    }
+
+    private fun showAutoBackups(backups: List<java.io.File>) {
         val format = java.text.DateFormat.getDateTimeInstance()
         val labels = backups.map { file ->
-            val stamp = file.name.removePrefix("layout-").removeSuffix(".json").toLongOrNull()
+            val stamp = com.supernova.launcher.data.autoBackupStamp(file.name)
             if (stamp != null) format.format(java.util.Date(stamp)) else file.name
         }.toTypedArray()
 
@@ -2007,6 +2016,7 @@ class SettingsActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.restore_backup_q)
                 .setMessage(labels[which])
+                .setNeutralButton(R.string.delete_backup) { _, _ -> confirmDeleteAutoBackup(backups[which], labels[which]) }
                 .setPositiveButton(R.string.restore) { _, _ ->
                     lifecycleScope.launch {
                         // Seen through if the screen is recreated part way (a
@@ -2033,6 +2043,31 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
+    }
+
+    private fun confirmDeleteAutoBackup(file: java.io.File, label: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.delete_backup_q)
+            .setMessage(getString(R.string.delete_backup_message, label))
+            .setPositiveButton(R.string.delete_backup) { _, _ ->
+                lifecycleScope.launch {
+                    val deleted = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        runLogged("delete automatic backup") { viewModel.deleteAutoBackup(file) }.getOrDefault(false)
+                    }
+                    if (isFinishing || isDestroyed) return@launch
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        if (deleted) R.string.backup_deleted else R.string.backup_delete_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    // The row's "Latest" date follows, and the list reopens on
+                    // what is left.
+                    render()
+                    showAutoBackups(afterDelete = true)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     // Share a fresh export through a chooser. The payload is staged in

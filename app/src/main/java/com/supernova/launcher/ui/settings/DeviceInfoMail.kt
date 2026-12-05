@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import com.supernova.launcher.R
 import com.supernova.launcher.SupernovaApp
 import com.supernova.launcher.data.LauncherPrefs
+import java.net.URLEncoder
 
 // About > Send device info (#36): the person's mail app opens on a draft
 // with no recipient, its body holding what a report needs - the versions,
@@ -76,12 +77,22 @@ object DeviceInfoMail {
             lines.joinToString("\n") { (label, value) -> s(R.string.device_info_line, s(label), value) } + "\n"
     }
 
+    // A mailto: link with no recipient that carries the subject and body
+    // itself (RFC 6068), each percent-encoded as UTF-8 with spaces as %20.
+    // Some mail apps read only the link and ignore a SENDTO's extras.
+    fun mailtoUri(subject: String, body: String): String {
+        fun enc(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+        return "mailto:?subject=${enc(subject)}&body=${enc(body)}"
+    }
+
     // The row's tap: the mail app on a fresh draft, or a short note when
-    // the phone has none.
+    // the phone has none. The subject and body go both in the link and in
+    // the extras, so a mail app that reads either one fills the draft.
     fun send(context: Context, prefs: LauncherPrefs, packLabel: (String) -> String) {
         val body = body(details(context, prefs, packLabel)) { id, args -> context.getString(id, *args) }
-        val draft = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
-            .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.device_info_subject))
+        val subject = context.getString(R.string.device_info_subject)
+        val draft = Intent(Intent.ACTION_SENDTO, mailtoUri(subject, body).toUri())
+            .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, body)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {

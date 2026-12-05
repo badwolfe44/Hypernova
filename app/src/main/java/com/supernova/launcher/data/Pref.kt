@@ -226,6 +226,7 @@ object Pref {
     val drawerFoldersFirst = bool("drawer_folders_first")
     val smartFolders = bool("smart_folders")
     val smartFoldersDismissed = textSet("smart_folders_dismissed")
+    val smartCategoryApps = textSet("smart_category_apps")
     val drawerIconScale = float("drawer_icon_scale", ICON_SCALE_MIN..ICON_SCALE_MAX)
     val drawerPaddingH = int("drawer_padding_h", 0..DESKTOP_PADDING_MAX)
     val drawerPaddingV = int("drawer_padding_v", 0..DESKTOP_PADDING_MAX)

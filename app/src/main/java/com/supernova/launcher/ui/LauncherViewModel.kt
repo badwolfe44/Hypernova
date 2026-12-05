@@ -1804,6 +1804,31 @@ class LauncherViewModel(
         }
     }
 
+    // An app's smart-folder category from its Edit sheet: one of the
+    // categories, or null for Automatic. With Smart folders on, the folders
+    // are sorted again at once, so the app moves to its new folder.
+    fun setSmartCategory(app: LaunchableApp, category: com.supernova.launcher.data.SmartCategory?) {
+        val key = hiddenKey(app)
+        launchWrite {
+            preferences.update(Pref.smartCategoryApps) {
+                com.supernova.launcher.data.SmartCategoryPicks.with(it.smartCategoryApps, key, category)
+            }
+            val prefs = preferences.snapshot()
+            if (prefs.smartFolders) regenerateSmartFolders(pickEntries = prefs.smartCategoryApps)
+        }
+    }
+
+    // The category the user picked for the app, or null for Automatic.
+    fun smartCategoryPick(app: LaunchableApp): com.supernova.launcher.data.SmartCategory? =
+        com.supernova.launcher.data.SmartCategoryPicks.pickOf(state.value.prefs.smartCategoryApps, hiddenKey(app))
+
+    // The category the app would have with no pick (a binder call: off the
+    // main thread).
+    suspend fun automaticSmartCategory(app: LaunchableApp): com.supernova.launcher.data.SmartCategory? =
+        withContext(Dispatchers.Default) {
+            com.supernova.launcher.data.AppCategories.categoryOf(app.packageName, catalog.appCategory(app.packageName))
+        }
+
     // freshInstall: the one pass a new install makes as the wizard opens (see
     // seedDefaultLayout). It creates only the folders that start small; the
     // bigger categories are dismissed, as if the user had deleted them, so
@@ -1811,8 +1836,16 @@ class LauncherViewModel(
     // they grow as apps install, and turning Smart Folders on again brings
     // the big ones back too.
     // listed: the apps as just enumerated, when the caller has them.
-    private suspend fun regenerateSmartFolders(freshInstall: Boolean = false, listed: List<LaunchableApp>? = null) {
+    // An app's picked category (its Edit sheet) wins over the automatic one,
+    // and a category holding a picked app gets its folder however few apps
+    // it has: the user asked for that folder.
+    private suspend fun regenerateSmartFolders(
+        freshInstall: Boolean = false,
+        listed: List<LaunchableApp>? = null,
+        pickEntries: Set<String> = state.value.prefs.smartCategoryApps
+    ) {
         val generated = withContext(Dispatchers.Default) {
+            val picks = com.supernova.launcher.data.SmartCategoryPicks.decode(pickEntries)
             val hidden = state.value.prefs.hiddenApps
             // Fresh enumeration: the install hook fires before appsFlow updates.
             val apps = (listed ?: catalog.listLaunchableApps()).filterNot { it.privateSpace || hiddenKey(it) in hidden }
@@ -1828,12 +1861,14 @@ class LauncherViewModel(
             apps.forEach { app ->
                 val key = hiddenKey(app)
                 if (key in claimed) return@forEach
-                val category = com.supernova.launcher.data.AppCategories.categoryOf(
-                    app.packageName, catalog.appCategory(app.packageName)
-                ) ?: return@forEach
+                val category = com.supernova.launcher.data.SmartCategoryPicks.resolve(picks, key) {
+                    com.supernova.launcher.data.AppCategories.categoryOf(app.packageName, catalog.appCategory(app.packageName))
+                } ?: return@forEach
                 byCategory.getOrPut(category) { mutableSetOf() }.add(key)
             }
-            byCategory.filterValues { it.size >= SMART_FOLDER_MIN_APPS }.map { (category, members) ->
+            byCategory.filter { (category, members) ->
+                members.size >= SMART_FOLDER_MIN_APPS || members.any { picks[it] == category }
+            }.map { (category, members) ->
                 DrawerGroup(
                     name = getApplication<Application>()
                         .getString(com.supernova.launcher.ui.settings.EnumLabels.of(category)),

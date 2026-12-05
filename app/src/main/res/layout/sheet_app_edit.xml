@@ -403,6 +403,23 @@
                     android:id="@+id/drawerGroupsValue"
                     style="@style/SheetRowValue" />
             </LinearLayout>
+
+            <!-- The smart folder the app is sorted into: Automatic, or a
+                 category of the user's pick. Only for an app, while Smart
+                 folders is on. -->
+            <LinearLayout
+                android:id="@+id/smartCategoryRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/smart_category" />
+
+                <TextView
+                    android:id="@+id/smartCategoryValue"
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

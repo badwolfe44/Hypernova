@@ -228,6 +228,9 @@
     <string name="category_food">Food</string>
     <string name="category_shopping">Shopping</string>
     <string name="category_travel">Trips</string>
+    <string name="smart_category">Smart folder</string>
+    <string name="smart_category_automatic">Automatic</string>
+    <string name="smart_category_automatic_is">Automatic (%1$s)</string>
     <string name="drawer_icon_scale">Icon size</string>
     <string name="drawer_bg_opacity">Background opacity</string>
     <string name="drawer_fast_scroller">Fast scroller</string>

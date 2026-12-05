@@ -11,7 +11,9 @@ import com.supernova.launcher.data.AppOverride
 import com.supernova.launcher.data.GalleryIconCodec
 import com.supernova.launcher.data.IconSearch
 import com.supernova.launcher.data.LaunchableApp
+import com.supernova.launcher.data.SmartCategory
 import com.supernova.launcher.databinding.SheetAppEditBinding
+import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.databinding.SheetIconPickerBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -126,6 +128,7 @@ object AppEditSheet {
         app ?: return
 
         val groups = DrawerGroupsPick.forSheet(context, viewModel, app, fromDrawer, binding)
+        val category = SmartCategoryRow.bind(context, scope, viewModel, app, binding)
 
         // Reset clears the icon and name edits in the sheet, not the groups:
         // those are where the app lives, as Select apps sets them. Like
@@ -138,6 +141,7 @@ object AppEditSheet {
         binding.saveButton.setOnClickListener {
             save(viewModel, app, placed, draft.edit().takeUnless { it.isEmpty() })
             groups?.save()
+            category?.save()
             dialog.dismiss()
         }
 
@@ -247,6 +251,65 @@ object AppEditSheet {
                 draft.photo = null
                 draft.refresh()
             }
+        }
+    }
+}
+
+// The Edit sheet's Smart folder row: Automatic (naming the category the app
+// gets on its own) or one of the categories. Like the sheet's other rows the
+// pick lands with Save; it is the app's, whichever copy's sheet set it.
+private class SmartCategoryRow private constructor(
+    private val viewModel: LauncherViewModel,
+    private val app: LaunchableApp,
+    private val saved: SmartCategory?
+) {
+    var picked: SmartCategory? = saved
+
+    fun save() {
+        if (picked != saved) viewModel.setSmartCategory(app, picked)
+    }
+
+    companion object {
+        // Null while Smart folders is off: there is no folder to sort into.
+        fun bind(
+            context: Context,
+            scope: CoroutineScope,
+            viewModel: LauncherViewModel,
+            app: LaunchableApp,
+            binding: SheetAppEditBinding
+        ): SmartCategoryRow? {
+            if (!viewModel.state.value.prefs.smartFolders) return null
+            val row = SmartCategoryRow(viewModel, app, viewModel.smartCategoryPick(app))
+            var automatic: SmartCategory? = null
+            fun automaticLabel(): String = automatic?.let {
+                context.getString(R.string.smart_category_automatic_is, context.getString(EnumLabels.of(it)))
+            } ?: context.getString(R.string.smart_category_automatic)
+            fun render() {
+                binding.smartCategoryValue.text =
+                    row.picked?.let { context.getString(EnumLabels.of(it)) } ?: automaticLabel()
+            }
+            binding.smartCategoryRow.visibility = android.view.View.VISIBLE
+            render()
+            scope.launch {
+                automatic = viewModel.automaticSmartCategory(app)
+                render()
+            }
+            binding.smartCategoryRow.setOnClickListener {
+                val choices = listOf<SmartCategory?>(null) + SmartCategory.entries
+                val labels = choices.map { choice ->
+                    choice?.let { context.getString(EnumLabels.of(it)) } ?: automaticLabel()
+                }
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.smart_category)
+                    .setSingleChoiceItems(labels.toTypedArray(), choices.indexOf(row.picked)) { dialog, which ->
+                        dialog.dismiss()
+                        row.picked = choices[which]
+                        render()
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .showTracked()
+            }
+            return row
         }
     }
 }

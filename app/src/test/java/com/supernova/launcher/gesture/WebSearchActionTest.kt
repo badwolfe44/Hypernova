@@ -37,7 +37,7 @@ class WebSearchActionTest {
 
     @Test
     fun routesTryWebSearchThenGlobalSearchThenTheGoogleApp() {
-        val routes = WebSearchRoutes.routes("com.example.search/.GlobalSearch")
+        val routes = WebSearchRoutes.routes { "com.example.search/.GlobalSearch" }.toList()
         assertEquals(
             listOf(
                 WebSearchRoutes.Route("android.intent.action.WEB_SEARCH"),
@@ -54,7 +54,19 @@ class WebSearchActionTest {
             WebSearchRoutes.Route("android.intent.action.WEB_SEARCH"),
             WebSearchRoutes.Route("android.search.action.GLOBAL_SEARCH", packageName = WebSearchRoutes.GOOGLE_APP)
         )
-        assertEquals(expected, WebSearchRoutes.routes(null))
-        assertEquals(expected, WebSearchRoutes.routes(""))
+        assertEquals(expected, WebSearchRoutes.routes { null }.toList())
+        assertEquals(expected, WebSearchRoutes.routes { "" }.toList())
+    }
+
+    // The global search lookup is a system call; when the first route starts
+    // it must not run at all.
+    @Test
+    fun globalSearchIsOnlyLookedUpAfterTheFirstRoute() {
+        var lookups = 0
+        val routes = WebSearchRoutes.routes { lookups++; "com.example.search/.GlobalSearch" }
+        assertEquals(WebSearchRoutes.Route("android.intent.action.WEB_SEARCH"), routes.first())
+        assertEquals(0, lookups)
+        assertEquals(3, routes.toList().size)
+        assertEquals(1, lookups)
     }
 }

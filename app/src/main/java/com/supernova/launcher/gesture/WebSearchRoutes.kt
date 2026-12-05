@@ -16,11 +16,13 @@ object WebSearchRoutes {
     // ("pkg/cls") when set.
     data class Route(val action: String, val packageName: String? = null, val component: String? = null)
 
-    // globalSearch: the system's global search activity as "pkg/cls", or
-    // null when the phone names none.
-    fun routes(globalSearch: String?): List<Route> = listOfNotNull(
-        Route(Intent.ACTION_WEB_SEARCH),
-        globalSearch?.takeIf { it.contains('/') }?.let { Route(SearchManager.INTENT_ACTION_GLOBAL_SEARCH, component = it) },
-        Route(SearchManager.INTENT_ACTION_GLOBAL_SEARCH, packageName = GOOGLE_APP)
-    )
+    // globalSearch: looks up the system's global search activity as
+    // "pkg/cls", or null when the phone names none. That lookup is a call to
+    // the system, so the routes are built lazily: it only runs once the
+    // phone's web search has failed to start.
+    fun routes(globalSearch: () -> String?): Sequence<Route> = sequence {
+        yield(Route(Intent.ACTION_WEB_SEARCH))
+        globalSearch()?.takeIf { it.contains('/') }?.let { yield(Route(SearchManager.INTENT_ACTION_GLOBAL_SEARCH, component = it)) }
+        yield(Route(SearchManager.INTENT_ACTION_GLOBAL_SEARCH, packageName = GOOGLE_APP))
+    }
 }

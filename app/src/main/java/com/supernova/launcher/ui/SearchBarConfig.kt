@@ -146,6 +146,14 @@ data class SearchBarConfig(
         shadow = feed.shadow ?: desktop.shadow
     )
 
+    // The feed's radius as its slider sets it. While the feed follows the
+    // home bar, a value equal to the one it already shows (the bar touched
+    // and let go, or stepped back to where it was) keeps it following, so
+    // a later change to the home bar's radius still reaches the feed.
+    fun withFeedRadius(radius: Int): SearchBarConfig =
+        if (feed.radius == null && radius == desktop.radius.coerceIn(0, DesktopSearchBarConfig.MAX_RADIUS)) this
+        else copy(feed = feed.copy(radius = radius))
+
     fun encode(): String = if (this == DEFAULT) "" else json.encodeToString(serializer(), this)
 
     companion object {

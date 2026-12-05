@@ -247,6 +247,8 @@
     <string name="drawer_work_tab">Separate Work tab</string>
     <string name="drawer_default_tab">Default tab</string>
     <string name="drawer_hide_all_tab">Hide the All tab</string>
+    <string name="drawer_top_rows_on_default_tab">Top rows on default tab</string>
+    <string name="drawer_top_rows_on_default_tab_summary">Show recent apps, frequent shortcuts and drawer cards at the top of the default tab</string>
     <string name="edit">Edit</string>
     <string name="hide_label">Hide label</string>
     <string name="change_icon">Change icon</string>

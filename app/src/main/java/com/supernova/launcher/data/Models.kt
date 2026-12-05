@@ -336,6 +336,10 @@ data class LauncherPrefs(
     // implicit All tab is suppressed once groups exist.
     val drawerDefaultTab: String = "",
     val drawerHideAllTab: Boolean = false,
+    // With the All tab hidden, the default tab shows All's top rows (recent
+    // apps, frequent shortcuts, drawer cards). Off: they show nowhere then,
+    // as before.
+    val drawerTopRowsOnDefaultTab: Boolean = false,
     val labelSize: Int = 12,
     // Per-context (dock/drawer/folder) label overrides as one JSON document
     // (see ui/LabelConfig); "" = every context inherits the desktop labels.

@@ -1312,6 +1312,15 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.drawerHideAllTab, it) },
                     visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
                 ),
+                // All's recent apps, shortcuts and cards, which go with it,
+                // on the default tab instead.
+                SettingItem.Toggle(
+                    R.string.drawer_top_rows_on_default_tab,
+                    get = { it.drawerTopRowsOnDefaultTab },
+                    set = { viewModel.set(Pref.drawerTopRowsOnDefaultTab, it) },
+                    visibleIf = { it.drawerHideAllTab && viewModel.drawerTabGroups().isNotEmpty() },
+                    subtitle = R.string.drawer_top_rows_on_default_tab_summary
+                ),
                 SettingItem.Row(
                     R.string.hidden_apps,
                     subtitle = { _ ->

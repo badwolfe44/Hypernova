@@ -185,6 +185,9 @@ class DrawerController(
     // as the drawer opening.
     private var suppressExpandCallback = false
     private var selectedTab: Any? = null
+    // With the All tab hidden, the default tab's tag (DrawerTopRows): it
+    // takes All's top rows while Top rows on default tab is on.
+    private var topRowsStandIn: Any? = null
     // The tab showing, by position, so a newly picked one knows which side
     // it slides in from; -1 before the bar has one.
     private var shownTabIndex = -1
@@ -373,8 +376,12 @@ class DrawerController(
     }
 
     private fun recordHeaderHeight(px: Int) {
-        if (selectedTab == null) allHeaderPx = px else tabHeaderPx = px
+        if (showsTopRows(selectedTab)) allHeaderPx = px else tabHeaderPx = px
     }
+
+    // The All tab, or the default tab standing in for a hidden All.
+    private fun showsTopRows(tab: Any?): Boolean =
+        DrawerTopRows.shownOn(tab, topRowsStandIn, viewModel.state.value.prefs.drawerTopRowsOnDefaultTab)
 
     // The tab's apps, laid out as the drawer's list lays them out, from the
     // top, as a tab picked shows them.
@@ -384,7 +391,8 @@ class DrawerController(
         val adapter = peekAdapter ?: return
         val columns = if (currentStyle == DrawerStyle.VERTICAL_GRID) columnCount(prefs) else 1
         // The All tab's header from its snapshot, or room for it.
-        val snapshot = allHeaderSnapshot.takeIf { tab == null && allHeaderPx > 0 && it?.height == allHeaderPx }
+        val topRows = showsTopRows(tab)
+        val snapshot = allHeaderSnapshot.takeIf { topRows && allHeaderPx > 0 && it?.height == allHeaderPx }
         if (snapshot != null) {
             peekHeader.setImageBitmap(snapshot)
             // The holder it rides in is a FrameLayout, which measures with
@@ -396,7 +404,7 @@ class DrawerController(
         adapter.setHeader(if (snapshot != null) peekHeader else null)
         val header = when {
             snapshot != null -> 0
-            tab == null -> allHeaderPx
+            topRows -> allHeaderPx
             else -> tabHeaderPx
         }
         peek.setPadding(list.paddingLeft, list.paddingTop + header, list.paddingRight, list.paddingBottom)
@@ -1085,7 +1093,7 @@ class DrawerController(
                     selectedTab = tab.tag
                     return
                 }
-                if (selectedTab == null) snapshotAllHeader()
+                if (showsTopRows(selectedTab)) snapshotAllHeader()
                 selectedTab = tab.tag
                 // Another tab's list replaces this one outright, from its top.
                 submit(replace = true)
@@ -2227,7 +2235,7 @@ class DrawerController(
     // main thread, as asking the apps for shortcuts and icons is not free:
     // the row keeps what it shows until the new pills arrive.
     private fun updateFrequentShortcuts(prefs: LauncherPrefs, searching: Boolean) {
-        if (!prefs.drawerFrequentShortcuts || selectedTab != null || searching) {
+        if (!prefs.drawerFrequentShortcuts || !showsTopRows(selectedTab) || searching) {
             shortcutsShown = false
             return
         }
@@ -2279,12 +2287,17 @@ class DrawerController(
     private var cardsShown = false
     private var cardsKey: String? = null
 
-    // The drawer cards: on the All tab only, and not while a query filters
+    // The drawer cards: on the All tab only (or the tab standing in for a
+    // hidden All, showsTopRows), and not while a query filters
     // the list; rebuilt only when what they show has changed.
     private fun updateCards() {
         val host = cardHost
         val searching = !binding.drawerSearch.text.isNullOrBlank()
-        val cards = if (host == null || !cardsShown || selectedTab != null || searching) emptyList() else host.cards()
+        val cards = if (host == null || !cardsShown || !showsTopRows(selectedTab) || searching) {
+            emptyList()
+        } else {
+            host.cards()
+        }
         if (cards.isEmpty()) {
             if (cardsContainer.isNotEmpty()) cardsContainer.removeAllViews()
             cardsKey = null
@@ -2323,7 +2336,7 @@ class DrawerController(
         val prefs = viewModel.state.value.prefs
         val searching = !binding.drawerSearch.text.isNullOrBlank()
         updateFrequentShortcuts(prefs, searching)
-        if (!prefs.drawerFrequentRow || selectedTab != null || searching) {
+        if (!prefs.drawerFrequentRow || !showsTopRows(selectedTab) || searching) {
             setFrequentRowVisible(prefs, false, list = !searching)
             return
         }
@@ -2577,6 +2590,7 @@ class DrawerController(
             tabs.visibility = View.GONE
             applyInsetPadding()
             shownTabIndex = -1
+            topRowsStandIn = null
             if (selectedTab != null) {
                 selectedTab = null
                 if (populated) submit()
@@ -2613,9 +2627,9 @@ class DrawerController(
         // The default tab is stored by the group's id (its name, for one
         // from before ids).
         val defaultId = prefs.drawerDefaultTab.takeIf { it.isNotEmpty() }
-        val target = kept
-            ?: defaultId?.let { id -> indexOf { it is DrawerGroup && it.id == id } }
-            ?: 0
+        val defaultIndex = defaultId?.let { id -> indexOf { it is DrawerGroup && it.id == id } } ?: 0
+        val target = kept ?: defaultIndex
+        topRowsStandIn = DrawerTopRows.standIn(hideAll, tabs.getTabAt(defaultIndex)?.tag)
         rebuildingTabs = true
         try {
             tabs.getTabAt(target)?.select()

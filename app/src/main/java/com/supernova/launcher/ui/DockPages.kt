@@ -14,6 +14,8 @@ import android.view.animation.Interpolator
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import androidx.core.view.isEmpty
+import com.supernova.launcher.data.ContainerType
+import com.supernova.launcher.data.LauncherItem
 
 // Where each dock page sits. Page 0, the dock a one-page dock has and the one
 // Home brings back, is drawn in the middle; the pages added after it go right,
@@ -47,6 +49,15 @@ object DockPages {
     // the right, -1 from the left, 0 when it is the same page.
     fun direction(from: Int, to: Int, pages: Int): Int =
         position(to, pages).compareTo(position(from, pages))
+
+    // The rank an app added from a menu (Add to Dock) takes: the first free
+    // slot, the main page's from left to right and then each added page's in
+    // turn. Null when every slot of every page is taken, or there is no dock.
+    fun firstFreeRank(items: List<LauncherItem>, dockCount: Int, pages: Int): Int? {
+        if (dockCount <= 0) return null
+        val taken = items.filter { it.container == ContainerType.DOCK }.map { it.rank }.toSet()
+        return (0 until dockCount * pages.coerceAtLeast(1)).firstOrNull { it !in taken }
+    }
 }
 
 // The dock's page turn: the page that was showing slides out one way while the

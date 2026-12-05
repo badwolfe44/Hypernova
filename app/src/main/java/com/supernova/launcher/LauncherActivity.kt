@@ -2651,10 +2651,20 @@ class LauncherActivity :
                             last.model.appOverrides != state.model.appOverrides)
                     ) {
                         search.refresh()
-                    } else if (last != null && last.pausedWorkProfiles != state.pausedWorkProfiles) {
+                    } else if (last != null && (last.pausedWorkProfiles != state.pausedWorkProfiles ||
+                            last.iconGeneration != state.iconGeneration)
+                    ) {
                         // Work apps pausing or turning back on greys or
-                        // restores their icons in the results.
+                        // restores their icons in the results, as do
+                        // icons drawn anew: Greyscale icons' hours starting
+                        // or ending while results show (#121), say.
                         search.refresh()
+                    }
+                    // An open folder card's icons bind again with the rest:
+                    // the card stays open as Greyscale icons' hours start or
+                    // end (#121), and turns grey or back with the home screen.
+                    if (last != null && last.iconGeneration != state.iconGeneration) {
+                        activeFolderAdapter?.refreshIcons()
                     }
                     // A new page count or looping gives the pager's position
                     // another meaning: back to the page that was showing,

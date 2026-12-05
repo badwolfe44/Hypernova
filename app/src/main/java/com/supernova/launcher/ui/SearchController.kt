@@ -81,6 +81,10 @@ class SearchController(
     // icon. onOpenFolder opens it.
     private val privateSpaceLabel: () -> String? = { null },
     private val privateSpaceIcon: () -> android.graphics.drawable.Drawable? = { null },
+    // Search's Unlock to show hidden apps row (#117): its icon, offered
+    // while the hidden apps are locked out of search. onOpenFolder asks for
+    // the screen lock; search stays open to show them.
+    private val hiddenAppsIcon: () -> android.graphics.drawable.Drawable? = { null },
     // A small menu on a long-pressed result (#119: Pin to search), built by
     // the activity as its item menus are.
     private val showMenu: (View, (SupernovaPopupMenu) -> Unit) -> Unit = { _, _ -> }
@@ -537,6 +541,11 @@ class SearchController(
             appProvider,
             com.supernova.launcher.search.FolderSearchProvider(folderHits, folderIcon),
             com.supernova.launcher.search.PrivateSpaceSearchProvider(privateSpaceLabel, privateSpaceIcon),
+            com.supernova.launcher.search.HiddenAppsSearchProvider(
+                locked = { viewModel.hiddenAppsSearchLocked() },
+                label = { context.getString(R.string.hidden_apps_search_unlock) },
+                icon = hiddenAppsIcon
+            ),
             com.supernova.launcher.search.CardSearchProvider { viewModel.feedCards() },
             WebSearchProvider(
                 provider = { com.supernova.launcher.search.WebEngine.of(viewModel.state.value.prefs) },
@@ -801,7 +810,7 @@ class SearchController(
         },
         onFolder = { folder ->
             onOpenFolder(folder)
-            surface.dismiss()
+            if (!folder.hiddenApps) surface.dismiss()
         },
         onAppInfo = { app ->
             onAppInfo(app)

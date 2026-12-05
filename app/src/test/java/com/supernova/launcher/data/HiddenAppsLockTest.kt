@@ -53,10 +53,48 @@ class HiddenAppsLockTest {
 
     @Test
     fun `it asks only with the switch on, a screen lock and no unlock yet`() {
-        assertTrue(HiddenAppsLock.asks(lockOn = true, deviceSecure = true, unlocked = false))
-        assertFalse(HiddenAppsLock.asks(lockOn = false, deviceSecure = true, unlocked = false))
-        assertFalse(HiddenAppsLock.asks(lockOn = true, deviceSecure = false, unlocked = false))
-        assertFalse(HiddenAppsLock.asks(lockOn = true, deviceSecure = true, unlocked = true))
+        assertTrue(HiddenAppsLock.asks(lockOn = true, unlocked = false) { true })
+        assertFalse(HiddenAppsLock.asks(lockOn = false, unlocked = false) { true })
+        assertFalse(HiddenAppsLock.asks(lockOn = true, unlocked = false) { false })
+        assertFalse(HiddenAppsLock.asks(lockOn = true, unlocked = true) { true })
+    }
+
+    @Test
+    fun `with the switch off or unlocked, asking doesn't look up the screen lock`() {
+        var looked = 0
+        HiddenAppsLock.asks(lockOn = false, unlocked = false) { looked++; true }
+        HiddenAppsLock.asks(lockOn = true, unlocked = true) { looked++; true }
+        assertEquals(0, looked)
+    }
+
+    @Test
+    fun `the screen lock is looked up once while the launcher stays in front`() {
+        val session = HiddenAppsLock.Session()
+        var looked = 0
+        session.started()
+        assertTrue(session.deviceSecure { looked++; true })
+        assertTrue(session.deviceSecure { looked++; false })
+        assertEquals(1, looked)
+
+        // Off to the phone's settings and back: looked up afresh.
+        session.stopped(changingConfigurations = false)
+        session.started()
+        assertFalse(session.deviceSecure { looked++; false })
+        assertEquals(2, looked)
+    }
+
+    @Test
+    fun `search offers its unlock row only while hidden apps are locked out of it`() {
+        assertTrue(HiddenAppsLock.searchAsks(true, anyHidden = true, lockOn = true, unlocked = false) { true })
+        // Search hidden apps off, or nothing hidden: nothing to unlock.
+        assertFalse(HiddenAppsLock.searchAsks(false, anyHidden = true, lockOn = true, unlocked = false) { true })
+        assertFalse(HiddenAppsLock.searchAsks(true, anyHidden = false, lockOn = true, unlocked = false) { true })
+        // Switch off, already unlocked, or no screen lock: they show already.
+        assertFalse(HiddenAppsLock.searchAsks(true, anyHidden = true, lockOn = false, unlocked = false) { true })
+        assertFalse(HiddenAppsLock.searchAsks(true, anyHidden = true, lockOn = true, unlocked = true) { true })
+        assertFalse(HiddenAppsLock.searchAsks(true, anyHidden = true, lockOn = true, unlocked = false) { false })
+        // Not read yet: counted as on.
+        assertTrue(HiddenAppsLock.searchAsks(true, anyHidden = true, lockOn = null, unlocked = false) { true })
     }
 
     @Test

@@ -1723,6 +1723,16 @@ class LauncherViewModel(
         return sortedApps(withOverrides(state.value.apps.filter { it.privateSpace && hiddenKey(it) !in hidden }))
     }
 
+    // Search's Unlock to show hidden apps row (#117): Search hidden apps
+    // on, apps hidden, and Require unlock to show hidden apps keeping them
+    // out of search until the screen lock is confirmed.
+    fun hiddenAppsSearchLocked(): Boolean {
+        val prefs = state.value.prefs
+        return com.supernova.launcher.data.HiddenAppsLock.searchAsks(
+            prefs.searchHiddenApps, prefs.hiddenApps.isNotEmpty(), hiddenAppsLockState.value, HiddenAppsGate.unlocked
+        ) { HiddenAppsGate.deviceSecure(getApplication()) }
+    }
+
     // The apps search matches: the drawer's and the unlocked private
     // space's, plus the hidden ones when the user wants them found, and,
     // while Require unlock to show hidden apps is on (#117), once they

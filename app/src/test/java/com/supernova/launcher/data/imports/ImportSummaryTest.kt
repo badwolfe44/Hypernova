@@ -41,6 +41,7 @@ class ImportSummaryTest {
         // Real page numbers keep the empty ones between.
         assertEquals(3, summary.pages)
         assertEquals(emptyList<String>(), summary.missingApps)
+        assertEquals(emptyList<String>(), summary.missingWidgetApps)
     }
 
     @Test
@@ -58,7 +59,9 @@ class ImportSummaryTest {
             ForeignGrid()
         )
         val summary = ImportSummary.of(layout, installed = installedOnly("com.mail"))
-        assertEquals(listOf("Gone", "com.blank", "com.weather"), summary.missingApps)
+        assertEquals(listOf("Gone", "com.blank"), summary.missingApps)
+        // A widget of a missing app is left out, not kept greyed.
+        assertEquals(listOf("com.weather"), summary.missingWidgetApps)
     }
 
     @Test
@@ -110,6 +113,8 @@ class ImportSummaryTest {
         // In the order the backup first has each app; one only a shortcut
         // names goes by its package.
         assertEquals(listOf("Gmail", "Calendar", "com.notes"), summary.missingApps)
+        // An app with an icon and a widget: its icon greyed, its widget left out.
+        assertEquals(listOf("Calendar"), summary.missingWidgetApps)
     }
 
     @Test

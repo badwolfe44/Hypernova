@@ -4,19 +4,23 @@ import com.supernova.launcher.data.LauncherRepository
 
 // What another launcher's backup holds, for the dialog that asks before it
 // is restored: its icons, folders and widgets, the home pages they sit on,
-// and the apps among them that are not on this phone (which the restore
-// leaves out). Counted from the backup itself, a drawer folder placed on
-// home with the apps it holds; the import does its own conversion.
+// and the apps among them that are not on this phone (whose icons the
+// restore keeps greyed, #103, and whose widgets it leaves out). Counted from
+// the backup itself, a drawer folder placed on home with the apps it holds;
+// the import does its own conversion.
 internal data class ImportSummary(
     // Apps, shortcuts and actions, those inside folders too.
     val icons: Int,
     val folders: Int,
     val widgets: Int,
     val pages: Int,
-    // The missing apps' names, in the order the backup has them, one per
-    // app; one only a shortcut or a widget names goes by its package, as
-    // does a nameless one.
-    val missingApps: List<String>
+    // The missing apps with an icon in the backup (kept greyed), by name,
+    // in the order the backup has them, one per app; one only a shortcut
+    // or a widget names goes by its package, as does a nameless one.
+    val missingApps: List<String>,
+    // The missing apps with a widget in the backup (left out), named alike;
+    // an app with both an icon and a widget is in both lists.
+    val missingWidgetApps: List<String> = emptyList()
 ) {
     companion object {
         // The backup's main profile is serial 0, which on a secondary user
@@ -31,6 +35,8 @@ internal data class ImportSummary(
             // The app's own name, null until an icon of the app gives it: a
             // shortcut's label ("Compose") or a widget's is not its name.
             val missing = LinkedHashMap<Pair<String, Long>, String?>()
+            val withIcons = HashSet<Pair<String, Long>>()
+            val withWidgets = HashSet<Pair<String, Long>>()
             items.forEach { item ->
                 val pkg = appPackage(item) ?: return@forEach
                 val serial = if (item.userSerial == 0L) ownUserSerial else item.userSerial
@@ -39,16 +45,20 @@ internal data class ImportSummary(
                     if (installed(pkg, serial)) return@forEach
                     missing[key] = null
                 }
+                if (item.kind == ForeignKind.WIDGET) withWidgets += key else withIcons += key
                 if (missing[key] == null && item.kind in NAMES_THE_APP && item.title.isNotBlank()) {
                     missing[key] = item.title
                 }
             }
+            fun names(of: Set<Pair<String, Long>>) =
+                missing.filterKeys { it in of }.map { (key, name) -> name ?: key.first }
             return ImportSummary(
                 icons = items.count { it.kind !in NOT_ICONS },
                 folders = items.count { it.kind == ForeignKind.FOLDER },
                 widgets = items.count { it.kind == ForeignKind.WIDGET },
                 pages = pages(layout, items.filter { it.place == ForeignPlace.DESKTOP }),
-                missingApps = missing.map { (key, name) -> name ?: key.first }
+                missingApps = names(withIcons),
+                missingWidgetApps = names(withWidgets)
             )
         }
 

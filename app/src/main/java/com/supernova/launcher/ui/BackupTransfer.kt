@@ -190,6 +190,7 @@ class BackupTransfer(
 
     // What another launcher's backup brings over, and the apps in it that
     // are not on this phone: the first few by name, then how many more.
+    // Their icons stay greyed (#103); their widgets are left out.
     private fun summaryText(summary: ImportSummary): String {
         val res = activity.resources
         val counts = res.getString(
@@ -199,17 +200,22 @@ class BackupTransfer(
             res.getQuantityString(R.plurals.widget_count, summary.widgets, summary.widgets),
             res.getQuantityString(R.plurals.import_summary_pages, summary.pages, summary.pages)
         )
-        val missing = summary.missingApps
-        if (missing.isEmpty()) return counts
-        val shown = missing.take(MISSING_NAMES).joinToString(", ")
-        val more = missing.size - MISSING_NAMES
-        val names = if (more > 0) {
-            res.getQuantityString(R.plurals.import_summary_more, more, shown, more)
-        } else {
-            shown
+        fun missingText(plural: Int, missing: List<String>): String? {
+            if (missing.isEmpty()) return null
+            val shown = missing.take(MISSING_NAMES).joinToString(", ")
+            val more = missing.size - MISSING_NAMES
+            val names = if (more > 0) {
+                res.getQuantityString(R.plurals.import_summary_more, more, shown, more)
+            } else {
+                shown
+            }
+            return res.getQuantityString(plural, missing.size, missing.size, names)
         }
-        val left = res.getQuantityString(R.plurals.import_summary_missing, missing.size, missing.size, names)
-        return "$counts\n\n$left"
+        val notes = listOfNotNull(
+            missingText(R.plurals.import_summary_missing, summary.missingApps),
+            missingText(R.plurals.import_summary_missing_widgets, summary.missingWidgetApps)
+        )
+        return (listOf(counts) + notes).joinToString("\n\n")
     }
 
     // What Supernova's own backup holds (#104): its icons, folders, widgets

@@ -576,7 +576,11 @@ class LauncherViewModel(
         val restored = layoutRestored
         val listed = apps.mapTo(HashSet()) { "${it.userSerial}/${it.packageName}" }
         val items = repository.modelFlow.first().items
-        revivePlaceholders(items.filter { it.placeholder }.map(Placeholders::key).filterTo(HashSet()) { it in listed })
+        // Guarded as the writes below are: the rescan's collector is not a
+        // launchWrite, so a full disk would otherwise crash the launcher.
+        com.supernova.launcher.runLogged("bring placeholders of installed apps alive") {
+            revivePlaceholders(items.filter { it.placeholder }.map(Placeholders::key).filterTo(HashSet()) { it in listed })
+        }
         val pending by lazy { catalog.pendingInstalls() }
         val missing = items.asSequence()
             .filter { Placeholders.needsApp(it) && !it.placeholder }

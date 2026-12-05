@@ -2321,6 +2321,14 @@ object SettingsCatalogue {
                 onClick = actions.editThemeSchedule,
                 look = SettingItem.RowLook(R.drawable.ic_style_schedule)
             ).hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode != ThemeMode.SCHEDULE) },
+            // Only the dark theme's shades turn black (PureBlack), so a
+            // Light theme has nothing for it to do.
+            SettingItem.Toggle(
+                R.string.pure_black,
+                get = { it.pureBlack },
+                set = { viewModel.set(Pref.pureBlack, it) },
+                subtitle = R.string.pure_black_summary
+            ).hiddenWhen { dependsOn(R.string.theme_mode, it.themeMode == ThemeMode.LIGHT) },
             accentRow(context, viewModel, actions),
             SettingItem.Header(R.string.style_group_surfaces),
             SettingItem.StyleTarget(

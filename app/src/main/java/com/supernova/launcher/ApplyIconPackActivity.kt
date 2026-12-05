@@ -38,7 +38,9 @@ class ApplyIconPackActivity : AppCompatActivity() {
         // The accent overlay is what sets colorAccent, which the dialog's
         // colours resolve through: without it MaterialAlertDialogBuilder
         // found no theme colours and this screen crashed on open.
-        ThemeEngine.applyAccent(this, runBlocking { preferences.flow.first() }.accentColor)
+        val prefs = runBlocking { preferences.flow.first() }
+        ThemeEngine.applyAccent(this, prefs.accentColor)
+        com.supernova.launcher.ui.theme.PureBlack.applyTo(this, prefs)
 
         // Another app's extras: a malformed bundle reads as no pack (B124).
         val requested = runCatching { requestedPack() }.getOrNull()

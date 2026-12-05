@@ -571,6 +571,8 @@
     <string name="theme_schedule_range">%1$s \u2013 %2$s</string>
     <string name="theme_schedule_from">Dark from</string>
     <string name="theme_schedule_until">Dark until</string>
+    <string name="pure_black">Pure black</string>
+    <string name="pure_black_summary">True black instead of dark grey while the theme is dark, for OLED screens. Colors you picked stay.</string>
     <string name="themed_icons_autogen">Generate missing themed icons</string>
     <string name="search_window_mode">Search window style</string>
     <string name="search_window_immersive">Immersive</string>

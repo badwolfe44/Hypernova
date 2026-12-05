@@ -411,6 +411,9 @@ data class LauncherPrefs(
     // past midnight (defaults: 19:00-07:00).
     val themeScheduleStart: Int = 1140,
     val themeScheduleEnd: Int = 420,
+    // Pure black: the theme's dark shades go true black while the theme is
+    // dark (ui/theme/PureBlack). Off by default.
+    val pureBlack: Boolean = false,
     val accentColor: AccentColor = AccentColor.BLUE,
     // "" = follow the theme; else #AARRGGBB.
     val drawerBgColor: String = "",

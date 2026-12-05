@@ -398,6 +398,9 @@ class LauncherActivity :
 
 
     private var appliedAccent: AccentColor = AccentColor.BLUE
+    // Pure black as in effect when this activity was themed (its dialogs
+    // and sheets read it from the theme); a change recreates it.
+    private var appliedPureBlack = false
     private var lastRenderedState: LauncherUiState? = null
     // What the dock currently shows; see dockSignature. Null forces a rebuild.
     private var renderedDock: List<Any?>? = null
@@ -707,6 +710,7 @@ class LauncherActivity :
         viewModel.onDisplayDensity(resources.displayMetrics.densityDpi)
         appliedAccent = viewModel.state.value.prefs.accentColor
         ThemeEngine.applyAccent(this, appliedAccent)
+        appliedPureBlack = com.supernova.launcher.ui.theme.PureBlack.applyTo(this, viewModel.state.value.prefs)
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
         lifecycleScope.launch {
@@ -2074,8 +2078,10 @@ class LauncherActivity :
                     if (!state.loaded) return@collect
                     widgets.rebindRestoredWidgets(state.model)
                     ThemeEngine.applyMode(this@LauncherActivity, state.prefs)
-                    if (state.prefs.accentColor != appliedAccent) {
+                    val pureBlack = com.supernova.launcher.ui.theme.PureBlack.active(this@LauncherActivity, state.prefs)
+                    if (state.prefs.accentColor != appliedAccent || pureBlack != appliedPureBlack) {
                         appliedAccent = state.prefs.accentColor
+                        appliedPureBlack = pureBlack
                         recreate()
                         return@collect
                     }

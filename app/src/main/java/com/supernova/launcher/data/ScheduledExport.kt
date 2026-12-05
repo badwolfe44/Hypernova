@@ -11,10 +11,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 // keeping the newest few the launcher wrote there.
 //
 // Device-local like the onboarding gate, never a LauncherPrefs field and so
-// never in a backup: the folder is a grant this install holds, which means
-// nothing on another phone, and restoring an older backup must not switch
-// the schedule off. Every key is optional; a store without them reads as
-// Off, today's behaviour.
+// never in the launcher's own backup file: the folder is a grant this install
+// holds, which means nothing on another phone, and restoring an older backup
+// must not switch the schedule off. Android's own backup and phone-to-phone
+// transfer carry the whole store, these keys too; on a phone without the
+// grant the first try finds it missing and the row says the folder is no
+// longer available, as for a grant taken back here. Every key is optional;
+// a store without them reads as Off, today's behaviour.
 enum class ExportFrequency(val intervalMs: Long) {
     OFF(0L),
     DAILY(DAY_MS),

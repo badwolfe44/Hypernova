@@ -270,7 +270,10 @@ private class SmartCategoryRow private constructor(
     }
 
     companion object {
-        // Null while Smart folders is off: there is no folder to sort into.
+        // Null while Smart folders is off (there is no folder to sort into),
+        // and for an app the folders leave out (private space, hidden, a
+        // work app under the Work tab, or one in the user's own folder): a
+        // pick there would be saved and shown but do nothing.
         fun bind(
             context: Context,
             scope: CoroutineScope,
@@ -278,7 +281,7 @@ private class SmartCategoryRow private constructor(
             app: LaunchableApp,
             binding: SheetAppEditBinding
         ): SmartCategoryRow? {
-            if (!viewModel.state.value.prefs.smartFolders) return null
+            if (!viewModel.state.value.prefs.smartFolders || !viewModel.smartCategoryApplies(app)) return null
             val row = SmartCategoryRow(viewModel, app, viewModel.smartCategoryPick(app))
             var automatic: SmartCategory? = null
             fun automaticLabel(): String = automatic?.let {

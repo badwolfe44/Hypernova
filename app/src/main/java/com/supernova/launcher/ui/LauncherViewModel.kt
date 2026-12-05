@@ -1815,16 +1815,46 @@ class LauncherViewModel(
 
     // An app's smart-folder category from its Edit sheet: one of the
     // categories, or null for Automatic. With Smart folders on, the folders
-    // are sorted again at once, so the app moves to its new folder.
+    // are sorted again at once, so the app moves to its new folder. A picked
+    // category whose folder was dismissed (deleted by the user, or left out
+    // as too big on a fresh install) gets that folder back: the user asked
+    // for it, and otherwise the app would leave its folder for none.
     fun setSmartCategory(app: LaunchableApp, category: com.supernova.launcher.data.SmartCategory?) {
         val key = hiddenKey(app)
+        val folderName = category?.let {
+            getApplication<Application>().getString(com.supernova.launcher.ui.settings.EnumLabels.of(it))
+        }
         launchWrite {
             preferences.update(Pref.smartCategoryApps) {
                 com.supernova.launcher.data.SmartCategoryPicks.with(it.smartCategoryApps, key, category)
             }
+            if (folderName != null) preferences.undismissSmartGroup(folderName)
             val prefs = preferences.snapshot()
             if (prefs.smartFolders) regenerateSmartFolders(pickEntries = prefs.smartCategoryApps)
         }
+    }
+
+    // Whether smart folders sort this app at all, so its Edit sheet offers a
+    // category only where the pick can take effect.
+    fun smartCategoryApplies(app: LaunchableApp): Boolean =
+        sortedIntoSmartFolders(app, state.value.prefs, userFolderMembers())
+
+    // Apps the user already placed in a folder group stay theirs.
+    private fun userFolderMembers(): Set<String> = drawerGroups()
+        .filter { it.type == DrawerGroupType.FOLDER && !it.smart }
+        .flatMap { it.members }
+        .toSet()
+
+    // The apps a regeneration sorts: not private-space or hidden ones, not
+    // work apps while the Work tab holds them, and not apps in the user's
+    // own folders.
+    private fun sortedIntoSmartFolders(app: LaunchableApp, prefs: LauncherPrefs, claimed: Set<String>): Boolean {
+        val key = hiddenKey(app)
+        return !app.privateSpace && key !in prefs.hiddenApps &&
+            // With the Work tab on, work apps live there and stay out of
+            // the folders on the personal list.
+            !(prefs.drawerWorkTab && app.work) &&
+            key !in claimed
     }
 
     // The category the user picked for the app, or null for Automatic.
@@ -1855,21 +1885,13 @@ class LauncherViewModel(
     ) {
         val generated = withContext(Dispatchers.Default) {
             val picks = com.supernova.launcher.data.SmartCategoryPicks.decode(pickEntries)
-            val hidden = state.value.prefs.hiddenApps
+            val prefs = state.value.prefs
+            val claimed = userFolderMembers()
             // Fresh enumeration: the install hook fires before appsFlow updates.
-            val apps = (listed ?: catalog.listLaunchableApps()).filterNot { it.privateSpace || hiddenKey(it) in hidden }
-                // With the Work tab on, work apps live there and stay out of
-                // the folders on the personal list.
-                .filter { !state.value.prefs.drawerWorkTab || !it.work }
-            // Apps the user already placed in a folder group stay theirs.
-            val claimed = drawerGroups()
-                .filter { it.type == DrawerGroupType.FOLDER && !it.smart }
-                .flatMap { it.members }
-                .toSet()
+            val apps = (listed ?: catalog.listLaunchableApps()).filter { sortedIntoSmartFolders(it, prefs, claimed) }
             val byCategory = linkedMapOf<com.supernova.launcher.data.SmartCategory, MutableSet<String>>()
             apps.forEach { app ->
                 val key = hiddenKey(app)
-                if (key in claimed) return@forEach
                 val category = com.supernova.launcher.data.SmartCategoryPicks.resolve(picks, key) {
                     com.supernova.launcher.data.AppCategories.categoryOf(app.packageName, catalog.appCategory(app.packageName))
                 } ?: return@forEach

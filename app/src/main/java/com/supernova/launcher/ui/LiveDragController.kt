@@ -135,6 +135,9 @@ class LiveDragController(
 
         fun installedApp(packageName: String, userSerial: Long): LaunchableApp?
         fun removeItemWithUndo(item: LauncherItem)
+        // The item's Edit sheet (icon and label), as its long-press menu's
+        // Edit row opens it.
+        fun editItem(item: LauncherItem)
         // A drag is over, its picture landed or gone. sourcePage: the
         // desktop page the dragged item came from, if it came from one.
         fun onDragFinished(sourcePage: Int?)
@@ -1750,6 +1753,13 @@ class LiveDragController(
                 itemById(payload.itemId)?.let(host::removeItemWithUndo)
             }
         }
+        // Nothing moves: the item settles back where it was, as for App
+        // info, and its Edit sheet opens.
+        dropZoneActions[binding.dropEdit] = { payload ->
+            if (payload is DragPayload.ExistingItem) {
+                itemById(payload.itemId)?.takeIf(::editableByDrop)?.let(host::editItem)
+            }
+        }
         dropZoneActions[binding.dropAppInfo] = { payload ->
             dragPayloadApp(payload)?.let { app ->
                 viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
@@ -1799,6 +1809,8 @@ class LiveDragController(
         binding.dropRemove.setCompoundDrawablesWithIntrinsicBounds(
             0, if (placed) R.drawable.ic_menu_remove_item else R.drawable.ic_menu_remove, 0, 0
         )
+        val editable = (payload as? DragPayload.ExistingItem)?.let { itemById(it.itemId) }?.let(::editableByDrop) == true
+        binding.dropEdit.visibility = if (editable) View.VISIBLE else View.GONE
         binding.dropAppInfo.visibility = if (app != null) View.VISIBLE else View.GONE
         binding.dropUninstall.visibility =
             if (app != null && isUninstallable(app)) View.VISIBLE else View.GONE
@@ -1863,6 +1875,13 @@ class LiveDragController(
         private const val ICON_ITEM_PADDING_DP = 4
     }
 }
+
+// Whether the drop bar's Edit zone takes this item: an icon (app or
+// shortcut) placed on the home screen or in the dock. Folders, widgets and
+// what sits inside a folder keep their own menus.
+internal fun editableByDrop(item: LauncherItem): Boolean =
+    (item.itemType == ItemType.APP || item.itemType == ItemType.SHORTCUT) &&
+        (item.container == ContainerType.WORKSPACE || item.container == ContainerType.DOCK)
 
 internal fun clampAnchor(cell: Int, span: Int, count: Int): Int =
         cell.coerceIn(0, (count - span).coerceAtLeast(0))

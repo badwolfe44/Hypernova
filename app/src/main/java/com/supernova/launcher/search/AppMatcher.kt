@@ -24,18 +24,41 @@ object AppMatcher {
 
     // A filtered list (drawer, Select apps): typo matches only when nothing
     // matches better, so "calc" lists Calculator without Calendar.
-    fun <T> filter(items: List<T>, query: String, label: (T) -> String): List<T> =
-        filterAny(items, query) { listOf(label(it)) }
+    // An item's search keywords (#116), when it has any, count as a match
+    // as good as any but a typo, so the drawer lists an app found by one.
+    fun <T> filter(
+        items: List<T>,
+        query: String,
+        keywords: (T) -> List<String> = { emptyList() },
+        label: (T) -> String
+    ): List<T> = filterAny(items, query, keywords) { listOf(label(it)) }
 
     // The same, for items with more than one name (a shortcut screen and its
     // app): an item ranks by its best-matching name.
-    fun <T> filterAny(items: List<T>, query: String, labels: (T) -> List<String>): List<T> {
+    fun <T> filterAny(
+        items: List<T>,
+        query: String,
+        keywords: (T) -> List<String> = { emptyList() },
+        labels: (T) -> List<String>
+    ): List<T> {
         val found = items.mapNotNull { item ->
-            labels(item).mapNotNull { match(it, query)?.tier }.minOrNull()?.let { item to it }
+            val tier = labels(item).mapNotNull { match(it, query)?.tier }.minOrNull()
+            when {
+                tier != null && tier < TIER_TYPO || matchesKeyword(keywords(item), query) -> item to true
+                tier != null -> item to false
+                else -> null
+            }
         }
-        val exact = found.filter { it.second < TIER_TYPO }
+        val exact = found.filter { it.second }
         return (exact.ifEmpty { found }).map { it.first }
     }
+
+    // Whether a query finds one of an app's search keywords (#116): it
+    // starts the keyword or one of its words ("bank" finds "Online banking"),
+    // ignoring case and accents. Only that: keywords are words the user
+    // chose, so runs, letters inside a word and typos would be noise.
+    fun matchesKeyword(keywords: List<String>, query: String): Boolean =
+        keywords.any { keyword -> match(keyword, query, latin = null)?.let { it.tier <= TIER_WORD_PREFIX } == true }
 
     // A name in another script also answers to its Latin form (LatinNames),
     // when the phone has worked one out.

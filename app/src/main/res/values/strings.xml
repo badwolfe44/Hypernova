@@ -1809,6 +1809,11 @@
     <string name="edit_change_hidden">Name hidden</string>
     <string name="edit_change_icon">Icon: %1$s</string>
     <string name="edit_shape_default">Default (launcher\'s shape)</string>
+    <!-- Edit sheet: an app's own search keywords (#116). -->
+    <string name="edit_search_keywords">Search keywords</string>
+    <string name="edit_search_keywords_hint">Extra words that find this app in search, separated by commas</string>
+    <string name="edit_search_keywords_example">e.g. bank, money</string>
+    <string name="edit_change_keywords">Keywords</string>
     <plurals name="save_changes">
         <item quantity="one">Save %d change</item>
         <item quantity="other">Save %d changes</item>

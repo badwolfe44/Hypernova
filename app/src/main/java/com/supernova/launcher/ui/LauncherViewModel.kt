@@ -1678,7 +1678,8 @@ class LauncherViewModel(
             val override = overrides[hiddenKey(app)] ?: return@map app
             app.copy(
                 label = override.customLabel ?: app.label,
-                hideLabel = override.hideLabel
+                hideLabel = override.hideLabel,
+                keywords = com.supernova.launcher.data.AppKeywords.parse(override.searchKeywords)
             )
         }
     }

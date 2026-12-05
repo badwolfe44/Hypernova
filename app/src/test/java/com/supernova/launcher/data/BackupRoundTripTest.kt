@@ -284,7 +284,11 @@ class BackupRoundTripTest {
             )
         ) + editedShortcut,
         pageCount = 3,
-        defaultPage = 1
+        defaultPage = 1,
+        // A drawer entry's edit, its search keywords (#116) included.
+        appOverrides = mapOf(
+            "10/com.a/com.a.Main" to AppOverride(customLabel = "My bank", searchKeywords = "money, cash")
+        )
     )
 
     @Test

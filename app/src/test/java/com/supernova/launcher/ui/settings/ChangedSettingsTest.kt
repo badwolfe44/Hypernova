@@ -103,6 +103,34 @@ class ChangedSettingsTest {
     }
 
     @Test
+    fun aStatusRowIsNeverRead() {
+        var reads = 0
+        val status = SettingItem.Row(
+            18, subtitle = { reads++; "read ${reads}" }, onClick = {}, look = SettingItem.RowLook(status = true)
+        )
+
+        assertTrue(changes(defaults, SettingsSection(1, listOf(status))).isEmpty())
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun aRowKeptOutsideTheSettingsIsComparedThroughOutside() {
+        // Its subtitle reads its own store, the same whatever the settings.
+        val export = SettingItem.Row(19, subtitle = { "Weekly" }, onClick = {})
+        val page = SettingsSection(1, listOf(export, choice))
+        fun found(now: String) = ChangedSettings.of(
+            listOf(page), defaults, defaults, onOff,
+            outside = { row -> if (row.title == 19) now to "Off" else null }
+        )
+
+        val changed = found("Weekly").single()
+        assertEquals(19, changed.row.title)
+        assertEquals("Weekly", changed.now)
+        assertEquals("Off", changed.default)
+        assertTrue(found("Off").isEmpty())
+    }
+
+    @Test
     fun aRowWhoseValueFailsIsTakenAsUnchanged() {
         val broken = SettingItem.Row(17, subtitle = { error("no value") }, onClick = {})
 

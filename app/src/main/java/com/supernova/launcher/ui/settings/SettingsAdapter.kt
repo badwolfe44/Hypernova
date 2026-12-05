@@ -139,6 +139,10 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
     fun positionOf(@StringRes titleRes: Int): Int =
         if (titleRes == 0) -1 else visible.indexOfFirst { it.title == titleRes }
 
+    // A group's label by its title, passing over rows that share it.
+    fun headerPositionOf(@StringRes titleRes: Int): Int =
+        if (titleRes == 0) -1 else visible.indexOfFirst { it is SettingItem.Header && it.title == titleRes }
+
     // page names the list: a section's title, or 0 for one without
     // accordions. It picks which accordions are open.
     fun submit(items: List<SettingItem>, prefs: LauncherPrefs, @StringRes page: Int = 0, tiled: Boolean = false) {

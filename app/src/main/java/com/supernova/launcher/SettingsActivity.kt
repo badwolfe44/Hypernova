@@ -64,6 +64,7 @@ import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.followLauncherAnimations
 import com.supernova.launcher.ui.settings.ChangedSettings
+import com.supernova.launcher.ui.settings.scheduledExportValue
 import com.supernova.launcher.ui.settings.ColorSheet
 import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.ui.settings.PreviewController
@@ -444,6 +445,15 @@ class SettingsActivity : AppCompatActivity() {
     // it), or 0: Back from that page returns to the list (#90).
     private var changedLanding = 0
 
+    // The list's group that row sits in, which Back scrolls to: the landed
+    // page differs for a row a setting on another page hides.
+    private var changedGroup = 0
+
+    // The settings and the scheduled export state the Changed settings list
+    // on show was worked out from; a change to either while it is on screen
+    // (an Undo of a page reset, a write landing after Back) works it out again.
+    private var changedFrom: Pair<LauncherPrefs, com.supernova.launcher.data.ScheduledExport>? = null
+
     private fun landedFromDrawer(): Boolean =
         cameFromDrawer && onGroupsPage() && groupsPane?.editing == drawerLanding
 
@@ -482,7 +492,8 @@ class SettingsActivity : AppCompatActivity() {
             landedFromDrawer() -> finish()
             // A page Changed settings led to: back to that list, on the
             // page's group (#90).
-            changedLanding != 0 && changedLanding == shownPageTitle() -> showChanged(changedLanding)
+            changedLanding != 0 && changedLanding == shownPageTitle() ->
+                showChanged(changedGroup.takeIf { it != 0 } ?: changedLanding)
             // The Style tab opened from its row in the list: back to that
             // row, as from any section.
             styleFromList && currentTab == Tab.STYLE && currentSection == null -> {
@@ -833,6 +844,7 @@ class SettingsActivity : AppCompatActivity() {
             val sectionTitle = state.getInt(STATE_SECTION, 0)
             currentSection = sectionTitled(sectionTitle)
             changedLanding = state.getInt(STATE_CHANGED_LANDING, 0)
+            changedGroup = state.getInt(STATE_CHANGED_GROUP, changedLanding)
             restoredGroup = state.getString(STATE_GROUP)
             // Where it was on the page, too. The list and the app bar bring
             // back their own scroll, which a first showing of the page would
@@ -955,6 +967,7 @@ class SettingsActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 exporter.flow.collect {
                     if (!searchActive && currentSection?.title == R.string.settings_section_backup) render()
+                    followChanged()
                 }
             }
         }
@@ -980,6 +993,7 @@ class SettingsActivity : AppCompatActivity() {
                         // otherwise open the stale, empty section.
                         if (!searchActive) render()
                     }
+                    followChanged()
                     binding.settingsRecycler.followLauncherAnimations(state.prefs)
                     // Before the rows render: another pack's count is
                     // dropped first, so Pack coverage says Counting rather
@@ -1112,6 +1126,7 @@ class SettingsActivity : AppCompatActivity() {
         outState.putBoolean(STATE_STYLE_FROM_LIST, styleFromList)
         outState.putBoolean(STATE_CAME_FROM_DRAWER, cameFromDrawer)
         outState.putInt(STATE_CHANGED_LANDING, changedLanding)
+        outState.putInt(STATE_CHANGED_GROUP, changedGroup)
         drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
         outState.putBoolean(STATE_EXPORT_AFTER_PICK, exportAfterPick)
         outState.putBoolean(STATE_EXPORT_ICONS_AS_SHOWN, exportIconsAsShown)
@@ -1421,9 +1436,22 @@ class SettingsActivity : AppCompatActivity() {
     // install has, under its page's name, with its value now and its
     // default. Nothing is stored; it is worked out each time it opens.
     private fun changedSection(): SettingsSection {
+        val prefs = viewModel.state.value.prefs
+        val export = exporter.latest
+        changedFrom = prefs to export
+        val freshExport = com.supernova.launcher.data.ScheduledExport()
         val changes = ChangedSettings.of(
-            sections + styleSection, viewModel.state.value.prefs, viewModel.freshSettings()
-        ) { on -> getString(if (on) R.string.mode_on else R.string.mode_off) }
+            sections + styleSection,
+            prefs,
+            viewModel.freshSettings(),
+            onOff = { on -> getString(if (on) R.string.mode_on else R.string.mode_off) },
+            // Scheduled export's own rows read its state, not the settings.
+            outside = { row ->
+                scheduledExportValue(this, row.title, export)?.let { now ->
+                    now to scheduledExportValue(this, row.title, freshExport).orEmpty()
+                }
+            }
+        )
         val items = buildList<SettingItem> {
             if (changes.isEmpty()) {
                 add(
@@ -1470,7 +1498,18 @@ class SettingsActivity : AppCompatActivity() {
         val hidden = change.row.hiddenBy(viewModel.state.value.prefs)
         val page = hidden?.page?.takeIf { it != 0 } ?: change.page
         changedLanding = page
+        changedGroup = change.page
         navigateTo(page, hidden?.setting ?: change.row.title)
+    }
+
+    // The Changed settings list on show, worked out again when the settings
+    // or the scheduled export it came from changed since; it stays where it
+    // was scrolled.
+    private fun followChanged() {
+        if (currentSection?.title != R.string.changed_settings) return
+        if (changedFrom == viewModel.state.value.prefs to exporter.latest) return
+        currentSection = changedSection()
+        if (!searchActive) render()
     }
 
     // Opens Changed settings, made afresh, on the group of the page Back
@@ -1483,7 +1522,9 @@ class SettingsActivity : AppCompatActivity() {
         }
         currentSection = changedSection()
         render()
-        val position = adapter.positionOf(fromPage)
+        // The group's header: a row in another group can share its title
+        // (Home's Desktop search bar row, say).
+        val position = adapter.headerPositionOf(fromPage)
         if (position > 0) {
             (binding.settingsRecycler.layoutManager as? LinearLayoutManager)
                 ?.scrollToPositionWithOffset(position, dp(72))
@@ -3538,6 +3579,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_STYLE_FROM_LIST = "settings_style_from_list"
         private const val STATE_CAME_FROM_DRAWER = "settings_came_from_drawer"
         private const val STATE_CHANGED_LANDING = "settings_changed_landing"
+        private const val STATE_CHANGED_GROUP = "settings_changed_group"
         private const val STATE_DRAWER_LANDING = "settings_drawer_landing"
 
         // Grouped pages' cards on a styled Settings surface: how far toward

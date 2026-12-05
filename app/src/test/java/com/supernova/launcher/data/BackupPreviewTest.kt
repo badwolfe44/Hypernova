@@ -80,7 +80,32 @@ class BackupPreviewTest {
     fun `settings past their range are counted`() {
         val prefs = LauncherPrefs(gridRows = 500, iconScale = 9f)
         val preview = BackupPreview.of(backup(LauncherModel(version = CURRENT_MODEL_VERSION), prefs))
-        assertEquals(listOf(BackupAdjustment.Settings(2)), preview.adjustments)
+        assertEquals(listOf(BackupAdjustment.Settings(2, grid = 1)), preview.adjustments)
+    }
+
+    @Test
+    fun `each restore choice names only the adjustments it makes`() {
+        val model = LauncherModel(
+            version = CURRENT_MODEL_VERSION,
+            pageCount = 2_000_000,
+            items = listOf(item("a"), item("far", page = 2_000_000))
+        )
+        val prefs = LauncherPrefs(gridRows = 500, iconScale = 9f, dockCount = 500)
+        val preview = BackupPreview.of(backup(model, prefs))
+        val layout = listOf(BackupAdjustment.Pages(2_000_000, max), BackupAdjustment.OffPageItems(1))
+        assertEquals(layout + BackupAdjustment.Settings(3, grid = 2), preview.adjustmentsFor(RestoreParts.BOTH))
+        // The grid goes with the layout; the other settings stay.
+        assertEquals(layout + BackupAdjustment.Settings(2, grid = 2), preview.adjustmentsFor(RestoreParts.LAYOUT))
+        // The home screen stays, on its own grid.
+        assertEquals(listOf(BackupAdjustment.Settings(1)), preview.adjustmentsFor(RestoreParts.SETTINGS))
+    }
+
+    @Test
+    fun `settings only names nothing for a backup whose grid alone is out of range`() {
+        val prefs = LauncherPrefs(gridRows = 500)
+        val preview = BackupPreview.of(backup(LauncherModel(version = CURRENT_MODEL_VERSION), prefs))
+        assertEquals(emptyList<BackupAdjustment>(), preview.adjustmentsFor(RestoreParts.SETTINGS))
+        assertEquals(listOf(BackupAdjustment.Settings(1, grid = 1)), preview.adjustmentsFor(RestoreParts.LAYOUT))
     }
 
     @Test

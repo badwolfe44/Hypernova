@@ -22,6 +22,10 @@ enum class RestoreParts {
     }
 
     companion object {
+        // The grid's settings as a backup's prefs name them: those withGrid
+        // copies.
+        internal val GRID_KEYS = setOf("gridCols", "gridRows", "subgrid", "dockCount", "dockPages")
+
         // `into` with the grid that holds `from`'s layout.
         internal fun withGrid(into: LauncherPrefs, from: LauncherPrefs): LauncherPrefs = into.copy(
             gridCols = from.gridCols,

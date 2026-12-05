@@ -2669,15 +2669,15 @@ class SettingsActivity : AppCompatActivity() {
     // The layout, the settings or both come back (#110), as from a file.
     private fun confirmRestoreAutoBackup(file: java.io.File, label: String) {
         var parts = com.supernova.launcher.data.RestoreParts.BOTH
-        fun message() = label + "\n\n" + getString(com.supernova.launcher.ui.RestorePartsChoice.effect(parts))
-        var dialog: androidx.appcompat.app.AlertDialog? = null
-        dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.restore_backup_q)
-            .setMessage(message())
-            .setView(com.supernova.launcher.ui.RestorePartsChoice.view(this, parts) { chosen ->
-                parts = chosen
-                dialog?.setMessage(message())
-            })
+        val builder = MaterialAlertDialogBuilder(this).setTitle(R.string.restore_backup_q)
+        builder
+            .setView(
+                com.supernova.launcher.ui.RestorePartsChoice.view(
+                    builder.context,
+                    parts,
+                    { shown -> label + "\n\n" + getString(com.supernova.launcher.ui.RestorePartsChoice.effect(shown)) }
+                ) { chosen -> parts = chosen }
+            )
             .setPositiveButton(R.string.restore) { _, _ ->
                 val chosen = parts
                 lifecycleScope.launch {

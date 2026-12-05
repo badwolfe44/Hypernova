@@ -29,6 +29,20 @@ internal data class BackupPreview(
     // Exported with Include usage data on (#111).
     val usage: Boolean = false
 ) {
+    // The adjustments a restore of these parts makes (#110): the layout's
+    // with the layout, the settings' with the settings, and the grid's with
+    // the layout, as the grid goes with it (RestoreParts.prefs).
+    fun adjustmentsFor(parts: RestoreParts): List<BackupAdjustment> = adjustments.mapNotNull { adjustment ->
+        when (adjustment) {
+            is BackupAdjustment.Settings -> {
+                val grid = if (parts.layout) adjustment.grid else 0
+                val count = grid + if (parts.settings) adjustment.count - adjustment.grid else 0
+                if (count > 0) BackupAdjustment.Settings(count, grid) else null
+            }
+            else -> adjustment.takeIf { parts.layout }
+        }
+    }
+
     companion object {
         // As the repository reads a backup, so a file this refuses is one
         // the restore would refuse too.
@@ -82,8 +96,9 @@ internal data class BackupPreview(
             if (stored == prefs) return emptyList()
             val asFile = json.encodeToJsonElement(LauncherPrefs.serializer(), prefs).jsonObject
             val asStored = json.encodeToJsonElement(LauncherPrefs.serializer(), stored).jsonObject
-            val changed = asFile.keys.count { asFile[it] != asStored[it] }
-            return if (changed > 0) listOf(BackupAdjustment.Settings(changed)) else emptyList()
+            val changed = asFile.keys.filter { asFile[it] != asStored[it] }
+            val grid = changed.count { it in RestoreParts.GRID_KEYS }
+            return if (changed.isNotEmpty()) listOf(BackupAdjustment.Settings(changed.size, grid)) else emptyList()
         }
 
         // Only those this version has a place for; a file from an older one
@@ -104,5 +119,6 @@ internal sealed interface BackupAdjustment {
     // Pages counted from 0, as stored.
     data class DefaultPage(val from: Int, val to: Int) : BackupAdjustment
 
-    data class Settings(val count: Int) : BackupAdjustment
+    // `grid` of the `count` are the grid sizes, which go with the layout.
+    data class Settings(val count: Int, val grid: Int = 0) : BackupAdjustment
 }

@@ -287,6 +287,10 @@ data class LauncherPrefs(
     // by name: regenerating on an install leaves them out. Turning Smart
     // Folders on again clears it.
     val smartFoldersDismissed: Set<String> = emptySet(),
+    // The smart-folder category the user picked for an app in its Edit
+    // sheet, over the automatic one, as "userSerial/pkg/cls|CATEGORY"
+    // (SmartCategoryPicks). An app not listed keeps its automatic category.
+    val smartCategoryApps: Set<String> = emptySet(),
     val drawerIconScale: Float = 1f,
     // Extra padding around the drawer's app list, in dp per axis: the
     // columns share out what the sides leave, the rows what top and bottom

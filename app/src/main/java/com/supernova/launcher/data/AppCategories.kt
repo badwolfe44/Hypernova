@@ -177,3 +177,34 @@ object AppCategories {
         }
     }
 }
+
+// The categories users picked for their apps (LauncherPrefs.smartCategoryApps),
+// one entry per app as "userSerial/pkg/cls|CATEGORY". A pick wins over the
+// automatic category; an entry this version cannot read is skipped, so the
+// app falls back to its automatic one.
+object SmartCategoryPicks {
+
+    private const val SEPARATOR = '|'
+
+    fun decode(entries: Set<String>): Map<String, SmartCategory> =
+        entries.mapNotNull { entry ->
+            val key = entry.substringBeforeLast(SEPARATOR, missingDelimiterValue = "")
+            val category = SmartCategory.entries.firstOrNull { it.name == entry.substringAfterLast(SEPARATOR) }
+            if (key.isEmpty() || category == null) null else key to category
+        }.toMap()
+
+    // The app's own pick, or null for Automatic.
+    fun pickOf(entries: Set<String>, appKey: String): SmartCategory? = decode(entries)[appKey]
+
+    // The entries with the app's pick set to `category`; null is Automatic,
+    // which drops the app's entry.
+    fun with(entries: Set<String>, appKey: String, category: SmartCategory?): Set<String> {
+        val others = entries.filterNot { it.substringBeforeLast(SEPARATOR, missingDelimiterValue = "") == appKey }
+        return if (category == null) others.toSet() else others.toSet() + "$appKey$SEPARATOR${category.name}"
+    }
+
+    // The category an app's smart folder is chosen by: its pick, else the
+    // automatic one (asked only when there is no pick).
+    fun resolve(picks: Map<String, SmartCategory>, appKey: String, automatic: () -> SmartCategory?): SmartCategory? =
+        picks[appKey] ?: automatic()
+}

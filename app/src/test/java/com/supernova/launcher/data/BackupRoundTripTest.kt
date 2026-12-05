@@ -71,6 +71,7 @@ class BackupRoundTripTest {
         drawerFoldersFirst = false,
         smartFolders = true,
         smartFoldersDismissed = setOf("Games"),
+        smartCategoryApps = setOf("0/com.a/com.a.Main|GAMES"),
         folderMode = FolderMode.IMMERSIVE,
         folderAlignBottom = true,
         folderScroll = FolderScroll.HORIZONTAL,
@@ -322,6 +323,7 @@ class BackupRoundTripTest {
         assertEquals(com.supernova.launcher.search.CalendarSearchRange.MONTH, decoded.prefs.searchCalendarRange)
         assertEquals(emptySet<String>(), decoded.prefs.searchCalendarExcluded)
         assertEquals(emptySet<String>(), decoded.prefs.feedPhotosAlbums)
+        assertEquals(emptySet<String>(), decoded.prefs.smartCategoryApps)
         assertEquals(com.supernova.launcher.ui.SideDockEdge.NAV_BAR, decoded.prefs.dockSideEdge)
         assertEquals(false, decoded.prefs.dockSideLargePortrait)
         assertEquals(false, decoded.prefs.dockSideSearchPill)

@@ -1017,6 +1017,9 @@ class LauncherViewModel(
     fun reorderFolder(folderId: String, orderedIds: List<String>) =
         persist { repository.reorderFolder(folderId, orderedIds) }
 
+    fun setFolderKeepSorted(folderId: String, on: Boolean) =
+        persist { repository.setFolderKeepSorted(folderId, on) }
+
     fun addWidget(
         page: Int,
         cellX: Int,

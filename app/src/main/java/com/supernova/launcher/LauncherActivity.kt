@@ -4475,7 +4475,9 @@ class LauncherActivity :
         viewModel.sortFolder(folderId)
         refresh?.invoke(model)
         // Already A-Z: nothing to take back.
-        if (com.supernova.launcher.data.LabelOrder.sorted(members) { it.label }.map { it.id } == manual) return
+        val sortedIds = com.supernova.launcher.data.LabelOrder
+            .sorted(members, label = com.supernova.launcher.data.FolderSort::shownLabel).map { it.id }
+        if (sortedIds == manual) return
         val bar = Snackbar
             .make(host, R.string.folder_sorted, UNDO_DURATION_MS)
             .setAction(R.string.undo) {
@@ -4485,6 +4487,17 @@ class LauncherActivity :
             }
         if (host === binding.root && binding.dockBar.isVisible) bar.anchorView = binding.dockBar
         bar.show()
+    }
+
+    // An order set by hand in the open folder (a drag, Move earlier / later).
+    // In a folder kept A to Z it turns that off, and says so.
+    private fun reorderFolderByHand(folderId: String, order: List<String>) {
+        val model = viewModel.state.value.model
+        val kept = model.items.firstOrNull { it.id == folderId }?.keepSorted == true
+        viewModel.reorderFolder(folderId, order)
+        if (kept && com.supernova.launcher.data.FolderSort.reordered(model, folderId, order) !== model) {
+            Toast.makeText(this, R.string.folder_keep_sorted_off, Toast.LENGTH_SHORT).show()
+        }
     }
 
     // A drawer folder's Sort drops the order its apps were dragged into, so
@@ -5010,7 +5023,7 @@ class LauncherActivity :
         // Move earlier / Move later on each app: the reorder a drag in the
         // card makes, for a screen reader or a switch (#76). Not under a
         // locked desktop, which refuses that drag.
-        adapter.onReordered = { order -> viewModel.reorderFolder(folder.id, order) }
+        adapter.onReordered = { order -> reorderFolderByHand(folder.id, order) }
         adapter.canReorder = { !viewModel.state.value.prefs.desktopLocked }
         // The item a drag springs the folder open for waits at the end, an
         // empty place until it is let go in the card.
@@ -5110,7 +5123,7 @@ class LauncherActivity :
         }
         reorder = (popup?.contentView as? ViewGroup)?.let { content ->
             FolderReorderDrag(content, adapter, { viewModel.state.value.prefs }) { order ->
-                viewModel.reorderFolder(folder.id, order)
+                reorderFolderByHand(folder.id, order)
             }
         }
         activeFolderPopup = popup

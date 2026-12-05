@@ -1829,13 +1829,14 @@ class DrawerController(
     // search): the bar menu offers Paste only then.
     val searchTypable: Boolean get() = searchFieldVisible && !searchGlobalOnTap
 
-    // The bar menu's Paste: the text into the field as one line, the
-    // keyboard up to go on typing.
-    fun pasteIntoSearch(text: CharSequence) {
+    // The bar menu's Paste: the query (SearchPaste, one line) into the
+    // field, the keyboard up to go on typing. The home bar's Paste opens the
+    // drawer for search first and leaves the keyboard to that open's settle.
+    fun pasteIntoSearch(query: String, keyboard: Boolean = true) {
         val field = binding.drawerSearch
-        field.setText(text.toString().replace(Regex("\\s+"), " ").trim())
+        field.setText(query)
         field.setSelection(field.length())
-        showKeyboard()
+        if (keyboard) showKeyboard()
     }
 
     // Takes the keyboard down from outside - the item menu opens over it

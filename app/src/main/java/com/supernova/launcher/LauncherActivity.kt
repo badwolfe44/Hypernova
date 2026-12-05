@@ -125,6 +125,7 @@ import com.supernova.launcher.ui.IndicatorStyle
 import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarPlacement
 import com.supernova.launcher.ui.SearchController
+import com.supernova.launcher.ui.SearchPaste
 import com.supernova.launcher.ui.ScrollEffect
 import com.supernova.launcher.ui.WorkspacePagerAdapter
 import com.supernova.launcher.ui.theme.AccentColor
@@ -3434,11 +3435,27 @@ class LauncherActivity :
 
     // Long-press on a recent search. Pinning keeps the query as a home icon
     // that re-runs it - "make shortcuts from my recent searches".
-    // The search-bar long press: swap the bar for a search widget, or jump
-    // to the bar's own settings.
+    // The search-bar long press: paste and search, swap the bar for a search
+    // widget, or jump to the bar's own settings.
     private fun showSearchBarMenu(anchor: View) {
+        val canPaste = clipboardHasText()
         val menu = newItemPopup()
         drag.activeItemPopup = menu
+        // Paste and search (#61): what a tap on the bar opens - the drawer
+        // for search - with the clipboard's text in its field. A drawer field
+        // that is hidden or hands taps to the global search sends the text
+        // to the search window instead.
+        if (canPaste) {
+            menu.addRow(getString(android.R.string.paste), R.drawable.ic_menu_paste) {
+                val query = clipboardQuery() ?: return@addRow
+                if (drawer.searchTypable) {
+                    openDrawer(forSearch = true)
+                    drawer.pasteIntoSearch(query, keyboard = false)
+                } else {
+                    search.open(query)
+                }
+            }
+        }
         menu.addRow(getString(R.string.search_bar_replace), R.drawable.ic_menu_resize) {
             widgets.showSearchWidgetPicker()
         }
@@ -3460,22 +3477,13 @@ class LauncherActivity :
     // The drawer search bar held (#217): Paste while the clipboard has text
     // and the field takes typing, and the bar's own settings page.
     private fun showDrawerSearchBarMenu(anchor: View) {
-        val clipboard = getSystemService(android.content.ClipboardManager::class.java)
-        // Only the clip's type is checked here: reading it shows the system's
-        // "pasted" notice, so the text is read on the row's tap.
-        val canPaste = drawer.searchTypable && clipboard?.hasPrimaryClip() == true &&
-            clipboard.primaryClipDescription?.let {
-                it.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-                    it.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML)
-            } == true
+        val canPaste = drawer.searchTypable && clipboardHasText()
         drawer.hideKeyboardIfShowing()
         val menu = newItemPopup()
         drag.activeItemPopup = menu
         if (canPaste) {
             menu.addRow(getString(android.R.string.paste), R.drawable.ic_menu_paste) {
-                val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.coerceToText(this)
-                if (!text.isNullOrBlank()) drawer.pasteIntoSearch(text)
+                clipboardQuery()?.let { drawer.pasteIntoSearch(it) }
             }
         }
         menu.addRow(getString(R.string.search_bar_settings), R.drawable.ic_tab_settings) {
@@ -3486,6 +3494,23 @@ class LauncherActivity :
         }
         menu.show(anchor, menuTouchX)
         menu.makeModal()
+    }
+
+    // The search bars' Paste rows show while the clipboard holds text. Only
+    // the clip's type is checked here: reading it shows the system's
+    // "pasted" notice, so the text is read on the row's tap (clipboardQuery).
+    private fun clipboardHasText(): Boolean {
+        val description = getSystemService(android.content.ClipboardManager::class.java)
+            ?.takeIf { it.hasPrimaryClip() }?.primaryClipDescription ?: return false
+        return description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+            description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML)
+    }
+
+    // The clipboard's text as a one-line query, null when there is none.
+    private fun clipboardQuery(): String? {
+        val clip = getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+            ?.takeIf { it.itemCount > 0 } ?: return null
+        return SearchPaste.query(clip.getItemAt(0).coerceToText(this))
     }
 
     private fun launchShortcut(

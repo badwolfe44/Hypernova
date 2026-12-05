@@ -2225,9 +2225,9 @@ object SettingsCatalogue {
                 ).describedBy(R.string.about_whats_new_summary),
                 SettingItem.Row(
                     R.string.about_license,
-                    subtitle = { context.getString(R.string.about_license_name) },
+                    subtitle = { context.getString(R.string.about_licenses_summary) },
                     onClick = actions.showLicense
-                ),
+                ).describedBy(R.string.about_licenses_summary),
                 SettingItem.Row(
                     R.string.about_source,
                     subtitle = { context.getString(R.string.about_source_url).removePrefix("https://") },

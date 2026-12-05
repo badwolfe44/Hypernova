@@ -587,13 +587,9 @@ class SettingsActivity : AppCompatActivity() {
             editBadgedApps = ::showBadgedAppsPicker,
             postTestBadge = ::postTestBadge,
             editThemeSchedule = ::showThemeScheduleEditor,
-            showLicense = {
-                MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.about_license)
-                    .setMessage(R.string.about_license_text)
-                    .setPositiveButton(R.string.ok, null)
-                    .show()
-            },
+            // About > Open-source licenses: Supernova's notice, then each
+            // library and its bundled license text.
+            showLicense = { com.supernova.launcher.ui.settings.OpenSourceLicenses.show(this) },
             showWhatsNew = {
                 MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.about_whats_new_title, SupernovaApp.versionLabel(this).orEmpty()))

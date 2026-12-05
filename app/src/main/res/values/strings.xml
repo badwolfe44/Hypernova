@@ -51,6 +51,8 @@
          wallpaper can put it. -->
     <string name="wallpaper_set">Set wallpaper</string>
     <string name="wallpaper_crop_description">Wallpaper image. Drag to move it, pinch to zoom.</string>
+    <string name="wallpaper_dim">Dim</string>
+    <string name="wallpaper_blur">Blur</string>
     <string name="wallpaper_target_home">Home screen</string>
     <string name="wallpaper_target_lock">Lock screen</string>
     <string name="wallpaper_target_both">Home and lock screen</string>

@@ -3,17 +3,31 @@ package com.supernova.launcher.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import androidx.core.graphics.createBitmap
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 // The wallpaper crop screen's image: it fills the screen, which is the
 // frame, and a drag moves it while a pinch zooms it. It always covers the
-// whole frame, so what shows is what the wallpaper will be.
+// whole frame, so what shows is what the wallpaper will be, dimmed and
+// blurred as the Dim and Blur sliders set (setEffects).
 class WallpaperCropView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -26,6 +40,19 @@ class WallpaperCropView @JvmOverloads constructor(
     private var minScale = 1f
     private var offsetX = 0f
     private var offsetY = 0f
+
+    // The Dim and Blur sliders: dim as the share of colour taken away, blur
+    // as a sigma in this view's pixels, which are the saved bitmap's.
+    private var dimFraction = 0f
+    private var blurSigma = 0f
+
+    // API 28 to 30 have no RenderEffect, so the blur shows as a copy of the
+    // frame blurred off the main thread, made again whenever the image moves
+    // or the blur changes: one at a time, with a newer request run after.
+    private var blurred: Bitmap? = null
+    private var blurring = false
+    private var blurAgain = false
+    private val frameRect = Rect()
 
     private val zoom = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -48,6 +75,20 @@ class WallpaperCropView @JvmOverloads constructor(
         fit()
     }
 
+    fun setEffects(dim: Float, sigma: Float) {
+        dimFraction = dim
+        blurSigma = sigma
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radius = WallpaperEffects.renderEffectRadius(sigma)
+            setRenderEffect(
+                if (radius > 0f) RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) else null,
+            )
+        } else {
+            refreshBlurred()
+        }
+        invalidate()
+    }
+
     // The part of the image inside the frame, in the image's 0..1 terms.
     fun crop(): WallpaperCrop.Box? {
         val bitmap = image ?: return null
@@ -68,6 +109,7 @@ class WallpaperCropView @JvmOverloads constructor(
         scale = minScale
         offsetX = (width - bitmap.width * scale) / 2f
         offsetY = (height - bitmap.height * scale) / 2f
+        refreshBlurred()
         invalidate()
     }
 
@@ -90,14 +132,64 @@ class WallpaperCropView @JvmOverloads constructor(
         val bitmap = image ?: return
         offsetX = WallpaperCrop.clampOffset(offsetX, bitmap.width * scale, width.toFloat())
         offsetY = WallpaperCrop.clampOffset(offsetY, bitmap.height * scale, height.toFloat())
+        refreshBlurred()
         invalidate()
+    }
+
+    // The blurred copy for API 28 to 30, remade for where the image is now.
+    // The image there is decoded to software memory, so it can be drawn
+    // off the main thread.
+    private fun refreshBlurred() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
+        val bitmap = image
+        val sigma = blurSigma
+        if (bitmap == null || width == 0 || height == 0 || WallpaperEffects.boxRadius(sigma) == 0) {
+            blurred = null
+            return
+        }
+        if (blurring) {
+            blurAgain = true
+            return
+        }
+        val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
+        val step = WallpaperEffects.previewStep(sigma)
+        val matrix = Matrix().apply {
+            setScale(scale / step, scale / step)
+            postTranslate(offsetX / step, offsetY / step)
+        }
+        val copyWidth = ceil(width.toFloat() / step).toInt()
+        val copyHeight = ceil(height.toFloat() / step).toInt()
+        val radius = WallpaperEffects.boxRadius(sigma / step)
+        blurring = true
+        scope.launch {
+            val copy = withContext(Dispatchers.Default) {
+                createBitmap(copyWidth, copyHeight).also {
+                    Canvas(it).drawBitmap(bitmap, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+                    it.applyWallpaperEffects(0f, radius)
+                }
+            }
+            blurring = false
+            if (blurAgain) {
+                blurAgain = false
+                refreshBlurred()
+            }
+            blurred = if (WallpaperEffects.boxRadius(blurSigma) == 0) null else copy
+            invalidate()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
         val bitmap = image ?: return
-        drawMatrix.setScale(scale, scale)
-        drawMatrix.postTranslate(offsetX, offsetY)
-        canvas.drawBitmap(bitmap, drawMatrix, paint)
+        val copy = blurred
+        if (copy != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            frameRect.set(0, 0, width, height)
+            canvas.drawBitmap(copy, null, frameRect, paint)
+        } else {
+            drawMatrix.setScale(scale, scale)
+            drawMatrix.postTranslate(offsetX, offsetY)
+            canvas.drawBitmap(bitmap, drawMatrix, paint)
+        }
+        if (dimFraction > 0f) canvas.drawColor(Color.argb((dimFraction * OPAQUE).roundToInt(), 0, 0, 0))
     }
 
     // Drags and pinches only: a tap does nothing here, so there is no click
@@ -112,5 +204,7 @@ class WallpaperCropView @JvmOverloads constructor(
     private companion object {
         // How far past covering the frame a pinch may zoom in.
         const val MAX_ZOOM = 6f
+
+        const val OPAQUE = 255
     }
 }

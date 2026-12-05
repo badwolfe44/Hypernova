@@ -9,6 +9,7 @@ import android.database.ContentObserver
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
@@ -25,14 +26,30 @@ import android.util.Log
 // Android 13+, the setting's observer and every activity's resume).
 // Should the platform refuse the call, nothing changes: Animations.enabled
 // still sees the scale at 0 and the launcher stays still, as it used to.
+//
+// Follow the system's animation setting (#114) leaves the system's scale in
+// place instead, so Remove animations and the animator duration scale apply
+// to the launcher the moment they change. The settings are read on a thread
+// of their own, and only the scale is put on the main thread.
 object AnimationScale {
 
     private const val TAG = "AnimationScale"
 
     private val main = Handler(Looper.getMainLooper())
 
+    // Where the system's settings are read when they change.
+    private val reader by lazy { Handler(HandlerThread("animation-scale").apply { start() }.looper) }
+
     // The launcher's own switch, from the settings.
     @Volatile private var launcherAnimations = true
+
+    // The launcher's Follow the system's animation setting (#114).
+    @Volatile private var followSystem = false
+
+    // Whether the system's window transitions are removed (their scale at
+    // 0), for Animations.launchTransition.
+    @Volatile var systemTransitionsOff = false
+        private set
 
     // The scale the system last gave this process.
     @Volatile private var systemScale = 1f
@@ -82,25 +99,36 @@ object AnimationScale {
         }
         app.contentResolver.registerContentObserver(
             Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false,
-            object : ContentObserver(main) {
+            object : ContentObserver(reader) {
                 override fun onChange(selfChange: Boolean) {
                     systemScale = settingScale(app)
-                    apply()
+                    main.post(::apply)
                 }
             }
         )
+        val transitions = object : ContentObserver(reader) {
+            override fun onChange(selfChange: Boolean) {
+                systemTransitionsOff = transitionScale(app) == 0f
+            }
+        }
+        app.contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE), false, transitions
+        )
+        reader.post { transitions.onChange(false) }
     }
 
-    // The launcher's switch changed (or was read).
-    fun setLauncherAnimations(on: Boolean) {
+    // The launcher's switches changed (or were read): its own animations,
+    // and whether it follows the system's setting.
+    fun setLauncherAnimations(on: Boolean, followsSystem: Boolean) {
         launcherAnimations = on
+        followSystem = followsSystem
         if (Looper.myLooper() == Looper.getMainLooper()) apply() else main.post(::apply)
     }
 
     // Puts this process's scale where it belongs now. Cheap when it already
     // is; every activity's resume calls it, after the system's first set.
     fun apply() {
-        val wanted = if (launcherAnimations) 1f else systemScale
+        val wanted = processScale(launcherAnimations, followSystem, systemScale)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ValueAnimator.getDurationScale() == wanted) return
         val method = setter ?: return
         settingOwn = true
@@ -115,4 +143,13 @@ object AnimationScale {
 
     private fun settingScale(context: Context): Float =
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
+    private fun transitionScale(context: Context): Float =
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
 }
+
+// The duration scale this process runs its animators at: 1 while the
+// launcher's animations are on and it does not follow the system, else the
+// system's own scale (0 with animations removed).
+internal fun processScale(launcherAnimations: Boolean, followSystem: Boolean, systemScale: Float): Float =
+    if (launcherAnimations && !followSystem) 1f else systemScale

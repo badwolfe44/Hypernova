@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.supernova.launcher.data.DeviceProfile
 import com.supernova.launcher.ui.AnimationScale
+import com.supernova.launcher.ui.Animations
 import com.supernova.launcher.ui.theme.ThemeEngine
 import com.supernova.launcher.ui.theme.ThemeMode
 import kotlinx.coroutines.MainScope
@@ -28,12 +29,13 @@ class SupernovaApp : Application() {
     }
 
     // The launcher's animations follow its own switch, whatever the
-    // system's animation setting (ui/AnimationScale).
+    // system's animation setting, unless Follow the system's animation
+    // setting (#114) says otherwise (ui/AnimationScale).
     private fun followLauncherAnimations() {
         AnimationScale.install(this)
         MainScope().launch {
-            graph.preferences.flow.map { !it.disableAnimations }.distinctUntilChanged()
-                .collect(AnimationScale::setLauncherAnimations)
+            graph.preferences.flow.map { !it.disableAnimations to Animations.followsSystem(it) }.distinctUntilChanged()
+                .collect { (on, followsSystem) -> AnimationScale.setLauncherAnimations(on, followsSystem) }
         }
     }
 

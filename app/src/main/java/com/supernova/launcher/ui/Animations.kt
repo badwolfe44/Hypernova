@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.pm.ActivityInfo
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.SettingEnumSerializer
+import com.supernova.launcher.ui.theme.StyleConfig
 
 // Master animation switch. Every animation the launcher owns (launch reveal,
 // folder/popup transitions, drag fades, page effects, search fade, wallpaper
@@ -13,8 +14,28 @@ import com.supernova.launcher.data.SettingEnumSerializer
 // scale at 0. The scale check below is the fallback should the platform
 // refuse that; an animator at scale 0 only jumps to its end, while
 // scroller-driven motion (page flips, smooth scrolls) would play on.
+// With Follow the system's animation setting on (#114), AnimationScale
+// leaves the system's scale alone instead, and that same check turns the
+// launcher's animations off whenever the system's are removed.
 object Animations {
     fun enabled(prefs: LauncherPrefs): Boolean = !prefs.disableAnimations && ValueAnimator.areAnimatorsEnabled()
+
+    // Whether the launcher obeys the system's animation setting (#114). Kept
+    // in the style settings (StyleConfig), as LauncherPrefs has no room for
+    // another field; settings and backups from before it read as off.
+    fun followsSystem(prefs: LauncherPrefs): Boolean =
+        StyleConfig.decode(prefs.styleConfig).followSystemAnimations
+
+    // The style settings' text with the switch set, all else kept.
+    fun followSystemInto(styleConfig: String, on: Boolean): String =
+        StyleConfig.decode(styleConfig).copy(followSystemAnimations = on).encode()
+
+    // Whether an app opens with the launcher's transition: off with the
+    // launcher's animations, and, while it follows the system, with the
+    // system's window transitions removed too (their scale at 0), the
+    // launcher-side part (Circle's fill, Adaptive icon's lift) included.
+    fun launchTransition(prefs: LauncherPrefs): Boolean =
+        enabled(prefs) && !(followsSystem(prefs) && AnimationScale.systemTransitionsOff)
 
     // Duration multiplier for the launcher's own animations; 0 when disabled.
     fun factor(prefs: LauncherPrefs): Float =
@@ -32,8 +53,10 @@ object Animations {
     // Whether home page swipes play the chosen scroll effect. Only the
     // launcher's own switch turns it off: the effect follows the finger and
     // the scroller's settle, neither of which the system scale slows, so it
-    // plays with the system's animations removed too.
-    fun pageEffects(prefs: LauncherPrefs): Boolean = !prefs.disableAnimations
+    // plays with the system's animations removed too, unless the launcher
+    // follows the system's setting (#114).
+    fun pageEffects(prefs: LauncherPrefs): Boolean =
+        !prefs.disableAnimations && (!followsSystem(prefs) || ValueAnimator.areAnimatorsEnabled())
 }
 
 // Playback speed for launcher-owned animations. RELAXED keeps the tuned

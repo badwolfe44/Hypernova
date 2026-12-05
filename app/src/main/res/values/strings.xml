@@ -1459,6 +1459,9 @@
     <string name="anim_blink">Blink</string>
     <string name="anim_slide_left">Slide left</string>
     <string name="disable_animations">Disable animations</string>
+    <string name="follow_system_animations">Follow the system\'s animation setting</string>
+    <string name="follow_system_animations_summary">Android\'s Remove animations and animation scale apply here too, as soon as you change them</string>
+    <string name="follow_system_animations_keywords">remove animations accessibility animator duration scale transition developer options reduce motion</string>
     <string name="animation_speed">Animation speed</string>
     <string name="anim_speed_relaxed">Relaxed</string>
     <string name="anim_speed_fast">Fast</string>

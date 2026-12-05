@@ -182,13 +182,17 @@ class DrawerGroupsPane(
     )
 
     // A copy under the first free "<name> copy" name, opened on its own page
-    // to be renamed or changed; Undo deletes it again.
+    // to be renamed or changed; Undo deletes it again. The name is cut to
+    // fit the name field, "copy" and its number kept whole.
     private fun duplicate(group: DrawerGroup) {
+        val max = activity.resources.getInteger(R.integer.label_max_length)
         val name = DrawerGroupCopy.name(viewModel.drawerGroups().map { it.name }) { number ->
-            if (number == 1) {
-                activity.getString(R.string.group_copy_name, group.name)
-            } else {
-                activity.getString(R.string.group_copy_name_numbered, group.name, number)
+            DrawerGroupCopy.fitted(group.name, max) { base ->
+                if (number == 1) {
+                    activity.getString(R.string.group_copy_name, base)
+                } else {
+                    activity.getString(R.string.group_copy_name_numbered, base, number)
+                }
             }
         }
         val copy = viewModel.duplicateGroup(group, name)

@@ -1251,8 +1251,11 @@ class LauncherActivity :
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) gestureDetector.moveSwipesAllowed = !inGestureStrip(ev)
         gestureDetector.onTouchEvent(ev)
         if (gestureDetector.takeSwipedMidStream()) return takeStreamForSwipe(ev)
+        // After the views: an icon's swipe that is only decided on the lift
+        // (runIconSwipe) has then cancelled the page turn on that same lift.
+        val handled = super.dispatchTouchEvent(ev)
         trackDockSwipe(ev)
-        return super.dispatchTouchEvent(ev)
+        return handled
     }
 
     // The drawer pull's stream, from the move that started it to the lift.
@@ -2598,8 +2601,17 @@ class LauncherActivity :
     // dock's thickness padding, and its background's, on both sides.
     private fun sideDockWidthPx(prefs: LauncherPrefs): Int {
         val bgPad = if (prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_BG_PADDING_V_DP)
-        return dockSlotPx(prefs, tight = true) + 2 * (dp(prefs.dockPaddingV) + bgPad)
+        val padding = dp(prefs.dockPaddingV) + bgPad
+        return dockSlotPx(prefs, tight = true) + 2 * padding + sideDockDotsRoomPx(prefs, padding)
     }
+
+    // The room a paged column's page dots take on its inner side
+    // (SideDock.dotsRoom), past the padding it already has there.
+    private fun sideDockDotsRoomPx(prefs: LauncherPrefs, padding: Int): Int =
+        com.supernova.launcher.ui.SideDock.dotsRoom(
+            if (prefs.dockEnabled) prefs.dockPages else 0, padding,
+            dp(com.supernova.launcher.ui.SideDock.DOTS_ROOM_DP)
+        )
 
     // How long a side dock's slots have to share: the window's height less
     // the bars, the column's margins and the dock's end padding.
@@ -2784,7 +2796,7 @@ class LauncherActivity :
             prefs.dockOverlay, prefs.showScrims, prefs.dockShadow,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
-            prefs.dockPaddingH, prefs.dockPaddingV,
+            prefs.dockPaddingH, prefs.dockPaddingV, prefs.dockPages,
             prefs.dockBgBehindNav, prefs.dockBgPadding, prefs.dockSideSearchPill,
             // What a landscape dock's width is worked out from.
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
@@ -2861,9 +2873,13 @@ class LauncherActivity :
         val bgPadV = if (prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_BG_PADDING_V_DP)
         if (edge != 0) {
             // A column: the end padding runs along it, the thickness across.
+            // A paged one has room for its page dots on the side facing the
+            // page (sideDockWidthPx counts it too).
+            val across = dp(prefs.dockPaddingV) + bgPadV
+            val dots = sideDockDotsRoomPx(prefs, across)
             binding.dockBar.setPadding(
-                dp(prefs.dockPaddingV) + bgPadV, dp(prefs.dockPaddingH),
-                dp(prefs.dockPaddingV) + bgPadV, dp(prefs.dockPaddingH)
+                across + if (edge == Gravity.RIGHT) dots else 0, dp(prefs.dockPaddingH),
+                across + if (edge == Gravity.LEFT) dots else 0, dp(prefs.dockPaddingH)
             )
         } else {
             binding.dockBar.setPadding(

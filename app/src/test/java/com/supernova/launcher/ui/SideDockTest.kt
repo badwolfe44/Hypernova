@@ -44,6 +44,19 @@ class SideDockTest {
         assertEquals(2.5f, SideDock.dotsAcross(100, Gravity.RIGHT, 0, 2.5f), 0.001f)
     }
 
+    // With the default padding of 0 the dots sat against the middle icon: a
+    // paged column gets room for them, and the dots stand in its middle,
+    // clear of the slot. Padding already that wide, or one page, adds none.
+    @Test
+    fun aPagedColumnHasRoomForItsDots() {
+        assertEquals(10, SideDock.dotsRoom(pages = 3, innerPadding = 0, room = 10))
+        assertEquals(4, SideDock.dotsRoom(pages = 2, innerPadding = 6, room = 10))
+        assertEquals(0, SideDock.dotsRoom(pages = 3, innerPadding = 16, room = 10))
+        assertEquals(0, SideDock.dotsRoom(pages = 1, innerPadding = 0, room = 10))
+        // The dot, 5 across, ends 2.5 short of the room's inner edge.
+        assertEquals(95f, SideDock.dotsAcross(100, Gravity.LEFT, 10, 2.5f), 0.001f)
+    }
+
     private fun edge(
         landscape: Boolean = true,
         wide: Boolean = false,

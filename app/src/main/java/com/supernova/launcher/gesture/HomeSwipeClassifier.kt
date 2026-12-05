@@ -41,12 +41,27 @@ object HomeSwipeClassifier {
     // moved before the first of them lifted. Only up or down, and only when
     // clearly more up or down than sideways: a sideways three-finger drag
     // is nothing.
-    fun threeFingerSwipe(dx: Float, dy: Float, minDistance: Float, bias: Float): Gesture? =
-        if (abs(dy) >= minDistance && abs(dy) >= abs(dx) * bias) {
+    // claimedUp/claimedDown: a finger landed on an icon that binds its own
+    // swipe that way; the icon runs it mid-move, and the home binding as
+    // well was two actions from one gesture.
+    fun threeFingerSwipe(
+        dx: Float,
+        dy: Float,
+        minDistance: Float,
+        bias: Float,
+        claimedUp: Boolean = false,
+        claimedDown: Boolean = false
+    ): Gesture? =
+        if (abs(dy) >= minDistance && abs(dy) >= abs(dx) * bias && !(if (dy < 0) claimedUp else claimedDown)) {
             if (dy < 0) Gesture.THREE_FINGER_SWIPE_UP else Gesture.THREE_FINGER_SWIPE_DOWN
         } else {
             null
         }
+
+    // A pinch is two fingers. Three fingers swiping up or down spread or
+    // close a little as the hand moves, and that ran Pinch out or in instead
+    // of the three-finger swipe.
+    fun pinchCounts(pointerCount: Int): Boolean = pointerCount == 2
 
     // Whether a swipe the pager scrolled under (ui/PageSwipeGuard) was the
     // page's, dx as above. With a page there to move to, it was: a swipe up

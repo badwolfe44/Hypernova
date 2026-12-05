@@ -1713,6 +1713,7 @@
     <string name="card_countdown_deleted">Countdown deleted</string>
     <string name="card_countdown_title">Title</string>
     <string name="card_countdown_empty">Type a title</string>
+    <string name="card_countdown_past">That day is over: pick a later one, or tick Every year</string>
     <string name="card_countdown_date">Date: %1$s</string>
     <string name="card_countdown_time">Time: %1$s</string>
     <string name="card_countdown_set_time">At a set time</string>

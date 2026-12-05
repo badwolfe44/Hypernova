@@ -83,7 +83,7 @@ class FeedCardRoutes(
     private fun addCountdown(card: FeedCard) {
         CountdownDialog.show(activity, null) { countdown ->
             val stored = viewModel.feedCards().firstOrNull { it.id == card.id } ?: return@show
-            val updated = com.supernova.launcher.feed.CardCountdowns.added(stored, countdown)
+            val updated = com.supernova.launcher.feed.CardCountdowns.added(stored, countdown, java.time.LocalDate.now())
             if (updated == null) {
                 android.widget.Toast.makeText(activity, R.string.card_countdowns_full, android.widget.Toast.LENGTH_SHORT).show()
             } else {

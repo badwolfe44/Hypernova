@@ -97,13 +97,36 @@ class CardCountdownsTest {
         val a = CardCountdown("A", "2026-12-10")
         val b = CardCountdown("B", "2026-12-11")
         val card = FeedCard.newCountdownsCard("c").copy(countdowns = listOf(a))
-        assertEquals(listOf(a, b), CardCountdowns.added(card, b)?.countdowns)
+        assertEquals(listOf(a, b), CardCountdowns.added(card, b, today)?.countdowns)
         val full = card.copy(countdowns = List(CardCountdowns.MAX) { a })
-        assertNull(CardCountdowns.added(full, b))
+        assertNull(CardCountdowns.added(full, b, today))
         assertEquals(listOf(b), CardCountdowns.replaced(card, a, b).countdowns)
         assertTrue(CardCountdowns.replaced(card, a, null).countdowns.isEmpty())
         // No longer on the card: nothing changes.
         assertSame(card, CardCountdowns.replaced(card, b, null))
+    }
+
+    @Test
+    fun datesWhoseDayIsOverHoldNoPlaceOnTheCard() {
+        val gone = CardCountdown("Trip", "2026-11-01")
+        val todays = CardCountdown("Lunch", "2026-12-05")
+        val birthday = CardCountdown("Mum", "1960-03-01", yearly = true)
+        val bad = CardCountdown("Bad", "soon")
+        assertTrue(CardCountdowns.isOver(gone, today))
+        assertFalse(CardCountdowns.isOver(todays, today))
+        assertFalse(CardCountdowns.isOver(birthday, today))
+        assertFalse(CardCountdowns.isOver(bad, today))
+        assertEquals(listOf(todays, birthday, bad), CardCountdowns.current(listOf(gone, todays, birthday, bad), today))
+        // A card full of past one-off dates shows none, so Add countdown
+        // drops them and saves the new one instead of saying it is full.
+        val next = CardCountdown("Party", "2026-12-20")
+        val stale = FeedCard.newCountdownsCard("c").copy(countdowns = List(CardCountdowns.MAX) { gone })
+        assertEquals(listOf(next), CardCountdowns.added(stale, next, today)?.countdowns)
+        val mixed = stale.copy(countdowns = listOf(gone, todays))
+        assertEquals(listOf(todays, next), CardCountdowns.added(mixed, next, today)?.countdowns)
+        // Full of dates still to come: still full.
+        val full = stale.copy(countdowns = List(CardCountdowns.MAX) { todays })
+        assertNull(CardCountdowns.added(full, next, today))
     }
 
     @Test

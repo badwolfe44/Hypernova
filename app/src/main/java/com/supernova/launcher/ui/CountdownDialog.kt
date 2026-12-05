@@ -121,7 +121,14 @@ object CountdownDialog {
                 title.error = activity.getString(R.string.card_countdown_empty)
                 return@setOnClickListener
             }
-            onSaved(CardCountdown(typed, date.toString(), minute, yearly.isChecked))
+            val saved = CardCountdown(typed, date.toString(), minute, yearly.isChecked)
+            // A one-off day already over would never show: say so, and keep
+            // the dialog open for a later day or Every year.
+            if (CardCountdowns.isOver(saved, LocalDate.now())) {
+                android.widget.Toast.makeText(activity, R.string.card_countdown_past, android.widget.Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            onSaved(saved)
             dialog.dismiss()
         }
     }

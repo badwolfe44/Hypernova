@@ -3321,9 +3321,11 @@ object SettingsCatalogue {
                 com.supernova.launcher.feed.CardPlaces.isPlaces(card) -> card.places.size.let {
                     context.resources.getQuantityString(R.plurals.card_places_summary, it, it)
                 }
-                com.supernova.launcher.feed.CardCountdowns.isCountdowns(card) -> card.countdowns.size.let {
-                    context.resources.getQuantityString(R.plurals.card_countdowns_summary, it, it)
-                }
+                // Dates whose day is over no longer count: the card hides them.
+                com.supernova.launcher.feed.CardCountdowns.isCountdowns(card) ->
+                    com.supernova.launcher.feed.CardCountdowns.current(card.countdowns, java.time.LocalDate.now()).size.let {
+                        context.resources.getQuantityString(R.plurals.card_countdowns_summary, it, it)
+                    }
                 else -> com.supernova.launcher.feed.CardItems.of(card).size.let {
                     context.resources.getQuantityString(R.plurals.card_items_summary, it, it)
                 }

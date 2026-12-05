@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherPrefs
+import com.supernova.launcher.ui.FeedTheme
 
 // Pure black (the Pure black switch, pureBlack): for OLED screens, the
 // launcher's own dark shades - the drawer, folders, popups and cards, the
@@ -22,6 +23,13 @@ object PureBlack {
     // shade's alpha is kept (none of the theme's shades has one today).
     fun shade(themeShade: Int, active: Boolean): Int =
         if (active) (themeShade and ALPHA) or (BLACK and RGB) else themeShade
+
+    // Whether anything can be dark for the switch to act on: a theme other
+    // than Light, or a shown feed held Dark by its own theme while the
+    // launcher is Light. The switch is offered only while this holds.
+    fun reachable(prefs: LauncherPrefs): Boolean =
+        prefs.themeMode != ThemeMode.LIGHT ||
+            (prefs.feedEnabled && prefs.feedTheme == FeedTheme.DARK)
 
     fun isNight(context: Context): Boolean =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==

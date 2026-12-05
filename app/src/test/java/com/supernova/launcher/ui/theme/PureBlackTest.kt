@@ -7,6 +7,7 @@ import com.supernova.launcher.data.BackupPayload
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.Pref
+import com.supernova.launcher.ui.FeedTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,5 +68,25 @@ class PureBlackTest {
     fun `a shade's own alpha is kept`() {
         val translucent = 0x801E2735.toInt()
         assertEquals(0x80000000.toInt(), PureBlack.shade(translucent, active = true))
+    }
+
+    @Test
+    fun `the switch is offered wherever something can be dark`() {
+        assertTrue(PureBlack.reachable(LauncherPrefs(themeMode = ThemeMode.DARK)))
+        assertTrue(PureBlack.reachable(LauncherPrefs(themeMode = ThemeMode.SYSTEM)))
+        assertFalse(PureBlack.reachable(LauncherPrefs(themeMode = ThemeMode.LIGHT)))
+        // A Light launcher with the feed held Dark: the feed's cards and bar
+        // still turn black, so the switch must stay in reach.
+        assertTrue(
+            PureBlack.reachable(LauncherPrefs(themeMode = ThemeMode.LIGHT, feedTheme = FeedTheme.DARK))
+        )
+        assertFalse(
+            PureBlack.reachable(
+                LauncherPrefs(themeMode = ThemeMode.LIGHT, feedTheme = FeedTheme.DARK, feedEnabled = false)
+            )
+        )
+        assertFalse(
+            PureBlack.reachable(LauncherPrefs(themeMode = ThemeMode.LIGHT, feedTheme = FeedTheme.FOLLOW))
+        )
     }
 }

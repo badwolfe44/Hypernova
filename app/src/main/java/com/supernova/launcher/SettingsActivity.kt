@@ -674,6 +674,7 @@ class SettingsActivity : AppCompatActivity() {
             onFeedCalendarEnabled = ::requestFeedCalendarIfNeeded,
             onFeedContactsEnabled = ::requestFeedContactsIfNeeded,
             onFeedPicturesEnabled = ::requestFeedPicturesIfNeeded,
+            editFeedPhotoAlbums = ::showFeedPhotoAlbums,
             editCard = { card ->
                 com.supernova.launcher.ui.CustomCardEditorSheet
                     .show(this, viewModel, card, undoAnchor = binding.settingsTabs.takeIf { it.isVisible })
@@ -1038,6 +1039,16 @@ class SettingsActivity : AppCompatActivity() {
                 com.supernova.launcher.feed.PicturesQuery.requestFor(android.os.Build.VERSION.SDK_INT)
             )
         }
+    }
+
+    // The Latest photos card's albums, read from the pictures it can see;
+    // without photo access it asks for that first.
+    private fun showFeedPhotoAlbums() {
+        if (!com.supernova.launcher.feed.PicturesQuery.hasAccess(this)) {
+            requestFeedPicturesIfNeeded()
+            return
+        }
+        com.supernova.launcher.ui.PhotoAlbumsPick.show(this, lifecycleScope, viewModel)
     }
 
     private fun requestFeedContactsIfNeeded() {

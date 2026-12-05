@@ -16,7 +16,9 @@ import kotlin.math.abs
 // card up and a drag moves it (FeedCardDrag).
 class FeedCardOrder(
     private val adapter: FeedAdapter,
-    private val viewModel: LauncherViewModel
+    private val viewModel: LauncherViewModel,
+    // For reading the albums Latest photos' Choose albums lists.
+    private val scope: kotlinx.coroutines.CoroutineScope
 ) {
 
     // A dragged card came to rest: after the card above it, or else
@@ -77,7 +79,8 @@ class FeedCardOrder(
 
     // The held card's menu, at the point it was held. A custom card's is
     // the binder's (Edit, Resize, Fullscreen, Remove); a ready-made card's
-    // has only Remove, which turns it off, with an Undo.
+    // has Remove, which turns it off, with an Undo, and Latest photos also
+    // Choose albums once it can read pictures.
     fun openMenu(holder: RecyclerView.ViewHolder, key: String, at: android.graphics.PointF?) {
         if (adapter.openCardMenu(holder, at)) return
         val pref = when (key) {
@@ -91,10 +94,16 @@ class FeedCardOrder(
             else -> return
         }
         val anchor = holder.itemView
-        ChoiceMenu.showActions(
-            anchor, viewModel.state.value.prefs,
-            listOf(anchor.context.getString(R.string.card_menu_remove)), at
-        ) {
+        val albums = key == FeedOrder.PHOTOS && com.supernova.launcher.feed.PicturesQuery.hasAccess(anchor.context)
+        val labels = listOfNotNull(
+            anchor.context.getString(R.string.feed_photos_albums_menu).takeIf { albums },
+            anchor.context.getString(R.string.card_menu_remove)
+        )
+        ChoiceMenu.showActions(anchor, viewModel.state.value.prefs, labels, at) { which ->
+            if (albums && which == 0) {
+                PhotoAlbumsPick.show(anchor.context, scope, viewModel)
+                return@showActions
+            }
             viewModel.set(pref, false)
             com.google.android.material.snackbar.Snackbar
                 .make(anchor.rootView, R.string.card_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)

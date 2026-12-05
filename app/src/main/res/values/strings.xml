@@ -1208,6 +1208,17 @@
     <string name="feed_pictures_choose">Choose pictures</string>
     <string name="feed_pictures_none_screenshots">None of the pictures you chose are screenshots</string>
     <string name="feed_pictures_none_photos">None of the pictures you chose are photos</string>
+    <string name="feed_pictures_none_in_albums">No photos in the albums chosen for this card</string>
+    <string name="feed_photos_albums">Albums</string>
+    <string name="feed_photos_albums_all">All albums except Screenshots</string>
+    <plurals name="feed_photos_albums_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <string name="feed_photos_albums_menu">Choose albums</string>
+    <string name="feed_photos_album_label">%1$s (%2$d)</string>
+    <string name="feed_photos_albums_none_found">No albums with pictures found</string>
+    <string name="feed_photos_albums_none_ticked">To show no photos, turn off Latest photos</string>
     <string name="feed_picture_desc">Open picture</string>
     <string name="pictures_permission_needed">Photo permission is required for the photo and screenshot cards</string>
     <string name="calendar_permission_needed">Calendar permission is required for the calendar card</string>

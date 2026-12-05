@@ -379,6 +379,7 @@ object Pref {
     val feedShowCalendar = bool("feed_show_calendar")
     val feedShowContacts = bool("feed_show_contacts")
     val feedShowPhotos = bool("feed_show_photos")
+    val feedPhotosAlbums = textSet("feed_photos_albums")
     val feedShowScreenshots = bool("feed_show_screenshots")
     val feedShowGames = bool("feed_show_games")
     val feedShowFrequentShortcuts = bool("feed_show_frequent_shortcuts")

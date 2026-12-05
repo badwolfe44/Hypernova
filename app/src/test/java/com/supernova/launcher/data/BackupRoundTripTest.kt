@@ -132,6 +132,7 @@ class BackupRoundTripTest {
         searchCalendarRange = com.supernova.launcher.search.CalendarSearchRange.THREE_MONTHS,
         searchCalendarExcluded = setOf("com.google|me@example.com|Holidays"),
         feedShowPhotos = true,
+        feedPhotosAlbums = setOf("Camera", "WhatsApp Images"),
         feedShowScreenshots = true,
         feedShowGames = true,
         feedShowFrequentShortcuts = true,
@@ -313,6 +314,22 @@ class BackupRoundTripTest {
         assertEquals(emptySet<String>(), decoded.prefs.frequentShortcutsHidden)
         assertEquals(com.supernova.launcher.search.CalendarSearchRange.MONTH, decoded.prefs.searchCalendarRange)
         assertEquals(emptySet<String>(), decoded.prefs.searchCalendarExcluded)
+        assertEquals(emptySet<String>(), decoded.prefs.feedPhotosAlbums)
+    }
+
+    // Latest photos' albums came later: a store without the key shows every
+    // album but Screenshots, as it always did, and chosen albums come back
+    // from a write.
+    @Test
+    fun feedPhotosAlbumsMissingShowsEveryAlbum() {
+        val store = mutablePreferencesOf(Pref.feedShowPhotos.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.feedShowPhotos)
+        assertEquals(emptySet<String>(), prefs.feedPhotosAlbums)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(feedPhotosAlbums = setOf("Camera", "Download")))
+        assertEquals(setOf("Camera", "Download"), LauncherPreferences.decode(target).feedPhotosAlbums)
     }
 
     // Calendar search's range and calendars came later: a store without

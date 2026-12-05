@@ -19,6 +19,63 @@ class FeedMediaCardsTest {
         assertEquals(listOf("Screenshots"), PicturesQuery.selectionArgs().toList())
     }
 
+    // Photos limited to albums asks for those folders only, still never the
+    // screenshots one, with one argument per album; Screenshots ignores them.
+    @Test
+    fun photosLimitedToAlbumsAskForThoseFolders() {
+        val albums = listOf("Camera", "WhatsApp Images")
+        assertEquals(
+            "(bucket_display_name != ? AND bucket_display_name IN (?,?))",
+            PicturesQuery.selection(PicturesQuery.Kind.PHOTOS, albums)
+        )
+        assertEquals(
+            listOf("Screenshots", "Camera", "WhatsApp Images"),
+            PicturesQuery.selectionArgs(PicturesQuery.Kind.PHOTOS, albums).toList()
+        )
+        // No albums chosen is today's query.
+        assertEquals(
+            PicturesQuery.selection(PicturesQuery.Kind.PHOTOS),
+            PicturesQuery.selection(PicturesQuery.Kind.PHOTOS, emptyList())
+        )
+        assertEquals(listOf("Screenshots"), PicturesQuery.selectionArgs(PicturesQuery.Kind.PHOTOS).toList())
+        assertEquals("bucket_display_name = ?", PicturesQuery.selection(PicturesQuery.Kind.SCREENSHOTS, albums))
+        assertEquals(
+            listOf("Screenshots"),
+            PicturesQuery.selectionArgs(PicturesQuery.Kind.SCREENSHOTS, albums).toList()
+        )
+    }
+
+    // The checklist lists each folder once with its count, by name, leaving
+    // out Screenshots and pictures with no folder.
+    @Test
+    fun albumsAreCountedAndSortedWithoutScreenshots() {
+        val albums = PicturesQuery.albumsOf(
+            listOf("Camera", "download", null, "Screenshots", "Camera", "", "WhatsApp Images", "Camera")
+        )
+        assertEquals(
+            listOf(
+                PicturesQuery.Album("Camera", 3),
+                PicturesQuery.Album("download", 1),
+                PicturesQuery.Album("WhatsApp Images", 1)
+            ),
+            albums
+        )
+    }
+
+    // Every listed album ticked is every album (empty, new ones join);
+    // otherwise the ticks, and albums not listed (partial access) stay.
+    @Test
+    fun theAlbumChecklistKeepsAlbumsItDidNotList() {
+        val listed = listOf("Camera", "Download")
+        assertEquals(emptySet<String>(), PicturesQuery.albumsAfter(emptySet(), listed, listed.toSet()))
+        assertEquals(setOf("Camera"), PicturesQuery.albumsAfter(emptySet(), listed, setOf("Camera")))
+        assertEquals(
+            setOf("Old", "Download"),
+            PicturesQuery.albumsAfter(setOf("Old", "Camera"), listed, setOf("Download"))
+        )
+        assertEquals(emptySet<String>(), PicturesQuery.albumsAfter(setOf("Old", "Camera"), listed, listed.toSet()))
+    }
+
     // Android 13 split the storage permission; before it only that one exists.
     @Test
     fun theImagesPermissionFollowsTheAndroidVersion() {

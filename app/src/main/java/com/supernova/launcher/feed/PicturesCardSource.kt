@@ -25,7 +25,9 @@ import kotlinx.coroutines.withContext
 class PicturesCardSource(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val kind: PicturesQuery.Kind
+    private val kind: PicturesQuery.Kind,
+    // The albums the Photos card is limited to, empty for all of them.
+    private val albums: () -> Set<String> = { emptySet() }
 ) : CardSource<PicturesCardSource.PicturesState> {
 
     sealed class PicturesState {
@@ -34,10 +36,12 @@ class PicturesCardSource(
         // `anyChosen`: with partial access, whether any picture at all was
         // picked, which this card's own (photos or screenshots) query can't
         // tell when it comes back empty.
+        // `filtered`: the Photos card is limited to chosen albums.
         data class Pictures(
             val pictures: List<Picture>,
             val partial: Boolean = false,
-            val anyChosen: Boolean = true
+            val anyChosen: Boolean = true,
+            val filtered: Boolean = false
         ) : PicturesState()
     }
 
@@ -78,11 +82,12 @@ class PicturesCardSource(
             return
         }
         queryJob?.cancel()
+        val chosen = if (kind == PicturesQuery.Kind.PHOTOS) albums() else emptySet()
         queryJob = scope.launch {
-            val pictures = withContext(Dispatchers.IO) { queryLatest() }
+            val pictures = withContext(Dispatchers.IO) { queryLatest(chosen) }
             val partial = PicturesQuery.hasPartialAccessOnly(context)
             val anyChosen = !partial || pictures.isNotEmpty() || withContext(Dispatchers.IO) { anyReadable() }
-            if (shown) state.value = PicturesState.Pictures(pictures, partial, anyChosen)
+            if (shown) state.value = PicturesState.Pictures(pictures, partial, anyChosen, chosen.isNotEmpty())
         }
     }
 
@@ -94,10 +99,12 @@ class PicturesCardSource(
         )?.use { it.moveToFirst() } ?: false
     }.getOrDefault(true)
 
-    private fun queryLatest(): List<Picture> = runLogged("read latest pictures") {
+    private fun queryLatest(albums: Set<String>): List<Picture> = runLogged("read latest pictures") {
         val args = Bundle().apply {
-            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, PicturesQuery.selection(kind))
-            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, PicturesQuery.selectionArgs())
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, PicturesQuery.selection(kind, albums))
+            putStringArray(
+                android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, PicturesQuery.selectionArgs(kind, albums)
+            )
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${MediaStore.Images.Media.DATE_ADDED} DESC")
             putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, PicturesQuery.MAX_PICTURES)
         }

@@ -254,6 +254,7 @@ object Pref {
     val reshapeLegacy = text("reshape_legacy")
     val iconNormalization = bool("icon_normalization")
     val iconShadow = bool("icon_shadow")
+    val legacyIcons = bool("legacy_icons")
     val workBadge = bool("work_badge")
     val iconGlass = choice("icon_glass", IconGlass.entries)
     val iconSwipeIndicator = bool("icon_swipe_indicator")

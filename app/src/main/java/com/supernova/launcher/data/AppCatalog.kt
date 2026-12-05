@@ -52,6 +52,12 @@ class AppCatalog(
     // the in-memory one is dropped when this changes.
     @Volatile private var workBadge: Boolean = true
 
+    // Older app icons (the legacyIcons pref): an app's pre-adaptive bitmap
+    // stands in for its adaptive icon when it still ships one. A pack's icon
+    // still comes first: this is only the app's own.
+    @Volatile private var legacyIcons: Boolean = false
+    private val legacyAppIcons = LegacyAppIcons(context, pm)
+
     // "Work profile badge" off drops only the work briefcase: a clone or
     // private space app keeps its own badge, which tells it from the main
     // app's icon (B11). Whether a user is a work one is asked once each.
@@ -338,7 +344,7 @@ class AppCatalog(
     private fun diskSignature(): String =
         "$DISK_FORMAT|${context.resources.displayMetrics.densityDpi}|$iconShape|${customShapeSpec?.encode()}|" +
             "${iconRenderer.reshapeLegacy}|${iconRenderer.normalizeSize}|${iconRenderer.shadow}|" +
-            "${iconRenderer.glass}|$themedIcons|" +
+            "${iconRenderer.glass}|$themedIcons|$legacyIcons|" +
             "$themedIconsAutogen|${iconPacks.loadedPack()}|$packStamp|${iconPacks.themeKey()}"
 
     // The loaded pack's own install time: an updated pack draws afresh.
@@ -600,10 +606,17 @@ class AppCatalog(
     ): Drawable? = appOwnIcon(packageName, className, user)?.let { themedIcon(it, force) }
 
     // The icon an app ships for its launcher entry: today's date icon for
-    // one that has them (Google Calendar), else its launcher icon.
+    // one that has them (Google Calendar), else its launcher icon - or,
+    // with Older app icons on, the bitmap it shipped before adaptive icons.
     private fun appOwnIcon(packageName: String, className: String, user: UserHandle): Drawable? {
         val info = resolveActivity(packageName, className, user) ?: return null
-        return dynamicIcons.forDay(info, today()) ?: info.getIcon(0)
+        return dynamicIcons.forDay(info, today()) ?: info.getIcon(0)?.let { icon ->
+            if (legacyIcons && icon is android.graphics.drawable.AdaptiveIconDrawable) {
+                legacyAppIcons.iconFor(info) ?: icon
+            } else {
+                icon
+            }
+        }
     }
 
     private fun today(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
@@ -625,6 +638,13 @@ class AppCatalog(
         } else {
             null
         }
+    }
+
+    fun applyLegacyIcons(value: Boolean) = synchronized(renderLock) {
+        if (legacyIcons == value) return
+        legacyIcons = value
+        iconCache.evictAll()
+        dominantColors.clear()
     }
 
     fun applyWorkBadge(value: Boolean) = synchronized(renderLock) {

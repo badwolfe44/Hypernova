@@ -49,6 +49,7 @@ class BackupRoundTripTest {
         badgeStyle = "DYNAMIC",
         badgeApps = setOf("0/com.a/com.a.Main"),
         iconShadow = true,
+        legacyIcons = true,
         iconGlass = IconGlass.SMOKED,
         iconSwipeIndicator = false,
         themedIcons = true,
@@ -325,6 +326,21 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.dockSideLargePortrait)
         assertEquals(false, decoded.prefs.dockSideSearchPill)
         assertEquals(false, decoded.prefs.homeUpsideDown)
+        assertEquals(false, decoded.prefs.legacyIcons)
+    }
+
+    // Older app icons came later: a store without its key keeps the
+    // adaptive icons it always drew, and the switch comes back from a write.
+    @Test
+    fun legacyIconsMissingKeepsAdaptiveIcons() {
+        val store = mutablePreferencesOf(Pref.iconShadow.key to false)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(false, prefs.iconShadow)
+        assertEquals(false, prefs.legacyIcons)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(target, prefs.copy(legacyIcons = true))
+        assertEquals(true, LauncherPreferences.decode(target).legacyIcons)
     }
 
     // Widget colours' custom colour and a widget's own colours came later: a

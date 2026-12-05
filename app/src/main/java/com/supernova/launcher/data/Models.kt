@@ -353,6 +353,9 @@ data class LauncherPrefs(
     // always drew it.
     val workBadge: Boolean = true,
     val iconShadow: Boolean = true,
+    // Older app icons: an app's pre-adaptive bitmap icon in place of its
+    // adaptive one, when it ships both (LegacyAppIcons). Off by default.
+    val legacyIcons: Boolean = false,
     // IconGlass name (OFF/FROSTED/CLEAR/SMOKED): icon backgrounds as glass.
     val iconGlass: IconGlass = IconGlass.OFF,
     // A short bar under any icon that has a swipe action bound. An icon swipe

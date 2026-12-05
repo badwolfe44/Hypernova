@@ -31,6 +31,19 @@ class TypedActionsTest {
         ).forEach { q -> assertFalse(q, parse(q) is Match.Phone) }
     }
 
+    // Sums, year ranges, round amounts and codes are not numbers to call.
+    @Test
+    fun `numbers typed for something else are not phone numbers`() {
+        listOf(
+            "15000 - 2500", "100 - 50 - 25 - 12", "5551234 -1", "555- 1234", "2020-2024", "1999-2001",
+            "978-3-16-148410-0", "555-123-4-567", "2500000", "1000000", "15000000"
+        ).forEach { q -> assertNull(q, parse(q)) }
+        // Still numbers: a leading country code, a dashed local number.
+        listOf("1-800-555-1234", "+1 555 123 4567", "3020-4567", "555-2000", "(555) 123-4567",
+            "+44 (0) 20 7946 0958")
+            .forEach { assertEquals(it, Match.Phone(it), parse(it)) }
+    }
+
     @Test
     fun `email addresses`() {
         assertEquals(Match.Email("me@example.org"), parse("me@example.org"))

@@ -888,7 +888,8 @@
     <string name="device_info_grid">Home grid</string>
     <string name="device_info_icon_pack">Icon pack</string>
     <string name="about_source">Source code</string>
-    <string name="about_source_url" translatable="false">https://github.com/tanujnotes/Supernova</string>
+    <!-- This fork's repository: About > Source code opens it, and About > Report an issue opens a new issue on it. -->
+    <string name="about_source_url" translatable="false">https://github.com/badwolfe44/Supernova</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_privacy_summary">No data collected; nothing leaves this phone</string>
     <string name="about_privacy_url" translatable="false">https://github.com/tanujnotes/Supernova/blob/main/PRIVACY.md</string>

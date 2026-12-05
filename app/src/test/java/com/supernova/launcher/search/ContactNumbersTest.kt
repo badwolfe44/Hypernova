@@ -44,6 +44,22 @@ class ContactNumbersTest {
     }
 
     @Test
+    fun theSameNumberWithAndWithoutCountryCodeIsListedOnce() {
+        val saved = Phone("555-123-4567", type = 2, normalized = "+15551234567")
+        val synced = Phone("+15551234567", type = 2, normalized = "+15551234567")
+        val other = Phone("555-765-4321", type = 1, normalized = "+15557654321")
+        assertEquals(listOf(saved, other), ContactNumbers.ordered(listOf(saved, synced, other)))
+    }
+
+    @Test
+    fun aRowWithoutTheNormalizedFormMatchesBySpelling() {
+        val saved = Phone("555-123-4567", type = 2, normalized = "+15551234567")
+        val unparsed = Phone("+1 (555) 123-4567", type = 2)
+        val code = Phone("*86", normalized = " ")
+        assertEquals(listOf(saved, code), ContactNumbers.ordered(listOf(saved, unparsed, code)))
+    }
+
+    @Test
     fun blankNumbersAreDropped() {
         assertNull(ContactNumbers.default(listOf(Phone(" "))))
         assertNull(ContactNumbers.default(emptyList()))

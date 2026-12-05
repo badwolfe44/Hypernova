@@ -4801,11 +4801,15 @@ class LauncherActivity :
         // An app's swipes work in the open folder too, as on the home screen.
         // A folder inside opens on a tap, so it has none here.
         adapter.attachSwipe = { tile, member ->
-            if (member.itemType != ItemType.FOLDER) {
-                attachIconSwipe(tile, member) {
-                    if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
-                }
-            }
+            val swipes = member.itemType != ItemType.FOLDER
+            val close = { if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss() }
+            if (swipes) attachIconSwipe(tile, member, close)
+            // A recycled tile drops the last member's swipe actions here too.
+            attachSwipeActions(
+                tile, member,
+                if (swipes) com.supernova.launcher.ui.IconSwipeActions.offered(member) else emptyList(),
+                close
+            )
         }
         folderAdapter = adapter
 
@@ -5476,6 +5480,7 @@ class LauncherActivity :
         }
         attachIconSwipe(iconBinding.root, item)
         itemMoves.attach(iconBinding.root, item.id)
+        attachSwipeActions(iconBinding.root, item, com.supernova.launcher.ui.IconSwipeActions.offered(item))
         if (swipeToOpen) {
             // A tap no longer opens it, so a screen reader gets the swipe as
             // an action of its own.
@@ -5596,6 +5601,41 @@ class LauncherActivity :
                 }
             }
             swiped
+        }
+    }
+
+    // Each swipe the icon binds as an accessibility action ("Swipe up
+    // action: Camera"), so TalkBack and switch users can run it without a
+    // flick. Any the view held from an earlier bind are cleared first.
+    private fun attachSwipeActions(
+        view: View,
+        item: LauncherItem,
+        swipes: List<com.supernova.launcher.ui.IconSwipeActions.Offered>,
+        inFolder: (() -> Unit)? = null
+    ) {
+        ViewCompat.removeAccessibilityAction(view, R.id.a11y_swipe_up)
+        ViewCompat.removeAccessibilityAction(view, R.id.a11y_swipe_down)
+        swipes.forEach { swipe ->
+            val text = when {
+                swipe.label == null ->
+                    getString(if (swipe.down) R.string.a11y_swipe_down_action_plain else R.string.a11y_swipe_up_action_plain)
+                swipe.down -> getString(R.string.a11y_swipe_down_action, swipe.label)
+                else -> getString(R.string.a11y_swipe_up_action, swipe.label)
+            }
+            val id = if (swipe.down) R.id.a11y_swipe_down else R.id.a11y_swipe_up
+            ViewCompat.replaceAccessibilityAction(
+                view,
+                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, null),
+                text
+            ) { _, _ ->
+                inFolder?.invoke()
+                if (swipe.down) {
+                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown)
+                } else {
+                    launchSwipeAction(item, item.swipeAction, item.swipeLabel)
+                }
+                true
+            }
         }
     }
 

@@ -105,6 +105,15 @@ data class DrawerSearchBarConfig(
     }
 }
 
+// The feed's search bar's own shape: its corner radius (dp) and shadow. Each
+// null wears the home bar's, as the feed's bar always has, so a config saved
+// before these existed draws the bar as it did.
+@Serializable
+data class FeedSearchBarConfig(
+    val radius: Int? = null,
+    val shadow: Boolean? = null
+)
+
 // Where the drawer's search field sits (C7).
 enum class DrawerBarPlacement {
     TOP, BOTTOM, HIDDEN;
@@ -123,8 +132,19 @@ enum class DrawerBarPlacement {
 @Serializable
 data class SearchBarConfig(
     val desktop: DesktopSearchBarConfig = DesktopSearchBarConfig(),
-    val drawer: DrawerSearchBarConfig = DrawerSearchBarConfig()
+    val drawer: DrawerSearchBarConfig = DrawerSearchBarConfig(),
+    // The feed bar's radius and shadow; left out, it keeps the home bar's.
+    val feed: FeedSearchBarConfig = FeedSearchBarConfig()
 ) {
+
+    // The feed's bar as drawn: the home bar's look (opacity, wireframe,
+    // glass, hint) with the feed's own buttons, and its own radius and
+    // shadow where they are set.
+    fun feedBar(chips: List<String>): DesktopSearchBarConfig = desktop.copy(
+        chips = chips,
+        radius = feed.radius ?: desktop.radius,
+        shadow = feed.shadow ?: desktop.shadow
+    )
 
     fun encode(): String = if (this == DEFAULT) "" else json.encodeToString(serializer(), this)
 

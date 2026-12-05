@@ -891,12 +891,12 @@ class FeedController(
         pane.root.setBackgroundColor(feedSurface.surface)
         val cards = resolved.of(SurfaceId.CARDS)
         adapter.setAppearance(cards.surface, cards.text, cards.accent, paneText)
-        // The feed bar borrows the desktop bar's styling (radius, wireframe,
+        // The feed bar borrows the desktop bar's styling (opacity, wireframe,
         // glass) - placement is this pane's own business, and so are its
-        // buttons (feedBarButtons).
+        // buttons (feedBarButtons), and its radius and shadow once set.
         val buttons = SearchBarButtons.decode(prefs.feedBarButtons).map { it.name }
         pane.feedSearchBar.apply(
-            SearchBarConfig.decode(prefs.searchBarConfig).desktop.copy(chips = buttons),
+            SearchBarConfig.decode(prefs.searchBarConfig).feedBar(buttons),
             resolved.of(SurfaceId.FEED_SEARCH_BAR)
         )
     }

@@ -85,6 +85,23 @@ class WidgetColorsTest {
         assertTrue(WidgetColors.key(LauncherPrefs(), "#FF112233").isNotEmpty())
     }
 
+    // A widget set to the launcher's palette while the setting is not: the
+    // setting's key misses a Colour palette change, the widget's own key
+    // catches it, so the home page signature (which carries the latter)
+    // rebinds the widget.
+    @Test
+    fun aWidgetOnTheLauncherPaletteFollowsItWhenTheSettingDoesNot() {
+        for (mode in listOf(WidgetColorMode.DEFAULT, WidgetColorMode.ACCENT, WidgetColorMode.CUSTOM)) {
+            val before = LauncherPrefs(widgetColorMode = mode, widgetColorCustom = "#FF112233", paletteSeed = "#112233")
+            val after = before.copy(paletteSeed = "#445566")
+            assertEquals(WidgetColors.key(before), WidgetColors.key(after))
+            assertNotEquals(
+                WidgetColors.key(before, WidgetColors.LAUNCHER),
+                WidgetColors.key(after, WidgetColors.LAUNCHER)
+            )
+        }
+    }
+
     // The Custom colour mode wears its colour; with none picked yet, the
     // preset accent stands in.
     @Test

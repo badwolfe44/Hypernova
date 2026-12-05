@@ -726,12 +726,29 @@ object SettingsCatalogue {
                 ).hiddenWhen { needsOn(R.string.auto_add_apps, !it.autoAddApps) }.nested(),
                 SettingItem.Header(R.string.group_animations),
                 // The switch first, with what it turns off right under it:
-                // none of the three does anything while animations are off.
+                // none of the rows under it does anything while animations
+                // are off.
                 SettingItem.Toggle(
                     R.string.disable_animations,
                     get = { it.disableAnimations },
                     set = { viewModel.set(Pref.disableAnimations, it) }
                 ),
+                // Kept in the style settings, as LauncherPrefs has no room
+                // left (#114, Animations.followsSystem).
+                SettingItem.Toggle(
+                    R.string.follow_system_animations,
+                    get = { com.supernova.launcher.ui.Animations.followsSystem(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.ui.Animations.followSystemInto(
+                                viewModel.state.value.prefs.styleConfig, it
+                            )
+                        )
+                    },
+                    subtitle = R.string.follow_system_animations_summary
+                ).waitsOn(R.string.disable_animations, noAnimations)
+                    .searchableBy(R.string.follow_system_animations_keywords),
                 rows.choice(
                     R.string.animation_speed, com.supernova.launcher.ui.AnimationSpeed.entries,
                     { it.animationSpeed }, { EnumLabels.of(it) }

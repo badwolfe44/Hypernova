@@ -127,6 +127,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Home screen's Follow the system's animation setting (#114), the rest
+    // of the style settings kept.
+    private val followSystemAnimations = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(followSystemAnimations = theirs.followSystemAnimations)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -175,7 +184,9 @@ object PageDefaults {
                 Pref.undoRemove, Pref.desktopLocked, Pref.widgetOverlap, Pref.overlapWhenPlacing,
                 Pref.widgetPadding, Pref.widgetCornerRadius, Pref.widgetColorMode, Pref.widgetColorAccent,
                 Pref.widgetColorCustom
-            )
+            ),
+            listOf(followSystemAnimations),
+            listOf(Pref.styleConfig)
         ),
         R.string.settings_section_dock to Page(
             listOf(

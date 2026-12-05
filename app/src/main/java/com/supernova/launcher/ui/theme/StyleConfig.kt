@@ -63,7 +63,12 @@ data class StyleConfig(
     // Night mode's Auto's place (#98, NightLocation), "latitude,longitude"
     // in degrees; kept here, and so in backups, for the same lack of room.
     // Missing or "" = estimated from the time zone, as Auto always was.
-    val nightLocation: String = ""
+    val nightLocation: String = "",
+    // Home screen's Follow the system's animation setting (#114,
+    // ui/Animations.followsSystem); kept here, and so in backups, for the
+    // same lack of room. Missing = off: the launcher's animations play
+    // whatever the system's setting, as they always did.
+    val followSystemAnimations: Boolean = false
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -73,7 +78,7 @@ data class StyleConfig(
         if (style.isEmpty()) copy(surfaces = surfaces - id) else copy(surfaces = surfaces + (id to style))
 
     fun encode(): String =
-        if (surfaces.isEmpty() && pinnedColors.isEmpty() && nightLocation.isEmpty()) {
+        if (surfaces.isEmpty() && pinnedColors.isEmpty() && nightLocation.isEmpty() && !followSystemAnimations) {
             ""
         } else {
             json.encodeToString(serializer(), this)
@@ -102,15 +107,15 @@ data class StyleConfig(
         }
 
         // The part of the settings anything is drawn from, for a bind's
-        // signature: the picker's pins and the night location draw nothing,
-        // and pinning a colour rebound every home page, which put back a
-        // widget's saved colours under its open picker.
+        // signature: the picker's pins, the night location and the animation
+        // switch draw nothing, and pinning a colour rebound every home page,
+        // which put back a widget's saved colours under its open picker.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
-            return if (config.pinnedColors.isEmpty() && config.nightLocation.isEmpty()) {
+            return if (config.pinnedColors.isEmpty() && config.nightLocation.isEmpty() && !config.followSystemAnimations) {
                 raw
             } else {
-                config.copy(pinnedColors = emptyList(), nightLocation = "").encode()
+                config.copy(pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false).encode()
             }
         }
     }

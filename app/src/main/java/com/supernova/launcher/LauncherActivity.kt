@@ -3865,8 +3865,9 @@ class LauncherActivity :
         // A tap while another launch's prelude plays.
         if (launchPrelude.isBusy) return
         val prefs = viewModel.state.value.prefs
-        // With animations off: no transition at all.
-        val none = if (Animations.enabled(prefs)) null else
+        // With animations off (or the system's transitions removed, while
+        // the launcher follows them): no transition at all.
+        val none = if (Animations.launchTransition(prefs)) null else
             android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
         // From the icon, as Launcher3's opens, rather than the whole item: a
         // desktop icon spans its cell, label and all.

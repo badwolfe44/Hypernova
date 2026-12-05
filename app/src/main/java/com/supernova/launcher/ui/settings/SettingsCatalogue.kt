@@ -37,6 +37,7 @@ import com.supernova.launcher.ui.FolderScroll
 import com.supernova.launcher.ui.DesktopSearchBarConfig
 import com.supernova.launcher.ui.DrawerBarPlacement
 import com.supernova.launcher.ui.DrawerSearchBarConfig
+import com.supernova.launcher.ui.FeedSearchBarConfig
 import com.supernova.launcher.ui.SearchBarButtons
 import com.supernova.launcher.ui.SearchBarChip
 import com.supernova.launcher.ui.SearchBarConfig
@@ -248,6 +249,13 @@ object SettingsCatalogue {
             viewModel.set(
                 Pref.searchBarConfig,
                 SearchBarPrefs.withDrawerBar(viewModel.state.value.prefs, change).searchBarConfig
+            )
+        }
+
+        fun editFeedBar(change: (FeedSearchBarConfig) -> FeedSearchBarConfig) {
+            viewModel.set(
+                Pref.searchBarConfig,
+                SearchBarPrefs.withFeedBar(viewModel.state.value.prefs, change).searchBarConfig
             )
         }
 
@@ -1414,6 +1422,30 @@ object SettingsCatalogue {
                     ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
                         .waitsOn(R.string.feed_enabled, feedOff)
                 )
+                // Its own radius and shadow, beside its colors: the home
+                // bar's until moved, so the bar looks as it always did.
+                add(
+                    SettingItem.Slider(
+                        R.string.style_corner_radius, min = 0, max = DesktopSearchBarConfig.MAX_RADIUS, step = 2,
+                        get = { SearchBarPrefs.feedBar(it).radius.coerceIn(0, DesktopSearchBarConfig.MAX_RADIUS) },
+                        set = { v -> rows.editFeedBar { it.copy(radius = v) } },
+                        display = { context.getString(R.string.padding_dp_value, it) }
+                    ).hiddenWhen { needsOn(R.string.feed_show_search, !it.feedShowSearch) }
+                        .waitsOn(R.string.feed_enabled, feedOff)
+                )
+                // The feed's bar wears the home bar's glass, which takes the
+                // place of a shadow, as on the home bar's page.
+                add(
+                    SettingItem.Toggle(
+                        R.string.search_bar_shadow,
+                        get = { SearchBarPrefs.feedBar(it).shadow },
+                        set = { on -> rows.editFeedBar { it.copy(shadow = on) } }
+                    ).hiddenWhen {
+                        needsOn(R.string.feed_show_search, !it.feedShowSearch) ?: SettingItem.HiddenBy(
+                            R.string.icon_glass, SettingItem.HiddenBy.Needs.OTHER, R.string.desktop_search_bar
+                        ).takeIf { _ -> IconGlass.fromName(SearchBarPrefs.desktopBar(it).glass) != IconGlass.OFF }
+                    }.waitsOn(R.string.feed_enabled, feedOff)
+                )
                 // The feed bar's own buttons; gone with the bar.
                 add(SettingItem.Header(R.string.search_bar_chips))
                 SearchBarButtons.ROWS.forEach { add(feedBarButton(viewModel, it)) }
@@ -2546,6 +2578,19 @@ internal object SearchBarPrefs {
     ): LauncherPrefs {
         val full = SearchBarConfig.decode(prefs.searchBarConfig)
         return prefs.copy(searchBarConfig = full.copy(drawer = change(full.drawer)).encode())
+    }
+
+    // The feed's bar as it draws (the home bar's radius and shadow until
+    // its own are set), for its rows on the Feed page.
+    fun feedBar(prefs: LauncherPrefs): DesktopSearchBarConfig =
+        SearchBarConfig.decode(prefs.searchBarConfig).feedBar(emptyList())
+
+    fun withFeedBar(
+        prefs: LauncherPrefs,
+        change: (FeedSearchBarConfig) -> FeedSearchBarConfig
+    ): LauncherPrefs {
+        val full = SearchBarConfig.decode(prefs.searchBarConfig)
+        return prefs.copy(searchBarConfig = full.copy(feed = change(full.feed)).encode())
     }
 }
 

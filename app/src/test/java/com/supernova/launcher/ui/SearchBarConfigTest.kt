@@ -127,4 +127,45 @@ class SearchBarConfigTest {
         val off = SearchBarConfig(drawer = DrawerSearchBarConfig(hint = false))
         assertEquals(false, SearchBarConfig.decode(off.encode()).drawer.hint)
     }
+
+    // A config saved before the feed bar had its own shape has no "feed"
+    // key: it decodes, and the feed's bar keeps the home bar's radius and
+    // shadow, as it always drew.
+    @Test
+    fun aConfigWithoutTheFeedKeyKeepsTheHomeBarsShape() {
+        val old = SearchBarConfig.decode(
+            """{"desktop":{"placement":"DOCK_BELOW","radius":10,"shadow":true,"alpha":0.5}}"""
+        )
+        assertEquals(FeedSearchBarConfig(), old.feed)
+        val bar = old.feedBar(listOf("DATE"))
+        assertEquals(10, bar.radius)
+        assertEquals(true, bar.shadow)
+        assertEquals(0.5f, bar.alpha)
+        assertEquals(listOf("DATE"), bar.chips)
+        // Untouched, the document still encodes as it did.
+        assertEquals("", SearchBarConfig.DEFAULT.copy(feed = FeedSearchBarConfig()).encode())
+        assertEquals(false, SearchBarConfig.DEFAULT.encode().contains("feed"))
+    }
+
+    @Test
+    fun theFeedBarsOwnShapeWinsAndRoundTrips() {
+        val config = SearchBarConfig(
+            desktop = DesktopSearchBarConfig(radius = 24, shadow = true),
+            feed = FeedSearchBarConfig(radius = 6, shadow = false)
+        )
+        val decoded = SearchBarConfig.decode(config.encode())
+        assertEquals(config, decoded)
+        assertEquals(6, decoded.feedBar(emptyList()).radius)
+        assertEquals(false, decoded.feedBar(emptyList()).shadow)
+        // The home bar keeps its own.
+        assertEquals(24, decoded.desktop.radius)
+        assertEquals(true, decoded.desktop.shadow)
+        // One set alone leaves the other on the home bar's.
+        val radiusOnly = SearchBarConfig(
+            desktop = DesktopSearchBarConfig(shadow = true),
+            feed = FeedSearchBarConfig(radius = 0)
+        ).feedBar(emptyList())
+        assertEquals(0, radiusOnly.radius)
+        assertEquals(true, radiusOnly.shadow)
+    }
 }

@@ -1,5 +1,6 @@
 package com.supernova.launcher.data
 
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 // Where a home screen icon goes when it is moved without a drag: a screen
@@ -55,6 +56,43 @@ object AccessibleMoves {
                 (0 until grid.dockSlots).firstOrNull { it !in taken }?.let(Target::Dock)
             }
         }
+
+    // Where a widget lands on another page: its page and its cells there.
+    data class WidgetSpot(val page: Int, val rect: WorkspaceGeometry.CellRect)
+
+    // A desktop widget's page moves. Its cell steps and resizes are its
+    // frame's (ui/ItemMoveActions); these take it to the page before or
+    // after, left out past the first and last page.
+    fun widgetPageMoves(model: LauncherModel, widget: LauncherItem): List<Move> =
+        if (widget.itemType != ItemType.WIDGET || widget.container != ContainerType.WORKSPACE) {
+            emptyList()
+        } else {
+            listOfNotNull(
+                Move.PREVIOUS_PAGE.takeIf { widget.page > 0 },
+                Move.NEXT_PAGE.takeIf { widget.page < pages(model) - 1 }
+            )
+        }
+
+    // Where a page move puts a widget, at the size it has now: the first
+    // spot on that page with room for it (a half cell counted as a whole one
+    // in the search), or null when the page has none.
+    fun widgetTarget(model: LauncherModel, widget: LauncherItem, move: Move, grid: Grid): WidgetSpot? {
+        if (move !in widgetPageMoves(model, widget)) return null
+        val page = if (move == Move.PREVIOUS_PAGE) widget.page - 1 else widget.page + 1
+        val shown = WorkspaceGeometry.fitted(model, grid.cols, grid.rows).items
+            .firstOrNull { it.id == widget.id } ?: return null
+        val rect = WorkspaceGeometry.itemRect(shown, grid.cols, grid.rows)
+        val width = rect.right - rect.left
+        val height = rect.bottom - rect.top
+        val spanX = ceil(width).toInt().coerceIn(1, grid.cols)
+        val spanY = ceil(height).toInt().coerceIn(1, grid.rows)
+        val (cellX, cellY) = WorkspaceGeometry.findFreeCell(model, page, spanX, spanY, grid.cols, grid.rows)
+            ?: return null
+        return WidgetSpot(
+            page,
+            WorkspaceGeometry.CellRect(cellX.toFloat(), cellY.toFloat(), cellX + width, cellY + height)
+        )
+    }
 
     // A page exists once an item sits on it, whatever the stored count says.
     private fun pages(model: LauncherModel): Int = maxOf(

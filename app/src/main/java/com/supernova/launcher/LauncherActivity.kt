@@ -322,7 +322,15 @@ class LauncherActivity :
                 done: (Boolean) -> Unit
             ) = viewModel.resizeWidget(itemId, rect, onRefused = { done(false) }, onSaved = { done(true) })
 
-            override fun announce(message: Int) = binding.root.announceForAccessibility(getString(message))
+            override fun moveWidgetToPage(
+                itemId: String,
+                page: Int,
+                rect: com.supernova.launcher.data.WorkspaceGeometry.CellRect
+            ) = viewModel.moveWidget(itemId, page, rect, displace = emptyList())
+
+            override fun announce(message: Int) = announce(getString(message))
+
+            override fun announce(message: String) = binding.root.announceForAccessibility(message)
         }
     )
     private lateinit var pageDrag: com.supernova.launcher.ui.PageDragController

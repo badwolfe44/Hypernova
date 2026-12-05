@@ -1807,9 +1807,15 @@ class LauncherViewModel(
         editGroup(groupId) { DrawerFolderOrder.reordered(it, shownKeys) }
     }
 
-    // Its Sort: back to the drawer's order.
+    // Its Sort: back to the drawer's order. The members keep the order they
+    // were dragged into, so its Undo (restoreDrawerFolderOrder) has only to
+    // mark it again.
     fun clearDrawerFolderOrder(groupId: String) {
         editGroup(groupId) { it.copy(manualOrder = false) }
+    }
+
+    fun restoreDrawerFolderOrder(groupId: String) {
+        editGroup(groupId) { it.copy(manualOrder = true) }
     }
 
     // A drawer folder card's entry by its member key, as reorderDrawerFolder

@@ -1244,6 +1244,8 @@
     <string name="item_removed">Removed</string>
     <string name="undo">Undo</string>
     <string name="folder_sorted">Sorted A-Z</string>
+    <!-- Undo bar after a drawer folder's Sort puts back the drawer's order. -->
+    <string name="drawer_folder_sorted">Back in the drawer\'s order</string>
 
     <!-- Phase 6: popup menu -->
     <string name="popup_menu_rows">Popup menu items</string>

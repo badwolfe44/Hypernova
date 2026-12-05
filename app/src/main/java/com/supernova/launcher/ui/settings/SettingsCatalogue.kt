@@ -1993,6 +1993,12 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.iconShadow, it) }
                 ),
                 SettingItem.Toggle(
+                    R.string.legacy_icons,
+                    get = { it.legacyIcons },
+                    set = { viewModel.set(Pref.legacyIcons, it) },
+                    subtitle = R.string.legacy_icons_summary
+                ),
+                SettingItem.Toggle(
                     R.string.icon_swipe_indicator,
                     get = { it.iconSwipeIndicator },
                     set = { viewModel.set(Pref.iconSwipeIndicator, it) }

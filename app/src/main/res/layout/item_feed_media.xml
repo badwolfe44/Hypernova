@@ -1,68 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The now-playing card. A tap outside its controls opens the player; the
+     switcher row under it shows while several players are active. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginVertical="@dimen/space_sm"
     android:background="@drawable/bg_feed_card"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical"
     android:padding="@dimen/space_ms">
 
-    <ImageView
-        android:id="@+id/mediaArt"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
-
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/space_ms"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <com.supernova.launcher.ui.FadingTextView
-            android:id="@+id/mediaTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textSize="@dimen/text_body"
-            android:textStyle="bold" />
+        <FrameLayout
+            android:id="@+id/mediaArtFrame"
+            android:layout_width="56dp"
+            android:layout_height="56dp">
 
-        <com.supernova.launcher.ui.FadingTextView
-            android:id="@+id/mediaArtist"
-            android:layout_width="match_parent"
+            <ImageView
+                android:id="@+id/mediaArt"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop" />
+
+            <!-- The player's icon, on the artwork's corner. -->
+            <ImageView
+                android:id="@+id/mediaAppIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="bottom|end"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textSize="@dimen/text_secondary" />
+            android:layout_marginStart="@dimen/space_ms"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <com.supernova.launcher.ui.FadingTextView
+                android:id="@+id/mediaTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold" />
+
+            <com.supernova.launcher.ui.FadingTextView
+                android:id="@+id/mediaArtist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textSize="@dimen/text_secondary" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/mediaPrev"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/media_previous"
+            android:src="@drawable/ic_media_prev"
+            app:tint="@color/textPrimary" />
+
+        <ImageButton
+            android:id="@+id/mediaPlayPause"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/media_play_pause"
+            android:src="@drawable/ic_media_play"
+            app:tint="@color/textPrimary" />
+
+        <ImageButton
+            android:id="@+id/mediaNext"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/media_next"
+            android:src="@drawable/ic_media_next"
+            app:tint="@color/textPrimary" />
     </LinearLayout>
 
-    <ImageButton
-        android:id="@+id/mediaPrev"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/media_previous"
-        android:src="@drawable/ic_media_prev"
-        app:tint="@color/textPrimary" />
+    <HorizontalScrollView
+        android:id="@+id/mediaPlayersScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_sm"
+        android:scrollbars="none"
+        android:visibility="gone">
 
-    <ImageButton
-        android:id="@+id/mediaPlayPause"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/media_play_pause"
-        android:src="@drawable/ic_media_play"
-        app:tint="@color/textPrimary" />
-
-    <ImageButton
-        android:id="@+id/mediaNext"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/media_next"
-        android:src="@drawable/ic_media_next"
-        app:tint="@color/textPrimary" />
+        <LinearLayout
+            android:id="@+id/mediaPlayers"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
 </LinearLayout>

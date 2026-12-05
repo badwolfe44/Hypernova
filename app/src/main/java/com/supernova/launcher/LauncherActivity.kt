@@ -1959,7 +1959,8 @@ class LauncherActivity :
         // plays, and custom cards on their schedule. A launch from one closes
         // the drawer like an app tap.
         drawer.cardHost = com.supernova.launcher.ui.DrawerCardHost(
-            this, viewModel, cards.binder(afterLaunch = { hideDrawer() })
+            this, viewModel, cards.binder(afterLaunch = { hideDrawer() }),
+            afterMediaOpen = { hideDrawer() }
         ) { drawer.refreshCards() }
         drawer.externalSearch = search.attachDrawer(
             input = binding.drawerSearch,

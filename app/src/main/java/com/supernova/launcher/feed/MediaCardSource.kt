@@ -3,8 +3,10 @@ package com.supernova.launcher.feed
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -18,6 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 // gates every call, and a SecurityException (access revoked mid-session)
 // simply hides the card. Dormant while hidden: the sessions listener and the
 // controller callback exist only between onShown and onHidden.
+// With several players active the card follows the one playing, unless the
+// user picks another from its switcher; that pick holds until the player
+// goes away or the card is hidden.
 class MediaCardSource(private val context: Context) : CardSource<MediaCardSource.MediaState> {
 
     // Equal when nothing shown changed, so the state flow drops the repeat
@@ -29,7 +34,23 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         // original bitmap.
         val artwork: Bitmap?,
         val isPlaying: Boolean,
-        val controller: MediaController
+        val controller: MediaController,
+        // The app behind the session: the card shows its icon, and a tap
+        // outside the controls opens it.
+        val packageName: String,
+        val appIcon: Drawable?,
+        // The players the switcher offers; it shows for two or more.
+        val players: List<Player>,
+        // Follow another player (a token from players). One instance per
+        // source, so states stay equal across publishes.
+        val pick: (MediaSession.Token) -> Unit
+    )
+
+    data class Player(
+        val token: MediaSession.Token,
+        val packageName: String,
+        val label: String,
+        val icon: Drawable?
     )
 
     override val state = MutableStateFlow<MediaState?>(null)
@@ -38,6 +59,17 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
     private var manager: MediaSessionManager? = null
     private var controller: MediaController? = null
     private var shown = false
+
+    // The active sessions as last reported, the player the user picked from
+    // the switcher, and the players it offers.
+    private var sessions: List<MediaController> = emptyList()
+    private var picked: MediaSession.Token? = null
+    private var players: List<Player> = emptyList()
+    private val pickPlayer: (MediaSession.Token) -> Unit = { select(it) }
+
+    // Label and icon per package, loaded once: the same icon instance keeps
+    // each state equal to the last.
+    private val apps = HashMap<String, Pair<String, Drawable?>>()
 
     private val listenerComponent by lazy {
         ComponentName(context, SupernovaNotificationListener::class.java)
@@ -111,23 +143,62 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         }
         manager = null
         detachController()
+        sessions = emptyList()
+        picked = null
+        players = emptyList()
         state.value = null
     }
 
-    private fun adoptController(sessions: List<MediaController>) {
+    // The switcher's pick: follow that player while it stays active.
+    private fun select(token: MediaSession.Token) {
+        if (!shown || sessions.none { it.sessionToken == token }) return
+        picked = token
+        adoptController(sessions)
+    }
+
+    private fun adoptController(all: List<MediaController>) {
         if (!shown) return
-        // Prefer the session that is actually playing; else the first one
-        // with anything to show.
-        val next = sessions.firstOrNull {
-            it.playbackState?.state == PlaybackState.STATE_PLAYING
-        } ?: sessions.firstOrNull()
+        sessions = all
+        // The picked player while it lasts; else the session that is
+        // actually playing; else the first one.
+        val tokens = all.map { it.sessionToken }
+        val playing = all.filter {
+            runCatching { it.playbackState?.state }.getOrNull() == PlaybackState.STATE_PLAYING
+        }.map { it.sessionToken }.toSet()
+        val nextToken = MediaPlayers.choose(tokens, playing, picked)
+        if (picked != null && picked != nextToken) picked = null
+        val next = all.firstOrNull { it.sessionToken == nextToken }
         if (next?.sessionToken != controller?.sessionToken) {
             detachController()
             controller = next?.also { it.registerCallback(controllerCallback, handler) }
             lastMetadata = next?.let { runCatching { it.metadata }.getOrNull() }
             lastPlayback = next?.let { runCatching { it.playbackState }.getOrNull() }
         }
+        // Offered: the players with something to show (an empty one would
+        // hide the card once picked), and the followed one always.
+        val withContent = all.filter { session ->
+            val metadata = if (session === controller) lastMetadata else runCatching { session.metadata }.getOrNull()
+            hasContent(metadata)
+        }.map { it.sessionToken }.toSet()
+        players = MediaPlayers.offered(tokens, withContent, nextToken).mapNotNull { token ->
+            val session = all.firstOrNull { it.sessionToken == token } ?: return@mapNotNull null
+            val (label, icon) = app(session.packageName)
+            Player(token, session.packageName, label, icon)
+        }
         publish()
+    }
+
+    private fun hasContent(metadata: MediaMetadata?): Boolean =
+        !metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
+            !metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).isNullOrBlank() ||
+            !metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).isNullOrBlank()
+
+    private fun app(packageName: String): Pair<String, Drawable?> = apps.getOrPut(packageName) {
+        val pm = context.packageManager
+        val info = runCatching { pm.getApplicationInfo(packageName, 0) }.getOrNull()
+        val label = info?.let { runCatching { pm.getApplicationLabel(it).toString() }.getOrNull() }
+            ?.takeIf { it.isNotBlank() } ?: packageName
+        label to info?.let { runCatching { pm.getApplicationIcon(it) }.getOrNull() }
     }
 
     private fun detachController() {
@@ -162,7 +233,11 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
             artist = artist,
             artwork = art?.let(::artworkFor),
             isPlaying = lastPlayback?.state == PlaybackState.STATE_PLAYING,
-            controller = active
+            controller = active,
+            packageName = active.packageName,
+            appIcon = app(active.packageName).second,
+            players = players,
+            pick = pickPlayer
         )
     }
 

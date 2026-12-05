@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui.settings
 
+import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,6 +91,54 @@ class SearchSwitchTest {
         assertTrue(SearchSwitch.locked(hidden, prefs))
         assertTrue(SearchSwitch.row(switchHit, hidden, subtitle = { null }, open = {}).lockedBy(prefs))
         assertFalse(SearchSwitch.row(switchHit, free, subtitle = { null }, open = {}).lockedBy(prefs))
+    }
+
+    // Home's Icon labels: one row holding switches found by their own names.
+    private val homePage = 7
+    private val labelGroup = SettingItem.LabelGroup(
+        R.string.label_group,
+        shown = { it.showLabels }, setShown = { stored = stored.copy(showLabels = it) },
+        sizeMin = 9, sizeMax = 18, size = { it.labelSize }, setSize = {}, sizeDisplay = { "$it" },
+        font = { "" }, pickFont = {},
+        shadow = { it.labelShadow }, setShadow = { stored = stored.copy(labelShadow = it) },
+        singleLine = { it.labelSingleLine }, setSingleLine = { stored = stored.copy(labelSingleLine = it) },
+        searchTitles = listOf(R.string.show_labels, R.string.label_size, R.string.label_shadow, R.string.label_single_line)
+    )
+
+    private fun labelHit(name: Int) = SettingsSearchIndex.Entry(
+        sectionTitleRes = homePage, row = labelGroup, sectionLabel = "Home", itemLabel = "", haystack = "",
+        nameRes = name
+    )
+
+    @Test
+    fun theLabelGroupsSwitchesComeWithTheirSwitch() {
+        val pages = listOf(SettingsSection(homePage, listOf(labelGroup)))
+        stored = LauncherPrefs(showLabels = true, labelShadow = false)
+
+        val shadow = SearchSwitch.pageSwitch(labelHit(R.string.label_shadow), pages)!!
+        shadow.set(true)
+        assertTrue(stored.labelShadow)
+        assertTrue(shadow.get(stored))
+        assertNull(shadow.waitingOn(stored))
+
+        val show = SearchSwitch.pageSwitch(labelHit(R.string.show_labels), pages)!!
+        show.set(false)
+        assertFalse(stored.showLabels)
+
+        // With labels off the group's body is shut on the page: the shadow
+        // and single line wait on the group, Show labels itself does not.
+        assertEquals(R.string.label_group, shadow.waitingOn(stored))
+        assertEquals(
+            R.string.label_group,
+            SearchSwitch.pageSwitch(labelHit(R.string.label_single_line), pages)!!.waitingOn(stored)
+        )
+        assertFalse(SearchSwitch.locked(show, stored))
+        assertTrue(SearchSwitch.locked(shadow, stored))
+
+        // The size and an entry under the group's own name are no switches.
+        assertNull(SearchSwitch.pageSwitch(labelHit(R.string.label_size), pages))
+        assertNull(SearchSwitch.pageSwitch(labelHit(R.string.label_group), pages))
+        assertNull(SearchSwitch.pageSwitch(labelHit(0), pages))
     }
 
     @Test

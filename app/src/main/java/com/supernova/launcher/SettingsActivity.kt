@@ -1298,7 +1298,8 @@ class SettingsActivity : AppCompatActivity() {
 
         // Search mode replaces whatever list was showing with flat results;
         // the rows are plain Rows, so the ordinary adapter renders them. Each
-        // new query starts its results from the top.
+        // new query starts its results from the top; the same query drawn
+        // again (back from a result switch's permission dialog) stays put.
         if (searchActive) {
             // Results span every section, so a section's pinned preview goes.
             bindPreviewPane(section)
@@ -1306,9 +1307,14 @@ class SettingsActivity : AppCompatActivity() {
             // they would all fade out and back in, as a page change would.
             showPageWhole()
             adapter.submit(searchResultItems(), viewModel.state.value.prefs)
-            binding.settingsRecycler.scrollToPosition(0)
+            val query = searchInput().text?.toString().orEmpty()
+            if (query != shownQuery) {
+                shownQuery = query
+                binding.settingsRecycler.scrollToPosition(0)
+            }
             return
         }
+        shownQuery = null
 
         if (currentTab == Tab.STYLE) {
             // A section's pinned preview stays behind with it.
@@ -1649,11 +1655,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun sectionSubtitle(@androidx.annotation.StringRes sectionTitle: Int): CharSequence? =
         ROOT_SECTIONS[sectionTitle]?.second?.let(::getString)
 
+    // The pill is the search field under the large header; a section screen
+    // searches from its toolbar.
+    private fun searchInput(): EditText =
+        if (currentSection == null) binding.rootSearchInput else binding.settingsSearchInput
+
+    // The query the results on show were drawn for, null while none are.
+    private var shownQuery: String? = null
+
     private fun searchResultItems(): List<SettingItem> {
-        // The pill is the search field under the large header; a section screen
-        // searches from its toolbar.
-        val input = if (currentSection == null) binding.rootSearchInput else binding.settingsSearchInput
-        val query = input.text?.toString().orEmpty()
+        val query = searchInput().text?.toString().orEmpty()
         val found = searchIndex.search(query, viewModel.state.value.prefs, limit = 40)
         // A query that finds nothing says so, rather than leave a blank list.
         if (found.isEmpty() && query.isNotBlank()) {
@@ -1669,25 +1680,31 @@ class SettingsActivity : AppCompatActivity() {
         val pages = sections + styleSection
         return found.map { hit ->
             val entry = hit.entry
-            // The entry's own name: a control found inside a row (the Label
-            // card's size) is listed as itself and leads to that row. A row
-            // a setting hides isn't on its page to land on: the hit names
-            // that setting and leads to it instead (#133).
-            val open = {
-                val hidden = entry.hiddenBy(viewModel.state.value.prefs)
-                if (hidden == null) {
-                    navigateTo(entry.sectionTitleRes, entry.itemTitleRes)
-                } else {
-                    navigateTo(hidden.page.takeIf { it != 0 } ?: entry.sectionTitleRes, hidden.setting)
-                }
-            }
             // An on/off setting brings its switch, which flips it right
             // here as on its page; the text still opens the page (#92).
             val switch = SearchSwitch.pageSwitch(entry, pages)
+            // The entry's own name: a control found inside a row (the Label
+            // card's size) is listed as itself and leads to that row. A row
+            // a setting hides isn't on its page to land on: the hit names
+            // that setting and leads to it instead (#133). A switch waiting
+            // on another row leads to that row, as a tap on it does there.
+            val open = {
+                val prefs = viewModel.state.value.prefs
+                val hidden = entry.hiddenBy(prefs)
+                val waitsFor = switch?.waitingOn?.invoke(prefs)
+                when {
+                    hidden != null ->
+                        navigateTo(hidden.page.takeIf { it != 0 } ?: entry.sectionTitleRes, hidden.setting)
+                    waitsFor != null -> navigateTo(entry.sectionTitleRes, waitsFor)
+                    else -> navigateTo(entry.sectionTitleRes, entry.itemTitleRes)
+                }
+            }
             if (switch != null) {
                 SearchSwitch.row(
                     entry, switch,
-                    subtitle = { prefs -> hitSubtitle(hit, entry.hiddenBy(prefs), switch.blockedBy(prefs)) },
+                    subtitle = { prefs ->
+                        hitSubtitle(hit, entry.hiddenBy(prefs), switch.blockedBy(prefs), switch.waitingOn(prefs))
+                    },
                     open = open
                 )
             } else {
@@ -1704,15 +1721,20 @@ class SettingsActivity : AppCompatActivity() {
     // A hit's page, and for a hidden row what brings it back:
     // "Dock · Needs Show dock on". A hit found through its description
     // shows that line, so it's clear why it came up (#218). A switch its
-    // page greys says why, as the page does.
+    // page greys says why, as the page does, and one waiting on another
+    // row names that row: "App drawer search bar · Depends on Placement".
     private fun hitSubtitle(
         hit: SettingsSearchIndex.Hit,
         hidden: SettingItem.HiddenBy?,
-        @androidx.annotation.StringRes blocked: Int? = null
+        @androidx.annotation.StringRes blocked: Int? = null,
+        @androidx.annotation.StringRes waitsFor: Int? = null
     ): CharSequence {
         val entry = hit.entry
         if (hidden == null) {
             if (blocked != null) return "${entry.sectionLabel} · ${getString(blocked)}"
+            if (waitsFor != null) {
+                return "${entry.sectionLabel} · ${getString(R.string.settings_search_depends_on, getString(waitsFor))}"
+            }
             return if (hit.byDescription) "${entry.sectionLabel} · ${entry.description}" else entry.sectionLabel
         }
         return "${entry.sectionLabel} · ${hiddenReason(hidden)}"

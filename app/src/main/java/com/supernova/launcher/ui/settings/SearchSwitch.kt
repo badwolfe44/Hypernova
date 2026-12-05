@@ -1,5 +1,7 @@
 package com.supernova.launcher.ui.settings
 
+import androidx.annotation.StringRes
+import com.supernova.launcher.R
 import com.supernova.launcher.data.LauncherPrefs
 
 // An on/off setting found by the settings search shows its switch in the
@@ -13,9 +15,31 @@ object SearchSwitch {
     // search) must ask from the results too. Null for a hit that isn't a
     // switch, which stays a plain row.
     fun pageSwitch(entry: SettingsSearchIndex.Entry, pages: List<SettingsSection>): SettingItem.Toggle? {
-        if (entry.row !is SettingItem.Toggle) return null
-        return pages.firstOrNull { it.title == entry.sectionTitleRes }?.items
-            ?.firstOrNull { it is SettingItem.Toggle && it.title == entry.itemTitleRes } as? SettingItem.Toggle
+        val row = entry.row
+        if (row !is SettingItem.Toggle && row !is SettingItem.LabelGroup) return null
+        val onPage = pages.firstOrNull { it.title == entry.sectionTitleRes }?.items
+            ?.firstOrNull { it.javaClass == row.javaClass && it.title == entry.itemTitleRes }
+        return when (onPage) {
+            is SettingItem.Toggle -> onPage
+            is SettingItem.LabelGroup -> labelSwitch(onPage, entry.nameRes)
+            else -> null
+        }
+    }
+
+    // The Label group's on/off controls (Home's Icon labels), found by their
+    // own names, as switches of their own: Show icon labels, and the shadow
+    // and single line inside the group, which wait on it as on the page,
+    // where they show only while labels do. Null for its other controls.
+    fun labelSwitch(group: SettingItem.LabelGroup, @StringRes name: Int): SettingItem.Toggle? {
+        val switch = when (name) {
+            R.string.show_labels -> SettingItem.Toggle(name, group.shown, group.setShown)
+            R.string.label_shadow -> SettingItem.Toggle(name, group.shadow, group.setShadow)
+                .waitsOn(group.title) { !group.shown(it) }
+            R.string.label_single_line -> SettingItem.Toggle(name, group.singleLine, group.setSingleLine)
+                .waitsOn(group.title) { !group.shown(it) }
+            else -> return null
+        }
+        return switch.hiddenWhen(group.hiddenBy) as SettingItem.Toggle
     }
 
     // Whether the switch stands still in the results: as on its page, while

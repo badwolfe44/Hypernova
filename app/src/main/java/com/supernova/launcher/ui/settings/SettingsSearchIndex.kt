@@ -22,7 +22,10 @@ class SettingsSearchIndex internal constructor(val entries: List<Entry>) {
         // per-keystroke matching allocates nothing per entry.
         val haystack: String,
         // The row's fixed description, as shown, or "" for none.
-        val description: String = ""
+        val description: String = "",
+        // The name it is listed under: the row's title, or one of the
+        // controls it holds (searchTitles); 0 reads as the row's title.
+        @StringRes val nameRes: Int = 0
     ) {
         @get:StringRes
         val itemTitleRes: Int get() = row.title
@@ -106,7 +109,8 @@ class SettingsSearchIndex internal constructor(val entries: List<Entry>) {
                                     sectionLabel = sectionLabel,
                                     itemLabel = itemLabel,
                                     haystack = "${itemLabel.lowercase()} ${sectionLabel.lowercase()} $keywords",
-                                    description = if (titleRes == item.title) description else ""
+                                    description = if (titleRes == item.title) description else "",
+                                    nameRes = titleRes
                                 )
                             )
                         }

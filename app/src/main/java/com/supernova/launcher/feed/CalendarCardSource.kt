@@ -15,15 +15,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Upcoming-events card: CalendarContract.Instances now -> +7d, top 5. Behind
+// Upcoming-events card: CalendarContract.Instances from now as many days
+// ahead as Days ahead says (a week until changed), the soonest Events shown
+// of them (five until changed), and - Hide declined invitations on - none
+// the user said no to (#87). Only ever read; the card writes nothing. Behind
 // the READ_CALENDAR runtime permission; without it the card renders an
 // in-card grant state (NeedsPermission) instead of silently vanishing. A
 // ContentObserver refreshes the list while shown; everything unregisters on
 // hidden.
 class CalendarCardSource(
     private val context: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    // The card's settings, read on each query.
+    private val options: () -> Options = { Options() }
 ) : CardSource<CalendarCardSource.CalendarState> {
+
+    // Days ahead, Events shown and Hide declined invitations; the defaults
+    // are what the card always did.
+    data class Options(val days: Int = 7, val events: Int = 5, val hideDeclined: Boolean = false)
 
     sealed class CalendarState {
         object NeedsPermission : CalendarState()
@@ -115,14 +124,16 @@ class CalendarCardSource(
 
     private fun queryUpcoming(): List<Event> {
         val now = System.currentTimeMillis()
-        val end = now + WINDOW_MS
+        val opts = options()
+        val end = now + CalendarCardPick.windowMs(opts.days)
         return runLogged("read calendar events") {
             val projection = arrayOf(
                 CalendarContract.Instances.EVENT_ID,
                 CalendarContract.Instances.TITLE,
                 CalendarContract.Instances.BEGIN,
                 CalendarContract.Instances.ALL_DAY,
-                CalendarContract.Instances.END
+                CalendarContract.Instances.END,
+                CalendarContract.Instances.SELF_ATTENDEE_STATUS
             )
             // A day wider than the window at the front: an all-day event is
             // stored as its UTC day, which west of UTC ends while the local
@@ -130,7 +141,7 @@ class CalendarCardSource(
             // it ends here.
             CalendarContract.Instances.query(context.contentResolver, projection, now - DAY_MS, end)
                 ?.use { cursor ->
-                    val events = ArrayList<Event>()
+                    val instances = ArrayList<CalendarCardPick.Instance>()
                     while (cursor.moveToNext()) {
                         val allDay = cursor.getInt(3) != 0
                         val begin = cursor.getLong(2)
@@ -138,18 +149,23 @@ class CalendarCardSource(
                         val localBegin = if (allDay) utcDayToLocal(begin) else begin
                         val localEnd = if (allDay) utcDayToLocal(finish) else finish
                         if (localEnd <= now) continue
-                        events.add(
-                            Event(
-                                eventId = cursor.getLong(0),
-                                title = cursor.getString(1).orEmpty(),
-                                beginMs = localBegin,
-                                allDay = allDay,
-                                instanceBegin = begin,
-                                instanceEnd = finish
+                        instances.add(
+                            CalendarCardPick.Instance(
+                                Event(
+                                    eventId = cursor.getLong(0),
+                                    title = cursor.getString(1).orEmpty(),
+                                    beginMs = localBegin,
+                                    allDay = allDay,
+                                    instanceBegin = begin,
+                                    instanceEnd = finish
+                                ),
+                                localEnd = localEnd,
+                                // Null (no guests) reads as 0, no answer.
+                                selfStatus = cursor.getInt(5)
                             )
                         )
                     }
-                    events.sortedBy { it.beginMs }.take(MAX_EVENTS)
+                    CalendarCardPick.pick(instances, now, opts.events, opts.hideDeclined)
                 }
         }.getOrNull().orEmpty()
     }
@@ -164,8 +180,6 @@ class CalendarCardSource(
             .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private companion object {
-        const val WINDOW_MS = 7L * 24 * 60 * 60 * 1000
         const val DAY_MS = 24L * 60 * 60 * 1000
-        const val MAX_EVENTS = 5
     }
 }

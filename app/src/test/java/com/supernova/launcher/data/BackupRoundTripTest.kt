@@ -195,6 +195,9 @@ class BackupRoundTripTest {
         feedShowCalendar = true,
         feedShowContacts = true,
         feedContactsCount = 12,
+        feedCalendarDays = 14,
+        feedCalendarEvents = 9,
+        feedCalendarHideDeclined = true,
         feedShortcutRows = 3,
         labsEnabled = true,
         labsShowComponent = true,
@@ -342,6 +345,36 @@ class BackupRoundTripTest {
         assertEquals(false, decoded.prefs.dropToNextPage)
         assertEquals(false, decoded.prefs.labsExportAsShown)
         assertEquals(8, decoded.prefs.feedContactsCount)
+    }
+
+    // The calendar card's options came later (#87): a store without their
+    // keys looks a week ahead, lists five and keeps declined invitations, as
+    // the card always did; out-of-range numbers are held to their ranges,
+    // and what was set comes back from a write.
+    @Test
+    fun feedCalendarOptionsMissingKeepTheCardAsItWas() {
+        val store = mutablePreferencesOf(Pref.feedShowCalendar.key to true)
+        val prefs = LauncherPreferences.decode(store)
+        assertEquals(true, prefs.feedShowCalendar)
+        assertEquals(7, prefs.feedCalendarDays)
+        assertEquals(5, prefs.feedCalendarEvents)
+        assertEquals(false, prefs.feedCalendarHideDeclined)
+
+        val target = mutablePreferencesOf()
+        LauncherPreferences.writeAll(
+            target, prefs.copy(feedCalendarDays = 21, feedCalendarEvents = 2, feedCalendarHideDeclined = true)
+        )
+        val back = LauncherPreferences.decode(target)
+        assertEquals(21, back.feedCalendarDays)
+        assertEquals(2, back.feedCalendarEvents)
+        assertEquals(true, back.feedCalendarHideDeclined)
+
+        val tooMany = mutablePreferencesOf(Pref.feedCalendarDays.key to 400, Pref.feedCalendarEvents.key to 99)
+        assertEquals(Pref.FEED_CALENDAR_DAYS_MAX, LauncherPreferences.decode(tooMany).feedCalendarDays)
+        assertEquals(Pref.FEED_CALENDAR_EVENTS_MAX, LauncherPreferences.decode(tooMany).feedCalendarEvents)
+        val none = mutablePreferencesOf(Pref.feedCalendarDays.key to 0, Pref.feedCalendarEvents.key to -3)
+        assertEquals(1, LauncherPreferences.decode(none).feedCalendarDays)
+        assertEquals(1, LauncherPreferences.decode(none).feedCalendarEvents)
     }
 
     // Starred contacts shown came later (#85): a store without its key shows

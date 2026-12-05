@@ -9,7 +9,10 @@ import java.time.ZoneId
 // is 23 or 25 hours long (B153).
 object CalendarDays {
 
-    enum class Day { TODAY, TOMORROW, OTHER }
+    // LATER: more than a week away, which a longer Days ahead (#87) can
+    // reach; its weekday alone would read as this week's, so it shows its
+    // date too. Up to a week away a weekday is never two days at once.
+    enum class Day { TODAY, TOMORROW, OTHER, LATER }
 
     // An all-day event's time is midnight UTC of its date; the same date's
     // midnight in the phone's zone is when it starts and ends here.
@@ -22,7 +25,7 @@ object CalendarDays {
         return when (day) {
             today -> Day.TODAY
             today.plusDays(1) -> Day.TOMORROW
-            else -> Day.OTHER
+            else -> if (day.isAfter(today.plusDays(7))) Day.LATER else Day.OTHER
         }
     }
 }

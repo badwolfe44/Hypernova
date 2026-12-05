@@ -159,7 +159,9 @@ class FeedController(
     // Sources exist from construction (cheap value objects) but touch no
     // system service until onShown.
     private val mediaSource = MediaCardSource(context.applicationContext)
-    private val calendarSource = CalendarCardSource(context.applicationContext, scope)
+    private val calendarSource = CalendarCardSource(context.applicationContext, scope) {
+        calendarOptions(viewModel.state.value.prefs)
+    }
     private val contactsSource = ContactsCardSource(context.applicationContext, scope) {
         viewModel.state.value.prefs.feedContactsCount
     }
@@ -985,11 +987,25 @@ class FeedController(
             if (appliedContactsCount != null) contactsSource.refresh()
             appliedContactsCount = prefs.feedContactsCount
         }
+        // Days ahead, Events shown or Hide declined invitations changed with
+        // the feed open: the calendar card reads its events again.
+        val calendar = calendarOptions(prefs)
+        if (calendar != appliedCalendarOptions) {
+            if (appliedCalendarOptions != null) calendarSource.refresh()
+            appliedCalendarOptions = calendar
+        }
     }
+
+    private fun calendarOptions(prefs: LauncherPrefs) = CalendarCardSource.Options(
+        days = prefs.feedCalendarDays,
+        events = prefs.feedCalendarEvents,
+        hideDeclined = prefs.feedCalendarHideDeclined
+    )
 
     private var appliedHeader: Boolean? = null
     private var appliedPhotoAlbums: Set<String>? = null
     private var appliedContactsCount: Int? = null
+    private var appliedCalendarOptions: CalendarCardSource.Options? = null
     private var appliedTransition: FeedTransition? = null
     private var appliedRows: List<Any>? = null
 

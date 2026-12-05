@@ -676,6 +676,12 @@ data class LauncherPrefs(
     val feedShowShortcuts: Boolean = true,
     val feedShowMedia: Boolean = true,
     val feedShowCalendar: Boolean = false,
+    // The calendar card's look-ahead in days (1..30) and its most events
+    // (1..20); a week and five, as the card always showed, until changed.
+    val feedCalendarDays: Int = 7,
+    val feedCalendarEvents: Int = 5,
+    // Leave out events whose invitation the user declined; off, as before.
+    val feedCalendarHideDeclined: Boolean = false,
     val feedShowContacts: Boolean = false,
     // How many starred contacts that card shows, 1..16; eight, as it
     // always showed, until changed.

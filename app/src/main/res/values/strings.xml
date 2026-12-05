@@ -354,7 +354,13 @@
     <string name="swipe_up_title">Swipe up</string>
     <string name="swipe_down_title">Swipe down</string>
     <string name="swipe_to_open_folder">Swipe to open folder</string>
-    <string name="swipe_to_open_folder_summary">Tap opens the first app, swipe up opens the folder</string>
+    <string name="swipe_to_open_folder_summary">Tap opens the cover app, swipe up opens the folder</string>
+    <!-- Folder covers (#127): the app a swipe-to-open folder's tap opens. -->
+    <string name="folder_cover_app">Cover app</string>
+    <!-- The value of Cover app when none is picked. -->
+    <string name="folder_cover_first">First app</string>
+    <string name="folder_show_cover">Show cover app</string>
+    <string name="folder_show_cover_summary">The folder shows the icon and name of the cover app instead of its preview</string>
     <string name="open_folder">Open folder</string>
     <string name="folder_keep_sorted">Keep sorted A to Z</string>
     <string name="folder_keep_sorted_summary">Apps added or renamed take their place by name. Moving one by hand turns this off</string>

@@ -250,7 +250,8 @@ class BackupRoundTripTest {
                 cellX = 0,
                 cellY = 0,
                 label = "Games",
-                swipeToOpen = true, newAppsFolder = true, keepSorted = true
+                swipeToOpen = true, newAppsFolder = true, keepSorted = true,
+                coverId = "a", showCover = true
             ),
             LauncherItem(
                 id = "widget",

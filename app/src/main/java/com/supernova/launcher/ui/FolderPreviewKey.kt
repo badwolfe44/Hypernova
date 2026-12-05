@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.data.FolderCover
 import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.NestedFolders
 
@@ -9,8 +10,10 @@ import com.supernova.launcher.data.NestedFolders
 // whose key changed.
 object FolderPreviewKey {
 
-    fun of(state: LauncherUiState, folderId: String, depth: Int = 0): String =
-        NestedFolders.members(state.model.items, folderId)
+    fun of(state: LauncherUiState, folderId: String, depth: Int = 0): String {
+        // A folder cover (#127) draws one member's icon and name instead.
+        val cover = if (depth == 0) FolderCover.key(state.model, folderId) else ""
+        return cover + NestedFolders.members(state.model.items, folderId)
             .sortedBy { it.rank }
             .joinToString(",", prefix = "[", postfix = "]") {
                 // Any member's own picked icon changes its tile in the
@@ -21,4 +24,5 @@ object FolderPreviewKey {
                     PausedIcon.mark(state, it) +
                     if (it.itemType == ItemType.FOLDER && depth == 0) of(state, it.id, depth + 1) else ""
             }
+    }
 }

@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -103,6 +104,11 @@ class LauncherViewModel(
 
     // Bumped when the icon pack changes so the workspace redraws cached icons.
     private val iconGeneration = MutableStateFlow(0)
+
+    // Bumped when names in another script get their Latin forms (LatinNames),
+    // so a query typed before they were ready runs again and finds them.
+    private val latinNames = MutableStateFlow(0)
+    val latinNamesGeneration: StateFlow<Int> = latinNames
 
     // Rescan requests. The Boolean is "run it now": an icon-config change is
     // one the user is waiting to see, while package callbacks can wait for
@@ -362,9 +368,7 @@ class LauncherViewModel(
                 withContext(Dispatchers.Default) { catalog.applyOverrides(overrides) }
                 // A name the user gave is found by its Latin form too.
                 launch(Dispatchers.Default) {
-                    com.supernova.launcher.runLogged("work out Latin app names") {
-                        com.supernova.launcher.search.LatinNames.warm(overrides.values.mapNotNull { it.customLabel })
-                    }
+                    warmLatin(overrides.values.mapNotNull { it.customLabel })
                 }
                 // As above: the first emission only settles the overrides.
                 val firstConfig = !overridesApplied
@@ -502,6 +506,10 @@ class LauncherViewModel(
         // apps while they are listed afresh: with a few hundred apps that
         // takes seconds, and the drawer was empty until it was done.
         if (appsFlow.value.isEmpty()) appsFlow.value = appListCache.load()
+        // Their names' Latin forms too, beside the listing rather than after
+        // it and every icon, so "wx" finds 微信 in the cached list.
+        val cached = appsFlow.value
+        if (cached.isNotEmpty()) viewModelScope.launch(Dispatchers.Default) { warmLatinNames(cached) }
 
         // Behind the drawn frame: the list the drawer needs, and every other
         // icon. The first-frame icons are cache hits here.
@@ -511,8 +519,9 @@ class LauncherViewModel(
         appsFlow.value = apps
         appListCache.save(apps)
         pruneUninstalled(apps)
-        catalog.warmIcons(apps)
+        // Only names the cached list did not have are left to work out.
         warmLatinNames(apps)
+        catalog.warmIcons(apps)
     }
 
     // The Latin forms of names in other scripts, for search (LatinNames):
@@ -520,9 +529,14 @@ class LauncherViewModel(
     // the ones the user gave them.
     private suspend fun warmLatinNames(apps: List<LaunchableApp>) {
         val custom = repository.modelFlow.first().appOverrides.values.mapNotNull { it.customLabel }
-        com.supernova.launcher.runLogged("work out Latin app names") {
-            com.supernova.launcher.search.LatinNames.warm(apps.map { it.label } + custom)
-        }
+        warmLatin(apps.map { it.label } + custom)
+    }
+
+    private fun warmLatin(labels: List<String>) {
+        val added = com.supernova.launcher.runLogged("work out Latin app names") {
+            com.supernova.launcher.search.LatinNames.warm(labels)
+        }.getOrDefault(false)
+        if (added) latinNames.update { it + 1 }
     }
 
     private val appListCache by lazy { com.supernova.launcher.data.AppListCache(getApplication()) }

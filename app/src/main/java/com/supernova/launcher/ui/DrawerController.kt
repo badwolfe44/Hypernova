@@ -2396,6 +2396,17 @@ class DrawerController(
     // didn't move.
     fun refreshFrequentRow() = updateFrequentRow()
 
+    // Names in another script got their Latin forms: a query typed before
+    // then filters the list again, so "wx" finds 微信 without another key.
+    // When the search window lists the drawer's results, it does this itself.
+    fun refilter() {
+        if (!populated || externalSearch != null) return
+        val query = binding.drawerSearch.text?.toString().orEmpty()
+        if (query.isBlank()) return
+        adapter.filter(query)
+        syncPages()
+    }
+
     // The strip and its rule are one unit: a bare divider above the list
     // reads as a stray line. The list's sort button shows with or without
     // them (list: no query is filtering the list).

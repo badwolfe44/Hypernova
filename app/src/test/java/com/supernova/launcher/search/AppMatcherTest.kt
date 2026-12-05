@@ -1,6 +1,7 @@
 package com.supernova.launcher.search
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -162,8 +163,69 @@ class AppMatcherTest {
         assertEquals(false, LatinNames.needsLatin("Café Bazaar"))
         assertEquals(false, LatinNames.needsLatin("2048 & 1+1"))
         assertEquals("微 信", LatinNames.spaceHan("微信"))
-        assertEquals("QQ音 乐", LatinNames.spaceHan("QQ音乐"))
+        assertEquals("QQ 音 乐", LatinNames.spaceHan("QQ音乐"))
+        assertEquals("微 信 Lite", LatinNames.spaceHan("微信Lite"))
+        assertEquals("WeChat 微 信", LatinNames.spaceHan("WeChat 微信"))
         assertEquals("wei xin", LatinNames.tidy("  wei   xin "))
+    }
+
+    @Test
+    fun theHanPartOfAMixedNameIsFoundByItsPinyin() {
+        LatinNames.clear()
+        try {
+            val fixed = mapOf("QQ 音 乐" to "QQ yīn lè")
+            assertTrue(LatinNames.warm(listOf("QQ音乐")) { fixed[it] })
+            for (query in listOf("yinle", "yl", "qqyl", "qqyin")) {
+                assertNotNull(query, AppMatcher.match("QQ音乐", query))
+            }
+        } finally {
+            LatinNames.clear()
+        }
+    }
+
+    @Test
+    fun softAndHardSignsDoNotBreakTheLatinForm() {
+        assertEquals("alfa-bank", LatinNames.tidy("al'fa-bank"))
+        assertEquals("obem", LatinNames.tidy("ob\"em"))
+        assertEquals("tinkoff", LatinNames.tidy("tinʹkoff"))
+        LatinNames.clear()
+        try {
+            LatinNames.warm(listOf("Альфа-Банк", "Тинькофф")) {
+                mapOf("Альфа-Банк" to "Al'fa-Bank", "Тинькофф" to "Tin'koff")[it]
+            }
+            val labels = listOf("Альфа-Банк", "Тинькофф")
+            assertEquals(listOf("Альфа-Банк"), AppMatcher.filter(labels, "alfab") { it })
+            assertEquals(AppMatcher.TIER_PREFIX, AppMatcher.match("Альфа-Банк", "alfa")?.tier)
+            assertEquals(AppMatcher.TIER_PREFIX, AppMatcher.match("Тинькофф", "tinkoff")?.tier)
+        } finally {
+            LatinNames.clear()
+        }
+    }
+
+    @Test
+    fun theDrawersLowerCasedLabelFindsTheLatinFormToo() {
+        LatinNames.clear()
+        try {
+            LatinNames.warm(listOf("ΚΑΙΡΟΣ")) { if (it == "ΚΑΙΡΟΣ") "KAIROS" else null }
+            // The drawer passes label.lowercase(), with its final sigma.
+            assertEquals("καιρος", "ΚΑΙΡΟΣ".lowercase())
+            assertNotNull(AppMatcher.match("ΚΑΙΡΟΣ".lowercase(), "kairos"))
+            assertNotNull(AppMatcher.match("ΚΑΙΡΟΣ", "kairos"))
+        } finally {
+            LatinNames.clear()
+        }
+    }
+
+    @Test
+    fun warmSaysWhetherAnythingNewCameOut() {
+        LatinNames.clear()
+        try {
+            assertEquals(false, LatinNames.warm(listOf("Chrome")) { "Chrome" })
+            assertTrue(LatinNames.warm(listOf("微信")) { "wei xin" })
+            assertEquals(false, LatinNames.warm(listOf("微信")) { "wei xin" })
+        } finally {
+            LatinNames.clear()
+        }
     }
 
     @Test

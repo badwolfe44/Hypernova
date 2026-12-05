@@ -84,6 +84,23 @@ class NightLocationTest {
     }
 
     @Test
+    fun eachFieldIsCheckedOnItsOwnSoTheDialogCanMarkTheOneThatIsWrong() {
+        assertEquals(48.85, NightLocation.latitude("48,85")!!, 0.0)
+        assertEquals(-12.5, NightLocation.latitude("−12.5")!!, 0.0)
+        assertNull(NightLocation.latitude("200"))
+        assertEquals(-180.0, NightLocation.longitude("-180")!!, 0.0)
+        assertNull(NightLocation.longitude("200"))
+        assertNull(NightLocation.longitude(""))
+    }
+
+    @Test
+    fun theFieldsLetACommaDecimalAndTheMinusSignThrough() {
+        "-33,45 −33.45 +0".filter { it != ' ' }.forEach { char ->
+            assertTrue("$char", char in NightLocation.TYPED_CHARACTERS)
+        }
+    }
+
+    @Test
     fun everyCityIsInRangeListedOnceAndFoundAgainFromWhatIsStored() {
         val cities = NightCities.all
         assertTrue("a list worth picking from", cities.size in 150..400)

@@ -2226,9 +2226,16 @@ class SettingsActivity : AppCompatActivity() {
         fun field(@androidx.annotation.StringRes hint: Int, value: String?) = EditText(this).apply {
             this.hint = getString(hint)
             setText(value.orEmpty())
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
-                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            // The number pad, but a listener that also lets a comma decimal
+            // and the minus sign through: the platform's own for a number
+            // field takes only 0-9, + - and a point, and drops the rest
+            // before NightLocation could read them.
+            keyListener = android.text.method.DigitsKeyListener.getInstance(NightLocation.TYPED_CHARACTERS)
+            setRawInputType(
+                android.text.InputType.TYPE_CLASS_NUMBER or
+                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                    android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            )
             setSingleLine()
         }
         val latitude = field(R.string.theme_location_latitude, shown?.first)
@@ -2245,13 +2252,24 @@ class SettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.save, null)
             .setNegativeButton(R.string.cancel, null)
             .show()
+        latitude.doAfterTextChanged { com.supernova.launcher.ui.DialogField.error(latitude, null) }
+        longitude.doAfterTextChanged { com.supernova.launcher.ui.DialogField.error(longitude, null) }
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val typed = NightLocation.place(latitude.text?.toString().orEmpty(), longitude.text?.toString().orEmpty())
-            if (typed == null) {
-                latitude.error = getString(R.string.theme_location_invalid)
+            // The error goes on whichever field is wrong (both, if both are),
+            // and focus to the first of them.
+            val lat = NightLocation.latitude(latitude.text?.toString().orEmpty())
+            val lon = NightLocation.longitude(longitude.text?.toString().orEmpty())
+            if (lat == null) {
+                com.supernova.launcher.ui.DialogField.error(latitude, getString(R.string.theme_location_latitude_invalid))
+            }
+            if (lon == null) {
+                com.supernova.launcher.ui.DialogField.error(longitude, getString(R.string.theme_location_longitude_invalid))
+            }
+            if (lat == null || lon == null) {
+                (if (lat == null) latitude else longitude).requestFocus()
                 return@setOnClickListener
             }
-            setThemeLocation(NightLocation.encode(typed))
+            setThemeLocation(NightLocation.encode(NightLocation.Place(lat, lon)))
             dialog.dismiss()
         }
     }

@@ -4,6 +4,12 @@ import android.view.Gravity
 import android.view.Surface
 import com.supernova.launcher.data.LauncherPrefs
 import org.junit.Assert.assertEquals
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.supernova.launcher.data.BackupPayload
+import com.supernova.launcher.data.LauncherPreferences
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
@@ -14,8 +20,10 @@ class SideDockTest {
         wide: Boolean = false,
         dockEnabled: Boolean = true,
         wanted: Boolean = true,
-        rotation: Int = Surface.ROTATION_90
-    ) = SideDock.edge(landscape, wide, dockEnabled, wanted, rotation)
+        rotation: Int = Surface.ROTATION_90,
+        choice: SideDockEdge = SideDockEdge.NAV_BAR,
+        largePortrait: Boolean = false
+    ) = SideDock.edge(landscape, wide, dockEnabled, wanted, rotation, choice, largePortrait)
 
     // The column stands where the bottom of the phone is: on the right
     // turned anticlockwise, on the left turned clockwise.
@@ -39,6 +47,96 @@ class SideDockTest {
     @Test
     fun theSettingIsOffByDefault() {
         assertFalse(LauncherPrefs().dockSideLandscape)
+    }
+
+    // Pinned to an edge, the column stays there whichever way the phone is
+    // turned, and even at a landscape rotation the configuration has not
+    // caught up with.
+    @Test
+    fun aChosenEdgeIgnoresTheTurn() {
+        listOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_270).forEach { rotation ->
+            assertEquals(Gravity.LEFT, edge(rotation = rotation, choice = SideDockEdge.LEFT))
+            assertEquals(Gravity.RIGHT, edge(rotation = rotation, choice = SideDockEdge.RIGHT))
+        }
+    }
+
+    // A chosen edge is no switch of its own: with the side dock off, on a
+    // tablet in landscape or with the dock off it is still the row.
+    @Test
+    fun aChosenEdgeStillNeedsTheSideDock() {
+        SideDockEdge.entries.forEach { choice ->
+            assertEquals(0, edge(wanted = false, choice = choice))
+            assertEquals(0, edge(wide = true, choice = choice))
+            assertEquals(0, edge(dockEnabled = false, choice = choice))
+        }
+    }
+
+    // A large screen held upright takes the column only when asked to, and
+    // a phone held upright never does.
+    @Test
+    fun aLargeScreenUprightTakesTheColumnOnlyWhenAsked() {
+        val upright = Surface.ROTATION_0
+        assertEquals(0, edge(landscape = false, wide = true, rotation = upright))
+        assertEquals(Gravity.RIGHT, edge(landscape = false, wide = true, rotation = upright, largePortrait = true))
+        assertEquals(
+            Gravity.LEFT,
+            edge(landscape = false, wide = true, rotation = upright, largePortrait = true, choice = SideDockEdge.LEFT)
+        )
+        // Its own opt-in: the landscape switch is not needed for it.
+        assertEquals(
+            Gravity.RIGHT,
+            edge(landscape = false, wide = true, wanted = false, rotation = upright, largePortrait = true)
+        )
+        // A tablet whose natural way up is landscape is upright at a quarter
+        // turn: following the bar still means the right.
+        assertEquals(
+            Gravity.RIGHT,
+            edge(landscape = false, wide = true, rotation = Surface.ROTATION_270, largePortrait = true)
+        )
+        assertEquals(0, edge(landscape = false, wide = false, rotation = upright, largePortrait = true))
+        assertEquals(0, edge(landscape = false, wide = true, dockEnabled = false, largePortrait = true))
+        // Upright only: a tablet in landscape keeps its row.
+        assertEquals(0, edge(landscape = true, wide = true, largePortrait = true))
+    }
+
+    @Test
+    fun theNewOptionsKeepTodaysDock() {
+        assertEquals(SideDockEdge.NAV_BAR, LauncherPrefs().dockSideEdge)
+        assertFalse(LauncherPrefs().dockSideLargePortrait)
+    }
+
+    // A store or backup from before the two options still loads, as the
+    // side dock it had: following the navigation bar, a row upright.
+    @Test
+    fun dataWithoutTheNewKeysStillDecodes() {
+        val stored = LauncherPreferences.decode(
+            mutablePreferencesOf(booleanPreferencesKey("dock_side_landscape") to true)
+        )
+        assertEquals(true, stored.dockSideLandscape)
+        assertEquals(SideDockEdge.NAV_BAR, stored.dockSideEdge)
+        assertFalse(stored.dockSideLargePortrait)
+
+        val raw = """
+            {"version":1,"exportedAtEpochMs":1,
+             "model":{"version":5,"items":[],"pageCount":1,"defaultPage":0},
+             "prefs":{"dockSideLandscape":true}}
+        """.trimIndent()
+        val restored = Json { ignoreUnknownKeys = true }.decodeFromString<BackupPayload>(raw).prefs
+        assertEquals(true, restored.dockSideLandscape)
+        assertEquals(SideDockEdge.NAV_BAR, restored.dockSideEdge)
+        assertFalse(restored.dockSideLargePortrait)
+    }
+
+    @Test
+    fun anUnknownStoredEdgeFollowsTheBar() {
+        val prefs = LauncherPreferences.decode(
+            mutablePreferencesOf(stringPreferencesKey("dock_side_edge") to "TOP")
+        )
+        assertEquals(SideDockEdge.NAV_BAR, prefs.dockSideEdge)
+        val left = LauncherPreferences.decode(
+            mutablePreferencesOf(stringPreferencesKey("dock_side_edge") to "LEFT")
+        )
+        assertEquals(SideDockEdge.LEFT, left.dockSideEdge)
     }
 
     // The first slot at the bottom of the column, the last at the top, on

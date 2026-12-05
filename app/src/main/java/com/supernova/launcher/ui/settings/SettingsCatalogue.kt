@@ -820,6 +820,21 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.dockSideLandscape, it) },
                     subtitle = R.string.dock_side_landscape_summary
                 ).waitsOn(R.string.dock_enabled, dockOff),
+                // Only a large screen (600dp and up) has the upright column:
+                // a phone's portrait dock is a row.
+                SettingItem.Toggle(
+                    R.string.dock_side_large_portrait,
+                    get = { it.dockSideLargePortrait },
+                    set = { viewModel.set(Pref.dockSideLargePortrait, it) },
+                    visibleIf = { com.supernova.launcher.data.DeviceProfile.isWide(context) },
+                    subtitle = R.string.dock_side_large_portrait_summary
+                ).waitsOn(R.string.dock_enabled, dockOff),
+                rows.choice(
+                    R.string.dock_side_edge, com.supernova.launcher.ui.SideDockEdge.entries,
+                    { it.dockSideEdge }, { EnumLabels.of(it) }
+                ) { viewModel.set(Pref.dockSideEdge, it) }.hiddenWhen {
+                    needsOn(R.string.dock_side_landscape, !it.dockSideLandscape && !it.dockSideLargePortrait)
+                }.waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Accordion(R.string.advanced),
                 SettingItem.Toggle(
                     R.string.dock_infinite_scroll,

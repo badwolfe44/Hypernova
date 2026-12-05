@@ -199,12 +199,20 @@ object ChoiceMenu {
         // above it when the room is there instead.
         val anchorTop = touchY?.toInt() ?: location[1]
         val span = anchorTop..(anchorTop + if (touchY == null) anchor.height else 0)
-        val slot = verticalSlot(anchor, span, bars, pad) { cap ->
+        val measure = { cap: Int ->
             shadowRoom.measure(
                 View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(cap + pad * 2, View.MeasureSpec.AT_MOST)
             )
             shadowRoom.measuredHeight - pad * 2
+        }
+        // A turned anchor (a button on the search pill beside a side dock)
+        // opens its menu beside its real bounds, not from its turned corner.
+        val turned = if (touchY == null) TurnedAnchor.boundsInWindow(anchor) else null
+        val slot = if (turned != null) {
+            besideSlot(anchor, turned, bars, measure)
+        } else {
+            verticalSlot(anchor, span, bars, pad, measure)
         }
         val maxCardHeight = slot.maxHeight
         val cardWidth = shadowRoom.measuredWidth - pad * 2
@@ -225,6 +233,8 @@ object ChoiceMenu {
         // Aligned to the anchor's end, which is its left edge in a
         // right-to-left layout (B74).
         val cardLeft = when {
+            turned != null ->
+                TurnedAnchor.besideLeft(turned.left, turned.right, cardWidth, window.width, edge, context.dp(2))
             !alignToAnchorEnd -> touchX.toInt()
             anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL -> location[0]
             else -> location[0] + anchor.width - cardWidth
@@ -287,6 +297,26 @@ object ChoiceMenu {
             roomBelow >= roomAbove ->
                 Slot(minOf(side, heightCap).coerceAtLeast(context.dp(MIN_HEIGHT_DP))) { anchorBottom }
             else -> Slot(minOf(side, heightCap).coerceAtLeast(context.dp(MIN_HEIGHT_DP))) { anchorTop - it }
+        }
+    }
+
+    // Beside a turned anchor: level with its middle, as tall as the room
+    // between the system bars allows.
+    private fun besideSlot(
+        anchor: View,
+        bounds: android.graphics.Rect,
+        bars: androidx.core.graphics.Insets?,
+        measure: (cap: Int) -> Int
+    ): Slot {
+        val edge = anchor.context.dp(8)
+        val windowHeight = anchor.rootView.height
+        val topLimit = (bars?.top ?: 0) + edge
+        val bottomLimit = windowHeight - (bars?.bottom ?: 0) - edge
+        val cap = minOf((windowHeight * MAX_HEIGHT_FRACTION).toInt(), bottomLimit - topLimit)
+            .coerceAtLeast(anchor.context.dp(MIN_HEIGHT_DP))
+        measure(cap)
+        return Slot(cap) {
+            TurnedAnchor.besideTop(bounds.top, bounds.bottom, it, topLimit, bottomLimit)
         }
     }
 

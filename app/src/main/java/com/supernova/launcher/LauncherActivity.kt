@@ -2037,7 +2037,26 @@ class LauncherActivity :
                 observer.addOnPreDrawListener(dockChromeWatch)
             }
         }
+        // A search pill beside the side dock is sized from the window's
+        // height, which a rotation only lays out after applyDockChrome ran
+        // against the old one. The dock's own listener above catches that,
+        // but not while the dock is hidden (toggled off, or auto-closed):
+        // the pill ran past the column into the system bars.
+        binding.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top == oldBottom - oldTop) return@addOnLayoutChangeListener
+            val prefs = viewModel.state.value.prefs
+            if (!prefs.dockSideSearchPill || sideDockEdge(prefs) == 0) return@addOnLayoutChangeListener
+            dockChromePending = true
+            val observer = binding.root.viewTreeObserver
+            observer.removeOnPreDrawListener(dockChromeWatch)
+            observer.addOnPreDrawListener(dockChromeWatch)
+        }
     }
+
+    // The window height a search pill beside the side dock is measured
+    // against, or 0 when there is no pill to measure.
+    private fun pillRootHeight(prefs: LauncherPrefs, edge: Int): Int =
+        if (prefs.dockSideSearchPill && edge != 0) binding.root.height else 0
 
     // A dock height that moved in a layout pass leaves everything spaced off
     // it - the workspace, the page indicator, an above-dock search bar - laid
@@ -2771,7 +2790,10 @@ class LauncherActivity :
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
             swipeArrowWanted(prefs), prefs.labelColor,
             prefs.pageIndicatorStyle != IndicatorStyle.NONE, prefs.desktopPaddingV,
-            systemInsets, dockHeightPx, isLandscape
+            systemInsets, dockHeightPx, isLandscape,
+            // A search pill beside the side dock is as long as the window
+            // is tall: a rotation applies before the new height is laid out.
+            pillRootHeight(prefs, edge)
         )
         if (appliedDockChrome == key) return
         appliedDockChrome = key

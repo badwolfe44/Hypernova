@@ -72,8 +72,9 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 // The first-run wizard. A welcome page (the import line, Design my home
-// screen, the privacy policy), then six choices - a starting look, a colour, the
-// icons' shape and finish, how much a page holds, and the app names - each
+// screen, the privacy policy), then seven choices - a starting look, a colour,
+// the icons' shape and finish, how much a page holds, the app names, the
+// search bar's place with the drawer's style, and search - each
 // a few tiles under a live preview of the home screen over the real
 // wallpaper, and last the finished home with Set as my home screen. Every
 // choice is applied the moment it is tapped, so the preview is the home
@@ -502,6 +503,7 @@ class OnboardingActivity : AppCompatActivity() {
             STEP_FINISH -> buildFinishes()
             STEP_DENSITY -> buildDensities()
             STEP_NAMES -> buildNames()
+            STEP_BAR -> buildBarAndDrawer()
             STEP_SEARCH -> buildSearch()
             else -> buildDone()
         }
@@ -780,6 +782,43 @@ class OnboardingActivity : AppCompatActivity() {
         return tiles.grid(views.size, views)
     }
 
+    // Search bar and drawer -----------------------------------------------
+
+    // Where the home screen's search bar sits and how the drawer lays out
+    // the apps: Settings' own placements (but Widget) and drawer styles.
+    // Neither touches the grid, so a re-run keeps the layout it opened on.
+    private fun buildBarAndDrawer(): View {
+        setTexts(R.string.onboarding_bar_title, getString(R.string.onboarding_bar_summary))
+        val placements = OnboardingChoices.BAR_PLACEMENTS.map { placement ->
+            val isChosen = { prefs: LauncherPrefs -> OnboardingChoices.barPlacementOf(prefs) == placement }
+            tiles.tile(getString(EnumLabels.of(placement)), null, BAR_TILE_DP, isChosen) {
+                choose(OnboardingChoices.barPlacementWrites(prefs, placement))
+            }
+        }
+        val styles = com.supernova.launcher.ui.DrawerStyle.entries.map { style ->
+            tiles.tile(getString(EnumLabels.of(style)), null, BAR_TILE_DP, { it.drawerStyle == style }) {
+                choose(OnboardingChoices.drawerStyleWrites(style))
+            }
+        }
+        val column = tiles.vertical()
+        column.addView(heading(R.string.desktop_search_bar), tiles.matchWrap())
+        column.addView(tiles.grid(BAR_COLUMNS, placements), tiles.matchWrap().apply { topMargin = dp(HEADING_GAP_DP) })
+        column.addView(heading(R.string.drawer_style), tiles.matchWrap().apply { topMargin = dp(SECTION_GAP_DP) })
+        column.addView(tiles.grid(BAR_COLUMNS, styles), tiles.matchWrap().apply { topMargin = dp(HEADING_GAP_DP) })
+        return android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(column)
+        }
+    }
+
+    // A small line naming the row of tiles under it.
+    private fun heading(text: Int): View = TextView(this).apply {
+        setText(text)
+        setTextColor(getColor(R.color.onboardingSummary))
+        textSize = SMALL_SP
+    }
+
     // Search -------------------------------------------------------------
 
     // How search opens (the whole screen or a window over the home screen)
@@ -926,9 +965,10 @@ class OnboardingActivity : AppCompatActivity() {
         private const val STEP_FINISH = 4
         private const val STEP_DENSITY = 5
         private const val STEP_NAMES = 6
-        private const val STEP_SEARCH = 7
-        private const val STEP_DONE = 8
-        private const val CHOICE_STEPS = 7
+        private const val STEP_BAR = 7
+        private const val STEP_SEARCH = 8
+        private const val STEP_DONE = 9
+        private const val CHOICE_STEPS = 8
 
         // The steps that look closely at the icons in the dock (the names
         // step needs the page, where the names are).
@@ -988,6 +1028,11 @@ class OnboardingActivity : AppCompatActivity() {
         private const val SEARCH_SAMPLE_W_DP = 32
         private const val SEARCH_SAMPLE_H_DP = 40
         private const val SEARCH_INSET_DP = 7
+
+        private const val BAR_COLUMNS = 3
+        private const val BAR_TILE_DP = 48
+        private const val HEADING_GAP_DP = 6
+        private const val SECTION_GAP_DP = 10
 
         private const val NAMES_TILE_DP = 104
         private const val SAMPLE_SP = 28f

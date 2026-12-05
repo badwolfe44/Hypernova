@@ -8,8 +8,10 @@ import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefWrite
+import com.supernova.launcher.ui.DrawerStyle
 import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.SearchBarConfig
+import com.supernova.launcher.ui.SearchBarPlacement
 import com.supernova.launcher.ui.theme.AccentColor
 import com.supernova.launcher.ui.theme.ColorSpec
 import com.supernova.launcher.ui.theme.PaletteRole
@@ -164,6 +166,24 @@ internal object OnboardingChoices {
                 entries.firstOrNull { it.shortcuts == prefs.searchShortcuts && it.contacts == prefs.searchContacts }
         }
     }
+
+    // Where the home screen's search bar sits: every placement Settings
+    // offers but Widget, which needs a widget picked on the home screen.
+    val BAR_PLACEMENTS = SearchBarPlacement.entries - SearchBarPlacement.WIDGET
+
+    // Only the home bar's placement changes: its look, the drawer's field
+    // and the feed's bar stay as they are.
+    fun barPlacementWrites(prefs: LauncherPrefs, placement: SearchBarPlacement): List<PrefWrite<*>> {
+        val bars = SearchBarConfig.decode(prefs.searchBarConfig)
+        val placed = bars.copy(desktop = bars.desktop.copy(placement = placement.name))
+        return listOf(PrefWrite(Pref.searchBarConfig, placed.encode()))
+    }
+
+    fun barPlacementOf(prefs: LauncherPrefs): SearchBarPlacement =
+        SearchBarPlacement.fromName(SearchBarConfig.decode(prefs.searchBarConfig).desktop.placement)
+
+    // How the app drawer lays the apps out: each of Settings' styles.
+    fun drawerStyleWrites(style: DrawerStyle): List<PrefWrite<*>> = listOf(PrefWrite(Pref.drawerStyle, style))
 
     // A starting point: one tap that sets every later step. None of them
     // moves the search bar or gives the dock a background: both stay as

@@ -26,9 +26,9 @@ import com.supernova.launcher.search.SearchResult
 import com.supernova.launcher.search.SearchSection
 import kotlin.math.roundToInt
 
-// The search window's list. Empty query: suggested-shortcut
-// pills, the recently opened apps, a hairline, then the drawer's folders and
-// every app as a grid. With a query: a calculation, the top hit as a card (its shortcuts as
+// The search window's list. Empty query: the pinned results (#119), recent
+// searches, suggested-shortcut pills, the recently opened apps, a hairline,
+// then the drawer's folders and every app as a grid. With a query: a calculation, the top hit as a card (its shortcuts as
 // pills), the other app matches as grid tiles with the matched letters
 // bold, apps found by package name alone as rows showing that name, then
 // cards/folders/shortcuts/contacts rows, and "Search with" and the provider
@@ -57,9 +57,6 @@ class SearchResultsAdapter(
         val onChip: (SearchChip, String) -> Unit,
         val onWeb: (SearchResult.Web) -> Unit,
         val onCopyCalculation: (String) -> Unit,
-        // A long press on the calculator's answer: the plain number, to type
-        // back into the field and keep calculating with.
-        val onReuseCalculation: (String) -> Unit = {},
         // A typed web or IP address: open it.
         val onOpenLink: (String) -> Unit = {},
         // A row for a typed number, email address, timer or alarm (#118).
@@ -80,7 +77,11 @@ class SearchResultsAdapter(
         // long-press forgets it, the header's Clear forgets them all.
         val onRecent: (String) -> Unit = {},
         val onRemoveRecent: (String) -> Unit = {},
-        val onClearRecents: () -> Unit = {}
+        val onClearRecents: () -> Unit = {},
+        // A long press on a result that can be pinned (#119) other than a
+        // shortcut, whose own long press has the pin in its menu: a contact,
+        // a calculation, a web address or a typed text's row.
+        val onPinLongPress: (View, SearchResult) -> Unit = { _, _ -> }
     )
 
     // The best match, shown as a card with the app's own shortcuts.
@@ -297,9 +298,15 @@ class SearchResultsAdapter(
         frequentApps: List<LaunchableApp>,
         allApps: List<LaunchableApp>,
         folders: List<SearchResult.Folder> = emptyList(),
-        recents: List<String> = emptyList()
+        recents: List<String> = emptyList(),
+        // The pinned results (#119), as the phone has them now, on top.
+        pinned: List<SearchResult> = emptyList()
     ) {
         rows.clear()
+        if (pinned.isNotEmpty()) {
+            rows.add(Row.Header(R.string.search_pinned_header))
+            pinned.mapTo(rows) { Row.Result(it) }
+        }
         if (recents.isNotEmpty()) {
             rows.add(Row.RecentHeader)
             recents.mapTo(rows) { Row.Recent(it) }
@@ -590,16 +597,21 @@ class SearchResultsAdapter(
     private inner class CalcHolder(
         private val binding: ItemSearchCalcBinding
     ) : RecyclerView.ViewHolder(binding.root) {
-        // A tap copies the answer; a long press types it back into the field.
+        // A tap copies the answer; a long press offers to type it back into
+        // the field, and to pin it (#119).
         fun bind(result: SearchResult.Calculation) =
             show(
                 result.expression, result.display,
-                onLongClick = { callbacks.onReuseCalculation(result.value) }
+                onLongClick = { callbacks.onPinLongPress(binding.root, result) }
             ) { callbacks.onCopyCalculation(result.display) }
 
-        // The typed address over "Open", on the same plate.
+        // The typed address over "Open", on the same plate. A long press
+        // offers to pin it (#119).
         fun bindLink(result: SearchResult.Link) =
-            show(result.url, binding.root.context.getString(R.string.search_open_link)) {
+            show(
+                result.url, binding.root.context.getString(R.string.search_open_link),
+                onLongClick = { callbacks.onPinLongPress(binding.root, result) }
+            ) {
                 callbacks.onOpenLink(result.url)
             }
 
@@ -631,7 +643,7 @@ class SearchResultsAdapter(
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(
                     binding.root,
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                    binding.root.context.getString(R.string.search_calc_continue)
+                    binding.root.context.getString(R.string.search_result_menu)
                 ) { _, _ ->
                     onLongClick()
                     true
@@ -762,6 +774,15 @@ class SearchResultsAdapter(
             binding.resultApp.visibility = View.VISIBLE
             binding.root.contentDescription = "$title, $detail"
             binding.root.setOnClickListener { callbacks.onAction(action) }
+            pinOnLongPress(action)
+        }
+
+        // Pin to search, or Unpin (#119), from a long press on the row.
+        private fun pinOnLongPress(result: SearchResult) {
+            binding.root.setOnLongClickListener {
+                callbacks.onPinLongPress(it, result)
+                true
+            }
         }
 
         // The number or address as typed (left to right in a right-to-left
@@ -802,6 +823,7 @@ class SearchResultsAdapter(
             binding.resultLabel.text = contact.name
             binding.root.contentDescription = contact.name
             binding.root.setOnClickListener { callbacks.onContact(contact) }
+            pinOnLongPress(contact)
             // Card view (D4): call/message actions when a number is known.
             // Each uses the default number; a long press picks another (#72).
             contact.phoneNumber?.let { number ->

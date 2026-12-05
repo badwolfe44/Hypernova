@@ -22,6 +22,9 @@ import com.supernova.launcher.runLogged
 import com.supernova.launcher.search.AppSearchProvider
 import com.supernova.launcher.search.ContactSearchProvider
 import com.supernova.launcher.search.MathSearchProvider
+import com.supernova.launcher.search.PinnedResults
+import com.supernova.launcher.data.SearchPin
+import com.supernova.launcher.data.SearchPins
 import com.supernova.launcher.search.SearchOrchestrator
 import com.supernova.launcher.search.SearchResult
 import com.supernova.launcher.search.ShortcutSearchProvider
@@ -77,7 +80,10 @@ class SearchController(
     // The private space's row: its name while the phone has one, and its
     // icon. onOpenFolder opens it.
     private val privateSpaceLabel: () -> String? = { null },
-    private val privateSpaceIcon: () -> android.graphics.drawable.Drawable? = { null }
+    private val privateSpaceIcon: () -> android.graphics.drawable.Drawable? = { null },
+    // A small menu on a long-pressed result (#119: Pin to search), built by
+    // the activity as its item menus are.
+    private val showMenu: (View, (SupernovaPopupMenu) -> Unit) -> Unit = { _, _ -> }
 ) {
 
     private var overlay: ViewSearchOverlayBinding? = null
@@ -206,6 +212,107 @@ class SearchController(
         showZeroState()
     }
 
+    // Pinned search results (#119): the stored pins, read as the controller
+    // starts and again each time the window opens, and the rows they make
+    // now, which the empty window shows on top.
+    private var pins: List<SearchPin> = emptyList()
+    private var pinnedRows: List<SearchResult> = emptyList()
+
+    init {
+        scope.launch { runLogged("read pinned search results") { pins = viewModel.searchPins() } }
+    }
+
+    private val pinResolver by lazy {
+        val context = binding.root.context.applicationContext
+        val catalog = viewModel.appCatalog()
+        val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        com.supernova.launcher.search.PinnedResolver(
+            contacts = ContactSearchProvider(context) { viewModel.state.value.prefs.searchContactCards },
+            // Only the home app may read shortcuts: otherwise none can be
+            // told apart from gone.
+            shortcuts = { packageName, serial ->
+                val home = launcherApps != null &&
+                    runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+                if (home) catalog.appShortcuts(packageName, serial) else null
+            },
+            shortcutIcon = { catalog.badgedShortcutIcon(it) },
+            searchableApps = { viewModel.searchableApps() },
+            installed = { packageName, serial -> catalog.isInstalled(packageName, serial) },
+            profileHidden = { serial ->
+                viewModel.isPrivateSerial(serial) || serial in viewModel.state.value.pausedWorkProfiles
+            }
+        )
+    }
+
+    // The pins read again and made into rows off the main thread; those the
+    // phone no longer has (a deleted contact, an uninstalled app's
+    // shortcut) are dropped quietly.
+    private fun loadPins() {
+        scope.launch {
+            val stored = runLogged("read pinned search results") { viewModel.searchPins() }.getOrNull() ?: return@launch
+            val resolved = withContext(Dispatchers.IO) { pinResolver.resolve(stored) }
+            pins = SearchPins.without(stored, resolved.gone)
+            pinnedRows = resolved.rows
+            if (resolved.gone.isNotEmpty()) {
+                runLogged("drop pinned search results") {
+                    viewModel.updateSearchPins { SearchPins.without(it, resolved.gone) }
+                }
+            }
+            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
+        }
+    }
+
+    // A long press's Pin to search or Unpin from search (#119), for a result
+    // that can be pinned. None for the private space's shortcuts: the empty
+    // window stays readable while the space is locked (B60).
+    class PinRow(@androidx.annotation.StringRes val label: Int, val run: () -> Unit)
+
+    fun pinRow(result: SearchResult): PinRow? {
+        val pin = PinnedResults.pinOf(result) ?: return null
+        if (pin.type == SearchPin.Kind.SHORTCUT && viewModel.isPrivateSerial(pin.userSerial)) return null
+        val pinned = SearchPins.contains(pins, pin)
+        return PinRow(if (pinned) R.string.search_unpin else R.string.search_pin) { setPinned(pin, !pinned) }
+    }
+
+    // Pinned or unpinned as the row said, whatever the store holds by now.
+    private fun setPinned(pin: SearchPin, on: Boolean) {
+        fun change(list: List<SearchPin>): List<SearchPin> = when {
+            !on -> SearchPins.without(list, listOf(pin))
+            SearchPins.contains(list, pin) -> list
+            else -> SearchPins.toggled(list, pin)
+        }
+        pins = change(pins)
+        if (on) {
+            Toast.makeText(binding.root.context, R.string.search_pinned_toast, Toast.LENGTH_SHORT).show()
+        } else {
+            // Unpinned in the empty window: its row goes at once.
+            pinnedRows = pinnedRows.filterNot { PinnedResults.pinOf(it)?.sameAs(pin) == true }
+            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
+        }
+        scope.launch {
+            runLogged("save pinned search results") { viewModel.updateSearchPins(::change) }
+            loadPins()
+        }
+    }
+
+    // A contact's, a calculation's, an address's or a typed text's row held:
+    // Keep calculating for an answer (typed into the field, as a recent
+    // search is, with the caret after it: "= 92" becomes "92"), and the pin.
+    private fun showPinMenu(anchor: View, result: SearchResult) {
+        val pin = pinRow(result)
+        val answer = (result as? SearchResult.Calculation)?.value
+        if (pin == null && answer == null) return
+        val context = binding.root.context
+        showMenu(anchor) { menu ->
+            answer?.let { value ->
+                menu.addRow(context.getString(R.string.search_calc_continue), R.drawable.ic_menu_edit) {
+                    runRecentQuery(value)
+                }
+            }
+            pin?.let { row -> menu.addRow(context.getString(row.label), R.drawable.ic_menu_pin) { row.run() } }
+        }
+    }
+
     // A recent search tapped: typed back in, so its results are on screen.
     private fun runRecentQuery(query: String) {
         val input = overlay?.searchInput ?: return
@@ -234,6 +341,7 @@ class SearchController(
         onShown(!windowMode())
         showZeroState()
         loadRecentQueries()
+        loadPins()
         // From the top, where Recent searches sit, whatever was scrolled to
         // last time.
         ui.searchResults.scrollToPosition(0)
@@ -665,9 +773,6 @@ class SearchController(
             if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()
         },
         onCopyCalculation = ::copyToClipboard,
-        // The answer typed into the field, as a recent search is, with the
-        // caret after it to carry on: "= 92" becomes "92".
-        onReuseCalculation = ::runRecentQuery,
         onOpenLink = { url ->
             if (onOpenUri(url, null)) surface.dismiss()
         },
@@ -707,7 +812,8 @@ class SearchController(
         onFolderLongPress = onFolderLongPress,
         onRecent = ::runRecentQuery,
         onRemoveRecent = ::removeRecentQuery,
-        onClearRecents = ::clearRecentQueries
+        onClearRecents = ::clearRecentQueries,
+        onPinLongPress = ::showPinMenu
     )
 
     // The empty search window: recent searches, suggested shortcuts, the
@@ -752,7 +858,7 @@ class SearchController(
         val surface = overlaySurface ?: return
         styleSurface(surface)
         val recents = com.supernova.launcher.search.RecentSearches.shown(viewModel.state.value.prefs, recentQueries)
-        surface.adapter.submitZeroState(shortcuts, frequent, allApps, folders, recents)
+        surface.adapter.submitZeroState(shortcuts, frequent, allApps, folders, recents, pinnedRows)
     }
 
     private fun openContact(contact: SearchResult.Contact) {

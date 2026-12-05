@@ -1489,6 +1489,13 @@ class LauncherViewModel(
 
     suspend fun removeRecentSearch(query: String) = preferences.removeRecentSearch(query)
 
+    // Pinned search results (#119): read, and changed from what is stored.
+    suspend fun searchPins(): List<com.supernova.launcher.data.SearchPin> = preferences.searchPins()
+
+    suspend fun updateSearchPins(
+        transform: (List<com.supernova.launcher.data.SearchPin>) -> List<com.supernova.launcher.data.SearchPin>
+    ): List<com.supernova.launcher.data.SearchPin> = preferences.updateSearchPins(transform)
+
     fun persistDockPage(page: Int) = persist { preferences.setDockPageState(page) }
 
     suspend fun restoredDockPage(): Int = preferences.restoredDockPage()

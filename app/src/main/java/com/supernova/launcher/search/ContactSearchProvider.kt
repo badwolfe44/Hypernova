@@ -56,6 +56,48 @@ class ContactSearchProvider(
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
             PackageManager.PERMISSION_GRANTED
 
+    fun granted(): Boolean = contactsGranted()
+
+    // A pinned contact (#119) found again by its lookup key, which outlives
+    // a contact's row id when contacts are joined or synced again: its row,
+    // with its photo and, with contact cards on, its numbers. Null inside
+    // the result when the phone no longer has it; a failure when it couldn't
+    // be asked. Off the main thread, and only with READ_CONTACTS (granted).
+    fun byLookup(lookupKey: String, contactId: Long): Result<SearchResult.Contact?> = runCatching {
+        val resolver = context.contentResolver
+        val lookupUri = if (contactId > 0) {
+            ContactsContract.Contacts.getLookupUri(contactId, lookupKey)
+        } else {
+            Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_LOOKUP_URI, lookupKey)
+        }
+        val uri = ContactsContract.Contacts.lookupContact(resolver, lookupUri) ?: return@runCatching null
+        // No cursor is the provider not answering, not the contact gone.
+        val cursor = resolver.query(uri, PROJECTION, null, null, null) ?: error("contacts provider gave no cursor")
+        val found = cursor.use {
+            if (!cursor.moveToFirst()) return@use null
+            val name = cursor.getString(COLUMN_NAME)
+            val key = cursor.getString(COLUMN_LOOKUP_KEY)
+            if (name.isNullOrBlank() || key == null) return@use null
+            ContactRanking.Candidate(
+                contactId = cursor.getLong(COLUMN_ID),
+                lookupKey = key,
+                name = name,
+                photoUri = cursor.getString(COLUMN_PHOTO),
+                starred = cursor.getInt(COLUMN_STARRED) != 0
+            )
+        } ?: return@runCatching null
+        val numbers = if (withPhoneNumbers()) phoneNumbers(found.contactId) else emptyList()
+        SearchResult.Contact(
+            contactId = found.contactId,
+            // The key as pinned, so the row still reads as that pin.
+            lookupKey = lookupKey,
+            name = found.name,
+            photo = circularPhoto(found.photoUri) ?: LetterTileDrawable(found.name),
+            phoneNumber = numbers.firstOrNull()?.number,
+            phoneNumbers = numbers
+        )
+    }
+
     // Every contact the provider's filter matches (name, nickname,
     // organization), unranked.
     private fun matches(query: String): List<ContactRanking.Candidate> {

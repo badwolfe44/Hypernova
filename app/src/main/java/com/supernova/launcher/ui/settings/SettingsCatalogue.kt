@@ -148,6 +148,12 @@ object SettingsCatalogue {
         val localDataAmount: (com.supernova.launcher.data.LocalData) -> com.supernova.launcher.data.LocalDataAmount? =
             { null },
         val clearLocalData: (com.supernova.launcher.data.LocalData) -> Unit = {},
+        // Clear usage history (#105): every usage kind at once, confirmed;
+        // and Keep hidden apps out of history, kept beside the settings
+        // (UsagePrivacy).
+        val clearUsageHistory: () -> Unit = {},
+        val keepHiddenOutOfUsage: () -> Boolean = { com.supernova.launcher.data.UsagePrivacy.DEFAULT_KEEP_HIDDEN_OUT },
+        val setKeepHiddenOutOfUsage: (Boolean) -> Unit = {},
         // Fired only on a genuine user enable, so the activity can route to
         // the notification-access screen when permission is missing.
         val onBadgesEnabled: () -> Unit = {},
@@ -2695,6 +2701,24 @@ object SettingsCatalogue {
             buildList {
                 add(SettingItem.Header(R.string.data_group_usage))
                 DataPrivacy.usage.forEach { add(localDataRow(context, actions, it)) }
+                // The three above in one go (#105), and the switch keeping
+                // hidden apps out of them; private space apps never go in.
+                add(
+                    SettingItem.Row(
+                        R.string.data_clear_usage_history,
+                        subtitle = { context.getString(R.string.data_clear_usage_history_summary) },
+                        onClick = actions.clearUsageHistory,
+                        look = SettingItem.RowLook(end = R.drawable.glyph_clear, clickLabel = R.string.data_clear)
+                    ).describedBy(R.string.data_clear_usage_history_summary)
+                )
+                add(
+                    SettingItem.Toggle(
+                        R.string.data_keep_hidden_out,
+                        get = { actions.keepHiddenOutOfUsage() },
+                        set = actions.setKeepHiddenOutOfUsage,
+                        subtitle = R.string.data_keep_hidden_out_summary
+                    ).keptOutside(com.supernova.launcher.data.UsagePrivacy.DEFAULT_KEEP_HIDDEN_OUT)
+                )
                 add(SettingItem.Header(R.string.data_group_files))
                 DataPrivacy.files.forEach { add(localDataRow(context, actions, it)) }
             }

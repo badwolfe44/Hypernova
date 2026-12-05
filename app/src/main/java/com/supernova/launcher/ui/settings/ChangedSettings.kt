@@ -55,6 +55,7 @@ object ChangedSettings {
         val now = aside?.let { listOf(it.first) }
             ?: runCatching { shown(row, prefs, onOff) }.getOrNull() ?: return null
         val default = aside?.let { listOf(it.second) }
+            ?: (row as? SettingItem.Toggle)?.outsideDefault?.let { listOf(onOff(it)) }
             ?: runCatching { shown(row, defaults, onOff) }.getOrNull() ?: return null
         if (now == default) return null
         // A row holding several controls (the Label card) or drawing its

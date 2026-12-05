@@ -49,6 +49,21 @@ internal object UsageData {
     fun clear(values: MutablePreferences, kind: LocalData) {
         key(kind)?.let { values.remove(it) }
     }
+
+    // Clear usage history (#105): every usage kind at once.
+    fun clearAll(values: MutablePreferences) {
+        LocalData.entries.filter { it.inUsageStore }.forEach { clear(values, it) }
+    }
+
+    // Drops the launch counts and recent apps kept for the app keys `drop`
+    // picks ("userSerial/pkg/cls"); every other entry stays as it is.
+    fun forget(values: MutablePreferences, drop: (String) -> Boolean) {
+        listOf(UsageKeys.launchCounts, UsageKeys.recentLaunches).forEach { key ->
+            val kept = values[key] ?: return@forEach
+            val left = kept.filterNot { drop(it.substringBeforeLast('=')) }.toSet()
+            if (left.size != kept.size) values[key] = left
+        }
+    }
 }
 
 // The kinds kept as files, where each one lives. The names follow the code

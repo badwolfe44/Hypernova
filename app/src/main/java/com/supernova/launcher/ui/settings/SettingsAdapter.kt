@@ -401,22 +401,24 @@ class SettingsAdapter(private val previews: PreviewController) : RecyclerView.Ad
             binding.settingSwitch.isFocusable = ownTaps
             // A switch of its own is named after its row for TalkBack; it was
             // read as an unnamed switch (B109). On the rest the row speaks.
+            // A row titled by its text (title 0) has no string to look up.
             binding.settingSwitch.contentDescription =
-                if (ownTaps) binding.root.context.getString(item.title).takeIf { item.title != 0 } ?: item.titleText else null
-            bindGreyed(blocked != null, waitsFor != null)
+                if (ownTaps) item.titleText ?: binding.root.context.getString(item.title) else null
+            bindGreyed(blocked != null || item.lockedBy(prefs), waitsFor != null, opens = open != null)
             bindReset(binding.root, item.takeIf { blocked == null }, onReset)
         }
 
         // Greyed: the title and switch fade, the reason stays readable. A
-        // row waiting on another fades whole and still takes the tap.
-        private fun bindGreyed(blocked: Boolean, waiting: Boolean) {
+        // row waiting on another fades whole and still takes the tap, as
+        // does a row that opens something (a search hit's page, #92).
+        private fun bindGreyed(blocked: Boolean, waiting: Boolean, opens: Boolean) {
             val alpha = if (blocked || waiting) BLOCKED_ALPHA else 1f
             binding.settingTitle.alpha = alpha
             binding.settingSubtitle.alpha = if (waiting) BLOCKED_ALPHA else 1f
             binding.settingSwitch.alpha = alpha
             binding.settingDivider.alpha = alpha
             binding.settingSwitch.isEnabled = !blocked && !waiting
-            binding.root.isEnabled = !blocked
+            binding.root.isEnabled = !blocked || opens
         }
 
         // As the Label group: a chevron while there is something to open,

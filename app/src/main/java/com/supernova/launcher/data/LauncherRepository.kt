@@ -1690,10 +1690,12 @@ class LauncherRepository(private val context: Context) {
         private const val AUTO_BACKUP_KEEP = 5
         // The narrowest a widget resizes to: half a cell, on the subgrid.
         private const val MIN_WIDGET_SPAN = 0.5f
-        // Shared with the surfaces that offer an add-page control. The page
-        // indicator's dots, 12dp apart, still fit the narrowest phone at this
-        // many (PageLimitTest).
-        const val MAX_PAGES = 20
+        // Shared with the surfaces that offer an add-page control, the
+        // import clamps (ModelBounds) and drag's page creation. Past the 20
+        // its dots fit at full size, the page indicator draws them closer
+        // and smaller to fit, or as a line (PageIndicatorMath.dotScale,
+        // PageLimitTest).
+        const val MAX_PAGES = 40
         // The top of the Widget padding bar, which a widget's own padding
         // shares.
         const val MAX_WIDGET_PADDING_DP = 24

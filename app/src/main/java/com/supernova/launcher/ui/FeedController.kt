@@ -118,10 +118,12 @@ class FeedController(
             onOpenPicture = { uri -> host.openPicture(uri) },
             onLaunchGame = { app, view -> host.launchApp(app, view) },
             onLaunchShortcut = { pill, view -> host.launchShortcut(pill, view) },
-            gameIcon = { app -> viewModel.appCatalog().iconFor(app) },
+            // A bind only reads the cache: rebuild renders the misses on the
+            // icon thread and builds the rows again once they land (#277).
+            gameIcon = { app -> viewModel.appCatalog().cachedIcon(app) },
             onLaunchApp = { app, view -> host.launchApp(app, view) },
             appIcon = { app ->
-                PausedIcon.of(viewModel.appCatalog().iconFor(app), viewModel.state.value, app.userSerial)
+                PausedIcon.of(viewModel.appCatalog().cachedIcon(app), viewModel.state.value, app.userSerial)
             },
             onFeedSettings = { host.openFeedSettings() },
             onAddWidget = { host.addWidgetCard() },
@@ -495,6 +497,26 @@ class FeedController(
                     if (prefs.feedShowFrequent || prefs.feedShowShortcuts) rebuild()
                 }
             }
+            launch {
+                // The app rows show what the apps are now: an app hidden,
+                // renamed or uninstalled, work apps paused, or the icons
+                // redrawn while the pane is open (from Settings on top, the
+                // shade) reach the Frequently used apps row, the Games card
+                // and the shortcut pills without closing it.
+                viewModel.state.distinctUntilChanged { old, new ->
+                    old.apps === new.apps && old.prefs.hiddenApps == new.prefs.hiddenApps &&
+                        old.model.appOverrides == new.model.appOverrides &&
+                        old.pausedWorkProfiles == new.pausedWorkProfiles &&
+                        old.iconGeneration == new.iconGeneration
+                }.drop(1).collect {
+                    val prefs = it.prefs
+                    if (prefs.feedShowFrequent || prefs.feedShowGames || prefs.feedShowShortcuts ||
+                        prefs.feedShowFrequentShortcuts
+                    ) {
+                        rebuild()
+                    }
+                }
+            }
         }
         // Opening is not a change of fullscreen card: the page goes
         // straight to it below rather than travelling there.
@@ -593,9 +615,12 @@ class FeedController(
                 null -> Unit
             }
         }
+        // Apps whose icons the rows below show, for renderMissingIcons.
+        val iconApps = ArrayList<com.supernova.launcher.data.LaunchableApp>()
         if (prefs.feedShowGames) {
             val games = viewModel.gameApps(FeedGames.MAX_GAMES)
             if (games.isNotEmpty()) builtIns[FeedOrder.GAMES] = FeedAdapter.Row.Games(games)
+            iconApps += games
         }
         // The Frequent shortcuts card and the Suggested shortcuts strip share
         // one lookup, as many pills as the larger of them asks for.
@@ -649,7 +674,9 @@ class FeedController(
         if (prefs.feedShowFrequent) {
             val frequent = viewModel.mostUsedApps(FeedAdapter.FREQUENT_SLOTS)
             if (frequent.isNotEmpty()) rows.add(0, FeedAdapter.Row.Frequent(frequent))
+            iconApps += frequent
         }
+        renderMissingIcons(iconApps)
         adapter.submit(rows)
         // The last full-page card may have gone with this rebuild.
         if (!hasFullPageCard()) pageCovered = false
@@ -662,6 +689,27 @@ class FeedController(
         }
         fullscreenCard = fullscreen
     }
+
+    // The app rows bind from the icon cache alone; icons not rendered yet
+    // (after a restart, Clear icon cache, an icon pack change) are drawn on
+    // the icon thread, and the rows are built again once they are. The same
+    // missing set at the same icon generation is asked for once, so an icon
+    // that never renders can't loop.
+    private fun renderMissingIcons(apps: List<com.supernova.launcher.data.LaunchableApp>) {
+        val catalog = viewModel.appCatalog()
+        val missing = apps.distinct().filter { catalog.cachedIcon(it) == null }
+        if (missing.isEmpty()) {
+            missingIconsAsked = null
+            return
+        }
+        val key = missing.map { "${it.userSerial}/${it.packageName}/${it.className}" } to
+            viewModel.state.value.iconGeneration
+        if (key == missingIconsAsked) return
+        missingIconsAsked = key
+        com.supernova.launcher.data.IconThread.renderAll(catalog, missing.map { it to null }) { rebuild() }
+    }
+
+    private var missingIconsAsked: Pair<List<String>, Int>? = null
 
     private var shortcutsKey: Int? = null
     private var shortcutsLoading: Int? = null

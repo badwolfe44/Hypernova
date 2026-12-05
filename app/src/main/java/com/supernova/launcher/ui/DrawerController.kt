@@ -2942,9 +2942,8 @@ class DrawerController(
         val portraitWidth = minOf(metrics.widthPixels, metrics.heightPixels)
             .minus(barInsets.left + barInsets.right)
             .coerceAtLeast(1)
-        val cell = (portraitWidth.toFloat() / prefs.drawerColumns).coerceAtLeast(1f)
         // Never below the columns asked for, even past MAX_COLUMNS.
-        return (width / cell).roundToInt().coerceIn(prefs.drawerColumns, maxOf(prefs.drawerColumns, MAX_COLUMNS))
+        return DrawerGridOrientation.followedColumns(prefs.drawerColumns, portraitWidth, width, MAX_COLUMNS)
     }
 
     // For search's app tiles, which line up with the drawer's grid.

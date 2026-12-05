@@ -1,5 +1,7 @@
 package com.supernova.launcher.data
 
+import kotlin.math.roundToInt
+
 // The drawer's grid per screen orientation. Drawer grid (drawerColumns,
 // drawerRows) is the portrait grid. Landscape has its own pair, each
 // FOLLOW until set: a following count is the portrait one, laid out as
@@ -8,6 +10,21 @@ package com.supernova.launcher.data
 // 0 for Auto as in portrait.
 object DrawerGridOrientation {
     const val FOLLOW = -1
+
+    // The most columns landscape's picker offers, Labs or not: the window is
+    // about twice the portrait width, so this is the cell of about six
+    // portrait columns, and it is the most a following grid scales up to.
+    const val LANDSCAPE_COLUMNS = GridLimits.DRAWER_COLUMNS_BIG
+
+    // The columns a following landscape grid lays out: the portrait count
+    // scaled to keep the portrait cell across the landscape width, never
+    // below the portrait count and at most `most` (unless the count is
+    // already past it). Auto (0 or less) stays as it is.
+    fun followedColumns(portraitColumns: Int, portraitWidth: Int, landscapeWidth: Int, most: Int): Int {
+        if (portraitColumns <= 0) return portraitColumns
+        val cell = (portraitWidth.coerceAtLeast(1).toFloat() / portraitColumns).coerceAtLeast(1f)
+        return (landscapeWidth / cell).roundToInt().coerceIn(portraitColumns, maxOf(portraitColumns, most))
+    }
 
     // Both landscape counts left to the portrait grid (the default).
     fun followsPortrait(prefs: LauncherPrefs): Boolean =

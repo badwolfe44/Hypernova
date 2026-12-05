@@ -1838,14 +1838,28 @@ class SettingsActivity : AppCompatActivity() {
     // and columns step down to 0 = Auto (both apply to the two grid styles); the subgrid switch has no drawer meaning
     // and hides. Only OK commits. For landscape (DrawerGridOrientation) the
     // box turns on its side and the subgrid row becomes Same as portrait:
-    // on, the steppers rest on the portrait grid and OK stores FOLLOW; off,
-    // they start from the portrait grid.
+    // on, the steppers rest on the grid landscape lays out from the portrait
+    // one (its columns scaled to keep the portrait cell, as the drawer does)
+    // and OK stores FOLLOW; off, they start from that grid. Landscape's
+    // columns go up to LANDSCAPE_COLUMNS, its window being about twice as wide.
     private fun showDrawerGridDialog(landscape: Boolean = false) {
         val dialogBinding = DialogDesktopGridBinding.inflate(layoutInflater)
         val prefs = viewModel.state.value.prefs
+        // The columns a following landscape grid shows, sized off this
+        // display's edges (the drawer also takes the side insets off, so it
+        // can land a column short of this).
+        fun followedColumns(): Int {
+            val metrics = resources.displayMetrics
+            return DrawerGridOrientation.followedColumns(
+                prefs.drawerColumns,
+                portraitWidth = minOf(metrics.widthPixels, metrics.heightPixels),
+                landscapeWidth = maxOf(metrics.widthPixels, metrics.heightPixels),
+                most = DrawerGridOrientation.LANDSCAPE_COLUMNS
+            )
+        }
         var follow = landscape && DrawerGridOrientation.followsPortrait(prefs)
         var rows = DrawerGridOrientation.rows(prefs, landscape)
-        var cols = DrawerGridOrientation.columns(prefs, landscape)
+        var cols = if (follow) followedColumns() else DrawerGridOrientation.columns(prefs, landscape)
         dialogBinding.gridPreview.cellColor = (0x30 shl 24) or (getColor(R.color.textPrimary) and 0xFFFFFF)
         dialogBinding.subgridRow.visibility = if (landscape) View.VISIBLE else View.GONE
         dialogBinding.subgridLabel.setText(R.string.drawer_grid_follow_portrait)
@@ -1869,7 +1883,14 @@ class SettingsActivity : AppCompatActivity() {
                 .forEach { it.isEnabled = !follow; it.alpha = if (follow) 0.4f else 1f }
         }
         val mostRows = maxOf(com.supernova.launcher.data.GridLimits.drawerRows(prefs), rows)
-        val mostCols = maxOf(com.supernova.launcher.data.GridLimits.drawerColumns(prefs), cols)
+        val mostCols = maxOf(
+            if (landscape) {
+                DrawerGridOrientation.LANDSCAPE_COLUMNS
+            } else {
+                com.supernova.launcher.data.GridLimits.drawerColumns(prefs)
+            },
+            cols
+        )
         fun nudge(current: Int, delta: Int, most: Int, set: (Int) -> Unit): Boolean {
             if (follow) return false
             val target = (current + delta).coerceIn(0, most)
@@ -1886,7 +1907,7 @@ class SettingsActivity : AppCompatActivity() {
             follow = !follow
             if (follow) {
                 rows = prefs.drawerRows
-                cols = prefs.drawerColumns
+                cols = followedColumns()
             }
             refresh()
         }

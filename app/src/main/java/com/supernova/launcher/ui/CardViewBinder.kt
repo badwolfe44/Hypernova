@@ -316,6 +316,7 @@ class CardViewBinder(
         places.forEach { place ->
             val name = place.name.trim()
             val address = place.address.trim()
+            val shownAddress = com.supernova.launcher.feed.CardPlaces.displayAddress(address)
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -338,7 +339,7 @@ class CardViewBinder(
             }
             texts.addView(
                 FadingTextView(context).apply {
-                    text = name.ifEmpty { address }
+                    text = name.ifEmpty { shownAddress }
                     setTextColor(textColor)
                     textSizeOf(R.dimen.text_body)
                     typeface = MEDIUM
@@ -348,7 +349,7 @@ class CardViewBinder(
             if (name.isNotEmpty() && address.isNotEmpty()) {
                 texts.addView(
                     FadingTextView(context).apply {
-                        text = address
+                        text = shownAddress
                         setTextColor((PLACE_SECONDARY_ALPHA shl 24) or (textColor and 0xFFFFFF))
                         textSizeOf(R.dimen.text_secondary)
                         maxLines = 1

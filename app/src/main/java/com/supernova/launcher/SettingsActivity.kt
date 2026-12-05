@@ -2260,8 +2260,26 @@ class SettingsActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.nova_gestures)
             .setMessage(getString(R.string.nova_gestures_message, lines) + note)
-            .setPositiveButton(R.string.nova_gestures_apply) { _, _ -> viewModel.applyNovaGestures() }
+            .setPositiveButton(R.string.nova_gestures_apply) { _, _ ->
+                viewModel.applyNovaGestures { before -> offerNovaGesturesUndo(before) }
+            }
             .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // Undo for the preset, once it is written: the gestures and the Home
+    // button go back to exactly what they were. Like the other Undo
+    // snackbars it does not outlive the screen (a rotation drops it).
+    private fun offerNovaGesturesUndo(before: com.supernova.launcher.data.LauncherPreferences.GestureSnapshot) {
+        if (isFinishing || isDestroyed) return
+        com.google.android.material.snackbar.Snackbar
+            .make(
+                findViewById(android.R.id.content),
+                R.string.nova_gestures_applied,
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            )
+            .setAction(R.string.undo) { viewModel.restoreGestures(before) }
+            .apply { binding.settingsTabs.takeIf { it.isVisible }?.let { anchorView = it } }
             .show()
     }
 

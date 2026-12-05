@@ -63,6 +63,33 @@ class LauncherPreferences(private val context: Context) {
             return decode(target)
         }
 
+        // setGestures' write: the named gestures replaced, the others kept.
+        fun writeGestures(
+            target: MutablePreferences,
+            gestures: Map<String, String>,
+            homeButtonAction: String,
+            homeSearch: Boolean
+        ) {
+            val kept = target[Pref.gestureBindings.key].orEmpty()
+                .filterNot { entry -> gestures.keys.any { entry.startsWith("$it:") } }
+            target[Pref.gestureBindings.key] = kept.toSet() + gestures.values
+            target[Pref.homeButtonAction.key] = homeButtonAction
+            target[Pref.homeSearch.key] = homeSearch
+        }
+
+        fun gestureSnapshot(values: Preferences) = GestureSnapshot(
+            values[Pref.gestureBindings.key],
+            values[Pref.homeButtonAction.key],
+            values[Pref.homeSearch.key]
+        )
+
+        fun restoreGestures(target: MutablePreferences, snapshot: GestureSnapshot) {
+            snapshot.bindings?.let { target[Pref.gestureBindings.key] = it } ?: target.remove(Pref.gestureBindings.key)
+            snapshot.homeButtonAction?.let { target[Pref.homeButtonAction.key] = it }
+                ?: target.remove(Pref.homeButtonAction.key)
+            snapshot.homeSearch?.let { target[Pref.homeSearch.key] = it } ?: target.remove(Pref.homeSearch.key)
+        }
+
         // The stored drawer groups once a smart-folder regeneration lands:
         // the user's own groups as they were, plus the generated folders.
         fun withSmartGroups(stored: Set<String>, generated: List<DrawerGroup>, dismissed: Set<String>): Set<String> {
@@ -145,15 +172,26 @@ class LauncherPreferences(private val context: Context) {
     // Several gestures and the Home button's action in one write, so a preset
     // is never seen half applied. gestures: each gesture's name to its stored
     // "GESTURE:ACTION" entry; gestures not named are left as they are.
-    suspend fun setGestures(gestures: Map<String, String>, homeButtonAction: String, homeSearch: Boolean) {
+    // Returns what was stored before, read in that same write, for an Undo.
+    suspend fun setGestures(gestures: Map<String, String>, homeButtonAction: String, homeSearch: Boolean): GestureSnapshot {
+        var before = GestureSnapshot(null, null, null)
         context.supernovaStore.edit { prefs ->
-            val kept = prefs[Pref.gestureBindings.key].orEmpty()
-                .filterNot { entry -> gestures.keys.any { entry.startsWith("$it:") } }
-            prefs[Pref.gestureBindings.key] = kept.toSet() + gestures.values
-            prefs[Pref.homeButtonAction.key] = homeButtonAction
-            prefs[Pref.homeSearch.key] = homeSearch
+            before = gestureSnapshot(prefs)
+            writeGestures(prefs, gestures, homeButtonAction, homeSearch)
         }
+        return before
     }
+
+    // An Undo of setGestures: the gestures and the Home button put back
+    // exactly as they were stored.
+    suspend fun restoreGestures(snapshot: GestureSnapshot) {
+        context.supernovaStore.edit { restoreGestures(it, snapshot) }
+    }
+
+    // The gestures and the Home button as stored, with a key that was never
+    // written kept as null, so putting them back leaves it unwritten again
+    // and it reads its default as before. Held only in memory for an Undo.
+    data class GestureSnapshot(val bindings: Set<String>?, val homeButtonAction: String?, val homeSearch: Boolean?)
 
     suspend fun setAppHidden(key: String, hidden: Boolean) {
         context.supernovaStore.edit { prefs ->

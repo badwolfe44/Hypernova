@@ -810,6 +810,7 @@
     <string name="nova_gestures_recents_note">Recent apps needs the accessibility service; Supernova asks for it the first time it runs.</string>
     <string name="nova_gestures_apply">Apply</string>
     <string name="nova_gestures_already">Your gestures already match</string>
+    <string name="nova_gestures_applied">Nova-style gestures applied</string>
     <string name="section_labs_subtitle">Experiments and icon theme tools</string>
     <string name="labs_show_component">Show component in edit dialog</string>
     <string name="labs_show_component_summary">Show the component name in the app edit sheet</string>

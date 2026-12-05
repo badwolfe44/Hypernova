@@ -1258,16 +1258,22 @@ class LauncherViewModel(
         return NovaGestures.changes(prefs.gestureBindings, prefs.homeButtonAction, prefs.homeSearch)
     }
 
-    // Applies the Nova-style preset: every gesture and the Home button, in one write.
-    fun applyNovaGestures() {
+    // Applies the Nova-style preset: every gesture and the Home button, in one
+    // write. onApplied gets what was there before, for restoreGestures.
+    fun applyNovaGestures(onApplied: (com.supernova.launcher.data.LauncherPreferences.GestureSnapshot) -> Unit) {
         launchWrite {
-            preferences.setGestures(
+            val before = preferences.setGestures(
                 NovaGestures.bindings.map { (gesture, binding) -> gesture.name to GestureDefaults.encode(gesture, binding) }.toMap(),
                 GestureDefaults.encodeBinding(NovaGestures.homeButton),
                 NovaGestures.homeSearch
             )
+            onApplied(before)
         }
     }
+
+    // Undoes applyNovaGestures: the gestures and the Home button as they were.
+    fun restoreGestures(snapshot: com.supernova.launcher.data.LauncherPreferences.GestureSnapshot) =
+        persist { preferences.restoreGestures(snapshot) }
 
     fun shortcutsFor(packageName: String, userSerial: Long): List<android.content.pm.ShortcutInfo> =
         catalog.shortcutsFor(packageName, userSerial)

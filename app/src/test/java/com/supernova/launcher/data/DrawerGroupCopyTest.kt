@@ -61,8 +61,37 @@ class DrawerGroupCopyTest {
         assertEquals(travel.members + key, copied.single { it.id == "#travel" }.members)
         assertEquals(other.members + key, copied.single { it.id == "#other" }.members)
         assertEquals(games.members, copied.single { it.id == "#games" }.members)
-        // The smart original stays smart.
-        assertEquals(true, copied.single { it.id == "#tools" }.smart)
+        // The smart original becomes the user's too: the copy claims its
+        // apps, and a regeneration would otherwise find none left for it
+        // and drop it.
+        assertEquals(tools.copy(smart = false, order = 1), copied.single { it.id == "#tools" })
+    }
+
+    @Test
+    fun aLongNameIsCutSoTheCopyFitsTheNameField() {
+        val long = "Photography and video apps" // 26 characters
+        val copy = { base: String -> "$base copy" }
+        assertEquals("Photography and video app copy", DrawerGroupCopy.fitted(long, 30, copy))
+        // A space left at the cut goes, so the label never reads "and  copy".
+        assertEquals("Photography and copy 2", DrawerGroupCopy.fitted("Photography and video", 23) { "$it copy 2" })
+        // A name that fits is left whole.
+        assertEquals("Games copy", DrawerGroupCopy.fitted("Games", 30, copy))
+    }
+
+    @Test
+    fun aLongNamesNumberedCopyStaysApartFromTheFirst() {
+        val base = "Twenty four characters!!" // 24 characters
+        val name = DrawerGroupCopy.name(listOf(base, "$base copy")) { number ->
+            DrawerGroupCopy.fitted(base, 30) { if (number == 1) "$it copy" else "$it copy $number" }
+        }
+        assertEquals("Twenty four characters! copy 2", name)
+    }
+
+    @Test
+    fun aCharacterOfTwoCharsIsNeverSplit() {
+        val emoji = "🎮" // one character, two chars
+        // 12 chars with " c", max 11: the cut would land inside the second emoji.
+        assertEquals("Games $emoji c", DrawerGroupCopy.fitted("Games $emoji$emoji", 11) { "$it c" })
     }
 
     @Test

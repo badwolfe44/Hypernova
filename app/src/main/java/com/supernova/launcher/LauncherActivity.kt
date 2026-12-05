@@ -3122,7 +3122,10 @@ class LauncherActivity :
     // home screen comes up with the search widget picker over it (only the
     // launcher can bind one), the long-press Replace's own. True when the
     // intent was that hand-off; only Settings' own is acted on, as with
-    // handleAddFeedWidget.
+    // handleAddFeedWidget. The drawer (kept open behind Settings when
+    // drawerAutoClose is off), the feed and search all close first, as a
+    // home press would, so the picker and the widget it binds land on the
+    // home screen rather than under one of them. The page stays put.
     private fun handleSearchBarWidgetPick(intent: Intent): Boolean {
         if (!intent.getBooleanExtra(EXTRA_PICK_SEARCH_BAR_WIDGET, false)) return false
         intent.removeExtra(EXTRA_PICK_SEARCH_BAR_WIDGET)
@@ -3130,6 +3133,7 @@ class LauncherActivity :
         searchBarWidgetRequested = false
         if (fromSettings) {
             com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            resetToHome(animate = false, keepDrawer = false, keepPage = true)
             widgets.showSearchWidgetPicker()
         }
         return true

@@ -307,6 +307,21 @@ object WorkspaceGeometry {
         return if (fits && shown < LauncherRepository.MAX_PAGES) Spot(shown, 0, 0) else null
     }
 
+    // Where `page` ends up once the desktop item `movingId` has left its
+    // own page for it, with empty pages removed: the page it leaves empty
+    // (never the home page) goes when the drag ends, and a later page moves
+    // down one.
+    fun pageOnceSourceGoes(model: LauncherModel, movingId: String?, page: Int): Int {
+        val moving = model.items.firstOrNull { it.id == movingId && it.container == ContainerType.WORKSPACE }
+            ?: return page
+        val source = moving.page
+        if (source >= page || source == model.defaultPage) return page
+        val emptied = model.items.none {
+            it.id != moving.id && it.container == ContainerType.WORKSPACE && it.page == source
+        }
+        return if (emptied) page - 1 else page
+    }
+
     // Free cell whose centre lies closest to a point (in cell units).
     fun nearestFreeCell(
         model: LauncherModel,

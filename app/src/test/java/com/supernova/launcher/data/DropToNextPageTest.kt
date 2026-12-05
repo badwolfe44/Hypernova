@@ -64,6 +64,23 @@ class DropToNextPageTest {
         assertNull(spot(model(1, emptyList()), page = 0, spanX = cols + 1))
     }
 
+    // The page a toast names for a moved icon: its own page, left empty,
+    // goes with removeEmptyPages, so a later page is one lower.
+    @Test
+    fun theSourcePageLeftEmptyShiftsThePageSaid() {
+        val x = LauncherItem(id = "x", itemType = ItemType.APP, page = 1, cellX = 0, cellY = 0)
+        val alone = model(4, fullPages(0, 2) + x)
+        assertEquals(WorkspaceGeometry.Spot(3, 0, 0), spot(alone, page = 2))
+        assertEquals(2, WorkspaceGeometry.pageOnceSourceGoes(alone, "x", 3))
+        // Not when something else stays on its page, the page is earlier,
+        // the source is the home page, or the item is a new one.
+        val company = model(4, alone.items + LauncherItem(id = "y", itemType = ItemType.APP, page = 1, cellX = 1))
+        assertEquals(3, WorkspaceGeometry.pageOnceSourceGoes(company, "x", 3))
+        assertEquals(0, WorkspaceGeometry.pageOnceSourceGoes(alone, "x", 0))
+        assertEquals(3, WorkspaceGeometry.pageOnceSourceGoes(alone.copy(defaultPage = 1), "x", 3))
+        assertEquals(3, WorkspaceGeometry.pageOnceSourceGoes(alone, null, 3))
+    }
+
     // Off by default; a store or backup from before the switch reads as off.
     @Test
     fun offByDefaultAndForAStoreWithoutTheKey() {

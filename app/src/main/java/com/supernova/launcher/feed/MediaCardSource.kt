@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 // controller callback exist only between onShown and onHidden.
 // With several players active the card follows the one playing, unless the
 // user picks another from its switcher; that pick holds until the player
-// goes away or the card is hidden.
+// goes away, has nothing left to show, or the card is hidden.
 class MediaCardSource(private val context: Context) : CardSource<MediaCardSource.MediaState> {
 
     // Equal when nothing shown changed, so the state flow drops the repeat
@@ -67,8 +67,28 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
     private var players: List<Player> = emptyList()
     private val pickPlayer: (MediaSession.Token) -> Unit = { select(it) }
 
-    // Label and icon per package, loaded once: the same icon instance keeps
-    // each state equal to the last.
+    // One controller per active session, kept across sessions-changed calls
+    // (each hands over new instances): its metadata, album art included, is
+    // read over binder once, when the session first shows up, and a watcher
+    // keeps whether it has something to show current from then on. So a
+    // player that names its track later joins the switcher, and a picked one
+    // that goes blank gives way.
+    private val watched = HashMap<MediaSession.Token, Watch>()
+
+    private inner class Watch(val session: MediaController) : MediaController.Callback() {
+        var showsSomething = false
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            // The followed session's own callback (on this same instance)
+            // handles it with the metadata it keeps.
+            if (session === controller) return
+            noteContent(session.sessionToken, hasContent(metadata))
+        }
+    }
+
+    // Label and icon per package, loaded once while shown: the same icon
+    // instance keeps each state equal to the last. Dropped on hide, so an
+    // app updated since shows its new name and icon at the next open.
     private val apps = HashMap<String, Pair<String, Drawable?>>()
 
     private val listenerComponent by lazy {
@@ -91,7 +111,15 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
 
         override fun onMetadataChanged(metadata: MediaMetadata?) {
             lastMetadata = metadata
-            publish()
+            // Gone blank or back: re-choose (a pick gives way) rather than
+            // publish an empty card first.
+            val token = controller?.sessionToken
+            val has = hasContent(metadata)
+            if (token != null && watched[token]?.let { it.showsSomething != has } == true) {
+                noteContent(token, has)
+            } else {
+                publish()
+            }
         }
 
         override fun onSessionDestroyed() {
@@ -143,10 +171,22 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         }
         manager = null
         detachController()
+        watched.values.forEach { watch -> runCatching { watch.session.unregisterCallback(watch) } }
+        watched.clear()
+        apps.clear()
         sessions = emptyList()
         picked = null
         players = emptyList()
         state.value = null
+    }
+
+    // A watched player gained or lost something to show: the switcher's list
+    // changes, and a pick on a player gone blank gives way.
+    private fun noteContent(token: MediaSession.Token, has: Boolean) {
+        val watch = watched[token] ?: return
+        if (watch.showsSomething == has) return
+        watch.showsSomething = has
+        adoptController(sessions)
     }
 
     // The switcher's pick: follow that player while it stays active.
@@ -156,30 +196,46 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
         adoptController(sessions)
     }
 
-    private fun adoptController(all: List<MediaController>) {
+    private fun adoptController(reported: List<MediaController>) {
         if (!shown) return
+        val tokens = reported.map { it.sessionToken }.distinct()
+        // Stop watching the sessions that went; start on the new ones.
+        watched.keys.filter { it !in tokens }.forEach { token ->
+            watched.remove(token)?.let { watch -> runCatching { watch.session.unregisterCallback(watch) } }
+        }
+        val fetched = HashMap<MediaSession.Token, MediaMetadata?>()
+        reported.forEach { session ->
+            val token = session.sessionToken
+            if (token in watched) return@forEach
+            val metadata = runCatching { session.metadata }.getOrNull()
+            fetched[token] = metadata
+            watched[token] = Watch(session).also { watch ->
+                watch.showsSomething = hasContent(metadata)
+                runCatching { session.registerCallback(watch, handler) }
+            }
+        }
+        val all = tokens.mapNotNull { watched[it]?.session }
         sessions = all
-        // The picked player while it lasts; else the session that is
-        // actually playing; else the first one.
-        val tokens = all.map { it.sessionToken }
+        // Offered: the players with something to show (an empty one would
+        // hide the card once picked), and the followed one always.
+        val withContent = tokens.filter { watched[it]?.showsSomething == true }.toSet()
+        // The picked player while it lasts and has something to show; else
+        // the session that is actually playing; else the first one.
         val playing = all.filter {
             runCatching { it.playbackState?.state }.getOrNull() == PlaybackState.STATE_PLAYING
         }.map { it.sessionToken }.toSet()
-        val nextToken = MediaPlayers.choose(tokens, playing, picked)
+        val nextToken = MediaPlayers.choose(tokens, playing, picked, withContent)
         if (picked != null && picked != nextToken) picked = null
         val next = all.firstOrNull { it.sessionToken == nextToken }
         if (next?.sessionToken != controller?.sessionToken) {
             detachController()
             controller = next?.also { it.registerCallback(controllerCallback, handler) }
-            lastMetadata = next?.let { runCatching { it.metadata }.getOrNull() }
+            lastMetadata = next?.let {
+                if (it.sessionToken in fetched) fetched[it.sessionToken]
+                else runCatching { it.metadata }.getOrNull()
+            }
             lastPlayback = next?.let { runCatching { it.playbackState }.getOrNull() }
         }
-        // Offered: the players with something to show (an empty one would
-        // hide the card once picked), and the followed one always.
-        val withContent = all.filter { session ->
-            val metadata = if (session === controller) lastMetadata else runCatching { session.metadata }.getOrNull()
-            hasContent(metadata)
-        }.map { it.sessionToken }.toSet()
         players = MediaPlayers.offered(tokens, withContent, nextToken).mapNotNull { token ->
             val session = all.firstOrNull { it.sessionToken == token } ?: return@mapNotNull null
             val (label, icon) = app(session.packageName)

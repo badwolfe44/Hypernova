@@ -5,10 +5,12 @@ package com.supernova.launcher.feed
 // comparable value in tests.
 object MediaPlayers {
 
-    // The player the user picked while it is still active; else the first
-    // one playing; else the first one.
-    fun <K> choose(keys: List<K>, playing: Set<K>, picked: K?): K? =
-        picked?.takeIf { it in keys } ?: keys.firstOrNull { it in playing } ?: keys.firstOrNull()
+    // The player the user picked while it is still active and has something
+    // to show (a blank one would hide the card, switcher and all); else the
+    // first one playing; else the first one.
+    fun <K> choose(keys: List<K>, playing: Set<K>, picked: K?, withContent: Set<K>): K? =
+        picked?.takeIf { it in keys && it in withContent }
+            ?: keys.firstOrNull { it in playing } ?: keys.firstOrNull()
 
     // The players the switcher lists, in session order: those with something
     // to show, and the one the card follows even while it has nothing yet.

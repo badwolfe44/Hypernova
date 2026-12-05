@@ -138,7 +138,10 @@ object SettingsCatalogue {
         val openNotificationAccess: () -> Unit = {},
         // Opens a section by title (a built-in card's own settings page,
         // the Desktop search bar page).
-        val openSection: (Int) -> Unit = {}
+        val openSection: (Int) -> Unit = {},
+        // Search bar Placement > Widget with no search widget picked yet:
+        // the launcher's search widget picker.
+        val pickSearchBarWidget: () -> Unit = {}
     )
 
     // Builds the rows whose tap offers one value out of a list. The pick
@@ -380,16 +383,19 @@ object SettingsCatalogue {
             }
         }
         // The desktop bar's placement, on its own page and on Home screen.
+        // Widget puts a search widget in the bar's place: with none picked
+        // yet, the pick follows on the home screen.
         val desktopBarPlacement = { title: Int ->
             rows.choice(
                 title,
-                listOf(
-                    SearchBarPlacement.NONE, SearchBarPlacement.DOCK_ABOVE,
-                    SearchBarPlacement.DOCK_BELOW, SearchBarPlacement.PERSISTENT,
-                    SearchBarPlacement.TOP
-                ),
+                SearchBarPlacement.entries,
                 { SearchBarPlacement.fromName(SearchBarPrefs.desktopBar(it).placement) }, { EnumLabels.of(it) }
-            ) { placement -> rows.editDesktopBar { it.copy(placement = placement.name) } }
+            ) { placement ->
+                rows.editDesktopBar { it.copy(placement = placement.name) }
+                if (SearchBarPrefs.widgetPickNeeded(placement, viewModel.state.value.prefs)) {
+                    actions.pickSearchBarWidget()
+                }
+            }
         }
         // A bar's own page, opened from the Home screen or App drawer page.
         // Its summary is the bar's placement, set on that page (#242).
@@ -2522,6 +2528,12 @@ internal object SearchBarPrefs {
 
     fun drawerBar(prefs: LauncherPrefs): DrawerSearchBarConfig =
         SearchBarConfig.decode(prefs.searchBarConfig).drawer
+
+    // Whether choosing `placement` should lead on to picking a search widget:
+    // Widget, with no widget in the bar's place yet. One already there (a
+    // Replace pick) is kept, and changed from the bar's long press.
+    fun widgetPickNeeded(placement: SearchBarPlacement, prefs: LauncherPrefs): Boolean =
+        placement == SearchBarPlacement.WIDGET && prefs.searchBarWidgetId == 0
 
     // Whether the drawer has a field at all (its placement isn't Hidden).
     fun drawerFieldShown(prefs: LauncherPrefs): Boolean =

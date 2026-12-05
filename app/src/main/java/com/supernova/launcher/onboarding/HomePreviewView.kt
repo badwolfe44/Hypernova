@@ -110,7 +110,9 @@ class HomePreviewView @JvmOverloads constructor(
         val dockHeight = (dp(ICON_DP) * prefs.dockIconScale).roundToInt() + (dp(DOCK_PAD_DP) + bgPad) * 2
         val barHeight = dp(BAR_HEIGHT_DP)
         val gap = dp(BAR_GAP_DP)
+        // A Widget placement's widget sits where Always show at bottom's bar does.
         val placement = SearchBarPlacement.fromName(SearchBarConfig.decode(prefs.searchBarConfig).desktop.placement)
+            .let { if (it == SearchBarPlacement.WIDGET) SearchBarPlacement.PERSISTENT else it }
         val dock = prefs.dockEnabled
         if (placement == SearchBarPlacement.TOP) {
             val barTop = topInset + dp(BAR_GAP_DP)

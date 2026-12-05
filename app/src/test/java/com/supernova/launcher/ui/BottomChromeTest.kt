@@ -194,6 +194,44 @@ class BottomChromeTest {
         assertEquals(80 + 6 + 21, chrome.barBottom)
     }
 
+    @Test
+    fun aWidgetPlacementTakesTheAlwaysAtBottomSlot() {
+        assertEquals(
+            BarSlot.BELOW_DOCK,
+            BottomChrome.slotFor(SearchBarPlacement.WIDGET, dockEnabled = true, sideDock = false)
+        )
+        assertEquals(
+            BarSlot.BOTTOM,
+            BottomChrome.slotFor(SearchBarPlacement.WIDGET, dockEnabled = false, sideDock = false)
+        )
+        assertEquals(
+            BarSlot.BOTTOM,
+            BottomChrome.slotFor(SearchBarPlacement.WIDGET, dockEnabled = true, sideDock = true)
+        )
+        for (dock in listOf(true, false)) {
+            assertEquals(
+                BottomChrome.slotFor(SearchBarPlacement.PERSISTENT, dock, sideDock = false),
+                BottomChrome.slotFor(SearchBarPlacement.WIDGET, dock, sideDock = false)
+            )
+        }
+    }
+
+    @Test
+    fun theOtherPlacementsKeepTheirSlots() {
+        assertEquals(null, BottomChrome.slotFor(SearchBarPlacement.NONE, dockEnabled = true, sideDock = false))
+        assertEquals(
+            BarSlot.ABOVE_DOCK,
+            BottomChrome.slotFor(SearchBarPlacement.DOCK_ABOVE, dockEnabled = true, sideDock = false)
+        )
+        assertEquals(null, BottomChrome.slotFor(SearchBarPlacement.DOCK_ABOVE, dockEnabled = false, sideDock = false))
+        assertEquals(null, BottomChrome.slotFor(SearchBarPlacement.DOCK_BELOW, dockEnabled = false, sideDock = false))
+        assertEquals(
+            BarSlot.BOTTOM,
+            BottomChrome.slotFor(SearchBarPlacement.DOCK_BELOW, dockEnabled = true, sideDock = true)
+        )
+        assertEquals(BarSlot.TOP, BottomChrome.slotFor(SearchBarPlacement.TOP, dockEnabled = true, sideDock = true))
+    }
+
     private companion object {
         const val NAV = 48
         const val ARROW = 10

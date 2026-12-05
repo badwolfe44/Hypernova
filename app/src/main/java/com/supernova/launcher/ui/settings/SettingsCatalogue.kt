@@ -814,20 +814,23 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.dockPaddingV, it) },
                     display = { context.getString(R.string.padding_dp_value, it) }
                 ).waitsOn(R.string.dock_enabled, dockOff),
-                SettingItem.Toggle(
-                    R.string.dock_side_landscape,
-                    get = { it.dockSideLandscape },
-                    set = { viewModel.set(Pref.dockSideLandscape, it) },
-                    subtitle = R.string.dock_side_landscape_summary
-                ).waitsOn(R.string.dock_enabled, dockOff),
                 // Only a large screen (600dp and up) has the upright column:
-                // a phone's portrait dock is a row.
+                // a phone's portrait dock is a row. It comes before the
+                // landscape switch because the nested rows below fold under
+                // the switch just above them, and a phone never shows this
+                // one: under it the edge and search rows could not be opened.
                 SettingItem.Toggle(
                     R.string.dock_side_large_portrait,
                     get = { it.dockSideLargePortrait },
                     set = { viewModel.set(Pref.dockSideLargePortrait, it) },
                     visibleIf = { com.supernova.launcher.data.DeviceProfile.isWide(context) },
                     subtitle = R.string.dock_side_large_portrait_summary
+                ).waitsOn(R.string.dock_enabled, dockOff),
+                SettingItem.Toggle(
+                    R.string.dock_side_landscape,
+                    get = { it.dockSideLandscape },
+                    set = { viewModel.set(Pref.dockSideLandscape, it) },
+                    subtitle = R.string.dock_side_landscape_summary
                 ).waitsOn(R.string.dock_enabled, dockOff),
                 rows.choice(
                     R.string.dock_side_edge, com.supernova.launcher.ui.SideDockEdge.entries,

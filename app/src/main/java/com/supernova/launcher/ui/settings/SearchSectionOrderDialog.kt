@@ -6,49 +6,69 @@ import android.graphics.Canvas
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.databinding.ItemSearchSectionBinding
 import com.supernova.launcher.search.SearchSection
 import com.supernova.launcher.ui.dp
+import com.supernova.launcher.ui.showTracked
 
 // Result order (#73): the search results' groups in a list, dragged into
 // the order wanted by a handle or a hold, or moved with Move up and Move
 // down (TalkBack, Switch Access, keyboards). OK stores it; Reset puts the
 // order the list always had back.
+//
+// start: the order the list opens with, the stored one or the unsaved one a
+// recreate closed; onChange hears the order after every move, so the screen
+// can keep it for that (B126).
 object SearchSectionOrderDialog {
 
-    fun show(context: Context, stored: String, onSave: (String) -> Unit) {
-        val order = SearchSection.decode(stored).toMutableList()
+    fun show(
+        context: Context,
+        start: List<SearchSection>,
+        onChange: (List<SearchSection>) -> Unit,
+        onSave: (String) -> Unit
+    ): AlertDialog {
+        val order = start.toMutableList()
         val list = RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context)
             setPadding(0, dp(8), 0, 0)
             clipToPadding = false
+            // A row rebound for its new place keeps its view: a change
+            // crossfade would swap in a new one, and TalkBack's focus would
+            // go with the old after every Move up or Move down.
+            (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
-        val adapter = SectionAdapter(order)
+        val adapter = SectionAdapter(order) { onChange(order.toList()) }
         val touch = ItemTouchHelper(Reorder(adapter))
         adapter.startDrag = touch::startDrag
         list.adapter = adapter
         touch.attachToRecyclerView(list)
 
-        MaterialAlertDialogBuilder(context)
+        // Tracked, so it goes with its screen rather than leak (B126).
+        return MaterialAlertDialogBuilder(context)
             .setTitle(R.string.search_section_order)
             .setView(list)
             .setPositiveButton(R.string.ok) { _, _ -> onSave(SearchSection.encode(order)) }
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.reset) { _, _ -> onSave("") }
-            .show()
+            .showTracked()
     }
 
     private class Holder(val binding: ItemSearchSectionBinding) : RecyclerView.ViewHolder(binding.root) {
         var moveActions: List<Int> = emptyList()
     }
 
-    private class SectionAdapter(val order: MutableList<SearchSection>) : RecyclerView.Adapter<Holder>() {
+    private class SectionAdapter(
+        val order: MutableList<SearchSection>,
+        val changed: () -> Unit
+    ) : RecyclerView.Adapter<Holder>() {
 
         var startDrag: (RecyclerView.ViewHolder) -> Unit = {}
 
@@ -78,6 +98,7 @@ object SearchSectionOrderDialog {
                     notifyItemMoved(from, from + delta)
                     // Both rows' actions change with their places.
                     notifyItemRangeChanged(minOf(from, from + delta), 2)
+                    changed()
                     view.announceForAccessibility(resources.getString(label))
                     true
                 }
@@ -87,6 +108,7 @@ object SearchSectionOrderDialog {
         fun move(from: Int, to: Int) {
             order.add(to, order.removeAt(from))
             notifyItemMoved(from, to)
+            changed()
         }
     }
 

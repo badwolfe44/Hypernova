@@ -14,24 +14,41 @@ internal data class ImportSummary(
     val widgets: Int,
     val pages: Int,
     // The missing apps' names, in the order the backup has them, one per
-    // app; a nameless one goes by its package.
+    // app; one only a shortcut or a widget names goes by its package, as
+    // does a nameless one.
     val missingApps: List<String>
 ) {
     companion object {
-        fun of(layout: ForeignLayout, installed: (packageName: String, userSerial: Long) -> Boolean): ImportSummary {
+        // The backup's main profile is serial 0, which on a secondary user
+        // is not this user: its apps are looked up as the launcher's own
+        // user's, as the restore moves them there (B142).
+        fun of(
+            layout: ForeignLayout,
+            ownUserSerial: Long = 0L,
+            installed: (packageName: String, userSerial: Long) -> Boolean
+        ): ImportSummary {
             val items = DrawerFolderItems.expanded(layout).items
-            val missing = LinkedHashMap<Pair<String, Long>, String>()
+            // The app's own name, null until an icon of the app gives it: a
+            // shortcut's label ("Compose") or a widget's is not its name.
+            val missing = LinkedHashMap<Pair<String, Long>, String?>()
             items.forEach { item ->
                 val pkg = appPackage(item) ?: return@forEach
-                val key = pkg to item.userSerial
-                if (key !in missing && !installed(pkg, item.userSerial)) missing[key] = item.title.ifBlank { pkg }
+                val serial = if (item.userSerial == 0L) ownUserSerial else item.userSerial
+                val key = pkg to serial
+                if (key !in missing) {
+                    if (installed(pkg, serial)) return@forEach
+                    missing[key] = null
+                }
+                if (missing[key] == null && item.kind in NAMES_THE_APP && item.title.isNotBlank()) {
+                    missing[key] = item.title
+                }
             }
             return ImportSummary(
                 icons = items.count { it.kind !in NOT_ICONS },
                 folders = items.count { it.kind == ForeignKind.FOLDER },
                 widgets = items.count { it.kind == ForeignKind.WIDGET },
                 pages = pages(layout, items.filter { it.place == ForeignPlace.DESKTOP }),
-                missingApps = missing.values.toList()
+                missingApps = missing.map { (key, name) -> name ?: key.first }
             )
         }
 
@@ -50,20 +67,18 @@ internal data class ImportSummary(
             }?.takeIf { it.isNotBlank() }
         }
 
-        // Real page numbers count the empty pages between, and those the
-        // backup says it has; ids that only order the pages count the pages
-        // used. No more than Supernova can have.
+        // Real page numbers count the empty pages between; ids that only
+        // order the pages count the pages used. Either way the pages the
+        // backup says it has, if more, as the import makes them. No more
+        // than Supernova can have.
         private fun pages(layout: ForeignLayout, desktop: List<ForeignItem>): Int {
             val used = desktop.map { it.page }.filter { !layout.literalPages || it >= 0 }.distinct()
-            val count = if (layout.literalPages) {
-                maxOf((used.maxOrNull() ?: -1) + 1, layout.grid.pageCount ?: 0)
-            } else {
-                used.size
-            }
-            return count.coerceIn(1, LauncherRepository.MAX_PAGES)
+            val shown = if (layout.literalPages) (used.maxOrNull() ?: -1) + 1 else used.size
+            return maxOf(shown, layout.grid.pageCount ?: 0).coerceIn(1, LauncherRepository.MAX_PAGES)
         }
 
         private val NOT_ICONS = setOf(ForeignKind.FOLDER, ForeignKind.WIDGET)
+        private val NAMES_THE_APP = setOf(ForeignKind.APP, ForeignKind.INTENT)
         private const val ACTION_MAIN = "android.intent.action.MAIN"
         private const val CATEGORY_LAUNCHER = "android.intent.category.LAUNCHER"
     }

@@ -57,7 +57,7 @@ class ImportSummaryTest {
             ),
             ForeignGrid()
         )
-        val summary = ImportSummary.of(layout, installedOnly("com.mail"))
+        val summary = ImportSummary.of(layout, installed = installedOnly("com.mail"))
         assertEquals(listOf("Gone", "com.blank", "com.weather"), summary.missingApps)
     }
 
@@ -72,6 +72,47 @@ class ImportSummaryTest {
     }
 
     @Test
+    fun onASecondaryUserTheMainProfilesAppsAreLookedUpAsItsOwn() {
+        val layout = ForeignLayout(
+            listOf(
+                app(1, "com.mail/.Main", title = "Mail"),
+                app(2, "com.gone/.Main", title = "Gone"),
+                app(3, "com.work/.Main", title = "Work").copy(userSerial = 10L)
+            ),
+            ForeignGrid()
+        )
+        val asked = mutableListOf<Long>()
+        val summary = ImportSummary.of(layout, ownUserSerial = 7L) { pkg, serial ->
+            asked += serial
+            pkg == "com.mail" && serial == 7L
+        }
+        assertEquals(listOf(7L, 7L, 10L), asked)
+        assertEquals(listOf("Gone", "Work"), summary.missingApps)
+    }
+
+    @Test
+    fun aMissingAppIsNamedByItsIconNotItsShortcut() {
+        fun shortcut(id: Long, component: String, title: String) = ForeignItem(
+            id, ForeignKind.APP_SHORTCUT, ForeignPlace.DESKTOP,
+            title = title, intent = intent(component), shortcutId = "s$id"
+        )
+        val layout = ForeignLayout(
+            listOf(
+                shortcut(1, "com.gmail/.Main", "Compose"),
+                ForeignItem(2, ForeignKind.WIDGET, ForeignPlace.DESKTOP, title = "Inbox", widgetProvider = "com.cal/.Widget"),
+                app(3, "com.gmail/.Main", title = "Gmail"),
+                shortcut(4, "com.notes/.Main", "New note"),
+                app(5, "com.cal/.Main", title = "Calendar")
+            ),
+            ForeignGrid()
+        )
+        val summary = ImportSummary.of(layout, installed = installedOnly())
+        // In the order the backup first has each app; one only a shortcut
+        // names goes by its package.
+        assertEquals(listOf("Gmail", "Calendar", "com.notes"), summary.missingApps)
+    }
+
+    @Test
     fun pageIdsCountOnlyThePagesUsed() {
         val layout = ForeignLayout(
             listOf(app(1, "a.b/.M", page = 7), app(2, "c.d/.M", page = 42), app(3, "e.f/.M", page = 42)),
@@ -79,6 +120,9 @@ class ImportSummaryTest {
             literalPages = false
         )
         assertEquals(2, ImportSummary.of(layout) { _, _ -> true }.pages)
+        // The pages the backup says it has, as the import makes them.
+        val stated = layout.copy(grid = ForeignGrid(pageCount = 5))
+        assertEquals(5, ImportSummary.of(stated) { _, _ -> true }.pages)
     }
 
     @Test
@@ -103,7 +147,7 @@ class ImportSummaryTest {
                 )
             )
         )
-        val summary = ImportSummary.of(layout, installedOnly("com.go"))
+        val summary = ImportSummary.of(layout, installed = installedOnly("com.go"))
         assertEquals(1, summary.folders)
         assertEquals(2, summary.icons)
         assertEquals(listOf("com.chess"), summary.missingApps)

@@ -2,11 +2,11 @@ package com.supernova.launcher.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
@@ -49,10 +49,19 @@ class WallpaperCropView @JvmOverloads constructor(
     // API 28 to 30 have no RenderEffect, so the blur shows as a copy of the
     // frame blurred off the main thread, made again whenever the image moves
     // or the blur changes: one at a time, with a newer request run after.
+    // The last copy is drawn where the image is now, from where it was when
+    // the copy was made, so a drag or pinch follows the finger while the
+    // next copy is made; its edge pixels run on over any strip a drag
+    // brings in.
     private var blurred: Bitmap? = null
+    private var blurredShader: BitmapShader? = null
+    private val blurredPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var blurredScale = 1f
+    private var blurredOffsetX = 0f
+    private var blurredOffsetY = 0f
+    private var blurredStep = 1
     private var blurring = false
     private var blurAgain = false
-    private val frameRect = Rect()
 
     private val zoom = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -144,7 +153,7 @@ class WallpaperCropView @JvmOverloads constructor(
         val bitmap = image
         val sigma = blurSigma
         if (bitmap == null || width == 0 || height == 0 || WallpaperEffects.boxRadius(sigma) == 0) {
-            blurred = null
+            showBlurred(null)
             return
         }
         if (blurring) {
@@ -153,9 +162,12 @@ class WallpaperCropView @JvmOverloads constructor(
         }
         val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
         val step = WallpaperEffects.previewStep(sigma)
+        val atScale = scale
+        val atX = offsetX
+        val atY = offsetY
         val matrix = Matrix().apply {
-            setScale(scale / step, scale / step)
-            postTranslate(offsetX / step, offsetY / step)
+            setScale(atScale / step, atScale / step)
+            postTranslate(atX / step, atY / step)
         }
         val copyWidth = ceil(width.toFloat() / step).toInt()
         val copyHeight = ceil(height.toFloat() / step).toInt()
@@ -173,17 +185,36 @@ class WallpaperCropView @JvmOverloads constructor(
                 blurAgain = false
                 refreshBlurred()
             }
-            blurred = if (WallpaperEffects.boxRadius(blurSigma) == 0) null else copy
+            if (WallpaperEffects.boxRadius(blurSigma) == 0) {
+                showBlurred(null)
+            } else {
+                blurredScale = atScale
+                blurredOffsetX = atX
+                blurredOffsetY = atY
+                blurredStep = step
+                showBlurred(copy)
+            }
             invalidate()
         }
     }
 
+    private fun showBlurred(copy: Bitmap?) {
+        blurred = copy
+        blurredShader = copy?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        blurredPaint.shader = blurredShader
+    }
+
     override fun onDraw(canvas: Canvas) {
         val bitmap = image ?: return
-        val copy = blurred
-        if (copy != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            frameRect.set(0, 0, width, height)
-            canvas.drawBitmap(copy, null, frameRect, paint)
+        val shader = blurredShader
+        if (shader != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            // A copy's pixel is step frame pixels where the image was; the
+            // image has since moved and zoomed by these.
+            val zoom = scale / blurredScale
+            drawMatrix.setScale(blurredStep * zoom, blurredStep * zoom)
+            drawMatrix.postTranslate(offsetX - blurredOffsetX * zoom, offsetY - blurredOffsetY * zoom)
+            shader.setLocalMatrix(drawMatrix)
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), blurredPaint)
         } else {
             drawMatrix.setScale(scale, scale)
             drawMatrix.postTranslate(offsetX, offsetY)

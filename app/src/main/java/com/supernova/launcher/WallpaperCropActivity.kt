@@ -79,12 +79,15 @@ class WallpaperCropActivity : AppCompatActivity() {
         load(uri)
     }
 
+    // The slider's value is read out as its label shows it: TalkBack would
+    // otherwise give the share of the bar's range, which for Dim (0 to 90)
+    // is not the percent shown.
     private fun setUpSlider(seek: SeekBar, value: TextView, max: Int) {
         seek.max = max
-        value.text = getString(R.string.opacity_percent, seek.progress)
+        showValue(seek, value, seek.progress)
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                value.text = getString(R.string.opacity_percent, progress)
+                showValue(bar, value, progress)
                 binding.cropView.setEffects(dimFraction(), blurSigma())
             }
 
@@ -92,6 +95,12 @@ class WallpaperCropActivity : AppCompatActivity() {
 
             override fun onStopTrackingTouch(bar: SeekBar) = Unit
         })
+    }
+
+    private fun showValue(seek: SeekBar, value: TextView, progress: Int) {
+        val text = getString(R.string.opacity_percent, progress)
+        value.text = text
+        ViewCompat.setStateDescription(seek, text)
     }
 
     private fun dimFraction() = WallpaperEffects.dimFraction(binding.dimSeek.progress)
@@ -225,10 +234,11 @@ class WallpaperCropActivity : AppCompatActivity() {
 
     // The piece dimmed and blurred, in a mutable copy unless it already is
     // one of its own: the whole image is shared by both pieces, and a
-    // decoded or cut bitmap may be immutable.
+    // decoded or cut bitmap may be immutable. The effects work on 8-bit
+    // pixels in the piece's own colour space (a camera's Display P3 kept).
     private fun withEffects(piece: Bitmap, whole: Bitmap, dim: Float, blurRadius: Int): Bitmap {
         if (dim <= 0f && blurRadius <= 0) return piece
-        val target = if (piece.isMutable && piece !== whole) piece
+        val target = if (piece.isMutable && piece !== whole && piece.config == Bitmap.Config.ARGB_8888) piece
         else piece.copy(Bitmap.Config.ARGB_8888, true)
         target.applyWallpaperEffects(dim, blurRadius)
         return target

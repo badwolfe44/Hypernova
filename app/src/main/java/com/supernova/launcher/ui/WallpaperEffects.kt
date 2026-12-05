@@ -1,13 +1,16 @@
 package com.supernova.launcher.ui
 
 import android.graphics.Bitmap
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.IntBuffer
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 // The Dim and Blur sliders on the wallpaper crop screen: how far each
 // slider goes, and the pixel work that bakes them into the bitmap set as
-// the wallpaper. The arithmetic works on plain ARGB ints so it can be
-// tested; the Bitmap side is applyWallpaperEffects below.
+// the wallpaper. The arithmetic works on plain ints, alpha in the top byte,
+// so it can be tested; the Bitmap side is applyWallpaperEffects below.
 //
 // Blur is a Gaussian in the frame's pixels: the saved bitmap is scaled to
 // the frame's height, so a sigma that looks right on screen is the same
@@ -87,6 +90,28 @@ object WallpaperEffects {
         if (from !== line) from.copyInto(line, 0, 0, length)
     }
 
+    // Dims and blurs width by height pixels held stride ints to a row, a
+    // row then a column at a time so only a line's pixels are copied out.
+    fun applyToPixels(pixels: IntBuffer, width: Int, height: Int, stride: Int, dimFraction: Float, blurRadius: Int) {
+        if (dimFraction <= 0f && blurRadius <= 0) return
+        val line = IntArray(maxOf(width, height))
+        val scratch = IntArray(line.size)
+        for (y in 0 until height) {
+            pixels.position(y * stride)
+            pixels.get(line, 0, width)
+            dimLine(line, width, dimFraction)
+            blurLine(line, width, blurRadius, scratch)
+            pixels.position(y * stride)
+            pixels.put(line, 0, width)
+        }
+        if (blurRadius <= 0) return
+        for (x in 0 until width) {
+            for (y in 0 until height) line[y] = pixels.get(y * stride + x)
+            blurLine(line, height, blurRadius, scratch)
+            for (y in 0 until height) pixels.put(y * stride + x, line[y])
+        }
+    }
+
     // One box blur of radius r over n pixels, each channel the rounded mean
     // of the 2r + 1 pixels around it.
     private fun boxPass(src: IntArray, dst: IntArray, n: Int, r: Int) {
@@ -120,25 +145,22 @@ object WallpaperEffects {
     private const val ALPHA_MASK = -0x1000000
 }
 
-// Dims and blurs a mutable bitmap in place, a row then a column at a time
-// so only a line's pixels are held beside it. Off the main thread: a
-// screen-sized bitmap takes a moment.
+// Dims and blurs a mutable ARGB_8888 bitmap in place. Off the main thread:
+// a screen-sized bitmap takes a moment.
+//
+// The work is on the bitmap's raw pixels, copied out to native memory and
+// back, not through getPixels and setPixels: those convert to sRGB and
+// back, which clips a wide-gamut (Display P3) photo's colours. The raw
+// ints are premultiplied and, read in native order, laid out A, B, G, R
+// from the top byte (Bitmap.Config.ARGB_8888); dim and blur treat red and
+// blue alike and keep alpha in the top byte, so the order doesn't matter.
 fun Bitmap.applyWallpaperEffects(dimFraction: Float, blurRadius: Int) {
     if (dimFraction <= 0f && blurRadius <= 0) return
-    val w = width
-    val h = height
-    val line = IntArray(maxOf(w, h))
-    val scratch = IntArray(line.size)
-    for (y in 0 until h) {
-        getPixels(line, 0, w, 0, y, w, 1)
-        WallpaperEffects.dimLine(line, w, dimFraction)
-        WallpaperEffects.blurLine(line, w, blurRadius, scratch)
-        setPixels(line, 0, w, 0, y, w, 1)
-    }
-    if (blurRadius <= 0) return
-    for (x in 0 until w) {
-        getPixels(line, 0, 1, x, 0, 1, h)
-        WallpaperEffects.blurLine(line, h, blurRadius, scratch)
-        setPixels(line, 0, 1, x, 0, 1, h)
-    }
+    require(config == Bitmap.Config.ARGB_8888) { "wallpaper effects need ARGB_8888, not $config" }
+    val bytes = ByteBuffer.allocateDirect(byteCount).order(ByteOrder.nativeOrder())
+    copyPixelsToBuffer(bytes)
+    bytes.rewind()
+    WallpaperEffects.applyToPixels(bytes.asIntBuffer(), width, height, rowBytes / Int.SIZE_BYTES, dimFraction, blurRadius)
+    bytes.rewind()
+    copyPixelsFromBuffer(bytes)
 }

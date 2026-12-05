@@ -587,6 +587,16 @@ class AppCatalog(
         dominantColors.clear()
     }
 
+    // Labs' Reload app list (#112): Clear icon cache's clear, and with it
+    // what the last listing left (each activity's info, the date icons an
+    // app ships), so every icon is drawn from the app as it is now. Until
+    // the listing that follows, a render asks the system for its activity.
+    fun forgetApps() = synchronized(renderLock) {
+        clearIconCache()
+        activityInfoByKey = emptyMap()
+        dynamicIcons.forgetAll()
+    }
+
     fun applyIconShape(shape: IconShape, custom: CustomShapeSpec? = null) = synchronized(renderLock) {
         if (shape == iconShape && custom == customShapeSpec) return
         iconShape = shape

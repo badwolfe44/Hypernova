@@ -693,6 +693,13 @@ class SettingsActivity : AppCompatActivity() {
                 viewModel.clearIconCache()
                 Toast.makeText(this, R.string.labs_icon_cache_cleared, Toast.LENGTH_SHORT).show()
             },
+            // The app's context: the listing can outlast a rotation.
+            reloadAppList = {
+                val app = applicationContext
+                viewModel.reloadAppList {
+                    Toast.makeText(app, R.string.labs_app_list_reloaded, Toast.LENGTH_SHORT).show()
+                }
+            },
             pickDesktopGrid = ::showDesktopGridDialog,
             editSearchChips = ::showSearchChipsEditor,
             editSearchSectionOrder = ::showSearchSectionOrder,

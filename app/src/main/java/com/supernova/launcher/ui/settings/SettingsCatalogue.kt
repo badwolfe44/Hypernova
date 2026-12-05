@@ -95,6 +95,8 @@ object SettingsCatalogue {
         val resetCustomIcons: () -> Unit = {},
         val resetHiddenLabels: () -> Unit = {},
         val clearIconCache: () -> Unit = {},
+        // Labs > Reload app list (#112): every app read again, then a toast.
+        val reloadAppList: () -> Unit = {},
         val exportIcons: () -> Unit = {},
         val managePermission: (LabsPermission) -> Unit = {},
         val pickDesktopGrid: () -> Unit = {},
@@ -2851,7 +2853,13 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.labs_clear_icon_cache_summary) },
                     onClick = actions.clearIconCache,
                     look = SettingItem.RowLook(end = 0)
-                ).describedBy(R.string.labs_clear_icon_cache_summary)
+                ).describedBy(R.string.labs_clear_icon_cache_summary),
+                SettingItem.Row(
+                    R.string.labs_reload_app_list,
+                    subtitle = { context.getString(R.string.labs_reload_app_list_summary) },
+                    onClick = actions.reloadAppList,
+                    look = SettingItem.RowLook(end = 0)
+                ).describedBy(R.string.labs_reload_app_list_summary)
             )
         ),
         // Every access Supernova can ask for, each with its state; a tap

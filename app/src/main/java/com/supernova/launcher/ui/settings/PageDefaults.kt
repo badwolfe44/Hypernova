@@ -145,6 +145,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Home screen's At a glance header (#128): the switch and its hours,
+    // the rest of the style settings kept.
+    private val glanceHeader = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(glanceHeader = theirs.glanceHeader, glanceEventHours = theirs.glanceEventHours)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     // Icons' Greyscale icons (#121): the switch and its hours, the rest of
     // the style settings kept.
     private val greyIcons = { current: LauncherPrefs, source: LauncherPrefs ->
@@ -215,7 +224,7 @@ object PageDefaults {
                 Pref.widgetPadding, Pref.widgetCornerRadius, Pref.widgetColorMode, Pref.widgetColorAccent,
                 Pref.widgetColorCustom
             ),
-            listOf(followSystemAnimations, loadAllPages),
+            listOf(followSystemAnimations, loadAllPages, glanceHeader),
             listOf(Pref.styleConfig)
         ),
         R.string.settings_section_dock to Page(

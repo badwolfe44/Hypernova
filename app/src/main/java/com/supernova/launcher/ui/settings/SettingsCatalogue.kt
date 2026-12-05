@@ -724,6 +724,37 @@ object SettingsCatalogue {
                 barPageLink(R.string.desktop_search_bar) {
                     EnumLabels.of(SearchBarPlacement.fromName(SearchBarPrefs.desktopBar(it).placement))
                 },
+                // At a glance (#128): a band at the top, where a top widget
+                // would sit. Kept in the style settings, as LauncherPrefs has
+                // no room left (GlanceHeader).
+                SettingItem.Toggle(
+                    R.string.glance_header,
+                    get = { com.supernova.launcher.ui.GlanceHeader.enabled(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.ui.GlanceHeader.into(viewModel.state.value.prefs.styleConfig, it)
+                        )
+                    },
+                    subtitle = R.string.glance_header_summary
+                ).searchableBy(R.string.glance_header_keywords),
+                SettingItem.Slider(
+                    R.string.glance_event_hours,
+                    min = com.supernova.launcher.ui.GlanceHeader.HOURS_MIN,
+                    max = com.supernova.launcher.ui.GlanceHeader.HOURS_MAX,
+                    get = { com.supernova.launcher.ui.GlanceHeader.hours(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.ui.GlanceHeader.hoursInto(
+                                viewModel.state.value.prefs.styleConfig, it
+                            )
+                        )
+                    },
+                    display = { context.resources.getQuantityString(R.plurals.glance_event_hours_value, it, it) }
+                ).hiddenWhen {
+                    needsOn(R.string.glance_header, !com.supernova.launcher.ui.GlanceHeader.enabled(it))
+                }.nested(),
                 rows.choice(
                     R.string.wallpaper_scroll, com.supernova.launcher.ui.WallpaperScrollMode.entries,
                     { com.supernova.launcher.ui.WallpaperScrollMode.fromPrefs(it) }, { EnumLabels.of(it) }

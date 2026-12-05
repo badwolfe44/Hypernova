@@ -1313,14 +1313,16 @@ object SettingsCatalogue {
                     visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
                 ),
                 // All's recent apps, shortcuts and cards, which go with it,
-                // on the default tab instead.
+                // on the default tab instead. hiddenWhen, not visibleIf, for
+                // Hide the All tab: search still finds it and names that
+                // switch (#133).
                 SettingItem.Toggle(
                     R.string.drawer_top_rows_on_default_tab,
                     get = { it.drawerTopRowsOnDefaultTab },
                     set = { viewModel.set(Pref.drawerTopRowsOnDefaultTab, it) },
-                    visibleIf = { it.drawerHideAllTab && viewModel.drawerTabGroups().isNotEmpty() },
+                    visibleIf = { viewModel.drawerTabGroups().isNotEmpty() },
                     subtitle = R.string.drawer_top_rows_on_default_tab_summary
-                ),
+                ).hiddenWhen { needsOn(R.string.drawer_hide_all_tab, !it.drawerHideAllTab) },
                 SettingItem.Row(
                     R.string.hidden_apps,
                     subtitle = { _ ->

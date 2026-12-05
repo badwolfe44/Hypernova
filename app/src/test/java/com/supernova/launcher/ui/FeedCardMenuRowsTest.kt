@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import com.supernova.launcher.feed.FeedOrder
 import com.supernova.launcher.ui.FeedCardRoutes.MenuRow
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,6 +33,25 @@ class FeedCardMenuRowsTest {
         assertEquals(
             listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.RESIZE, MenuRow.FULLSCREEN, MenuRow.REMOVE),
             FeedCardRoutes.menuRows(widget = true, fillPage = false, canResize = true, widgetSettings = false)
+        )
+    }
+
+    @Test
+    fun feedMovesComeJustBeforeRemove() {
+        assertEquals(
+            listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.MOVE_UP, MenuRow.MOVE_DOWN, MenuRow.MOVE_TOP, MenuRow.REMOVE),
+            FeedCardRoutes.menuRows(
+                widget = false, fillPage = false, canResize = true, widgetSettings = false,
+                steps = listOf(FeedOrder.Step.UP, FeedOrder.Step.DOWN, FeedOrder.Step.TOP)
+            )
+        )
+        // The first card: only Move down.
+        assertEquals(
+            listOf(MenuRow.ADD, MenuRow.EDIT, MenuRow.MOVE_DOWN, MenuRow.REMOVE),
+            FeedCardRoutes.menuRows(
+                widget = false, fillPage = false, canResize = true, widgetSettings = false,
+                steps = listOf(FeedOrder.Step.DOWN)
+            )
         )
     }
 

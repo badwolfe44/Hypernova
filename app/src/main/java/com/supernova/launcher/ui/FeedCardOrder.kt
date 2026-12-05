@@ -35,37 +35,57 @@ class FeedCardOrder(
         }
     }
 
-    // Move up and Move down on each card, for TalkBack, Switch Access and
-    // keyboards: the drag is a long-press, out of their reach (B148). The
-    // card is read at the moment of the action, as rows rebind in place.
+    // Move up, Move down and Move to top on each card, for TalkBack, Switch
+    // Access and keyboards: the drag is a long-press, out of their reach
+    // (B148). Only the moves that apply are offered (the first card has no
+    // Move up, the last no Move down), so they are set again whenever a
+    // row is attached or the list is laid out; the card is read again at
+    // the moment of the action, as rows rebind in place.
     fun attachMoveActions(list: RecyclerView) {
         list.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
-            override fun onChildViewAttachedToWindow(view: android.view.View) {
-                if (view.getTag(R.id.tag_feed_move_actions) != null) return
-                view.setTag(R.id.tag_feed_move_actions, true)
-                listOf(R.string.move_up to -1, R.string.move_down to 1).forEach { (label, delta) ->
-                    androidx.core.view.ViewCompat.addAccessibilityAction(view, view.resources.getString(label)) { v, _ ->
-                        val key = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(v))?.key
-                        key != null && step(key, delta, v)
-                    }
-                }
-            }
+            override fun onChildViewAttachedToWindow(view: android.view.View) = setMoveActions(list, view)
 
             override fun onChildViewDetachedFromWindow(view: android.view.View) = Unit
         })
+        list.viewTreeObserver.addOnGlobalLayoutListener {
+            for (i in 0 until list.childCount) setMoveActions(list, list.getChildAt(i))
+        }
     }
 
-    // One place up or down among the cards shown; a full-page card stays
-    // where it is, last.
-    private fun step(key: String, delta: Int, view: android.view.View): Boolean {
-        val rows = adapter.rowsShown
-        val at = rows.indexOfFirst { it.key == key }
-        if (at < 0 || (rows[at] as? FeedAdapter.Row.Custom)?.card?.fillPage == true) return false
-        val neighbour = rows.getOrNull(at + delta) ?: return false
-        val target = neighbour.key ?: return false
-        if ((neighbour as? FeedAdapter.Row.Custom)?.card?.fillPage == true) return false
-        placeNextTo(key, target, after = delta > 0)
-        view.announceForAccessibility(view.resources.getString(if (delta < 0) R.string.move_up else R.string.move_down))
+    // The moves a row carries, and the ids they were given.
+    private class MoveActions(val steps: List<FeedOrder.Step>, val ids: List<Int>)
+
+    private fun setMoveActions(list: RecyclerView, view: android.view.View) {
+        val key = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(view))?.key
+        val steps = key?.let(::steps).orEmpty()
+        val had = view.getTag(R.id.tag_feed_move_actions) as? MoveActions
+        if (had?.steps == steps) return
+        had?.ids?.forEach { androidx.core.view.ViewCompat.removeAccessibilityAction(view, it) }
+        val ids = steps.map { step ->
+            androidx.core.view.ViewCompat.addAccessibilityAction(view, view.resources.getString(label(step))) { v, _ ->
+                val now = adapter.rowsShown.getOrNull(list.getChildAdapterPosition(v))?.key
+                now != null && move(now, step, v)
+            }
+        }.filter { it != android.view.View.NO_ID }
+        view.setTag(R.id.tag_feed_move_actions, MoveActions(steps, ids))
+    }
+
+    // The cards that can move, in the order shown: not the full-page card,
+    // which stays last, nor a row that is no card.
+    private fun movable(): List<String> = adapter.rowsShown
+        .filter { (it as? FeedAdapter.Row.Custom)?.card?.fillPage != true }
+        .mapNotNull { it.key }
+
+    // The moves the card under `key` can make now, for its menu and its
+    // screen reader actions.
+    fun steps(key: String): List<FeedOrder.Step> = FeedOrder.steps(movable(), key)
+
+    // One place up or down among the cards shown, or to the top of them.
+    // False when the move doesn't apply.
+    fun move(key: String, step: FeedOrder.Step, view: android.view.View): Boolean {
+        val (target, after) = FeedOrder.stepTarget(movable(), key, step) ?: return false
+        placeNextTo(key, target, after)
+        view.announceForAccessibility(view.resources.getString(label(step)))
         return true
     }
 
@@ -78,9 +98,10 @@ class FeedCardOrder(
     }
 
     // The held card's menu, at the point it was held. A custom card's is
-    // the binder's (Edit, Resize, Fullscreen, Remove); a ready-made card's
-    // has Remove, which turns it off, with an Undo, and Latest photos also
-    // Choose albums once it can read pictures.
+    // the binder's (Edit, Resize, Fullscreen, the moves, Remove); a
+    // ready-made card's has the moves that apply and Remove, which turns it
+    // off, with an Undo, and Latest photos also Choose albums once it can
+    // read pictures.
     fun openMenu(holder: RecyclerView.ViewHolder, key: String, at: android.graphics.PointF?) {
         if (adapter.openCardMenu(holder, at)) return
         val pref = when (key) {
@@ -94,21 +115,32 @@ class FeedCardOrder(
             else -> return
         }
         val anchor = holder.itemView
-        val albums = key == FeedOrder.PHOTOS && com.supernova.launcher.feed.PicturesQuery.hasAccess(anchor.context)
-        val labels = listOfNotNull(
-            anchor.context.getString(R.string.feed_photos_albums_menu).takeIf { albums },
-            anchor.context.getString(R.string.card_menu_remove)
-        )
-        ChoiceMenu.showActions(anchor, viewModel.state.value.prefs, labels, at) { which ->
-            if (albums && which == 0) {
-                PhotoAlbumsPick.show(anchor.context, scope, viewModel)
-                return@showActions
-            }
-            viewModel.set(pref, false)
-            com.google.android.material.snackbar.Snackbar
-                .make(anchor.rootView, R.string.card_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
-                .setAction(R.string.undo) { viewModel.set(pref, true) }
-                .show()
+        val context = anchor.context
+        val albums = key == FeedOrder.PHOTOS && com.supernova.launcher.feed.PicturesQuery.hasAccess(context)
+        val rows = buildList<Pair<Int, () -> Unit>> {
+            if (albums) add(R.string.feed_photos_albums_menu to { PhotoAlbumsPick.show(context, scope, viewModel) })
+            steps(key).forEach { step -> add(label(step) to { move(key, step, anchor) }) }
+            add(
+                R.string.card_menu_remove to {
+                    viewModel.set(pref, false)
+                    com.google.android.material.snackbar.Snackbar
+                        .make(anchor.rootView, R.string.card_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                        .setAction(R.string.undo) { viewModel.set(pref, true) }
+                        .show()
+                }
+            )
+        }
+        ChoiceMenu.showActions(anchor, viewModel.state.value.prefs, rows.map { context.getString(it.first) }, at) { which ->
+            rows.getOrNull(which)?.second?.invoke()
+        }
+    }
+
+    companion object {
+        // What a move is called, in a menu, as an action and when it is said.
+        fun label(step: FeedOrder.Step): Int = when (step) {
+            FeedOrder.Step.UP -> R.string.move_up
+            FeedOrder.Step.DOWN -> R.string.move_down
+            FeedOrder.Step.TOP -> R.string.move_to_top
         }
     }
 }

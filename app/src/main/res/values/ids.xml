@@ -52,7 +52,7 @@
          order (FolderMemberAdapter). -->
     <item name="a11y_move_earlier" type="id" />
     <item name="a11y_move_later" type="id" />
-    <!-- FeedCardOrder: a feed row carries its Move up / Move down actions. -->
+    <!-- FeedCardOrder: a feed row carries its Move up / Move down / Move to top actions. -->
     <item name="tag_feed_move_actions" type="id" />
     <!-- Steppers: the hold-to-repeat wired on a stepper button. -->
     <item name="tag_stepper_repeat" type="id" />

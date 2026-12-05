@@ -2019,7 +2019,8 @@ class LauncherActivity :
             cardBinder = cards.binder(
                 afterLaunch = null,
                 inFeed = true,
-                onResize = { card, row -> feed.startResize(card, row) }
+                onResize = { card, row -> feed.startResize(card, row) },
+                moves = { feed.cardOrder }
             ),
             canPullFromWorkspace = ::feedPullAllowed,
             itemDragArmed = { drag.isArmed || drag.isActive },

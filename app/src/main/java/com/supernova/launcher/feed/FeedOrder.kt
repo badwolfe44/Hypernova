@@ -1,7 +1,8 @@
 package com.supernova.launcher.feed
 
 // The feed's own order of cards, the launcher's built-in ones included,
-// as the user arranges it (a long-press and a drag).
+// as the user arranges it (a long-press and a drag, or Move up, Move down
+// and Move to top in a card's menu).
 //
 // Stored as one list of keys (LauncherModel.feedOrder): a custom card's id,
 // or one of the built-in keys below. The feed shows them in that order, with
@@ -61,5 +62,35 @@ object FeedOrder {
         val without = order.filter { it != key }
         val at = without.indexOf(target) + if (after) 1 else 0
         return without.toMutableList().apply { add(at, key) }
+    }
+
+    // A move made without a drag: from a card's menu, or a screen reader's
+    // actions on it.
+    enum class Step { UP, DOWN, TOP }
+
+    // The steps `key` can take among `movable`, the cards that can move in
+    // the order they are shown (a full-page card, which stays last, and a
+    // row that is no card are left out). The first card has no Move up or
+    // Move to top, the last no Move down; a key not among them, none.
+    fun steps(movable: List<String>, key: String): List<Step> {
+        val at = movable.indexOf(key)
+        if (at < 0) return emptyList()
+        return listOfNotNull(
+            Step.UP.takeIf { at > 0 },
+            Step.DOWN.takeIf { at < movable.lastIndex },
+            Step.TOP.takeIf { at > 0 }
+        )
+    }
+
+    // Where `step` puts `key`: next to which card, and whether after it (for
+    // move). Null when the step doesn't apply.
+    fun stepTarget(movable: List<String>, key: String, step: Step): Pair<String, Boolean>? {
+        if (step !in steps(movable, key)) return null
+        val at = movable.indexOf(key)
+        return when (step) {
+            Step.UP -> movable[at - 1] to false
+            Step.DOWN -> movable[at + 1] to true
+            Step.TOP -> movable.first() to false
+        }
     }
 }

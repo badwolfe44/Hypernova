@@ -856,7 +856,8 @@ class FeedController(
     private var rebuildPending = false
 
     // Moving cards: a long-press picks one up and a drag moves it.
-    private val cardOrder = FeedCardOrder(adapter, viewModel, scope)
+    // Its moves are in a custom card's menu too (FeedCardRoutes).
+    val cardOrder = FeedCardOrder(adapter, viewModel, scope)
     private val cardDrag = FeedCardDrag(adapter, viewModel, cardOrder) { if (rebuildPending) rebuild() }
 
     // ---- Chrome ----------------------------------------------------------

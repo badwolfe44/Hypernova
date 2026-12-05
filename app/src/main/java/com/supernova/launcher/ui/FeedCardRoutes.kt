@@ -9,6 +9,7 @@ import com.supernova.launcher.data.LaunchTarget
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.feed.FeaturedType
 import com.supernova.launcher.feed.FeedCard
+import com.supernova.launcher.feed.FeedOrder
 import java.util.UUID
 
 // Custom cards, wherever they show (the feed, the drawer, search): how one
@@ -78,11 +79,13 @@ class FeedCardRoutes(
     // feed a long-press picks the card up and opens its menu at once
     // (FeedCardDrag); elsewhere the long-press is the menu. onResize is
     // the feed's own: only there can a widget be resized in place, so only
-    // there does the menu offer it.
+    // there does the menu offer it. moves is the feed's too: Move up, Move
+    // down and Move to top, for the cards around it there.
     fun binder(
         afterLaunch: (() -> Unit)?,
         inFeed: Boolean = false,
-        onResize: ((FeedCard, View) -> Unit)? = null
+        onResize: ((FeedCard, View) -> Unit)? = null,
+        moves: (() -> FeedCardOrder)? = null
     ): CardViewBinder =
         CardViewBinder(
             CardViewBinder.Callbacks(
@@ -93,7 +96,7 @@ class FeedCardRoutes(
                 widgetView = { card -> widgets().cardWidgetView(card) },
                 iconForTarget = ::iconForCardTarget,
                 labelForTarget = ::labelForCardTarget,
-                onMenu = { card, anchor, at -> showCardMenu(card, anchor, at, onResize) },
+                onMenu = { card, anchor, at -> showCardMenu(card, anchor, at, onResize, moves?.invoke()) },
                 onOpenPlace = { place, _ -> if (openPlace(place)) afterLaunch?.invoke() }
             ),
             longPressMenu = !inFeed
@@ -160,23 +163,25 @@ class FeedCardRoutes(
         }
     }
 
-    // The card menu: Edit, Pin to top (or Unpin), Remove with an Undo. Cards
-    // move by dragging.
-    // Add card, Edit and Remove for every card; a widget card also
-    // resizes in the feed and goes fullscreen from here, which is where
-    // its height used to live in the editor, and opens its own settings.
+    // The card menu: Add card, Edit and Remove (with an Undo) for every
+    // card; a widget card also resizes in the feed and goes fullscreen from
+    // here, which is where its height used to live in the editor, and opens
+    // its own settings. In the feed a card also moves from here, as well as
+    // by dragging: the moves that apply to where it is.
     private fun showCardMenu(
         card: FeedCard,
         anchor: View,
         at: android.graphics.PointF,
-        onResize: ((FeedCard, View) -> Unit)?
+        onResize: ((FeedCard, View) -> Unit)?,
+        moves: FeedCardOrder?
     ) {
         val widget = com.supernova.launcher.feed.CardItems.isWidget(card)
         val rows = menuRows(
             widget = widget,
             fillPage = card.fillPage,
             canResize = onResize != null,
-            widgetSettings = widget && widgets().isReconfigurable(card.appWidgetId)
+            widgetSettings = widget && widgets().isReconfigurable(card.appWidgetId),
+            steps = moves?.steps(card.id).orEmpty()
         )
         ChoiceMenu.showActions(
             anchor, viewModel.state.value.prefs, rows.map { activity.getString(it.label) }, at
@@ -188,6 +193,9 @@ class FeedCardRoutes(
                 MenuRow.FULLSCREEN, MenuRow.FULLSCREEN_OFF ->
                     viewModel.upsertFeedCard(card.copy(fillPage = !card.fillPage))
                 MenuRow.WIDGET_SETTINGS -> card.appWidgetId?.let { widgets().openWidgetSettings(it) }
+                MenuRow.MOVE_UP -> moves?.move(card.id, FeedOrder.Step.UP, anchor)
+                MenuRow.MOVE_DOWN -> moves?.move(card.id, FeedOrder.Step.DOWN, anchor)
+                MenuRow.MOVE_TOP -> moves?.move(card.id, FeedOrder.Step.TOP, anchor)
                 MenuRow.REMOVE -> remove(card, anchor)
             }
         }
@@ -201,6 +209,9 @@ class FeedCardRoutes(
         FULLSCREEN(R.string.card_menu_fullscreen),
         FULLSCREEN_OFF(R.string.card_menu_fullscreen_off),
         WIDGET_SETTINGS(R.string.widget_settings),
+        MOVE_UP(R.string.move_up),
+        MOVE_DOWN(R.string.move_down),
+        MOVE_TOP(R.string.move_to_top),
         REMOVE(R.string.card_menu_remove)
     }
 
@@ -210,18 +221,29 @@ class FeedCardRoutes(
         // leads the menu, where nothing can be hit by mistake. A widget card
         // resizes (only in the feed, and not while fullscreen), goes
         // fullscreen, and reopens the widget's own settings screen when the
-        // widget offers it once placed.
+        // widget offers it once placed. steps are the moves the card can
+        // make in the feed (none elsewhere), just before Remove.
         internal fun menuRows(
             widget: Boolean,
             fillPage: Boolean,
             canResize: Boolean,
-            widgetSettings: Boolean
+            widgetSettings: Boolean,
+            steps: List<FeedOrder.Step> = emptyList()
         ): List<MenuRow> = buildList {
             add(MenuRow.ADD)
             add(MenuRow.EDIT)
             if (widget && canResize && !fillPage) add(MenuRow.RESIZE)
             if (widget) add(if (fillPage) MenuRow.FULLSCREEN_OFF else MenuRow.FULLSCREEN)
             if (widget && widgetSettings) add(MenuRow.WIDGET_SETTINGS)
+            steps.forEach {
+                add(
+                    when (it) {
+                        FeedOrder.Step.UP -> MenuRow.MOVE_UP
+                        FeedOrder.Step.DOWN -> MenuRow.MOVE_DOWN
+                        FeedOrder.Step.TOP -> MenuRow.MOVE_TOP
+                    }
+                )
+            }
             add(MenuRow.REMOVE)
         }
 

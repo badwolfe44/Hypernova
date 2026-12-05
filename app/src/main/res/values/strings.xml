@@ -626,6 +626,7 @@
     </plurals>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
+    <string name="move_to_top">Move to top</string>
     <string name="group_default_tag">Default</string>
     <string name="group_smart_tag">Smart</string>
     <string name="group_tab_hint">Drag a row to set the order in the tab bar.</string>

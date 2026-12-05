@@ -112,4 +112,69 @@ class AppMatcherTest {
         // A Hangul syllable decomposes into letters, not marks: it stays.
         assertEquals("한글", AppMatcher.fold("한글"))
     }
+
+    // #31: a name in another script is found by its Latin form, fixed here
+    // since the platform transliterator is not on the JVM.
+    @Test
+    fun latinFormFindsANameInAnotherScript() {
+        assertEquals(AppMatcher.TIER_PREFIX, AppMatcher.match("微信", "wei", "wei xin")?.tier)
+        // Whole pinyin and its initials run across the syllables.
+        assertEquals(AppMatcher.TIER_LOOSE, AppMatcher.match("微信", "weixin", "wei xin")?.tier)
+        assertEquals(AppMatcher.TIER_LOOSE, AppMatcher.match("微信", "wx", "wei xin")?.tier)
+        assertEquals(AppMatcher.TIER_WORD_PREFIX, AppMatcher.match("微信", "xin", "wei xin")?.tier)
+        assertEquals(AppMatcher.TIER_PREFIX, AppMatcher.match("Телеграм", "TELE", "Telegram")?.tier)
+        // Its letters are not the label's: nothing to embolden.
+        assertEquals(emptyList<IntRange>(), AppMatcher.match("微信", "wei", "wei xin")?.ranges)
+        assertNull(AppMatcher.match("微信", "qq", "wei xin"))
+        assertNull(AppMatcher.match("微信", "wei", null))
+    }
+
+    @Test
+    fun theNameItselfStillComesFirst() {
+        // Typed in its own script, the name matches as always, bolded.
+        assertEquals(listOf(0 until 1), AppMatcher.match("微信", "微", "wei xin")?.ranges)
+    }
+
+    @Test
+    fun warmedLatinFormsAreUsedByTheDrawerFilter() {
+        LatinNames.clear()
+        try {
+            val fixed = mapOf("微 信" to "wēi xìn", "Телеграм" to "Telegram", "カメラ" to "kamera")
+            LatinNames.warm(listOf("微信", "Телеграм", "カメラ", "Chrome")) { fixed[it] }
+            assertEquals("wēi xìn", LatinNames.of(AppMatcher.fold("微信")))
+            // The drawer matches lower-cased labels: the key is the folded one.
+            assertEquals("Telegram", LatinNames.of(AppMatcher.fold("телеграм")))
+            assertNull(LatinNames.of("chrome"))
+            val labels = listOf("Chrome", "Телеграм", "微信", "カメラ")
+            assertEquals(listOf("微信"), AppMatcher.filter(labels, "wx") { it })
+            assertEquals(listOf("Телеграм"), AppMatcher.filter(labels, "teleg") { it })
+            assertEquals(listOf("カメラ"), AppMatcher.filter(labels, "kame") { it })
+        } finally {
+            LatinNames.clear()
+        }
+    }
+
+    @Test
+    fun onlyNamesInAnotherScriptAreTransliterated() {
+        assertTrue(LatinNames.needsLatin("微信"))
+        assertTrue(LatinNames.needsLatin("Телеграм"))
+        assertTrue(LatinNames.needsLatin("WeChat 微信"))
+        assertEquals(false, LatinNames.needsLatin("Café Bazaar"))
+        assertEquals(false, LatinNames.needsLatin("2048 & 1+1"))
+        assertEquals("微 信", LatinNames.spaceHan("微信"))
+        assertEquals("QQ音 乐", LatinNames.spaceHan("QQ音乐"))
+        assertEquals("wei xin", LatinNames.tidy("  wei   xin "))
+    }
+
+    @Test
+    fun aMissingTransliteratorLeavesNamesAsTheyAre() {
+        LatinNames.clear()
+        try {
+            LatinNames.warm(listOf("微信")) { null }
+            assertNull(LatinNames.of(AppMatcher.fold("微信")))
+            assertNull(AppMatcher.match("微信", "wei"))
+        } finally {
+            LatinNames.clear()
+        }
+    }
 }

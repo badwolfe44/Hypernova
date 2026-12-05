@@ -1221,6 +1221,21 @@ class LauncherRepository(private val context: Context) {
         )
     }
 
+    // Safe mode's Reset layout (#104): an empty layout in place of one that
+    // may be stopping the home screen, every setting kept. A snapshot goes
+    // first where the layout can still be read, but it is no condition, as
+    // it is for Reset to default: that layout may be what fails to read.
+    // Whether the snapshot was saved.
+    suspend fun clearLayout(prefs: LauncherPrefs): Boolean {
+        val saved = writeAutoBackup(prefs, skipIfUnchanged = true)
+        lock.withLock {
+            context.supernovaStore.edit { target ->
+                target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
+            }
+        }
+        return saved
+    }
+
     // The fresh-install layout (see DefaultLayoutBuilder), written only into a
     // model that holds nothing at all: an upgrade from an older version, a
     // restored backup, or anything the user has already placed keeps its own

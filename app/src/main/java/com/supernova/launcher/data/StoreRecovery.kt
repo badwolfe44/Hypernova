@@ -51,23 +51,38 @@ object StoreRecovery {
         // Newest first, on to an older one when a snapshot can't be read (a
         // write cut short, say): only trying the newest left the launcher
         // empty with good backups beside it (B25).
-        val manager = AppWidgetManager.getInstance(context)
-        val bound = runCatching { SupernovaWidgetHost(context, SupernovaWidgetHost.HOST_ID).appWidgetIds.toSet() }
-            .getOrDefault(emptySet())
         for (backup in repository.autoBackups()) {
             val restored = runLogged("restore settings after an unreadable store") {
-                repository.importBackup(
-                    backup.readText(), preferences.snapshot(), catalog::isInstalled,
-                    widgetBound = { id, provider ->
-                        id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
-                    },
-                    snapshotFirst = false
-                )
+                restoreSnapshot(context, repository, preferences, catalog, backup)
                 preferences.markOnboardingComplete()
                 Diagnostics.note("settings store unreadable", "Restored ${backup.name}")
             }.isSuccess
             if (restored) return true
         }
         return false
+    }
+
+    // One automatic backup back in, layout and settings, with no snapshot
+    // of what it replaces taken first: here and in safe mode (#104) that is
+    // a store or a layout that can't be relied on. Widgets still bound to
+    // this host keep their ids. On the caller's thread.
+    suspend fun restoreSnapshot(
+        context: Context,
+        repository: LauncherRepository,
+        preferences: LauncherPreferences,
+        catalog: AppCatalog,
+        backup: File
+    ): LauncherRepository.ImportResult {
+        val manager = AppWidgetManager.getInstance(context)
+        val bound = runCatching { SupernovaWidgetHost(context, SupernovaWidgetHost.HOST_ID).appWidgetIds.toSet() }
+            .getOrDefault(emptySet())
+        return repository.importBackup(
+            backup.readText(),
+            preferences.snapshot(), catalog::isInstalled,
+            widgetBound = { id, provider ->
+                id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
+            },
+            snapshotFirst = false
+        )
     }
 }

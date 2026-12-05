@@ -56,20 +56,13 @@ object LabelStyler {
         }
     }
 
-    // The custom font, read from its file once per file name: a new font is
-    // a new name. Null while the file is gone (a restore on another phone)
-    // or unreadable, which draws Default. Binds run on the main thread only.
-    private var customName: String? = null
-    private var customFace: Typeface? = null
-
+    // The custom font, as the view model already read it off the main
+    // thread (CustomLabelFont.warm). Default while its file is gone (a
+    // restore on another phone) or unreadable.
     private fun typefaceFor(font: LabelFont, view: TextView, customFont: String?): Typeface {
         if (font != LabelFont.CUSTOM) return typefaceFor(font)
         if (customFont == null) return Typeface.SANS_SERIF
-        if (customFont != customName) {
-            customName = customFont
-            customFace = CustomLabelFont.load(view.context, customFont)
-        }
-        return customFace ?: Typeface.SANS_SERIF
+        return CustomLabelFont.typeface(view.context, customFont) ?: Typeface.SANS_SERIF
     }
 
     // Labels drawn over the wallpaper stay light in both themes; labels on an

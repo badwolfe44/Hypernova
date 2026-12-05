@@ -124,14 +124,18 @@ class SettingsActivity : AppCompatActivity() {
         }
 
     // Label font > Custom font... (#122): the system file picker, so no
-    // storage permission. The font row's pick is parked here until the
-    // picked file is copied in and loads as a font.
-    private var labelFontCallback: (() -> Unit)? = null
+    // storage permission. Which labels the picked font is for is parked
+    // here (LABEL_FONT_ALL or a LabelContext name) and kept across a
+    // rotation, as the picker's result can come to a new screen.
+    private var labelFontTarget: String? = null
     private val pickLabelFontLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            val then = labelFontCallback
-            labelFontCallback = null
-            if (uri != null) importLabelFont(uri, then)
+            val target = labelFontTarget
+            labelFontTarget = null
+            if (uri != null && target != null) {
+                val context = com.supernova.launcher.ui.LabelContext.entries.firstOrNull { it.name == target }
+                viewModel.importLabelFont(uri, context)
+            }
         }
     private lateinit var adapter: SettingsAdapter
 
@@ -916,6 +920,7 @@ class SettingsActivity : AppCompatActivity() {
             pendingShortcutTarget = state.getString(STATE_SHORTCUT_TARGET)
             exportAfterPick = state.getBoolean(STATE_EXPORT_AFTER_PICK, false)
             exportIconsAsShown = state.getBoolean(STATE_EXPORT_ICONS_AS_SHOWN, false)
+            labelFontTarget = state.getString(STATE_LABEL_FONT_TARGET)
             // A section's search field shows again with its text, which
             // Android puts back.
             if (searchActive && currentSection != null) {
@@ -1230,6 +1235,7 @@ class SettingsActivity : AppCompatActivity() {
         drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
         outState.putBoolean(STATE_EXPORT_AFTER_PICK, exportAfterPick)
         outState.putBoolean(STATE_EXPORT_ICONS_AS_SHOWN, exportIconsAsShown)
+        labelFontTarget?.let { outState.putString(STATE_LABEL_FONT_TARGET, it) }
     }
 
     override fun onDestroy() {
@@ -1373,30 +1379,15 @@ class SettingsActivity : AppCompatActivity() {
         if (onGroupsPage()) binding.settingsTitle.text = groupsPane?.title ?: getString(R.string.drawer_groups)
     }
 
-    private fun pickLabelFont(onImported: () -> Unit) {
-        labelFontCallback = onImported
+    // The picked file is copied in by the view model: a file that isn't a
+    // font changes nothing; one that is becomes the custom font and is chosen.
+    private fun pickLabelFont(target: com.supernova.launcher.ui.LabelContext?) {
+        labelFontTarget = target?.name ?: LABEL_FONT_ALL
         runLogged("open font picker") { pickLabelFontLauncher.launch(CustomLabelFont.MIME_TYPES) }
             .onFailure {
-                labelFontCallback = null
+                labelFontTarget = null
                 Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
             }
-    }
-
-    // Copies the font in off the main thread. A file that isn't a font
-    // changes nothing; one that is becomes the custom font and is chosen.
-    private fun importLabelFont(uri: android.net.Uri, then: (() -> Unit)?) {
-        val app = applicationContext
-        lifecycleScope.launch {
-            val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                CustomLabelFont.import(app, uri)
-            }
-            if (name == null) {
-                Toast.makeText(app, R.string.font_custom_failed, Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            viewModel.setCustomLabelFont(name)
-            then?.invoke()
-        }
     }
 
     private fun pickPhoto(fromFiles: Boolean, onPicked: (android.net.Uri?) -> Unit) {
@@ -4192,6 +4183,9 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
         private const val STATE_EXPORT_AFTER_PICK = "settings_export_after_pick"
         private const val STATE_EXPORT_ICONS_AS_SHOWN = "settings_export_icons_as_shown"
+        private const val STATE_LABEL_FONT_TARGET = "settings_label_font_target"
+        // labelFontTarget for every label rather than one surface's.
+        private const val LABEL_FONT_ALL = "ALL"
         private const val HOME_BUTTON_TARGET = "home_button"
         private const val BACK_BUTTON_TARGET = "back_button"
         private const val CHECKLIST_HIDDEN = "hidden_apps"

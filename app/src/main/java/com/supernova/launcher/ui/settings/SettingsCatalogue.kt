@@ -87,9 +87,10 @@ object SettingsCatalogue {
         // stored value ("" = Default), Default's color, and the write.
         val pickColor: (Int, String, Int, (String) -> Unit) -> Unit = { _, _, _, _ -> },
         val pickIconPack: () -> Unit = {},
-        // Label font > Custom font... (#122): the font file picker, then
-        // the callback once the picked file is in and loads as a font.
-        val pickLabelFont: (onImported: () -> Unit) -> Unit = {},
+        // Label font > Custom font... (#122): the font file picker; the
+        // picked file, once in and loading as a font, is chosen for every
+        // label (null) or for that surface's own labels.
+        val pickLabelFont: (target: LabelContext?) -> Unit = {},
         // Icons > Pack coverage (#83): the applied pack's coverage as last
         // worked out off the main thread (null while it is, or when the
         // pack couldn't be read: iconPackCoverageFailed), and its list.
@@ -390,8 +391,9 @@ object SettingsCatalogue {
             context.getString(EnumLabels.of(CustomLabelFont.shown(font, CustomLabelFont.installed(context, prefs))))
 
         // The fonts, then Custom font... (the file picker; the font is
-        // chosen once its file is in), and Remove custom font while one is.
-        fun fontPick(current: LabelFont, onPick: (LabelFont) -> Unit) {
+        // chosen once its file is in, for `target` as pickLabelFont says),
+        // and Remove custom font while one is.
+        fun fontPick(current: LabelFont, target: LabelContext?, onPick: (LabelFont) -> Unit) {
             val installed = CustomLabelFont.installed(context, viewModel.state.value.prefs)
             val fonts = LabelFont.entries
             val labels = fonts.map {
@@ -402,7 +404,7 @@ object SettingsCatalogue {
                 Choice(R.string.label_font, labels, selected, { index ->
                     when (fonts.getOrNull(index)) {
                         null -> viewModel.setCustomLabelFont(null)
-                        LabelFont.CUSTOM -> actions.pickLabelFont { onPick(LabelFont.CUSTOM) }
+                        LabelFont.CUSTOM -> actions.pickLabelFont(target)
                         else -> onPick(fonts[index])
                     }
                 })
@@ -680,7 +682,7 @@ object SettingsCatalogue {
                     sizeDisplay = { context.getString(R.string.label_size_value, it) },
                     font = { rows.fontLabel(it.labelFont, it) },
                     pickFont = {
-                        rows.fontPick(viewModel.state.value.prefs.labelFont) {
+                        rows.fontPick(viewModel.state.value.prefs.labelFont, target = null) {
                             viewModel.set(Pref.labelFont, it)
                         }
                     },
@@ -3291,7 +3293,7 @@ object SettingsCatalogue {
                 },
                 onClick = {
                     val prefs = viewModel.state.value.prefs
-                    rows.fontPick(override(prefs).font?.let(LabelFont::fromName) ?: prefs.labelFont) { font ->
+                    rows.fontPick(override(prefs).font?.let(LabelFont::fromName) ?: prefs.labelFont, labelContext) { font ->
                         viewModel.updateLabelOverride(labelContext) { it.copy(font = font.name) }
                     }
                 }

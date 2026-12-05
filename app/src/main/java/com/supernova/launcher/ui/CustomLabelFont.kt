@@ -51,12 +51,27 @@ object CustomLabelFont {
     private fun file(context: Context, name: String?): File? =
         name?.takeIf(::isFontName)?.let { File(dir(context), it) }
 
-    // Whether the font the settings name is on this phone.
+    // Whether the font the settings name is on this phone and reads as a
+    // font. From the cache once the view model has read it (warm).
     fun installed(context: Context, prefs: LauncherPrefs): Boolean =
-        file(context, LabelConfig.decode(prefs.labelConfig).customFont)?.isFile == true
+        LabelConfig.decode(prefs.labelConfig).customFont?.let { typeface(context, it) } != null
+
+    // The font last read, by its file name. The view model reads it off the
+    // main thread before its settings reach any screen (warm), so a label
+    // bind or a settings row takes it from here rather than from the file.
+    private val cache = NameCache<Typeface>()
+
+    // Reads the named font into the cache. Blocking: call it off the main
+    // thread.
+    fun warm(context: Context, name: String?) {
+        if (name != null) typeface(context, name)
+    }
 
     // The font in the named file, or null when it is gone or unreadable.
-    fun load(context: Context, name: String): Typeface? =
+    // Read now only when warm hasn't read it yet.
+    fun typeface(context: Context, name: String): Typeface? = cache.get(name) { load(context, it) }
+
+    private fun load(context: Context, name: String): Typeface? =
         file(context, name)?.takeIf(File::isFile)?.let(::load)
 
     private fun load(file: File): Typeface? =
@@ -105,4 +120,19 @@ object CustomLabelFont {
     }
 
     private const val BUFFER = 8 * 1024
+}
+
+// One value kept by name: a new font is a new file name, so an entry is
+// never stale. Absent is kept too (a font whose file is gone isn't looked
+// for on every bind). Safe to read from any thread.
+internal class NameCache<T : Any> {
+    private class Entry<T : Any>(val name: String, val value: T?)
+
+    @Volatile
+    private var entry: Entry<T>? = null
+
+    fun get(name: String, read: (String) -> T?): T? {
+        entry?.takeIf { it.name == name }?.let { return it.value }
+        return read(name).also { entry = Entry(name, it) }
+    }
 }

@@ -406,6 +406,11 @@ class AppCatalog(
                 }.getOrNull()
             }
             ?.let { rendered ->
+                // The app's color for Dynamic badges, as a still icon's
+                // render records it: taken from the face once, not each minute.
+                if (job.own == null && LARGE_KEY !in job.cacheKey && !dominantColors.containsKey(job.appKey)) {
+                    dominantColorOf(IconRenderer.bitmapOf(rendered))?.let { dominantColors[job.appKey] = it }
+                }
                 (runLogged("badge icon for its profile") { badged(rendered, job.user) }.getOrNull()
                     ?: rendered).also { iconCache.put(key, it) }
             }

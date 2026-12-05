@@ -1137,7 +1137,16 @@ class LauncherActivity :
             renderDock(viewModel.state.value, force = true)
         }
         if (::drawer.isInitialized) drawer.onBadgeChanged()
-        activeFolderAdapter?.refreshIcons()
+        // An open folder card binds its icons on the main thread, where a
+        // clock member's new minute would render: its clocks render on the
+        // icon thread first, and the card rebinds once they're in.
+        val folder = activeFolderAdapter ?: return
+        val clocks = folder.members.filter(::clock).mapNotNull { member ->
+            member.toLaunchableApp()?.let { it to member.appEdit }
+        }
+        com.supernova.launcher.data.IconThread.renderAll(catalog, clocks) {
+            if (activeFolderAdapter === folder) folder.refreshIcons()
+        }
     }
 
     // The day the calendar icons were drawn for. The receiver only listens

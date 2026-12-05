@@ -1,10 +1,10 @@
 package com.supernova.launcher.ui
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -12,22 +12,22 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.supernova.launcher.R
+import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherRepository
-import com.supernova.launcher.runLogged
 
 // Full-screen desktop-previews overlay (the DESKTOP_PREVIEWS action): page
 // thumbnails in a horizontal row over a dim scrim, with jump / set-default /
-// remove / reorder / add-page controls. Thumbnails are live renders of
-// the attached page views captured ONCE per (re)build at 1/4 scale; pages the
-// pager has recycled (beyond its offscreen window) draw as a numbered
-// placeholder instead - capturing them would mean re-parenting live widget
-// views, which the workspace owns.
+// remove / reorder / add-page controls. Thumbnails are drawn from the
+// layout model at 1/4 of the screen (PageThumbnailView, #79): every page
+// shows its icons, and its widgets as named outlines, however far it is from
+// the page in view - a live render only had the pages the pager still kept,
+// and capturing the others would mean re-parenting live widget views, which
+// the workspace owns. A small "+" before each page puts a new page in there.
 class DesktopPreviewsOverlay(
     private val context: Context,
     private val container: ViewGroup,
@@ -38,11 +38,19 @@ class DesktopPreviewsOverlay(
         fun pageCount(): Int
         fun currentPage(): Int
         fun defaultPage(): Int
-        // The live view rendering this page, when the pager still has one.
-        fun pageViewFor(page: Int): View?
+        // The grid in use, columns to rows.
+        fun grid(): Pair<Int, Int>
+        // The home items as the pages show them: fitted to the grid in use.
+        fun shownItems(): List<LauncherItem>
+        // An item's icon as the home screen shows it, or null with a render
+        // queued: `onLate` runs on the main thread once it is in.
+        fun thumbIcon(item: LauncherItem, onLate: () -> Unit): Drawable?
         fun accentColor(): Int
         fun jumpToPage(page: Int)
         fun addPage()
+        // A new empty page at `at`, the pages from there on one along.
+        // False when it was refused (Lock layout, or the page limit).
+        fun insertPage(at: Int): Boolean
         fun removePage(page: Int)
         // False when the move was refused (Lock layout).
         fun movePage(from: Int, to: Int): Boolean
@@ -53,12 +61,12 @@ class DesktopPreviewsOverlay(
 
     private var overlay: FrameLayout? = null
     private var thumbRow: LinearLayout? = null
-    private val bitmaps = mutableListOf<Bitmap>()
 
-    // A page move is on its way to DataStore: the tiles still carry the old
-    // page numbers until the rebuild, so their actions wait for it rather
-    // than act on the wrong page (#66 review). The moved page's new tile
-    // takes accessibility focus then, so a screen reader keeps its place.
+    // A page move (or a page put in between two, #79) is on its way to
+    // DataStore: the tiles still carry the old page numbers until the
+    // rebuild, so their actions wait for it rather than act on the wrong page
+    // (#66 review). The moved (or new) page's tile takes accessibility focus
+    // then, so a screen reader keeps its place.
     private var pageMoving = false
     private var focusAfterMove: Int? = null
     private var movedAnnouncement: String? = null
@@ -111,7 +119,7 @@ class DesktopPreviewsOverlay(
         // centred on that page's tile, not on the first.
         val current = host.currentPage()
         scroll.post {
-            val tile = row.getChildAt(current) ?: return@post
+            val tile = pageColumn(row, current) ?: return@post
             scroll.scrollTo(tile.left + tile.width / 2 - scroll.width / 2, 0)
         }
     }
@@ -123,7 +131,6 @@ class DesktopPreviewsOverlay(
         overlay = null
         thumbRow = null
         container.removeView(scrim)
-        recycleBitmaps()
     }
 
     // Repository ops round-trip through DataStore; the caller re-invokes this
@@ -131,15 +138,21 @@ class DesktopPreviewsOverlay(
     fun rebuild() {
         val row = thumbRow ?: return
         row.removeAllViews()
-        recycleBitmaps()
 
         val pages = host.pageCount()
         val current = host.currentPage()
         val default = host.defaultPage()
         val accent = host.accentColor()
+        val (cols, rows) = host.grid()
+        val byPage = host.shownItems().groupBy { it.page }
 
+        // Each page's column follows its own "+": the row runs insert slot,
+        // page, insert slot, page..., then the add-page tile (pageColumn).
         for (page in 0 until pages) {
-            row.addView(buildThumbColumn(page, pages, current, default, accent))
+            row.addView(buildInsertSlot(page, pages))
+            row.addView(
+                buildThumbColumn(page, pages, current, default, accent, byPage[page].orEmpty(), cols, rows)
+            )
         }
         row.addView(buildAddColumn(pages))
         overlay?.removeCallbacks(moveTimeout)
@@ -157,13 +170,15 @@ class DesktopPreviewsOverlay(
         val announcement = movedAnnouncement
         clearPendingMove()
         if (page !in 0 until host.pageCount()) return
-        val thumb = (row.getChildAt(page) as? ViewGroup)?.getChildAt(0) ?: return
+        val thumb = (pageColumn(row, page) as? ViewGroup)?.getChildAt(0) ?: return
         thumb.post {
             if (!thumb.isAttachedToWindow) return@post
             thumb.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
             announcement?.let { thumb.announceForAccessibility(it) }
         }
     }
+
+    private fun pageColumn(row: LinearLayout, page: Int): View? = row.getChildAt(page * 2 + 1)
 
     private fun clearPendingMove() {
         pageMoving = false
@@ -176,14 +191,17 @@ class DesktopPreviewsOverlay(
         pages: Int,
         current: Int,
         default: Int,
-        accent: Int
+        accent: Int,
+        items: List<LauncherItem>,
+        cols: Int,
+        rows: Int
     ): View {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = context.dp(12) }
+            )
         }
 
         val metrics = context.resources.displayMetrics
@@ -201,33 +219,12 @@ class DesktopPreviewsOverlay(
             }
         }
         addPageMoveActions(thumb, page, pages)
-        val bitmap = capturePage(page, thumbWidth, thumbHeight)
-        if (bitmap != null) {
-            bitmaps.add(bitmap)
-            thumb.addView(
-                ImageView(context).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setImageBitmap(bitmap)
-                },
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                )
+        thumb.addView(
+            PageThumbnailView(context).apply { bind(items, page, cols, rows, host::thumbIcon) },
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
-        } else {
-            // Recycled page (outside the pager's offscreen window): a live
-            // render isn't available, so number the placeholder instead.
-            thumb.addView(
-                TextView(context).apply {
-                    text = (page + 1).toString()
-                    setTextColor(Color.WHITE)
-                    textSizeOf(R.dimen.text_headline)
-                    gravity = Gravity.CENTER
-                },
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
+        )
         column.addView(thumb)
 
         val actions = LinearLayout(context).apply {
@@ -307,6 +304,51 @@ class DesktopPreviewsOverlay(
         scrim.postDelayed(moveTimeout, MOVE_WAIT_MS)
     }
 
+    // A new page put in at `at`, one at a time like a page move: the tiles
+    // wait for the rebuild that numbers them again.
+    private fun insertPage(at: Int, pages: Int) {
+        val scrim = overlay ?: return
+        if (pageMoving) return
+        if (!host.insertPage(at)) return
+        pageMoving = true
+        focusAfterMove = at
+        movedAnnouncement = context.getString(R.string.page_inserted, at + 1, pages + 1)
+        scrim.removeCallbacks(moveTimeout)
+        scrim.postDelayed(moveTimeout, MOVE_WAIT_MS)
+    }
+
+    // The small "+" before page `at` (#79), level with the thumbnails'
+    // middle. At the page limit it keeps its room, so the row doesn't close
+    // up, but can't be seen or tapped.
+    private fun buildInsertSlot(at: Int, pages: Int): View {
+        val thumbHeight = context.resources.displayMetrics.heightPixels / 4
+        val width = context.dp(INSERT_WIDTH_DP)
+        val height = context.dp(INSERT_HEIGHT_DP)
+        val inX = (width - context.dp(INSERT_CIRCLE_DP)) / 2
+        val inY = (height - context.dp(INSERT_CIRCLE_DP)) / 2
+        return TextView(context).apply {
+            text = "+"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            background = InsetDrawable(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(THUMB_BG)
+                    setStroke(context.dp(1), THUMB_STROKE)
+                },
+                inX, inY, inX, inY
+            )
+            contentDescription = context.getString(R.string.insert_page_here, at + 1)
+            layoutParams = LinearLayout.LayoutParams(width, height).apply {
+                gravity = Gravity.TOP
+                topMargin = ((thumbHeight - height) / 2).coerceAtLeast(0)
+            }
+            visibility = if (pages < LauncherRepository.MAX_PAGES) View.VISIBLE else View.INVISIBLE
+            setOnClickListener { insertPage(at, pages) }
+        }
+    }
+
     private fun buildAddColumn(pages: Int): View {
         val metrics = context.resources.displayMetrics
         val thumbWidth = metrics.widthPixels / 4
@@ -318,29 +360,13 @@ class DesktopPreviewsOverlay(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f)
             background = thumbBackground(highlighted = false, accent = 0)
             contentDescription = context.getString(R.string.add_page)
-            layoutParams = LinearLayout.LayoutParams(thumbWidth, thumbHeight)
+            // Clear of the last page, as the insert "+" keeps the others.
+            layoutParams = LinearLayout.LayoutParams(thumbWidth, thumbHeight).apply {
+                marginStart = context.dp(12)
+            }
             visibility = if (pages < LauncherRepository.MAX_PAGES) View.VISIBLE else View.GONE
             setOnClickListener { host.addPage() }
         }
-    }
-
-    // ~1/4-scale live render of the page view. Runs once per (re)build.
-    private fun capturePage(page: Int, thumbWidth: Int, thumbHeight: Int): Bitmap? {
-        val view = host.pageViewFor(page) ?: return null
-        if (view.width <= 0 || view.height <= 0) return null
-        val scale = minOf(
-            thumbWidth / view.width.toFloat(),
-            thumbHeight / view.height.toFloat()
-        )
-        val bitmap = Bitmap.createBitmap(
-            (view.width * scale).toInt().coerceAtLeast(1),
-            (view.height * scale).toInt().coerceAtLeast(1),
-            Bitmap.Config.ARGB_8888
-        )
-        val canvas = Canvas(bitmap)
-        canvas.scale(scale, scale)
-        runLogged("draw page preview") { view.draw(canvas) }
-        return bitmap
     }
 
     private fun thumbBackground(highlighted: Boolean, accent: Int): GradientDrawable =
@@ -361,11 +387,6 @@ class DesktopPreviewsOverlay(
             setOnClickListener { onClick() }
         }
 
-    private fun recycleBitmaps() {
-        bitmaps.forEach { it.recycle() }
-        bitmaps.clear()
-    }
-
 
     private companion object {
         // 70%-black dim, matching the immersive folder scrim.
@@ -374,5 +395,9 @@ class DesktopPreviewsOverlay(
         const val THUMB_STROKE = 0x66FFFFFF
         // As long as edit mode waits for a page move to land.
         const val MOVE_WAIT_MS = 1_000L
+        // The insert "+": a 48dp-tall target round a 28dp circle.
+        const val INSERT_WIDTH_DP = 40
+        const val INSERT_HEIGHT_DP = 48
+        const val INSERT_CIRCLE_DP = 28
     }
 }

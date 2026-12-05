@@ -707,6 +707,12 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // A new empty page at `at` (#79): the pages from there on move one
+    // along. Nothing at the page limit.
+    suspend fun insertPage(at: Int) {
+        mutate { current -> PageInsertion.inserted(current, at) ?: current }
+    }
+
     // False when the page wasn't removed: it holds something, or is the last.
     suspend fun removePage(page: Int): Boolean {
         var removed = false

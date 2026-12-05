@@ -682,7 +682,14 @@ class LauncherActivity :
             override fun pageCount(): Int = workspaceAdapter.realPageCount
             override fun currentPage(): Int = viewModel.state.value.currentPage
             override fun defaultPage(): Int = viewModel.state.value.model.defaultPage
-            override fun pageViewFor(page: Int): View? = attachedPageView(page)
+            override fun grid(): Pair<Int, Int> =
+                viewModel.state.value.prefs.let { it.gridCols to it.gridRows }
+            override fun shownItems(): List<LauncherItem> {
+                val state = viewModel.state.value
+                return WorkspaceGeometry.fitted(state.model, state.prefs.gridCols, state.prefs.gridRows).items
+                    .filter { it.container == ContainerType.WORKSPACE }
+            }
+            override fun thumbIcon(item: LauncherItem, onLate: () -> Unit) = itemIcon(item, onLate)
             override fun accentColor(): Int =
                 ThemeEngine.accentColor(this@LauncherActivity, viewModel.state.value.prefs.accentColor)
             override fun jumpToPage(page: Int) {
@@ -695,6 +702,13 @@ class LauncherActivity :
                 if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return
                 viewModel.addPage()
                 refreshPreviewsSoon()
+            }
+            override fun insertPage(at: Int): Boolean {
+                if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return false
+                if (workspaceAdapter.realPageCount >= LauncherRepository.MAX_PAGES) return false
+                viewModel.insertPage(at)
+                refreshPreviewsSoon()
+                return true
             }
             override fun removePage(page: Int) {
                 if (com.supernova.launcher.ui.DesktopLock.refused(this@LauncherActivity, viewModel)) return

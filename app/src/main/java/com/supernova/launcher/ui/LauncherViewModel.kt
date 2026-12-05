@@ -2285,9 +2285,12 @@ class LauncherViewModel(
     // file replaces settings too or only the home screen.
     // Another launcher's backup comes with what it holds counted, and its
     // apps looked up here, for the dialog that asks before restoring it.
+    // Supernova's own comes with what it holds too, and what of it would be
+    // held to range (#104); text that is no backup is refused here, before
+    // anyone is asked about it.
     internal suspend fun readBackupFile(uri: android.net.Uri): PickedBackup = withContext(Dispatchers.IO) {
         when (val picked = BackupFiles.read(getApplication(), uri)) {
-            is PickedBackup.Own -> picked
+            is PickedBackup.Own -> PickedBackup.Own(picked.json, ownPreview(picked.json))
             is PickedBackup.Other -> PickedBackup.Other(
                 picked.layout,
                 runCatching {
@@ -2298,6 +2301,15 @@ class LauncherViewModel(
             )
         }
     }
+
+    // Null when the file reads as a backup but couldn't be counted: the
+    // dialog then asks without the counts, as it did before.
+    private fun ownPreview(raw: String): com.supernova.launcher.data.BackupPreview? =
+        runCatching { com.supernova.launcher.data.BackupPreview.of(raw) }.getOrElse { failure ->
+            if (failure is com.supernova.launcher.data.imports.UnreadableBackupException) throw failure
+            com.supernova.launcher.Diagnostics.caught("preview backup", failure)
+            null
+        }
 
     internal suspend fun importPicked(picked: PickedBackup): LauncherRepository.ImportResult =
         withContext(Dispatchers.IO) { importPickedNow(picked) }

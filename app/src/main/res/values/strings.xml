@@ -562,6 +562,36 @@
         <item quantity="one">%1$s and %2$d more</item>
         <item quantity="other">%1$s and %2$d more</item>
     </plurals>
+    <plurals name="backup_preview_settings">
+        <item quantity="one">It also holds %1$d setting.</item>
+        <item quantity="other">It also holds %1$d settings.</item>
+    </plurals>
+    <string name="backup_preview_saved">Saved %1$s, layout version %2$d.</string>
+    <string name="backup_preview_version">Layout version %1$d.</string>
+    <string name="backup_preview_newer">Saved by a newer version of Supernova: anything this version doesn\'t know is left out.</string>
+    <string name="backup_preview_adjusted">Held to what the home screen can show:</string>
+    <string name="backup_adjusted_pages">Page count cut to %2$d (was %1$d)</string>
+    <plurals name="backup_adjusted_off_page">
+        <item quantity="one">%1$d home item on a page past the last left out</item>
+        <item quantity="other">%1$d home items on pages past the last left out</item>
+    </plurals>
+    <string name="backup_adjusted_default_page">Default page moved to page %2$d (was %1$d)</string>
+    <plurals name="backup_adjusted_settings">
+        <item quantity="one">%1$d setting brought back within its range</item>
+        <item quantity="other">%1$d settings brought back within their range</item>
+    </plurals>
+    <string name="safe_mode_title">Safe mode</string>
+    <string name="safe_mode_message">The home screen didn\'t finish starting the last two times. Its layout may be what stops it. Choose how to go on.</string>
+    <string name="safe_mode_restore">Restore automatic backup</string>
+    <string name="safe_mode_restore_description">Put back a layout and settings saved earlier on this phone</string>
+    <string name="safe_mode_reset">Reset layout</string>
+    <string name="safe_mode_reset_description">Start from an empty home screen and keep your settings</string>
+    <string name="safe_mode_continue">Continue anyway</string>
+    <string name="safe_mode_continue_description">Try the home screen as it is once more</string>
+    <string name="safe_mode_reset_q">Reset the layout?</string>
+    <string name="safe_mode_reset_message">The home screen, the dock, the feed cards and the icon and name changes made to apps are cleared. Your settings stay. A copy is saved to Automatic backups first when it can be read.</string>
+    <string name="safe_mode_reset_done">Layout reset</string>
+    <string name="safe_mode_reset_failed">Couldn\'t reset the layout: %1$s</string>
     <string name="settings_section_backup">Backup</string>
     <string name="back">Back</string>
 

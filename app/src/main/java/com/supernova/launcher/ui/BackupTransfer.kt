@@ -10,6 +10,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
+import com.supernova.launcher.data.BackupAdjustment
+import com.supernova.launcher.data.BackupPreview
 import com.supernova.launcher.data.imports.ImportSummary
 import com.supernova.launcher.data.imports.PickedBackup
 import kotlinx.coroutines.Dispatchers
@@ -155,7 +157,10 @@ class BackupTransfer(
         val effect = activity.getString(
             if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
         )
-        val summary = (picked as? PickedBackup.Other)?.summary?.let(::summaryText)
+        val summary = when (picked) {
+            is PickedBackup.Other -> picked.summary?.let(::summaryText)
+            is PickedBackup.Own -> picked.preview?.let(::previewText)
+        }
         val message = listOfNotNull(name, summary, effect).joinToString("\n\n")
         // A dismissal that comes with the screen going is no answer: only
         // Restore, Cancel or a cancel by Back clear the pick.
@@ -205,6 +210,49 @@ class BackupTransfer(
         }
         val left = res.getQuantityString(R.plurals.import_summary_missing, missing.size, missing.size, names)
         return "$counts\n\n$left"
+    }
+
+    // What Supernova's own backup holds (#104): its icons, folders, widgets
+    // and pages, its settings, when it was saved, and what of it the
+    // restore holds to range.
+    private fun previewText(preview: BackupPreview): String {
+        val res = activity.resources
+        val counts = res.getString(
+            R.string.import_summary_counts,
+            res.getQuantityString(R.plurals.import_summary_icons, preview.icons, preview.icons),
+            res.getQuantityString(R.plurals.import_summary_folders, preview.folders, preview.folders),
+            res.getQuantityString(R.plurals.widget_count, preview.widgets, preview.widgets),
+            res.getQuantityString(R.plurals.import_summary_pages, preview.pages, preview.pages)
+        )
+        val settings = res.getQuantityString(R.plurals.backup_preview_settings, preview.settings, preview.settings)
+        val saved = if (preview.exportedAtEpochMs > 0) {
+            res.getString(
+                R.string.backup_preview_saved,
+                java.text.DateFormat.getDateTimeInstance().format(java.util.Date(preview.exportedAtEpochMs)),
+                preview.layoutVersion
+            )
+        } else {
+            res.getString(R.string.backup_preview_version, preview.layoutVersion)
+        }
+        val newer = if (preview.newer) res.getString(R.string.backup_preview_newer) else null
+        val adjusted = preview.adjustments.takeIf { it.isNotEmpty() }?.let { list ->
+            (listOf(res.getString(R.string.backup_preview_adjusted)) + list.map(::adjustmentText)).joinToString("\n")
+        }
+        return listOfNotNull("$counts $settings", saved, newer, adjusted).joinToString("\n\n")
+    }
+
+    private fun adjustmentText(adjustment: BackupAdjustment): String {
+        val res = activity.resources
+        return when (adjustment) {
+            is BackupAdjustment.Pages -> res.getString(R.string.backup_adjusted_pages, adjustment.from, adjustment.to)
+            is BackupAdjustment.OffPageItems ->
+                res.getQuantityString(R.plurals.backup_adjusted_off_page, adjustment.count, adjustment.count)
+            // Shown counted from 1, as the page indicator reads.
+            is BackupAdjustment.DefaultPage ->
+                res.getString(R.string.backup_adjusted_default_page, adjustment.from + 1L, adjustment.to + 1L)
+            is BackupAdjustment.Settings ->
+                res.getQuantityString(R.plurals.backup_adjusted_settings, adjustment.count, adjustment.count)
+        }
     }
 
     private fun displayName(app: android.content.Context, uri: Uri): String? = runCatching {

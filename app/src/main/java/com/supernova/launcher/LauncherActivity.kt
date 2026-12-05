@@ -31,6 +31,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.updateLayoutParams
 import androidx.activity.addCallback
@@ -756,8 +757,28 @@ class LauncherActivity :
         previewsStale = true
     }
 
+    // This start's count (#104), until it has drawn its layout.
+    private var unfinishedStart: StartCounter? = null
+
+    // A start that drew, or that was covered before it could (the screen
+    // turned off, an app opened over it) and so did not fail.
+    private fun finishStart() {
+        unfinishedStart?.clear()
+        unfinishedStart = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Counted before anything is laid out; after two starts in a row
+        // that never drew, safe mode opens in this one's place, before the
+        // view model (and with it the layout) is touched (#104).
+        val starts = StartGuard.counter(this)
+        if (starts.begin()) {
+            SafeModeActivity.open(this)
+            finish()
+            return
+        }
+        unfinishedStart = starts
         liveLaunchers.removeAll { it.get() == null }
         liveLaunchers += java.lang.ref.WeakReference(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
@@ -822,6 +843,13 @@ class LauncherActivity :
         lifecycleScope.launch {
             viewModel.state.first { it.loaded }
             handleAddFeedWidget(intent) || handleSearchBarWidgetPick(intent)
+        }
+        // The start went well once the loaded layout has drawn a frame: the
+        // post runs after that frame's drawing.
+        lifecycleScope.launch {
+            viewModel.state.first { it.loaded }
+            binding.root.doOnPreDraw { binding.root.post(::finishStart) }
+            binding.root.invalidate()
         }
         widgets.adoptRestoredIdsAndSweep()
         observeBadges()
@@ -1227,6 +1255,7 @@ class LauncherActivity :
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
         MainStallWatch.stop()
+        finishStart()
         super.onStop()
     }
 

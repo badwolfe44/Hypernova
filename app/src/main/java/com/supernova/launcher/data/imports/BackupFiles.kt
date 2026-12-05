@@ -14,7 +14,9 @@ import java.util.zip.ZipInputStream
 // is a JSON document, another launcher's an archive of its layout database
 // and preferences.
 internal sealed interface PickedBackup {
-    class Own(val json: String) : PickedBackup
+    // The preview is worked out off the main thread once the file is read,
+    // for the dialog that asks before restoring it (#104).
+    class Own(val json: String, val preview: com.supernova.launcher.data.BackupPreview? = null) : PickedBackup
     // The summary is worked out off the main thread once the file is read,
     // for the dialog that asks before restoring it; none where it wasn't.
     class Other(val layout: ForeignLayout, val summary: ImportSummary? = null) : PickedBackup

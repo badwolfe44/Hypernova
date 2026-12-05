@@ -23,6 +23,14 @@ class InterruptedAddTest {
     }
 
     @Test
+    fun `the prompt closing drops the add only on the user's word, not with a recreate`() {
+        assertTrue(InterruptedAdd.discardsOnClose(chosen = false, screenGoing = false))
+        assertFalse(InterruptedAdd.discardsOnClose(chosen = false, screenGoing = true))
+        assertFalse(InterruptedAdd.discardsOnClose(chosen = true, screenGoing = false))
+        assertFalse(InterruptedAdd.discardsOnClose(chosen = true, screenGoing = true))
+    }
+
+    @Test
     fun `finishing a bound widget opens its setup or places it, an unbound one starts over`() {
         assertEquals(InterruptedAdd.Step.SETUP_OR_PLACE, InterruptedAdd.step(bound = true, providerInstalled = false))
         assertEquals(InterruptedAdd.Step.START_OVER, InterruptedAdd.step(bound = false, providerInstalled = true))

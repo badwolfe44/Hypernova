@@ -31,6 +31,12 @@ internal object InterruptedAdd {
     fun cutShort(held: Boolean, answerOut: Boolean, placing: Boolean, prompting: Boolean): Boolean =
         held && !answerOut && !placing && !prompting
 
+    // Whether a "Finish adding" prompt closing drops the add: only on the
+    // user's word (Back, a tap outside, a home press), not when it closes
+    // with its screen (screenGoing: a recreate), as the add outlives that and
+    // the next screen asks again. chosen: a button already settled it.
+    fun discardsOnClose(chosen: Boolean, screenGoing: Boolean): Boolean = !chosen && !screenGoing
+
     fun step(bound: Boolean, providerInstalled: Boolean): Step = when {
         bound -> Step.SETUP_OR_PLACE
         providerInstalled -> Step.START_OVER

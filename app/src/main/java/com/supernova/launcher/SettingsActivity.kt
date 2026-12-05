@@ -2652,16 +2652,25 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // The layout, the settings or both come back (#110), as from a file.
     private fun confirmRestoreAutoBackup(file: java.io.File, label: String) {
-        MaterialAlertDialogBuilder(this)
+        var parts = com.supernova.launcher.data.RestoreParts.BOTH
+        fun message() = label + "\n\n" + getString(com.supernova.launcher.ui.RestorePartsChoice.effect(parts))
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.restore_backup_q)
-            .setMessage(label)
+            .setMessage(message())
+            .setView(com.supernova.launcher.ui.RestorePartsChoice.view(this, parts) { chosen ->
+                parts = chosen
+                dialog?.setMessage(message())
+            })
             .setPositiveButton(R.string.restore) { _, _ ->
+                val chosen = parts
                 lifecycleScope.launch {
                     // Seen through if the screen is recreated part way (a
                     // rotation), as an import from a file is (B100).
                     kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                        runLogged("restore automatic backup") { viewModel.restoreAutoBackup(file) }
+                        runLogged("restore automatic backup") { viewModel.restoreAutoBackup(file, chosen) }
                     }
                         .onSuccess {
                             Toast.makeText(

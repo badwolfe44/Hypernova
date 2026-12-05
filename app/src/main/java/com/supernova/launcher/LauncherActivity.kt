@@ -850,6 +850,9 @@ class LauncherActivity :
         workspaceAdapter.invalidateAll()
         if (::drawer.isInitialized) drawer.onWindowResized()
         if (::search.isInitialized) search.onWindowResized()
+        // The feed's Suggested shortcuts strip asks for pills by the
+        // window's width: an open feed looks them up again for the new one.
+        if (::feed.isInitialized && feed.isOpen) feed.rebindCards()
         // The wallpaper's scroll step is per-page across the new width.
         lastWallpaperPages = -1
         binding.workspacePager.post {

@@ -160,6 +160,18 @@ object SettingsCatalogue {
         val setExportFrequency: (com.supernova.launcher.data.ExportFrequency) -> Unit = {},
         val setExportKeep: (Int) -> Unit = {},
         val exportToFolderNow: () -> Unit = {},
+        // Home screen > Rotate wallpaper (#126): its state as last read, the
+        // switch, the system's folder picker, how often, the order, where
+        // the pictures go, and the next one now.
+        val wallpaperRotation: () -> com.supernova.launcher.data.WallpaperRotation = {
+            com.supernova.launcher.data.WallpaperRotation()
+        },
+        val setWallpaperRotation: (Boolean) -> Unit = {},
+        val pickWallpaperFolder: () -> Unit = {},
+        val setRotationFrequency: (com.supernova.launcher.data.RotationFrequency) -> Unit = {},
+        val setRotationOrder: (com.supernova.launcher.data.RotationOrder) -> Unit = {},
+        val setRotationTarget: (com.supernova.launcher.data.RotationTarget) -> Unit = {},
+        val nextWallpaperNow: () -> Unit = {},
         val resetToDefaults: () -> Unit = {},
         val quickStart: () -> Unit = {},
         val restartLauncher: () -> Unit = {},
@@ -656,6 +668,11 @@ object SettingsCatalogue {
             )
         }
         val fitHint = IconFitHint(context)
+        // Rotate wallpaper's rows wait on its switch, which is kept beside
+        // the settings rather than in them (#126).
+        val rotationOff: (LauncherPrefs) -> SettingItem.HiddenBy? = {
+            needsOn(R.string.wallpaper_rotation, !actions.wallpaperRotation().enabled)
+        }
         return listOf(
         SettingsSection(
             R.string.settings_section_home,
@@ -718,6 +735,64 @@ object SettingsCatalogue {
                     get = { it.wallpaperZoom },
                     set = { viewModel.set(Pref.wallpaperZoom, it) }
                 ).takeIf { com.supernova.launcher.ui.WallpaperZoom.supported },
+                // Rotate wallpaper (#126): kept beside the settings
+                // (WallpaperRotation), with its folder, how often, the order,
+                // where the pictures go and the next one now under it.
+                SettingItem.Toggle(
+                    R.string.wallpaper_rotation,
+                    get = { actions.wallpaperRotation().enabled },
+                    set = actions.setWallpaperRotation,
+                    subtitle = R.string.wallpaper_rotation_summary
+                ).keptOutside(com.supernova.launcher.data.WallpaperRotation().enabled),
+                SettingItem.Row(
+                    R.string.wallpaper_rotation_folder,
+                    subtitle = { _ -> rotationFolderText(context, actions.wallpaperRotation()) },
+                    onClick = actions.pickWallpaperFolder
+                ).hiddenWhen(rotationOff).nested(),
+                rows.choice(
+                    R.string.wallpaper_rotation_frequency,
+                    com.supernova.launcher.data.RotationFrequency.entries,
+                    current = { actions.wallpaperRotation().frequency },
+                    label = ::rotationFrequencyLabel
+                ) { actions.setRotationFrequency(it) }
+                    // Kept outside the settings: a long press (#91) compares
+                    // with, and puts back, a fresh WallpaperRotation's.
+                    .holding(
+                        { actions.wallpaperRotation().frequency },
+                        { actions.setRotationFrequency(it) },
+                        default = { com.supernova.launcher.data.WallpaperRotation().frequency }
+                    )
+                    .hiddenWhen(rotationOff).nested(),
+                rows.choice(
+                    R.string.wallpaper_rotation_order,
+                    com.supernova.launcher.data.RotationOrder.entries,
+                    current = { actions.wallpaperRotation().order },
+                    label = ::rotationOrderLabel
+                ) { actions.setRotationOrder(it) }
+                    .holding(
+                        { actions.wallpaperRotation().order },
+                        { actions.setRotationOrder(it) },
+                        default = { com.supernova.launcher.data.WallpaperRotation().order }
+                    )
+                    .hiddenWhen(rotationOff).nested(),
+                rows.choice(
+                    R.string.wallpaper_rotation_target,
+                    com.supernova.launcher.data.RotationTarget.entries,
+                    current = { actions.wallpaperRotation().target },
+                    label = ::rotationTargetLabel
+                ) { actions.setRotationTarget(it) }
+                    .holding(
+                        { actions.wallpaperRotation().target },
+                        { actions.setRotationTarget(it) },
+                        default = { com.supernova.launcher.data.WallpaperRotation().target }
+                    )
+                    .hiddenWhen(rotationOff).nested(),
+                SettingItem.Row(
+                    R.string.wallpaper_rotation_next,
+                    subtitle = { rotationStatus(context, actions.wallpaperRotation()) },
+                    onClick = actions.nextWallpaperNow,
+                    look = SettingItem.RowLook(status = true)
+                ).hiddenWhen(rotationOff).nested(),
                 // Two switches; the dock's follows the status bar's until
                 // either is used, as the one switch did (DockShadow).
                 SettingItem.Toggle(
@@ -3558,6 +3633,63 @@ private fun exportFrequencyLabel(value: com.supernova.launcher.data.ExportFreque
     com.supernova.launcher.data.ExportFrequency.OFF -> R.string.scheduled_export_off
     com.supernova.launcher.data.ExportFrequency.DAILY -> R.string.scheduled_export_daily
     com.supernova.launcher.data.ExportFrequency.WEEKLY -> R.string.scheduled_export_weekly
+}
+
+private fun rotationFrequencyLabel(value: com.supernova.launcher.data.RotationFrequency): Int = when (value) {
+    com.supernova.launcher.data.RotationFrequency.HOURLY -> R.string.wallpaper_rotation_hourly
+    com.supernova.launcher.data.RotationFrequency.TWELVE_HOURS -> R.string.wallpaper_rotation_twelve_hours
+    com.supernova.launcher.data.RotationFrequency.DAILY -> R.string.wallpaper_rotation_daily
+    com.supernova.launcher.data.RotationFrequency.SCREEN_ON -> R.string.wallpaper_rotation_screen_on
+}
+
+private fun rotationOrderLabel(value: com.supernova.launcher.data.RotationOrder): Int = when (value) {
+    com.supernova.launcher.data.RotationOrder.SHUFFLE -> R.string.wallpaper_rotation_shuffle
+    com.supernova.launcher.data.RotationOrder.IN_ORDER -> R.string.wallpaper_rotation_in_order
+}
+
+// The same three places Image from files offers.
+private fun rotationTargetLabel(value: com.supernova.launcher.data.RotationTarget): Int = when (value) {
+    com.supernova.launcher.data.RotationTarget.HOME -> R.string.wallpaper_target_home
+    com.supernova.launcher.data.RotationTarget.LOCK -> R.string.wallpaper_target_lock
+    com.supernova.launcher.data.RotationTarget.BOTH -> R.string.wallpaper_target_both
+}
+
+// The wallpaper folder's row: its name, or that none is chosen.
+private fun rotationFolderText(context: Context, state: com.supernova.launcher.data.WallpaperRotation): String = when {
+    state.folder.isEmpty() -> context.getString(R.string.wallpaper_rotation_no_folder)
+    state.folderName.isNotEmpty() -> state.folderName
+    else -> context.getString(R.string.wallpaper_rotation_folder_unnamed)
+}
+
+// What Rotate wallpaper's own rows show for `state`, or null for any other
+// row: kept beside the settings like Scheduled export's, and compared the
+// same way by Changed settings (#90).
+internal fun wallpaperRotationValue(
+    context: Context,
+    @StringRes row: Int,
+    state: com.supernova.launcher.data.WallpaperRotation
+): String? = when (row) {
+    R.string.wallpaper_rotation -> context.getString(if (state.enabled) R.string.mode_on else R.string.mode_off)
+    R.string.wallpaper_rotation_folder -> rotationFolderText(context, state)
+    R.string.wallpaper_rotation_frequency -> context.getString(rotationFrequencyLabel(state.frequency))
+    R.string.wallpaper_rotation_order -> context.getString(rotationOrderLabel(state.order))
+    R.string.wallpaper_rotation_target -> context.getString(rotationTargetLabel(state.target))
+    else -> null
+}
+
+// How the last change of wallpaper went, with when.
+private fun rotationStatus(context: Context, state: com.supernova.launcher.data.WallpaperRotation): CharSequence {
+    val tried = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(state.lastAttemptAt))
+    return when (state.outcome) {
+        com.supernova.launcher.data.RotationOutcome.NONE -> context.getString(R.string.wallpaper_rotation_never)
+        com.supernova.launcher.data.RotationOutcome.OK -> context.getString(R.string.wallpaper_rotation_last_ok, tried)
+        com.supernova.launcher.data.RotationOutcome.FOLDER_GONE ->
+            context.getString(R.string.wallpaper_rotation_last_gone, tried)
+        com.supernova.launcher.data.RotationOutcome.NO_IMAGES ->
+            context.getString(R.string.wallpaper_rotation_last_no_images, tried)
+        com.supernova.launcher.data.RotationOutcome.FAILED ->
+            context.getString(R.string.wallpaper_rotation_last_failed, tried, state.error)
+    }
 }
 
 // Scheduled export's row: Off, or how often and where ("Daily, to Backups").

@@ -164,9 +164,11 @@ class ScheduledExporter(
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         resolver.takePersistableUriPermission(tree, flags)
         val name = runLogged("name the export folder") { folderName(tree) }.getOrNull().orEmpty()
-        val previous = flow.first().folder
+        val values = context.supernovaStore.data.first()
+        val previous = ScheduledExport.read(values).folder
         context.supernovaStore.edit { ScheduledExport.writeFolder(it, tree.toString(), name) }
-        if (previous.isNotEmpty() && previous != tree.toString()) {
+        // Kept while Rotate wallpaper (#126) reads pictures from it too.
+        if (previous.isNotEmpty() && previous != tree.toString() && previous != WallpaperRotation.read(values).folder) {
             runLogged("release the old export folder") { resolver.releasePersistableUriPermission(previous.toUri(), flags) }
         }
     }

@@ -1447,6 +1447,10 @@ class LauncherActivity :
         // Settings > Backup > Scheduled export: written now if one is owed.
         // Nothing else wakes for it, so no alarm or permission is needed.
         appGraph.scheduledExporter.runIfDue()
+        // Settings > Home screen > Rotate wallpaper (#126): a new picture if
+        // one is owed. Its first use also starts listening for the screen
+        // going off, while a rotation is on.
+        appGraph.wallpaperRotator.runIfDue()
         // An add whose answer was lost: one "Finish adding" prompt (#107).
         // Posted: a screen recreated behind a see-through one (the allow
         // dialog) is resumed and paused at once, with that dialog's answer

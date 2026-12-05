@@ -7,6 +7,7 @@ import com.supernova.launcher.data.IconPackRepository
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.data.ScheduledExporter
+import com.supernova.launcher.data.WallpaperRotator
 
 // The app's one instance of each service, built on first use and held by
 // SupernovaApp for the life of the process. The launcher, Settings and the
@@ -26,6 +27,9 @@ class AppGraph(val application: Application) {
     // Settings > Backup > Scheduled export, asked after as the launcher
     // comes to the front.
     val scheduledExporter: ScheduledExporter by lazy { ScheduledExporter(application, repository, preferences) }
+    // Settings > Home screen > Rotate wallpaper (#126), asked after as the
+    // launcher comes to the front and as the screen goes off.
+    val wallpaperRotator: WallpaperRotator by lazy { WallpaperRotator(application) }
 }
 
 val Context.appGraph: AppGraph

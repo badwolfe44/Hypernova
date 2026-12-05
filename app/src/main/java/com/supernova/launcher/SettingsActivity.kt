@@ -66,6 +66,7 @@ import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.followLauncherAnimations
 import com.supernova.launcher.ui.settings.ChangedSettings
 import com.supernova.launcher.ui.settings.scheduledExportValue
+import com.supernova.launcher.ui.settings.wallpaperRotationValue
 import com.supernova.launcher.ui.settings.ColorSheet
 import com.supernova.launcher.ui.settings.EnumLabels
 import com.supernova.launcher.ui.settings.PreviewController
@@ -249,6 +250,65 @@ class SettingsActivity : AppCompatActivity() {
         }
         Toast.makeText(this, R.string.scheduled_export_started, Toast.LENGTH_SHORT).show()
         exporter.runNow()
+    }
+
+    // Home screen > Rotate wallpaper (#126). The folder comes from the
+    // system's folder picker, whose read grant is kept (a URI grant, not a
+    // permission); with the rotation on, its first picture is set at once,
+    // so a folder with nothing to show says so straight away.
+    private val rotator get() = appGraph.wallpaperRotator
+
+    // Next wallpaper now (or the switch) with no folder yet goes on to
+    // choose one, and the picture asked for is set once it is chosen. Kept
+    // across a recreate while the picker is open.
+    private var rotateAfterPick = false
+
+    private val wallpaperFolderLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val rotateNow = rotateAfterPick
+            rotateAfterPick = false
+            if (uri == null) return@registerForActivityResult
+            val app = applicationContext
+            lifecycleScope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    runLogged("keep the wallpaper folder") { rotator.setFolder(uri) }
+                }.onSuccess {
+                    if (rotateNow) {
+                        Toast.makeText(app, R.string.wallpaper_rotation_started, Toast.LENGTH_SHORT).show()
+                        rotator.runNow()
+                    } else {
+                        rotator.runIfDue()
+                    }
+                }.onFailure {
+                    Toast.makeText(app, R.string.wallpaper_rotation_folder_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+    private fun pickWallpaperFolder(rotateNow: Boolean = false) {
+        rotateAfterPick = rotateNow
+        runLogged("open wallpaper folder picker") { wallpaperFolderLauncher.launch(null) }.onFailure {
+            rotateAfterPick = false
+            Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // The switch turned on with no folder yet goes on to choose one.
+    private fun setWallpaperRotation(on: Boolean) {
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { rotator.setEnabled(on) }
+            if (!on) return@launch
+            if (rotator.latest.folder.isEmpty()) pickWallpaperFolder() else rotator.runIfDue()
+        }
+    }
+
+    private fun nextWallpaperNow() {
+        if (rotator.latest.folder.isEmpty()) {
+            pickWallpaperFolder(rotateNow = true)
+            return
+        }
+        Toast.makeText(this, R.string.wallpaper_rotation_started, Toast.LENGTH_SHORT).show()
+        rotator.runNow()
     }
 
     // The Permissions page: a grant or refusal shows on the row at once. A
@@ -789,6 +849,15 @@ class SettingsActivity : AppCompatActivity() {
             setExportFrequency = ::setExportFrequency,
             setExportKeep = { keep -> lifecycleScope.launch { exporter.setKeep(keep) } },
             exportToFolderNow = ::exportToFolderNow,
+            // Kept beside the settings, so no settings change redraws the
+            // rows: the rotation's own store write does (onCreate's collector).
+            wallpaperRotation = { rotator.latest },
+            setWallpaperRotation = ::setWallpaperRotation,
+            pickWallpaperFolder = { pickWallpaperFolder() },
+            setRotationFrequency = { value -> lifecycleScope.launch { rotator.setFrequency(value) } },
+            setRotationOrder = { value -> lifecycleScope.launch { rotator.setOrder(value) } },
+            setRotationTarget = { value -> lifecycleScope.launch { rotator.setTarget(value) } },
+            nextWallpaperNow = ::nextWallpaperNow,
             resetToDefaults = ::confirmResetToDefaults,
             quickStart = {
                 // Re-run mode: the wizard skips its gate writes and just
@@ -934,6 +1003,7 @@ class SettingsActivity : AppCompatActivity() {
             searchActive = state.getBoolean(STATE_SEARCH_ACTIVE, false)
             pendingShortcutTarget = state.getString(STATE_SHORTCUT_TARGET)
             exportAfterPick = state.getBoolean(STATE_EXPORT_AFTER_PICK, false)
+            rotateAfterPick = state.getBoolean(STATE_ROTATE_AFTER_PICK, false)
             exportIconsAsShown = state.getBoolean(STATE_EXPORT_ICONS_AS_SHOWN, false)
             labelFontTarget = state.getString(STATE_LABEL_FONT_TARGET)
             // A section's search field shows again with its text, which
@@ -1038,6 +1108,15 @@ class SettingsActivity : AppCompatActivity() {
         // A recreate keeps the intent it was opened with, deep link and all,
         // but it has moved on from there: it restores its own page instead.
         if (savedInstanceState == null) handleDeepLink(intent)
+
+        // Rotate wallpaper's rows (#126) follow its state, which lives beside
+        // the settings rather than in them: the switch, a folder picked, a
+        // picture set (or the folder found gone) while the page is open.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                rotator.flow.collect { adapter.updatePrefs(viewModel.state.value.prefs) }
+            }
+        }
 
         // Scheduled export's rows follow its state, which lives beside the
         // settings rather than in them: a folder picked, an export that
@@ -1249,6 +1328,7 @@ class SettingsActivity : AppCompatActivity() {
         outState.putInt(STATE_CHANGED_GROUP, changedGroup)
         drawerLanding?.let { outState.putString(STATE_DRAWER_LANDING, it) }
         outState.putBoolean(STATE_EXPORT_AFTER_PICK, exportAfterPick)
+        outState.putBoolean(STATE_ROTATE_AFTER_PICK, rotateAfterPick)
         outState.putBoolean(STATE_EXPORT_ICONS_AS_SHOWN, exportIconsAsShown)
         labelFontTarget?.let { outState.putString(STATE_LABEL_FONT_TARGET, it) }
     }
@@ -1587,15 +1667,20 @@ class SettingsActivity : AppCompatActivity() {
         val export = exporter.latest
         changedFrom = prefs to export
         val freshExport = com.supernova.launcher.data.ScheduledExport()
+        val rotation = rotator.latest
+        val freshRotation = com.supernova.launcher.data.WallpaperRotation()
         val changes = ChangedSettings.of(
             sections + styleSection,
             prefs,
             viewModel.freshSettings(),
             onOff = { on -> getString(if (on) R.string.mode_on else R.string.mode_off) },
-            // Scheduled export's own rows read its state, not the settings.
+            // Scheduled export's and Rotate wallpaper's own rows read their
+            // state, not the settings.
             outside = { row ->
                 scheduledExportValue(this, row.title, export)?.let { now ->
                     now to scheduledExportValue(this, row.title, freshExport).orEmpty()
+                } ?: wallpaperRotationValue(this, row.title, rotation)?.let { now ->
+                    now to wallpaperRotationValue(this, row.title, freshRotation).orEmpty()
                 }
             }
         )
@@ -4218,6 +4303,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val STATE_SEARCH_ACTIVE = "settings_search_active"
         private const val STATE_SHORTCUT_TARGET = "settings_shortcut_target"
         private const val STATE_EXPORT_AFTER_PICK = "settings_export_after_pick"
+        private const val STATE_ROTATE_AFTER_PICK = "settings_rotate_after_pick"
         private const val STATE_EXPORT_ICONS_AS_SHOWN = "settings_export_icons_as_shown"
         private const val STATE_LABEL_FONT_TARGET = "settings_label_font_target"
         // labelFontTarget for every label rather than one surface's.

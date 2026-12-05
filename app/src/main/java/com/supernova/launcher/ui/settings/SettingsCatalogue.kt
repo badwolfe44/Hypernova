@@ -141,6 +141,8 @@ object SettingsCatalogue {
         val editSearchCalendars: () -> Unit = {},
         // A feed picture card (photos or screenshots) turned on: asks for the images permission.
         val onFeedPicturesEnabled: () -> Unit = {},
+        // The checklist of albums the Latest photos card shows.
+        val editFeedPhotoAlbums: () -> Unit = {},
         val editPopupRows: () -> Unit = {},
         // Feed page: contextual permission requests on genuine enables (the
         // contacts-search pattern), the custom-cards manager, and the
@@ -1630,6 +1632,24 @@ object SettingsCatalogue {
                             if (enabled) actions.onFeedPicturesEnabled()
                         }
                     ).waitsOn(R.string.feed_enabled, feedOff)
+                )
+                // Which albums it shows: all but Screenshots until chosen.
+                add(
+                    SettingItem.Row(
+                        R.string.feed_photos_albums,
+                        subtitle = {
+                            val albums = it.feedPhotosAlbums
+                            when {
+                                albums.isEmpty() -> context.getString(R.string.feed_photos_albums_all)
+                                albums.size <= 3 -> albums.sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString(", ")
+                                else -> context.resources.getQuantityString(
+                                    R.plurals.feed_photos_albums_count, albums.size, albums.size
+                                )
+                            }
+                        },
+                        onClick = actions.editFeedPhotoAlbums
+                    ).hiddenWhen { needsOn(R.string.feed_photos_title, !it.feedShowPhotos) }
+                        .waitsOn(R.string.feed_enabled, feedOff).nested()
                 )
                 add(
                     SettingItem.Toggle(

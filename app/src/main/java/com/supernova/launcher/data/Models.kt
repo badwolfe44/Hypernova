@@ -619,6 +619,9 @@ data class LauncherPrefs(
     val feedShowContacts: Boolean = false,
     // The feed's latest photos, latest screenshots and games cards.
     val feedShowPhotos: Boolean = false,
+    // The albums (MediaStore folder names) the Latest photos card shows.
+    // Empty: every picture outside Screenshots, as it always was.
+    val feedPhotosAlbums: Set<String> = emptySet(),
     val feedShowScreenshots: Boolean = false,
     val feedShowGames: Boolean = false,
     // The feed card of the most used apps' shortcuts (not feedShowShortcuts, which defaults on).

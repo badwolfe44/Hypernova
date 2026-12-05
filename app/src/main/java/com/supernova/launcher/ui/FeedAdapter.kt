@@ -345,16 +345,19 @@ class FeedAdapter(
                     // the system's picker again, to change the picks (B158).
                     // Nothing picked at all, or picks that are all of the
                     // other card's kind (photos for Screenshots, or the reverse).
+                    // Photos limited to chosen albums that hold none (of
+                    // the picks, or at all) says so rather than stay blank.
                     binding.picturesPermissionText.setText(
                         when {
                             !state.anyChosen -> R.string.feed_pictures_none_chosen
                             key == FeedOrder.SCREENSHOTS -> R.string.feed_pictures_none_screenshots
+                            state.filtered -> R.string.feed_pictures_none_in_albums
                             else -> R.string.feed_pictures_none_photos
                         }
                     )
                     binding.picturesPermissionText.setTextColor(textColor)
                     binding.picturesPermissionText.visibility =
-                        if (state.partial && state.pictures.isEmpty()) View.VISIBLE else View.GONE
+                        if ((state.partial || state.filtered) && state.pictures.isEmpty()) View.VISIBLE else View.GONE
                     binding.picturesGrantButton.setText(R.string.feed_pictures_choose)
                     binding.picturesGrantButton.setOnClickListener { callbacks.onGrantPictures() }
                     binding.picturesGrantButton.visibility = if (state.partial) View.VISIBLE else View.GONE

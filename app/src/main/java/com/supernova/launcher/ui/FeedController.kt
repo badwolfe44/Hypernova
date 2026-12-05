@@ -143,7 +143,9 @@ class FeedController(
     private val mediaSource = MediaCardSource(context.applicationContext)
     private val calendarSource = CalendarCardSource(context.applicationContext, scope)
     private val contactsSource = ContactsCardSource(context.applicationContext, scope)
-    private val photosSource = PicturesCardSource(context.applicationContext, scope, PicturesQuery.Kind.PHOTOS)
+    private val photosSource = PicturesCardSource(context.applicationContext, scope, PicturesQuery.Kind.PHOTOS) {
+        viewModel.state.value.prefs.feedPhotosAlbums
+    }
     private val screenshotsSource =
         PicturesCardSource(context.applicationContext, scope, PicturesQuery.Kind.SCREENSHOTS)
     private var collectJob: Job? = null
@@ -791,7 +793,7 @@ class FeedController(
     private var rebuildPending = false
 
     // Moving cards: a long-press picks one up and a drag moves it.
-    private val cardOrder = FeedCardOrder(adapter, viewModel)
+    private val cardOrder = FeedCardOrder(adapter, viewModel, scope)
     private val cardDrag = FeedCardDrag(adapter, viewModel, cardOrder) { if (rebuildPending) rebuild() }
 
     // ---- Chrome ----------------------------------------------------------
@@ -907,9 +909,16 @@ class FeedController(
             appliedRows = rows
             rebuild()
         }
+        // Albums chosen for Latest photos with the feed open (its card
+        // menu): the card asks again for them at once.
+        if (prefs.feedPhotosAlbums != appliedPhotoAlbums) {
+            if (appliedPhotoAlbums != null) photosSource.refresh()
+            appliedPhotoAlbums = prefs.feedPhotosAlbums
+        }
     }
 
     private var appliedHeader: Boolean? = null
+    private var appliedPhotoAlbums: Set<String>? = null
     private var appliedTransition: FeedTransition? = null
     private var appliedRows: List<Any>? = null
 

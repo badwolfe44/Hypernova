@@ -20,13 +20,48 @@ object PicturesQuery {
 
     private const val FOLDER_COLUMN = "bucket_display_name"
 
-    fun selection(kind: Kind): String = when (kind) {
-        Kind.SCREENSHOTS -> "$FOLDER_COLUMN = ?"
+    // `albums`: the folders the Photos card is limited to, empty for every
+    // one (the Screenshots card ignores them).
+    fun selection(kind: Kind, albums: Collection<String> = emptyList()): String = when {
+        kind == Kind.SCREENSHOTS -> "$FOLDER_COLUMN = ?"
         // A picture with no folder named is a photo too.
-        Kind.PHOTOS -> "($FOLDER_COLUMN IS NULL OR $FOLDER_COLUMN != ?)"
+        albums.isEmpty() -> "($FOLDER_COLUMN IS NULL OR $FOLDER_COLUMN != ?)"
+        else -> "($FOLDER_COLUMN != ? AND $FOLDER_COLUMN IN (${albums.joinToString(",") { "?" }}))"
     }
 
-    fun selectionArgs(): Array<String> = arrayOf(SCREENSHOTS_FOLDER)
+    fun selectionArgs(kind: Kind = Kind.SCREENSHOTS, albums: Collection<String> = emptyList()): Array<String> =
+        if (kind == Kind.PHOTOS) arrayOf(SCREENSHOTS_FOLDER) + albums else arrayOf(SCREENSHOTS_FOLDER)
+
+    // An album the Photos card can be limited to, with how many pictures
+    // are in it (of those readable: with "Select photos", only the picks).
+    data class Album(val name: String, val count: Int)
+
+    // The albums among these pictures' folder names: the screenshots folder
+    // is the other card's, and a picture with no folder can't be chosen.
+    fun albumsOf(folders: List<String?>): List<Album> =
+        folders.filterNotNull()
+            .filter { it.isNotBlank() && it != SCREENSHOTS_FOLDER }
+            .groupingBy { it }.eachCount()
+            .map { (name, count) -> Album(name, count) }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
+    // Ticked on the checklist: every album it listed is every album, stored
+    // as empty so new ones join by themselves. Otherwise the ticked ones,
+    // plus stored ones it didn't list (none of their pictures readable now,
+    // as with "Select photos"), which stay as they were.
+    fun albumsAfter(stored: Set<String>, listed: List<String>, ticked: Set<String>): Set<String> =
+        if (listed.all { it in ticked }) emptySet() else (stored - listed.toSet()) + ticked
+
+    // Every readable picture's folder name, for the checklist. Only read.
+    fun readAlbums(context: android.content.Context): List<Album> = com.supernova.launcher.runLogged("read albums") {
+        val folders = ArrayList<String?>()
+        context.contentResolver.query(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(FOLDER_COLUMN), null, null, null
+        )?.use { cursor ->
+            while (cursor.moveToNext()) folders += cursor.getString(0)
+        }
+        albumsOf(folders)
+    }.getOrNull().orEmpty()
 
     // Android 13 split the one storage permission by kind of file; before it
     // pictures came with the storage permission itself.

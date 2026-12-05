@@ -14,8 +14,11 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.supernova.launcher.R
 import com.supernova.launcher.search.AppMatcher
@@ -25,6 +28,8 @@ import com.supernova.launcher.search.AppMatcher
 // over the rows, the ticked ones first, then a divider and the rest. The
 // order is set as the list opens, so a tick doesn't move its row. checked is
 // indexed as apps is, and holds every tick, filtered out of view or not.
+// Select all and Clear all tick or untick the rows in view (#101), and the
+// title carries how many are ticked in all.
 class AppChecklist<T>(
     private val context: Context,
     private val apps: List<T>,
@@ -43,6 +48,10 @@ class AppChecklist<T>(
     // Indices into apps; DIVIDER between the two groups.
     private var rows: List<Int> = arrange(null)
     private val adapter = RowAdapter()
+    // Set as the dialog opens: puts the ticked count in its title.
+    private var showCount: ((Int) -> Unit)? = null
+    private val selectAll = bulkButton(R.string.checklist_select_all, tick = true)
+    private val clearAll = bulkButton(R.string.checklist_clear_all, tick = false)
 
     val view: View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -52,7 +61,7 @@ class AppChecklist<T>(
             doAfterTextChanged { text ->
                 query = text?.toString()?.takeIf { it.isNotBlank() }
                 rows = arrange(query)
-                adapter.notifyDataSetChanged()
+                refresh()
             }
         }
         // DialogField brings the dialog's own 24dp sides.
@@ -63,6 +72,7 @@ class AppChecklist<T>(
             }
         )
         if (placed.isNotEmpty()) addView(placedSwitch())
+        addView(bulkRow())
         val maxHeight = (context.resources.displayMetrics.heightPixels * LIST_SHARE).toInt()
         val list = BoundedListView(context, maxHeight).apply {
             adapter = this@AppChecklist.adapter
@@ -71,7 +81,7 @@ class AppChecklist<T>(
                 val index = rows[position]
                 if (index != DIVIDER) {
                     checked[index] = !checked[index]
-                    this@AppChecklist.adapter.notifyDataSetChanged()
+                    refresh()
                 }
             }
         }
@@ -96,9 +106,13 @@ class AppChecklist<T>(
         val builder = MaterialAlertDialogBuilder(context)
         val titleField = if (renamable) titleField(builder.context, title) else null
         if (titleField != null) {
-            builder.setCustomTitle(titleField.parent as View)
+            val titleRow = titleField.parent as LinearLayout
+            val count = countLabel(builder.context)
+            titleRow.addView(count, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            showCount = { ticked -> count.text = context.getString(R.string.checklist_count, ticked) }
+            builder.setCustomTitle(titleRow)
         } else {
-            builder.setTitle(title)
+            builder.setTitle(titledCount(title, ChecklistTicks.count(checked)))
         }
         val dialog = builder
             .setView(view)
@@ -109,6 +123,8 @@ class AppChecklist<T>(
             }
             .setNegativeButton(R.string.cancel, null)
             .create()
+        if (titleField == null) showCount = { ticked -> dialog.setTitle(titledCount(title, ticked)) }
+        refresh()
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.show()
@@ -130,10 +146,49 @@ class AppChecklist<T>(
             setPadding(0, context.dp(TITLE_FIELD_PAD_V_DP), 0, context.dp(TITLE_FIELD_PAD_V_DP))
         }
         LinearLayout(themed).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(context.dp(TITLE_PAD_H_DP), context.dp(TITLE_PAD_TOP_DP), context.dp(TITLE_PAD_H_DP), 0)
-            addView(field, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         return field
+    }
+
+    // The ticked count beside an editable title, in the title's own type.
+    private fun countLabel(themed: Context): TextView = TextView(themed).apply {
+        setTextAppearance(R.style.TextAppearance_Supernova_DialogTitle)
+        setPaddingRelative(context.dp(COUNT_GAP_DP), 0, 0, 0)
+    }
+
+    private fun titledCount(title: CharSequence, ticked: Int): String =
+        context.getString(R.string.checklist_title_count, title, ticked)
+
+    // Select all and Clear all, on the list's start edge.
+    private fun bulkRow(): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        val padH = context.dp(BULK_PAD_H_DP)
+        setPadding(padH, 0, padH, 0)
+        addView(selectAll, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        addView(clearAll, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    // Ticks or unticks every row the search (and the switch) leaves in view;
+    // rows filtered out keep their ticks.
+    private fun bulkButton(@StringRes label: Int, tick: Boolean): MaterialButton =
+        MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+            setText(label)
+            setOnClickListener {
+                ChecklistTicks.setAll(checked, rows, tick)
+                refresh()
+            }
+        }
+
+    // After any tick: the rows, the count and which bulk button has work.
+    private fun refresh() {
+        adapter.notifyDataSetChanged()
+        selectAll.isEnabled = !ChecklistTicks.allTicked(checked, rows)
+        clearAll.isEnabled = !ChecklistTicks.noneTicked(checked, rows)
+        showCount?.invoke(ChecklistTicks.count(checked))
     }
 
     // "Hide apps in other groups", on by default and remembered.
@@ -235,5 +290,22 @@ class AppChecklist<T>(
         const val TITLE_PAD_H_DP = 24
         const val TITLE_PAD_TOP_DP = 16
         const val TITLE_FIELD_PAD_V_DP = 8
+        const val COUNT_GAP_DP = 12
+        // The text buttons' own padding makes up the rest of the 24dp side.
+        const val BULK_PAD_H_DP = 12
     }
+}
+
+// The bulk ticks over a checklist's rows: indices into its checked array,
+// with any negative one a divider and left alone.
+internal object ChecklistTicks {
+    fun setAll(checked: BooleanArray, rows: List<Int>, tick: Boolean) {
+        rows.forEach { if (it >= 0) checked[it] = tick }
+    }
+
+    fun allTicked(checked: BooleanArray, rows: List<Int>): Boolean = rows.all { it < 0 || checked[it] }
+
+    fun noneTicked(checked: BooleanArray, rows: List<Int>): Boolean = rows.none { it >= 0 && checked[it] }
+
+    fun count(checked: BooleanArray): Int = checked.count { it }
 }

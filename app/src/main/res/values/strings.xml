@@ -575,7 +575,7 @@
     <string name="swipe_down_haptic">Haptic feedback on swipe down</string>
     <string name="swipe_down_haptic_summary">A tick as swiping down opens the notifications</string>
     <string name="picker_tab_activities">Activities</string>
-    <string name="picker_choose_activity">Choose from every app\'s activities…</string>
+    <string name="picker_activities_loading">Loading activities…</string>
     <string name="picker_tab_shortcuts">Shortcuts</string>
     <string name="search_folders">Search folders</string>
     <string name="theme_schedule">Schedule</string>

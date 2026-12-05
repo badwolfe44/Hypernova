@@ -58,6 +58,29 @@ class DrawerTabScrollTest {
     }
 
     @Test
+    fun `the swipe preview takes a spot from the list's own top`() {
+        val app = DrawerTabScroll.Spot(item = 5, offset = -40, page = 0)
+        // The header as 300px of the preview's padding.
+        assertEquals(-340, DrawerTabScroll.peekOffsetOf(app, headerRow = false, headerRoom = 300, paddingShift = -300))
+        // The header as a row, the preview padded as the list is.
+        assertEquals(-40, DrawerTabScroll.peekOffsetOf(app, headerRow = true, headerRoom = 0, paddingShift = 0))
+    }
+
+    @Test
+    fun `a spot on a partly scrolled header shows in the swipe preview`() {
+        val header = DrawerTabScroll.Spot(item = -1, offset = -120, page = 0)
+        // The header row in the preview: the same spot on it.
+        assertEquals(-120, DrawerTabScroll.peekOffsetOf(header, headerRow = true, headerRoom = 0, paddingShift = 0))
+        // The header as padding: the first app, below the header's room,
+        // up by as much as the header had gone.
+        val offset = DrawerTabScroll.peekOffsetOf(header, headerRow = false, headerRoom = 300, paddingShift = -300)
+        assertEquals(-120, offset)
+        assertEquals(0, DrawerTabScroll.positionOf(header.item, hasHeader = false, count = 40))
+        // No header and no room for one: from the top.
+        assertNull(DrawerTabScroll.peekOffsetOf(header, headerRow = false, headerRoom = 0, paddingShift = 0))
+    }
+
+    @Test
     fun `a pager position gives its page, wrapping or not`() {
         assertEquals(2, DrawerTabScroll.pageOf(2, pages = 4, infinite = false))
         // Wrap-around starts deep inside the repeated pages.

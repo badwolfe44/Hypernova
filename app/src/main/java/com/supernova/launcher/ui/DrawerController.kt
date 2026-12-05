@@ -431,15 +431,19 @@ class DrawerController(
         adapter.submit(content.apps, content.folders, prefs.drawerFoldersFirst, listOrder(prefs), replace = true)
         // Where the tab was left, as picking it will show it. The peek's
         // header may be room in its padding rather than a row, so the
-        // offset is from the list's own top.
-        val spot = tabScroll.spotFor(tab)?.takeIf { it.item >= 0 }
+        // offset is from the list's own top; a spot on a header that is
+        // only room moves the first app as far as the header had gone.
+        val spot = tabScroll.spotFor(tab)
+        val headerRow = adapter.hasHeader()
+        val offset = spot?.let {
+            DrawerTabScroll.peekOffsetOf(it, headerRow, header, list.paddingTop - peek.paddingTop)
+        }
         val peekManager = peek.layoutManager as? DrawerLayoutManager
-        if (spot == null || peekManager == null) {
+        if (spot == null || offset == null || peekManager == null) {
             peek.scrollToPosition(0)
         } else {
             peekManager.scrollToPositionWithOffset(
-                DrawerTabScroll.positionOf(spot.item, adapter.hasHeader(), adapter.itemCount),
-                spot.offset + list.paddingTop - peek.paddingTop
+                DrawerTabScroll.positionOf(spot.item, headerRow, adapter.itemCount), offset
             )
         }
     }

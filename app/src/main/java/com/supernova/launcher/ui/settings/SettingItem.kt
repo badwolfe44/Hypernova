@@ -164,7 +164,11 @@ sealed class SettingItem {
         // What a tap does, for TalkBack to say ("double-tap to Clear") where
         // the end glyph only draws it and the title names a thing, not an
         // action; 0 says the plain "activate".
-        @StringRes val clickLabel: Int = 0
+        @StringRes val clickLabel: Int = 0,
+        // Its value reports a state, not a setting (a version, a count, a
+        // permission's grant, how the last export went): Changed settings
+        // (#90) never reads it, as some read a file or ask the system.
+        val status: Boolean = false
     )
 
     // An entry on the root list: a leading icon, a larger title,

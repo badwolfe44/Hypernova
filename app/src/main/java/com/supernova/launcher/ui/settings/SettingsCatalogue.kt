@@ -2580,14 +2580,7 @@ object SettingsCatalogue {
                 ) { actions.setExportFrequency(it) }.describedBy(R.string.scheduled_export_description),
                 SettingItem.Row(
                     R.string.scheduled_export_folder,
-                    subtitle = { _ ->
-                        val state = actions.scheduledExport()
-                        when {
-                            state.folder.isEmpty() -> context.getString(R.string.scheduled_export_no_folder)
-                            state.folderName.isNotEmpty() -> state.folderName
-                            else -> context.getString(R.string.scheduled_export_folder_unnamed)
-                        }
-                    },
+                    subtitle = { _ -> exportFolderText(context, actions.scheduledExport()) },
                     onClick = actions.pickExportFolder
                 ),
                 rows.choiceText(
@@ -2601,7 +2594,8 @@ object SettingsCatalogue {
                 SettingItem.Row(
                     R.string.scheduled_export_now,
                     subtitle = { scheduledExportStatus(context, actions.scheduledExport()) },
-                    onClick = actions.exportToFolderNow
+                    onClick = actions.exportToFolderNow,
+                    look = SettingItem.RowLook(status = true)
                 ),
                 SettingItem.Row(
                     R.string.auto_backups,
@@ -2617,7 +2611,8 @@ object SettingsCatalogue {
                             }
                             ?: context.getString(R.string.no_auto_backups)
                     },
-                    onClick = actions.showAutoBackups
+                    onClick = actions.showAutoBackups,
+                    look = SettingItem.RowLook(status = true)
                 ),
                 SettingItem.Row(
                     R.string.reset_to_default,
@@ -2657,7 +2652,7 @@ object SettingsCatalogue {
                     // for a report started on GitHub (#279): a tap or a long
                     // press, with a copy glyph where a chevron would be.
                     onClick = { AboutLinks.copyDeviceDetails(context) },
-                    look = SettingItem.RowLook(end = R.drawable.glyph_copy)
+                    look = SettingItem.RowLook(end = R.drawable.glyph_copy, status = true)
                 ).onLongPress { AboutLinks.copyDeviceDetails(context) },
                 SettingItem.Row(
                     R.string.about_whats_new,
@@ -2694,7 +2689,8 @@ object SettingsCatalogue {
                             context.resources.getQuantityString(R.plurals.crash_log_count, count, count)
                         }
                     },
-                    onClick = actions.showCrashLog
+                    onClick = actions.showCrashLog,
+                    look = SettingItem.RowLook(status = true)
                 )
             )
         ),
@@ -2750,7 +2746,7 @@ object SettingsCatalogue {
                     permission.title,
                     subtitle = { permission.status(context) },
                     onClick = { actions.managePermission(permission) },
-                    look = SettingItem.RowLook(positive = { permission.granted(context) })
+                    look = SettingItem.RowLook(positive = { permission.granted(context) }, status = true)
                 )
             }
         )
@@ -3167,6 +3163,29 @@ private fun scheduledExportSummary(context: Context, state: com.supernova.launch
             state.folderName.ifEmpty { context.getString(R.string.scheduled_export_folder_unnamed) }
         )
     }
+}
+
+// The export folder's row: its name, or that none is chosen.
+private fun exportFolderText(context: Context, state: com.supernova.launcher.data.ScheduledExport): String = when {
+    state.folder.isEmpty() -> context.getString(R.string.scheduled_export_no_folder)
+    state.folderName.isNotEmpty() -> state.folderName
+    else -> context.getString(R.string.scheduled_export_folder_unnamed)
+}
+
+// What Scheduled export's own rows (how often, where, how many kept) show
+// for `state`, or null for any other row. Its state lives beside the
+// settings, never in LauncherPrefs, so Changed settings (#90) compares it
+// through this against a store without it.
+internal fun scheduledExportValue(
+    context: Context,
+    @StringRes row: Int,
+    state: com.supernova.launcher.data.ScheduledExport
+): String? = when (row) {
+    R.string.scheduled_export -> context.getString(exportFrequencyLabel(state.frequency))
+    R.string.scheduled_export_folder -> exportFolderText(context, state)
+    R.string.scheduled_export_keep ->
+        context.resources.getQuantityString(R.plurals.scheduled_export_keep_count, state.keep, state.keep)
+    else -> null
 }
 
 // How the last export into the folder went, with when.

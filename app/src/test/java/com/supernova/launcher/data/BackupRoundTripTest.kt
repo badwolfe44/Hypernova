@@ -126,6 +126,7 @@ class BackupRoundTripTest {
         dockSideLandscape = true,
         dockSideEdge = com.supernova.launcher.ui.SideDockEdge.LEFT,
         dockSideLargePortrait = true,
+        dockSideSearchPill = true,
         dropTargets = true,
         dropTargetsZoom = true,
         dragWiggle = false,
@@ -319,6 +320,7 @@ class BackupRoundTripTest {
         assertEquals(emptySet<String>(), decoded.prefs.feedPhotosAlbums)
         assertEquals(com.supernova.launcher.ui.SideDockEdge.NAV_BAR, decoded.prefs.dockSideEdge)
         assertEquals(false, decoded.prefs.dockSideLargePortrait)
+        assertEquals(false, decoded.prefs.dockSideSearchPill)
     }
 
     // Latest photos' albums came later: a store without the key shows every

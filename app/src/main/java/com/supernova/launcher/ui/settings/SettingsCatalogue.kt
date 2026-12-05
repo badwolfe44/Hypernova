@@ -835,6 +835,14 @@ object SettingsCatalogue {
                 ) { viewModel.set(Pref.dockSideEdge, it) }.hiddenWhen {
                     needsOn(R.string.dock_side_landscape, !it.dockSideLandscape && !it.dockSideLargePortrait)
                 }.waitsOn(R.string.dock_enabled, dockOff).nested(),
+                SettingItem.Toggle(
+                    R.string.dock_side_search_pill,
+                    get = { it.dockSideSearchPill },
+                    set = { viewModel.set(Pref.dockSideSearchPill, it) },
+                    subtitle = R.string.dock_side_search_pill_summary
+                ).hiddenWhen {
+                    needsOn(R.string.dock_side_landscape, !it.dockSideLandscape && !it.dockSideLargePortrait)
+                }.waitsOn(R.string.dock_enabled, dockOff).nested(),
                 SettingItem.Accordion(R.string.advanced),
                 SettingItem.Toggle(
                     R.string.dock_infinite_scroll,

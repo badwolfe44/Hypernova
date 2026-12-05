@@ -312,6 +312,7 @@ object Pref {
     val dockSideLandscape = bool("dock_side_landscape")
     val dockSideEdge = choice("dock_side_edge", com.supernova.launcher.ui.SideDockEdge.entries)
     val dockSideLargePortrait = bool("dock_side_large_portrait")
+    val dockSideSearchPill = bool("dock_side_search_pill")
     val dockOverlay = bool("dock_overlay")
     val dockAutoClose = bool("dock_auto_close")
     val dockRememberPosition = bool("dock_remember_position")

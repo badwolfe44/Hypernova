@@ -12,7 +12,8 @@ enum class ThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
-    // Auto: dark from sunset to sunrise (NightWindow).
+    // Auto: dark from sunset to sunrise (NightWindow), at the place set for
+    // it or the time zone's estimate.
     AUTO,
     // Dark during a user-set daily window (D1); no location, pure clock.
     SCHEDULE;
@@ -97,7 +98,7 @@ object ThemeEngine {
         ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
         ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
         ThemeMode.SCHEDULE -> darkWithin(prefs.themeScheduleStart, prefs.themeScheduleEnd, recheckIn)
-        ThemeMode.AUTO -> when (val tonight = NightWindow.today()) {
+        ThemeMode.AUTO -> when (val tonight = NightWindow.today(NightLocation.of(prefs))) {
             is NightWindow.Tonight.Window -> darkWithin(tonight.sunset, tonight.sunrise, recheckIn)
             is NightWindow.Tonight.AllDay -> {
                 // Polar day or night: look again tomorrow.

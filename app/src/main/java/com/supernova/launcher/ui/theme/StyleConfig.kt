@@ -59,7 +59,11 @@ data class StyleConfig(
     // PinnedColors), "#RRGGBB", oldest pin first. Kept in this document, and
     // so in backups with it, as LauncherPrefs has no room left for another
     // field (a JVM method takes at most 255 arguments). Missing = none.
-    val pinnedColors: List<String> = emptyList()
+    val pinnedColors: List<String> = emptyList(),
+    // Night mode's Auto's place (#98, NightLocation), "latitude,longitude"
+    // in degrees; kept here, and so in backups, for the same lack of room.
+    // Missing or "" = estimated from the time zone, as Auto always was.
+    val nightLocation: String = ""
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -69,7 +73,11 @@ data class StyleConfig(
         if (style.isEmpty()) copy(surfaces = surfaces - id) else copy(surfaces = surfaces + (id to style))
 
     fun encode(): String =
-        if (surfaces.isEmpty() && pinnedColors.isEmpty()) "" else json.encodeToString(serializer(), this)
+        if (surfaces.isEmpty() && pinnedColors.isEmpty() && nightLocation.isEmpty()) {
+            ""
+        } else {
+            json.encodeToString(serializer(), this)
+        }
 
     companion object {
         private val json = Json {

@@ -78,6 +78,7 @@ import com.supernova.launcher.ui.settings.SettingsSearchIndex
 import com.supernova.launcher.ui.settings.SettingsSection
 import com.supernova.launcher.ui.settings.StylePickerSheet
 import com.supernova.launcher.ui.textSizeOf
+import com.supernova.launcher.ui.theme.NightLocation
 import com.supernova.launcher.ui.theme.PaletteSourceMode
 import com.supernova.launcher.ui.theme.Styles
 import com.supernova.launcher.ui.theme.SurfaceId
@@ -701,6 +702,7 @@ class SettingsActivity : AppCompatActivity() {
             editBadgedApps = ::showBadgedAppsPicker,
             postTestBadge = ::postTestBadge,
             editThemeSchedule = ::showThemeScheduleEditor,
+            editThemeLocation = ::showThemeLocationChoice,
             // About > Open-source licenses: Supernova's notice, then each
             // library and its bundled license text.
             showLicense = { com.supernova.launcher.ui.settings.OpenSourceLicenses.show(this) },
@@ -2136,6 +2138,122 @@ class SettingsActivity : AppCompatActivity() {
             },
             prefs.themeScheduleStart / 60, prefs.themeScheduleStart % 60, is24Hour
         ).apply { setTitle(getString(R.string.theme_schedule_from)) }.show()
+    }
+
+    // Where Auto's sunset and sunrise are for (#98): the time zone's
+    // estimate, a city from the built-in list, or coordinates typed in.
+    private fun showThemeLocationChoice() {
+        val stored = NightLocation.storedIn(viewModel.state.value.prefs)
+        val current = when {
+            NightLocation.parse(stored) == null -> 0
+            NightLocation.cityOf(stored) != null -> 1
+            else -> 2
+        }
+        val labels = listOf<CharSequence>(
+            getString(R.string.theme_location_estimate),
+            getString(R.string.theme_location_city),
+            getString(R.string.theme_location_enter)
+        )
+        showChoice(R.string.theme_location, labels, current) { which ->
+            when (which) {
+                0 -> setThemeLocation("")
+                1 -> showThemeLocationCities()
+                else -> showThemeLocationCoordinates()
+            }
+        }
+    }
+
+    // The built-in cities, A to Z, under a search field; a tap picks one.
+    private fun showThemeLocationCities() {
+        val search = EditText(this).apply {
+            hint = getString(R.string.theme_location_search)
+            setSingleLine()
+        }
+        var shown = NightLocation.search("")
+        val adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_list_item_1, shown.map { it.label }.toMutableList()
+        )
+        val empty = android.widget.TextView(this).apply {
+            text = getString(R.string.theme_location_no_match)
+            val pad = (24 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, pad / 2)
+            visibility = android.view.View.GONE
+        }
+        val list = android.widget.ListView(this).apply {
+            this.adapter = adapter
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.5f).toInt()
+            )
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                shown = NightLocation.search(s?.toString().orEmpty())
+                adapter.clear()
+                adapter.addAll(shown.map { it.label })
+                empty.visibility = if (shown.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+            }
+        })
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(com.supernova.launcher.ui.DialogField.wrap(search))
+            addView(empty)
+            addView(list)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.theme_location_city)
+            .setView(content)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        list.setOnItemClickListener { _, _, position, _ ->
+            shown.getOrNull(position)?.let { setThemeLocation(NightLocation.encode(it.place)) }
+            dialog.dismiss()
+        }
+    }
+
+    // Auto's place into the style settings, the rest of them kept.
+    private fun setThemeLocation(stored: String) {
+        viewModel.set(Pref.styleConfig, NightLocation.into(viewModel.state.value.prefs.styleConfig, stored))
+    }
+
+    // A latitude and a longitude, each held to its range; a field that
+    // isn't one keeps the dialog open with the error.
+    private fun showThemeLocationCoordinates() {
+        val place = NightLocation.of(viewModel.state.value.prefs)
+        val shown = place?.let(NightLocation::coordinates)
+        fun field(@androidx.annotation.StringRes hint: Int, value: String?) = EditText(this).apply {
+            this.hint = getString(hint)
+            setText(value.orEmpty())
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
+                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine()
+        }
+        val latitude = field(R.string.theme_location_latitude, shown?.first)
+        val longitude = field(R.string.theme_location_longitude, shown?.second)
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(com.supernova.launcher.ui.DialogField.wrap(latitude))
+            addView(com.supernova.launcher.ui.DialogField.wrap(longitude))
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.theme_location_enter)
+            .setMessage(R.string.theme_location_message)
+            .setView(content)
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val typed = NightLocation.place(latitude.text?.toString().orEmpty(), longitude.text?.toString().orEmpty())
+            if (typed == null) {
+                latitude.error = getString(R.string.theme_location_invalid)
+                return@setOnClickListener
+            }
+            setThemeLocation(NightLocation.encode(typed))
+            dialog.dismiss()
+        }
     }
 
     // Rows and columns edit against local state with a live mini-grid; only

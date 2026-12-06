@@ -125,6 +125,8 @@ class SupernovaPopupMenu(
 
     private val density = context.resources.displayMetrics.density
     private val textColor = surface.text
+    // The rows' and action icons' tint: the Icons colour (#33), else the text's.
+    private val iconColor = surface.icon
     private val subTextColor = (0xB3 shl 24) or (surface.text and 0xFFFFFF)
     private val dividerColor = (0x33 shl 24) or (surface.text and 0xFFFFFF)
 
@@ -318,7 +320,7 @@ class SupernovaPopupMenu(
         }
         val button = ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(textColor)
+            imageTintList = ColorStateList.valueOf(iconColor)
             val pad = context.dp(ACTION_ICON_PAD_DP)
             setPadding(pad, pad, pad, pad)
             foreground = rippleDrawable()
@@ -582,7 +584,7 @@ class SupernovaPopupMenu(
     private fun iconView(@DrawableRes icon: Int, sizePx: Int): ImageView =
         ImageView(context).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(textColor)
+            imageTintList = ColorStateList.valueOf(iconColor)
             layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
                 marginEnd = labelGap(sizePx)
             }

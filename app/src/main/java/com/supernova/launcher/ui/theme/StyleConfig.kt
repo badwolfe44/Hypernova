@@ -42,11 +42,15 @@ data class SurfaceStyle(
     val cornerRadii: List<Float>? = null,
     // Minimum contrast: the least tone gap (Contrast) the text keeps
     // from the surface, shading itself to hold it; null = off.
-    val minContrast: Int? = null
+    val minContrast: Int? = null,
+    // The popup menu's Icons colour (#33): its rows' and action icons'
+    // tint. Read for the popup alone (Styles.iconsFor). Missing = default:
+    // the icons wear the text colour, as they always did.
+    val icons: ColorSpec = ColorSpec()
 ) {
     fun isEmpty(): Boolean =
         surface.isDefault && text.isDefault && accent.isDefault &&
-            alpha == null && cornerRadii == null && minContrast == null
+            alpha == null && cornerRadii == null && minContrast == null && icons.isDefault
 }
 
 // The whole per-surface style document, persisted as one JSON pref

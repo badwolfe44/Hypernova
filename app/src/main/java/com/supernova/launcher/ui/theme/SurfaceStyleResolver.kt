@@ -13,7 +13,10 @@ class ResolvedSurface(
     val accent: Int,
     // [topLeft, topRight, bottomRight, bottomLeft] in dp, or null for the
     // surface's built-in shape.
-    val cornerRadiiDp: FloatArray?
+    val cornerRadiiDp: FloatArray?,
+    // The tint of the icons drawn on it: the popup menu's Icons colour
+    // (#33), else the text colour, as the icons always were.
+    val icon: Int = text
 )
 
 class ResolvedStyles(private val surfaces: Map<SurfaceId, ResolvedSurface>) {
@@ -82,6 +85,11 @@ object Styles {
         radii?.takeIf { id == SurfaceId.FOLDER || id == SurfaceId.POPUP }?.let { list ->
             FloatArray(4) { list.getOrElse(it) { 0f } }
         }
+
+    // The Icons colour a surface's style gives its icons, when it is the
+    // popup menu (the only sheet that offers one) and one is set; null
+    // keeps them in the text colour.
+    fun iconsFor(id: SurfaceId, styled: Int?): Int? = styled?.takeIf { id == SurfaceId.POPUP }
 
     // The drawer's text with no text color set: read off the drawer's own
     // color, dark on a light one and light on a dark one whatever the
@@ -153,12 +161,14 @@ object Styles {
                 surfaceBase
             }
             val styledText = colorFor(style.text, palette)
+            val text = autoText(styledText, surfaceBase, alpha, textFor, style.minContrast)
+                ?: Contrast.ensure(styledText ?: defaultText, surfaceBase, style.minContrast)
             return ResolvedSurface(
                 surface = surface,
-                text = autoText(styledText, surfaceBase, alpha, textFor, style.minContrast)
-                    ?: Contrast.ensure(styledText ?: defaultText, surfaceBase, style.minContrast),
+                text = text,
                 accent = colorFor(style.accent, palette) ?: defaultAccent,
-                cornerRadiiDp = radiiFor(id, style.cornerRadii)
+                cornerRadiiDp = radiiFor(id, style.cornerRadii),
+                icon = iconsFor(id, colorFor(style.icons, palette)) ?: text
             )
         }
 

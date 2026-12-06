@@ -65,6 +65,17 @@
                 android:text="@string/style_preview_sample"
                 android:textSize="@dimen/text_body" />
 
+            <!-- The popup menu's sheet alone: an icon in its Icons colour (#33). -->
+            <ImageView
+                android:id="@+id/stripIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="30dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_menu_info"
+                android:visibility="gone" />
+
             <View
                 android:id="@+id/stripAccent"
                 android:layout_width="18dp"
@@ -104,6 +115,16 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/style_slot_accent" />
+
+            <!-- The popup menu's sheet alone (#33). -->
+            <Button
+                android:id="@+id/slotIcons"
+                style="@style/Widget.Supernova.Button.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/style_slot_icons"
+                android:visibility="gone" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <!-- Opacity, then minimum contrast, over the color rows. -->

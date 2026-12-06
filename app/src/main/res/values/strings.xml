@@ -1259,6 +1259,7 @@
     <string name="guest_mode_exit_message">Confirm your screen lock to leave guest mode.</string>
     <string name="guest_mode_empty">None of the picked apps are installed now</string>
     <string name="guest_mode_settings_blocked">Settings are off in guest mode</string>
+    <string name="guest_mode_pin_blocked">Adding to the home screen is off in guest mode</string>
     <!-- Home screen > Layout: a band at the top of the home screen (#128). -->
     <string name="glance_header">At a glance</string>
     <string name="glance_header_summary">The date, your next event and alarm, the battery while it charges and the song playing, in a band at the top of the home screen. Events need calendar access; the song needs notification access</string>

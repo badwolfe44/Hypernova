@@ -3,7 +3,8 @@ package com.supernova.launcher.data
 // Settings > Data and privacy > Clean up leftovers (#108): what is still kept
 // for an app, or a whole profile, that is gone - icons and shortcuts on the
 // home screen, the dock or in folders, widgets with no provider (on the
-// pages, a feed card's featured widget, and an app's pop-up widget, #129),
+// pages, a feed card's featured widget, and an app's pop-up widget, #129;
+// in a widget stack, #130, only the dead ones go while any widget of it lives),
 // the drawer's per-app overrides, hidden-app entries and usage counts. Counted first,
 // then removed after a confirmation and an automatic backup.
 //
@@ -17,8 +18,12 @@ internal object Leftovers {
     data class Found(
         // Dead icons: apps and app shortcuts, not placeholders.
         val icons: Set<String> = emptySet(),
-        // Widgets whose provider is gone.
+        // Widgets whose provider is gone: a stack (#130) when all of its are.
         val widgets: Set<String> = emptySet(),
+        // The dead widgets of stacks that keep a live one, by the stack's
+        // item id: they leave the stack, and the rest stays (as an
+        // uninstall's do, PackageRemoval).
+        val stackWidgets: Map<String, Set<StackedWidget>> = emptyMap(),
         // Feed cards whose featured widget's provider is gone, by card id.
         val cards: Set<String> = emptySet(),
         // App keys ("userSerial/pkg/cls") of the drawer's overrides, hidden
@@ -41,9 +46,12 @@ internal object Leftovers {
         private fun kept(keys: Set<String>, withPlaceholders: Boolean): Set<String> =
             if (withPlaceholders) keys else keys.filterTo(LinkedHashSet()) { appOf(it) !in waitingApps }
 
+        // Every dead widget: the whole items, those in a stack and the cards'.
+        val widgetCount: Int get() = widgets.size + stackWidgets.values.sumOf { it.size } + cards.size
+
         // Everything that goes without the placeholders.
         val total: Int
-            get() = icons.size + widgets.size + cards.size + popups.size + overrides(false).size +
+            get() = icons.size + widgetCount + popups.size + overrides(false).size +
                 hidden(false).size + usage(false).size
 
         val isEmpty: Boolean get() = total == 0 && placeholders.isEmpty()
@@ -75,13 +83,29 @@ internal object Leftovers {
         }
         val placeholders = model.items.filter { it.placeholder }
         val overrides = model.appOverrides.keys.filterTo(LinkedHashSet(), ::keyGone)
+        // Each widget of a stack is asked about as a widget of its own: the
+        // stack goes whole only when every one of them is dead.
+        val widgets = LinkedHashSet<String>()
+        val stackWidgets = LinkedHashMap<String, Set<StackedWidget>>()
+        model.items.filter { it.itemType == ItemType.WIDGET }.forEach { item ->
+            if (!WidgetStacks.isStack(item)) {
+                if (deadWidget(item)) widgets += item.id
+                return@forEach
+            }
+            val members = WidgetStacks.members(item)
+            val dead = members.filterTo(LinkedHashSet()) { deadWidget(WidgetStacks.withMembers(item, listOf(it), 0)) }
+            when {
+                members.all { it in dead } -> widgets += item.id
+                dead.isNotEmpty() -> stackWidgets[item.id] = dead
+            }
+        }
         return Found(
             icons = model.items.filter { item ->
                 val pkg = item.packageName
                 Placeholders.needsApp(item) && !item.placeholder && pkg != null && isGone(pkg, item.userSerial)
             }.mapTo(LinkedHashSet()) { it.id },
-            widgets = model.items.filter { it.itemType == ItemType.WIDGET && deadWidget(it) }
-                .mapTo(LinkedHashSet()) { it.id },
+            widgets = widgets,
+            stackWidgets = stackWidgets,
             cards = model.feedCards.filter { com.supernova.launcher.feed.CardItems.isWidget(it) && deadCard(it) }
                 .mapTo(LinkedHashSet()) { it.id },
             overrides = overrides,
@@ -102,11 +126,22 @@ internal object Leftovers {
     // goes too, unless it holds action chips: then only the widget does.
     fun removed(current: LauncherModel, found: Found, withPlaceholders: Boolean): LauncherModel {
         val goneIds = found.icons + found.widgets
-        val gone = current.items.filter { it.id in goneIds || (withPlaceholders && it.placeholder) }
+        // A stack loses only its dead widgets, the one showing handing over
+        // as an uninstall's does; one with none left goes whole.
+        val stacks = current.items.mapNotNull { item ->
+            val dead = found.stackWidgets[item.id]?.takeIf { item.id !in goneIds } ?: return@mapNotNull null
+            val kept = WidgetStacks.without(item) { it in dead }
+            if (kept === item) null else item to kept
+        }
+        val thinned = stacks.mapNotNull { (item, kept) -> kept?.let { item.id to it } }.toMap()
+        val gone = current.items.filter { it.id in goneIds || (withPlaceholders && it.placeholder) } +
+            stacks.filter { it.second == null }.map { it.first }
         val overrides = found.overrides(withPlaceholders)
         val deadCards = current.feedCards.any { it.id in found.cards }
         val deadPopups = found.popups.any { it in current.appOverrides }
-        if (gone.isEmpty() && !deadCards && !deadPopups && overrides.none { it in current.appOverrides }) return current
+        if (gone.isEmpty() && thinned.isEmpty() && !deadCards && !deadPopups &&
+            overrides.none { it in current.appOverrides }
+        ) return current
         val ids = gone.mapTo(HashSet()) { it.id }
         val touchedFolders = gone.mapNotNullTo(LinkedHashSet()) { it.folderId }
         // An override held only for its pop-up widget goes with it. Its host
@@ -116,7 +151,7 @@ internal object Leftovers {
             .mapValues { (key, edit) -> if (key in found.popups) edit.withoutPopupWidget() else edit }
             .filter { (key, edit) -> key !in found.popups || !edit.isEmpty() }
         var next = current.copy(
-            items = current.items.filterNot { it.id in ids },
+            items = current.items.filterNot { it.id in ids }.map { item -> thinned[item.id] ?: item },
             appOverrides = keptOverrides,
             feedCards = if (deadCards) withoutDeadWidgets(current.feedCards, found.cards) else current.feedCards
         )

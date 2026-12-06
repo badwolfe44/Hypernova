@@ -176,6 +176,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Icons' Apps' original icons (#41), the rest of the style settings
+    // kept.
+    private val originalIcons = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(originalIcons = theirs.originalIcons)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     // App drawer's Pause length (#123), the rest of the style settings kept.
     // The apps picked for it are the user's own list, and stay.
     private val pauseSeconds = { current: LauncherPrefs, source: LauncherPrefs ->
@@ -345,7 +354,7 @@ object PageDefaults {
                 Pref.popupItemsDrawer, Pref.popupActionIcons, Pref.popupNotifications, Pref.popupStyle,
                 Pref.popupGroupShortcuts, Pref.popupCardBg
             ),
-            listOf(iconsGlass, style(SurfaceId.POPUP, radius), greyIcons, popupNotificationLines),
+            listOf(iconsGlass, style(SurfaceId.POPUP, radius), greyIcons, popupNotificationLines, originalIcons),
             customGlass + Pref.styleConfig
         ),
         R.string.gestures to Page(

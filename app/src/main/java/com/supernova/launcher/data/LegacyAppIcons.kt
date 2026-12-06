@@ -31,7 +31,7 @@ class LegacyAppIcons(private val context: Context, private val pm: PackageManage
 
     private fun load(info: LauncherActivityInfo, adaptive: AdaptiveIconDrawable): Drawable? {
         val app = info.applicationInfo
-        val id = iconResource(info).takeIf { it != 0 } ?: return null
+        val id = launcherIconResource(pm, info).takeIf { it != 0 } ?: return null
         val value = TypedValue()
         pm.getResourcesForApplication(app).getValue(id, value, true)
         val resolved = value.string?.toString() ?: return null
@@ -67,22 +67,23 @@ class LegacyAppIcons(private val context: Context, private val pm: PackageManage
         return Found(owners.getValue(entry), entry)
     }
 
-    // The activity's own icon, else its app's, as the launcher entry shows.
-    private fun iconResource(info: LauncherActivityInfo): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            info.activityInfo.iconResource
-        } else {
-            // An app only in another profile isn't visible here: its app icon.
-            runCatching { pm.getActivityInfo(info.componentName, 0).iconResource }.getOrNull()
-                ?: info.applicationInfo.icon
-        }
-
     private class Found(val archive: String?, val entry: String?)
 
     private companion object {
         const val FOUND_APPS = 512
     }
 }
+
+// The icon resource of a launcher entry: the activity's own icon, else its
+// app's, as the entry shows. Also read by OriginalAppIcons.
+internal fun launcherIconResource(pm: PackageManager, info: LauncherActivityInfo): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        info.activityInfo.iconResource
+    } else {
+        // An app only in another profile isn't visible here: its app icon.
+        runCatching { pm.getActivityInfo(info.componentName, 0).iconResource }.getOrNull()
+            ?: info.applicationInfo.icon
+    }
 
 // An app's older bitmap, standing in for its adaptive icon. The adaptive
 // icon is kept: a themed look is drawn from it (its monochrome layer), and

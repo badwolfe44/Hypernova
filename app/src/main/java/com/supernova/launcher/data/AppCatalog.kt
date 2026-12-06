@@ -35,10 +35,9 @@ class AppCatalog(
     private val userManager = context.getSystemService(UserManager::class.java)
     private val pm = context.packageManager
     private val iconRenderer = IconRenderer(context)
-    private val dynamicIcons = DynamicAppIcons(
-        pm,
+    private val iconDensity =
         context.getSystemService(android.app.ActivityManager::class.java).launcherLargeIconDensity
-    )
+    private val dynamicIcons = DynamicAppIcons(pm, iconDensity)
     private var iconShape: IconShape = IconShape.SYSTEM
     // Decoded once per pref change; render never re-parses the JSON.
     private var customShapeSpec: CustomShapeSpec? = null
@@ -57,6 +56,11 @@ class AppCatalog(
     // still comes first: this is only the app's own.
     @Volatile private var legacyIcons: Boolean = false
     private val legacyAppIcons = LegacyAppIcons(context, pm)
+
+    // Apps' original icons (#41, OriginalAppIcons): an app's icon read from
+    // its own package, without the plate a phone's skin adds behind it.
+    @Volatile private var originalIcons: Boolean = false
+    private val originalAppIcons = OriginalAppIcons(pm, iconDensity)
 
     // "Work profile badge" off drops only the work briefcase: a clone or
     // private space app keeps its own badge, which tells it from the main
@@ -353,7 +357,7 @@ class AppCatalog(
         "$DISK_FORMAT|${context.resources.displayMetrics.densityDpi}|$iconShape|${customShapeSpec?.encode()}|" +
             "${iconRenderer.reshapeLegacy}|${iconRenderer.normalizeSize}|${iconRenderer.shadow}|" +
             "${glassSignature(iconRenderer.glass, iconRenderer.customGlass)}|$themedIcons|$legacyIcons|" +
-            "$themedIconsAutogen|${iconPacks.loadedPack()}|$packStamp|${iconPacks.themeKey()}"
+            "$originalIcons|$themedIconsAutogen|${iconPacks.loadedPack()}|$packStamp|${iconPacks.themeKey()}"
 
     // The loaded pack's own install time: an updated pack draws afresh.
     private var packStamp = 0L
@@ -714,11 +718,17 @@ class AppCatalog(
     ): Drawable? = appOwnIcon(packageName, className, user)?.let { themedIcon(it, force) }
 
     // The icon an app ships for its launcher entry: today's date icon for
-    // one that has them (Google Calendar), else its launcher icon - or,
-    // with Older app icons on, the bitmap it shipped before adaptive icons.
+    // one that has them (Google Calendar), else its launcher icon - read
+    // from its own package with Apps' original icons on (#41), skipping the
+    // plate a phone's skin adds, else as the system gives it - or, with
+    // Older app icons on, the bitmap it shipped before adaptive icons. An
+    // icon edit, a pack's icon and the themed look all still come before
+    // this (drawEdited); see OriginalAppIcons for the whole order.
     private fun appOwnIcon(packageName: String, className: String, user: UserHandle): Drawable? {
         val info = resolveActivity(packageName, className, user) ?: return null
-        return dynamicIcons.forDay(info, today()) ?: info.getIcon(0)?.let { icon ->
+        return dynamicIcons.forDay(info, today()) ?: info.getIcon(0)?.let { system ->
+            if (originalIcons) originalAppIcons.iconFor(info, system) else system
+        }?.let { icon ->
             if (legacyIcons && icon is android.graphics.drawable.AdaptiveIconDrawable) {
                 legacyAppIcons.iconFor(info, icon) ?: icon
             } else {
@@ -754,6 +764,13 @@ class AppCatalog(
     fun applyLegacyIcons(value: Boolean) = synchronized(renderLock) {
         if (legacyIcons == value) return
         legacyIcons = value
+        iconCache.evictAll()
+        dominantColors.clear()
+    }
+
+    fun applyOriginalIcons(value: Boolean) = synchronized(renderLock) {
+        if (originalIcons == value) return
+        originalIcons = value
         iconCache.evictAll()
         dominantColors.clear()
     }

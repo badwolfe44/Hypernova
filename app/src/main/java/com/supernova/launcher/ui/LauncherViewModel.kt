@@ -235,6 +235,7 @@ class LauncherViewModel(
     private var appliedShadow: Boolean? = null
     private var appliedWorkBadge: Boolean? = null
     private var appliedLegacyIcons: Boolean? = null
+    private var appliedOriginalIcons: Boolean? = null
     // The icons' glass with Custom's numbers (glassSignature).
     private var appliedGlass: String? = null
     // Themed-icon colors depend on the whole palette, so track a signature.
@@ -318,6 +319,9 @@ class LauncherViewModel(
                 val shadowChanged = prefs.iconShadow != appliedShadow
                 val workBadgeChanged = prefs.workBadge != appliedWorkBadge
                 val legacyIconsChanged = prefs.legacyIcons != appliedLegacyIcons
+                // Apps' original icons (#41), kept in the style settings.
+                val originalIcons = com.supernova.launcher.data.OriginalAppIcons.enabled(prefs)
+                val originalIconsChanged = originalIcons != appliedOriginalIcons
                 val customGlass = com.supernova.launcher.data.CustomGlass.from(prefs)
                 val glass = com.supernova.launcher.data.glassSignature(prefs.iconGlass, customGlass)
                 val glassChanged = glass != appliedGlass
@@ -332,7 +336,7 @@ class LauncherViewModel(
                 val changes = listOf(
                     packChanged, shapeChanged, normalizeChanged, sizeNormalizeChanged, shadowChanged,
                     glassChanged, themedChanged, resolutionChanged, largeResolutionChanged, nightChanged,
-                    workBadgeChanged, legacyIconsChanged
+                    workBadgeChanged, legacyIconsChanged, originalIconsChanged
                 )
                 if (changes.none { it }) return@collect
                 appliedResolution = resolution
@@ -345,6 +349,7 @@ class LauncherViewModel(
                 appliedShadow = prefs.iconShadow
                 appliedWorkBadge = prefs.workBadge
                 appliedLegacyIcons = prefs.legacyIcons
+                appliedOriginalIcons = originalIcons
                 appliedGlass = glass
                 appliedThemedSig = themedSig
                 appliedNight = night
@@ -366,6 +371,7 @@ class LauncherViewModel(
                     if (shadowChanged) catalog.applyIconShadow(prefs.iconShadow)
                     if (workBadgeChanged) catalog.applyWorkBadge(prefs.workBadge)
                     if (legacyIconsChanged) catalog.applyLegacyIcons(prefs.legacyIcons)
+                    if (originalIconsChanged) catalog.applyOriginalIcons(originalIcons)
                     if (glassChanged) {
                         catalog.applyIconGlass(prefs.iconGlass, customGlass)
                     }
@@ -378,7 +384,7 @@ class LauncherViewModel(
                     themedEvicted || nightEvicted || packChanged || shapeChanged || normalizeChanged ||
                         sizeNormalizeChanged || shadowChanged ||
                         glassChanged || resolutionChanged || largeResolutionChanged || workBadgeChanged ||
-                        legacyIconsChanged
+                        legacyIconsChanged || originalIconsChanged
                 }
                 // The first emission is the startup configuration: it applies
                 // it and stops there, leaving the enumeration, the warm and

@@ -185,6 +185,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Icons' popup Notification lines (#32), the rest of the style
+    // settings kept.
+    private val popupNotificationLines = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(popupNotificationLines = theirs.popupNotificationLines)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -324,7 +333,7 @@ object PageDefaults {
                 Pref.popupItemsDrawer, Pref.popupActionIcons, Pref.popupNotifications, Pref.popupStyle,
                 Pref.popupGroupShortcuts, Pref.popupCardBg
             ),
-            listOf(iconsGlass, style(SurfaceId.POPUP, radius), greyIcons),
+            listOf(iconsGlass, style(SurfaceId.POPUP, radius), greyIcons, popupNotificationLines),
             customGlass + Pref.styleConfig
         ),
         R.string.gestures to Page(

@@ -4588,13 +4588,16 @@ class LauncherActivity :
         return menu
     }
 
-    // Up to two notification lines on top of the popup, gated by the pref and
-    // by notification access (previews are empty without the listener).
+    // The app's latest notification lines on top of the popup, as many as
+    // the Notification lines setting asks (#32, 2 unless changed), gated by
+    // the pref and by notification access (previews are empty without the
+    // listener).
     private fun addNotificationRows(menu: SupernovaPopupMenu, packageName: String?, userSerial: Long) {
         packageName ?: return
         if (!viewModel.state.value.prefs.popupNotifications) return
         val user = viewModel.appCatalog().userForSerial(userSerial) ?: Process.myUserHandle()
-        SupernovaNotificationListener.previewsFor(packageName, user.hashCode()).forEach { preview ->
+        val lines = com.supernova.launcher.ui.PopupNotificationLines.lines(viewModel.state.value.prefs)
+        SupernovaNotificationListener.previewsFor(packageName, user.hashCode()).take(lines).forEach { preview ->
             menu.addNotification(preview.title, preview.text) {
                 // The app's own tap intent; a stale one just no-ops.
                 runLogged("open notification") { preview.contentIntent?.let(PendingStarts::send) }

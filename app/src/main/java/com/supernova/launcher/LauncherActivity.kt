@@ -1516,7 +1516,9 @@ class LauncherActivity :
     // favourites are kept in the style settings, so they go in backups.
     private fun setupListHome() {
         binding.listHome.host = object : com.supernova.launcher.ui.ListHomeView.Host {
-            override fun iconFor(app: LaunchableApp) = viewModel.appCatalog().iconFor(app)
+            override fun cachedIcon(app: LaunchableApp) = viewModel.appCatalog().cachedIcon(app)
+            override fun renderIcon(app: LaunchableApp, onReady: (android.graphics.drawable.Drawable?) -> Unit) =
+                com.supernova.launcher.data.IconThread.render(viewModel.appCatalog(), app, onReady)
             override fun launch(app: LaunchableApp, anchor: View) = launchApp(app, anchor)
             override fun openDrawerAt(letter: String) {
                 animateWallpaperZoom(1f)
@@ -1529,13 +1531,19 @@ class LauncherActivity :
         }
     }
 
+    // The list's own favourites writes still on their way to the store.
+    private val listWrites = com.supernova.launcher.ui.ListHome.Writes()
+
+    // One edit of the favourites. The store's copy changes in one read and
+    // write, so quick edits in a row each build on the last; the list's
+    // copy is worked out from the edit before, not from the settings in
+    // hand, which a write reaches only a moment later.
     private fun saveListFavourites(change: (List<String>) -> List<String>) {
-        val config = viewModel.state.value.prefs.styleConfig
-        val keys = com.supernova.launcher.ui.ListHome.favourites(config).orEmpty()
-        viewModel.set(
-            com.supernova.launcher.data.Pref.styleConfig,
-            com.supernova.launcher.ui.ListHome.favouritesInto(config, change(keys))
-        )
+        val stored = com.supernova.launcher.ui.ListHome.favourites(viewModel.state.value.prefs.styleConfig)
+        listWrites.wrote(stored, com.supernova.launcher.ui.ListHome.cleaned(change(listWrites.base(stored).orEmpty())))
+        viewModel.update(com.supernova.launcher.data.Pref.styleConfig) { prefs ->
+            com.supernova.launcher.ui.ListHome.edited(prefs.styleConfig, change)
+        }
     }
 
     // Add apps: every app the drawer shows, the favourites ticked; new
@@ -1543,8 +1551,8 @@ class LauncherActivity :
     private fun showListFavouritesPicker() {
         val apps = viewModel.visibleApps()
         if (apps.isEmpty()) return
-        val keys = com.supernova.launcher.ui.ListHome.favourites(viewModel.state.value.prefs.styleConfig).orEmpty()
-        val favourite = keys.toSet()
+        val stored = com.supernova.launcher.ui.ListHome.favourites(viewModel.state.value.prefs.styleConfig)
+        val favourite = listWrites.base(stored).orEmpty().toSet()
         val checked = apps.map { com.supernova.launcher.ui.ListHome.key(it) in favourite }.toBooleanArray()
         val checklist = com.supernova.launcher.ui.AppChecklist(
             this, apps, checked.copyOf(), viewModel.appCatalog()::iconFor, LaunchableApp::label
@@ -1583,14 +1591,23 @@ class LauncherActivity :
         }
         if (!bindRows) return
         val config = state.prefs.styleConfig
-        val keys = com.supernova.launcher.ui.ListHome.favourites(config)
+        val stored = com.supernova.launcher.ui.ListHome.favourites(config)
+        // An edit's favourites while a later edit's are still on their way:
+        // the rows already show the later ones.
+        if (stored != null && listWrites.stale(stored)) return
+        val keys = stored
             ?: com.supernova.launcher.ui.ListHome.seed(state.model).also { seed ->
                 if (!listHomeSeeded) {
                     listHomeSeeded = true
-                    viewModel.set(
-                        com.supernova.launcher.data.Pref.styleConfig,
-                        com.supernova.launcher.ui.ListHome.favouritesInto(config, seed)
-                    )
+                    listWrites.wrote(null, seed)
+                    // Only if none were chosen in the meantime.
+                    viewModel.update(com.supernova.launcher.data.Pref.styleConfig) { prefs ->
+                        if (com.supernova.launcher.ui.ListHome.favourites(prefs.styleConfig) != null) {
+                            prefs.styleConfig
+                        } else {
+                            com.supernova.launcher.ui.ListHome.favouritesInto(prefs.styleConfig, seed)
+                        }
+                    }
                 }
             }
         list.bind(
@@ -1719,7 +1736,14 @@ class LauncherActivity :
         // The list-style home (#134): its letter strip, its edit mode and a
         // scroll of a long list are its own, read by no home gesture; a
         // swipe past the list's end still opens the drawer or the shade.
-        when (binding.listHome.onHomeTouch(ev)) {
+        // Not under an open feed, which may only have faded the list: the
+        // feed's own swipe to close starts anywhere on it.
+        val listTouch = if (::feed.isInitialized && feed.isOpen) {
+            com.supernova.launcher.ui.ListHomeView.Touch.PASS
+        } else {
+            binding.listHome.onHomeTouch(ev)
+        }
+        when (listTouch) {
             com.supernova.launcher.ui.ListHomeView.Touch.OWN -> return super.dispatchTouchEvent(ev)
             com.supernova.launcher.ui.ListHomeView.Touch.TAKE_OVER -> {
                 drawerPullArmed = false
@@ -1798,7 +1822,8 @@ class LauncherActivity :
 
     private fun pressOnIndicator(rawX: Float, rawY: Float): Boolean {
         val indicator = binding.pageIndicator
-        if (!indicator.touchEnabled) return false
+        // Hidden (the list-style home, #134), it takes no taps.
+        if (!indicator.touchEnabled || !indicator.isShown) return false
         val at = IntArray(2)
         indicator.getLocationOnScreen(at)
         return indicator.takesTouchAt(rawX - at[0], rawY - at[1])
@@ -2011,6 +2036,8 @@ class LauncherActivity :
                 if (child.screenRect().contains(x, y)) return true
             }
         }
+        // A name in the list-style home (#134), as an icon on the page.
+        if (binding.listHome.pressOnItem(rawX, rawY)) return true
         if (binding.dockBar.isShown) {
             for (i in 0 until binding.dockBar.childCount) {
                 val slot = binding.dockBar.getChildAt(i) as? ViewGroup ?: continue
@@ -3098,6 +3125,8 @@ class LauncherActivity :
     // Whether the workspace pager can still move in a direction (+1 = next
     // page). Horizontal edge-swipe gestures fire only when it can't.
     private fun workspaceCanScroll(direction: Int): Boolean {
+        // The list-style home (#134) is one page, its pager hidden.
+        if (binding.listHome.isVisible) return false
         val pages = workspaceAdapter.realPageCount
         if (viewModel.state.value.prefs.infiniteScroll && pages > 1) return true
         val page = workspaceAdapter.realPage(binding.workspacePager.currentItem)

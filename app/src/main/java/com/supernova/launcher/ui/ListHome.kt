@@ -49,7 +49,42 @@ object ListHome {
         StyleConfig.decode(styleConfig).copy(listHomeIcons = on).encode()
 
     fun favouritesInto(styleConfig: String, keys: List<String>): String =
-        StyleConfig.decode(styleConfig).copy(listHomeApps = keys.filter { it.isNotBlank() }.distinct()).encode()
+        StyleConfig.decode(styleConfig).copy(listHomeApps = cleaned(keys)).encode()
+
+    // Favourites as they are kept: none blank, none twice.
+    fun cleaned(keys: List<String>): List<String> = keys.filter { it.isNotBlank() }.distinct()
+
+    // The style settings with one edit made to the favourites they hold.
+    fun edited(styleConfig: String, change: (List<String>) -> List<String>): String =
+        favouritesInto(styleConfig, change(favourites(styleConfig).orEmpty()))
+
+    // The list's own favourites writes on their way to the store, in the
+    // order made: the favourites before the first, then each one's. Each
+    // edit builds on the one before it (base), as the store's copy does,
+    // and until the last one's favourites come back those of the stages
+    // before it are stale, the rows already showing the later ones.
+    // Favourites that are none of these (changed from elsewhere) end the
+    // wait and show as they are.
+    class Writes {
+        private val ahead = ArrayDeque<List<String>?>()
+
+        fun base(stored: List<String>?): List<String>? = if (ahead.isEmpty()) stored else ahead.last()
+
+        fun wrote(stored: List<String>?, keys: List<String>) {
+            if (ahead.isEmpty()) ahead.addLast(stored)
+            ahead.addLast(keys)
+        }
+
+        fun stale(stored: List<String>?): Boolean {
+            val at = ahead.lastIndexOf(stored)
+            if (at < 0 || at == ahead.lastIndex) {
+                ahead.clear()
+                return false
+            }
+            repeat(at) { ahead.removeFirst() }
+            return true
+        }
+    }
 
     // An app's key, as the hidden-apps list keys it: one per launchable
     // activity and profile.

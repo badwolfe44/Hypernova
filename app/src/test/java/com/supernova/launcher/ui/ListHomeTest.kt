@@ -201,4 +201,54 @@ class ListHomeTest {
         assertEquals(on, PageDefaults.applied(afterReset, home, on))
         assertFalse(PageDefaults.atDefaults(on, home, defaults))
     }
+
+    // Edits in a row are each made to the stored favourites as they then
+    // are, so a second one never undoes the first; style settings written
+    // before the list read as none chosen.
+    @Test
+    fun anEditIsMadeToTheStoredFavourites() {
+        val older = """{"surfaces":{"DOCK":{"alpha":0.5}}}"""
+        val first = ListHome.edited(older) { it + listOf("0/a/b", "0/c/d", "0/e/f") }
+        assertEquals(listOf("0/a/b", "0/c/d", "0/e/f"), ListHome.favourites(first))
+        assertEquals(0.5f, StyleConfig.decode(first).styleFor(SurfaceId.DOCK).alpha)
+        val second = ListHome.edited(ListHome.edited(first) { it - "0/a/b" }) { it - "0/c/d" }
+        assertEquals(listOf("0/e/f"), ListHome.favourites(second))
+        assertEquals(listOf("0/a/b"), ListHome.cleaned(listOf("0/a/b", " ", "0/a/b")))
+    }
+
+    // The list's own writes: each builds on the last, the stages before
+    // the last are stale, and anything else ends the wait.
+    @Test
+    fun theListsWritesSkipStagesTheyHavePassed() {
+        val writes = ListHome.Writes()
+        val stored = listOf("a", "b", "c")
+        assertEquals(stored, writes.base(stored))
+        assertFalse(writes.stale(stored))
+
+        writes.wrote(stored, listOf("b", "c"))
+        assertEquals(listOf("b", "c"), writes.base(stored))
+        writes.wrote(stored, listOf("c"))
+        assertEquals(listOf("c"), writes.base(stored))
+        // Nothing landed yet, then the first write: both stale.
+        assertTrue(writes.stale(stored))
+        assertTrue(writes.stale(listOf("b", "c")))
+        // The last one: the wait is over.
+        assertFalse(writes.stale(listOf("c")))
+        assertEquals(listOf("x"), writes.base(listOf("x")))
+
+        // Changed from elsewhere meanwhile: shown as it is.
+        writes.wrote(listOf("c"), listOf("c", "d"))
+        assertFalse(writes.stale(listOf("z")))
+        assertEquals(listOf("z"), writes.base(listOf("z")))
+
+        // An edit that changed nothing ends the wait at once.
+        writes.wrote(listOf("c"), listOf("c"))
+        assertFalse(writes.stale(listOf("c")))
+
+        // The first favourites (none stored yet) are the base of an edit
+        // made before they land.
+        writes.wrote(null, listOf("s", "t"))
+        assertEquals(listOf("s", "t"), writes.base(null))
+        assertFalse(writes.stale(listOf("s", "t")))
+    }
 }

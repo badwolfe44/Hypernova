@@ -48,7 +48,10 @@ class ListHomeView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
 
     interface Host {
-        fun iconFor(app: LaunchableApp): Drawable?
+        // An app's icon if already rendered; never renders (main thread).
+        fun cachedIcon(app: LaunchableApp): Drawable?
+        // A missing icon rendered off the main thread, handed back on it.
+        fun renderIcon(app: LaunchableApp, onReady: (Drawable?) -> Unit)
         fun launch(app: LaunchableApp, anchor: View)
         fun openDrawerAt(letter: String)
         // The shown favourites' keys in their new order.
@@ -148,12 +151,20 @@ class ListHomeView @JvmOverloads constructor(
     // The whole list changes at once and it is short.
     @SuppressLint("NotifyDataSetChanged")
     fun bind(apps: List<LaunchableApp>, prefs: LauncherPrefs, iconGeneration: Int) {
+        // Not under a row being dragged: the latest waits for its drop.
+        if (dragging) {
+            deferredBind = { bind(apps, prefs, iconGeneration) }
+            return
+        }
         val showIcons = ListHome.icons(prefs)
         val key = listOf(
             apps, showIcons, iconGeneration, prefs.labelColor, prefs.labelFont, prefs.labelConfig, prefs.labelShadow
         )
         if (key == boundKey) return
+        // The rows' own edit coming back from the store: they show it already.
+        val sameLook = boundKey?.drop(1) == key.drop(1)
         boundKey = key
+        if (sameLook && apps == rows.apps) return
         this.prefs = prefs
         textColor = LabelStyler.parseColor(prefs.labelColor, context.getColor(R.color.onWallpaper))
         rows.apps = apps.toMutableList()
@@ -277,6 +288,14 @@ class ListHomeView @JvmOverloads constructor(
     private val hitRect = Rect()
     private val hitAt = IntArray(2)
 
+    // A press on a name (or the empty list's Add apps): a home double tap
+    // there doesn't count, as on an icon.
+    fun pressOnItem(rawX: Float, rawY: Float): Boolean {
+        if (!isShown) return false
+        if (emptyAdd.isShown && hit(emptyAdd, rawX, rawY)) return true
+        return (0 until list.childCount).any { hit(list.getChildAt(it), rawX, rawY) }
+    }
+
     private fun hit(view: View, rawX: Float, rawY: Float): Boolean {
         if (!view.isShown) return false
         view.getLocationOnScreen(hitAt)
@@ -339,7 +358,7 @@ class ListHomeView @JvmOverloads constructor(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(ROW_MIN_DP)
-                setPadding(dp(SIDE_DP), 0, dp(4), 0)
+                setPaddingRelative(dp(SIDE_DP), 0, dp(4), 0)
                 isFocusable = true
                 background = ripple(context, borderless = false)
                 addView(remove, LinearLayout.LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP)))
@@ -373,7 +392,7 @@ class ListHomeView @JvmOverloads constructor(
             holder.remove.imageTintList = tint
             holder.handle.imageTintList = tint
             holder.icon.visibility = if (showIcons) View.VISIBLE else View.GONE
-            holder.icon.setImageDrawable(if (showIcons) host?.iconFor(app) else null)
+            bindIcon(holder.icon, app)
             holder.remove.visibility = if (isEditing) View.VISIBLE else View.GONE
             holder.handle.visibility = if (isEditing) View.VISIBLE else View.GONE
             holder.row.contentDescription = app.label
@@ -391,6 +410,31 @@ class ListHomeView @JvmOverloads constructor(
                 }
             }
             ViewCompat.setAccessibilityDelegate(row, RowActions(holder))
+        }
+    }
+
+    // A bind never renders an icon, as the drawer's doesn't (#277): a cached
+    // one shows at once, a missing one renders on the icon thread and lands
+    // if the row still shows that app.
+    private fun bindIcon(view: ImageView, app: LaunchableApp) {
+        if (!rows.showIcons) {
+            view.setTag(R.id.tag_icon_app, null)
+            view.setImageDrawable(null)
+            return
+        }
+        val host = host ?: return
+        val key = ListHome.key(app)
+        val cached = host.cachedIcon(app)
+        // Until a missing one lands the row keeps its app's last icon (an
+        // icon setting changed), or none (recycled from another app).
+        if (cached == null && view.getTag(R.id.tag_icon_app) != key) view.setImageDrawable(null)
+        view.setTag(R.id.tag_icon_app, key)
+        if (cached != null) {
+            view.setImageDrawable(cached)
+            return
+        }
+        host.renderIcon(app) { icon ->
+            if (view.getTag(R.id.tag_icon_app) == key) view.setImageDrawable(host.cachedIcon(app) ?: icon)
         }
     }
 
@@ -430,10 +474,19 @@ class ListHomeView @JvmOverloads constructor(
             AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, context.getString(label))
     }
 
+    // A row is being dragged, and the bind that came meanwhile.
+    private var dragging = false
+    private var deferredBind: (() -> Unit)? = null
+
     // Up and down in edit mode, by a long-press or the handle; the new
     // order is saved as the row is let go.
     private inner class Reorder : ItemTouchHelper.Callback() {
         private var moved = false
+
+        override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+            super.onSelectedChanged(viewHolder, actionState)
+            if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) dragging = true
+        }
 
         override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
             if (isEditing) makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) else 0
@@ -460,7 +513,14 @@ class ListHomeView @JvmOverloads constructor(
 
         override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
             super.clearView(recyclerView, viewHolder)
-            if (!moved) return
+            dragging = false
+            val waiting = deferredBind
+            deferredBind = null
+            // Moved, the new order's write brings the latest back.
+            if (!moved) {
+                waiting?.invoke()
+                return
+            }
             moved = false
             host?.saveOrder(rows.apps.map(ListHome::key))
         }

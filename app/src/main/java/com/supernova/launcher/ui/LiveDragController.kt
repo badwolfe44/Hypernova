@@ -1221,6 +1221,9 @@ class LiveDragController(
         // Nor does a shortcut row from the add sheet.
         val dockable = activeDragPayload?.let(::dockable) != false
         if (dockable) dockHit(x, y)?.let { return it }
+        // The list-style home (#134) hides the pages, keeping their layout:
+        // nothing is let go on a page that can't be seen.
+        if (!binding.workspacePager.isVisible) return DragTarget.None
         binding.workspacePager.currentWorkspaceCanvas()?.let { canvas ->
             val page = canvas.getTag(R.id.tag_page) as? Int ?: return@let
             val rect = canvas.screenRect().apply { offset(-pageSlideX(canvas), 0) }
@@ -1434,7 +1437,8 @@ class LiveDragController(
     }
 
     private fun flipPageForDrag(direction: Int): Boolean {
-        if (direction == 0) return false
+        // Hidden pages (the list-style home, #134) are never turned.
+        if (direction == 0 || !binding.workspacePager.isVisible) return false
         val pager = binding.workspacePager
         val adapter = host.workspaceAdapter
         val next = pager.currentItem + direction

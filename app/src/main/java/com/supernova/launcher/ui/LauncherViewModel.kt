@@ -1559,6 +1559,11 @@ class LauncherViewModel(
 
     fun upsertFeedCard(card: com.supernova.launcher.feed.FeedCard) = persist { repository.upsertFeedCard(card) }
 
+    fun updateFeedCard(
+        cardId: String,
+        transform: (com.supernova.launcher.feed.FeedCard) -> com.supernova.launcher.feed.FeedCard
+    ) = persist { repository.updateFeedCard(cardId, transform) }
+
     fun removeFeedCard(cardId: String) = persist { repository.removeFeedCard(cardId) }
 
     fun restoreFeedCard(card: com.supernova.launcher.feed.FeedCard, index: Int) =

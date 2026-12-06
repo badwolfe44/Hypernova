@@ -1816,6 +1816,7 @@
     <string name="card_note_full">This checklist is full: clear some items first</string>
     <string name="card_note_done">Done</string>
     <string name="card_note_saved_hint">Changes are saved as you type</string>
+    <string name="card_note_editor_hint">Kept when you save the card</string>
     <string name="card_notes_summary_text">Note</string>
     <string name="card_notes_summary_empty">Empty note</string>
     <plurals name="card_notes_items_summary">

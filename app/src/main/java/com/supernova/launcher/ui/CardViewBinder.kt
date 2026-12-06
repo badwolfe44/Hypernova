@@ -56,9 +56,10 @@ class CardViewBinder(
         // none (the editor's preview).
         val onNote: ((FeedCard) -> Unit)? = null,
         // A notes card's checklist item ticked or unticked on the card: its
-        // place in the stored list, and the item as shown. Null for none
-        // (the editor's preview), where the boxes only show.
-        val onNoteTick: ((FeedCard, Int, com.supernova.launcher.feed.CardCheckItem) -> Unit)? = null,
+        // place in the stored list, the item as shown, and whether the box
+        // is now ticked. Null for none (the editor's preview), where the
+        // boxes only show.
+        val onNoteTick: ((FeedCard, Int, com.supernova.launcher.feed.CardCheckItem, Boolean) -> Unit)? = null,
         // A quick toggles card's button tapped: the flashlight, or a panel.
         // Null for none (the editor's preview), where the buttons only show.
         val onToggle: ((com.supernova.launcher.feed.QuickToggle, View) -> Unit)? = null
@@ -541,7 +542,7 @@ class CardViewBinder(
                     minHeight = context.dp(PLACE_ROW_MIN_DP)
                     if (item.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
                     if (onTick != null) {
-                        setOnClickListener { onTick(card, index, item) }
+                        setOnClickListener { onTick(card, index, item, isChecked) }
                     } else {
                         isClickable = false
                         isFocusable = false

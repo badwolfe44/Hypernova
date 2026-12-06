@@ -48,15 +48,16 @@ object CardNotes {
     // The card with this note on it, cleaned.
     fun withNote(card: FeedCard, note: CardNote): FeedCard = card.copy(note = cleaned(note))
 
-    // One item ticked or unticked from the card: the one at index when it
-    // is still that item, else the first equal to it; the card as it was
-    // when that one is no longer on it.
-    fun toggled(card: FeedCard, index: Int, item: CardCheckItem): FeedCard {
+    // One item ticked (done) or unticked from the card: the one at index
+    // when it still has that text, else the first with it; the card as it
+    // was when that one is no longer on it. The box's new state is set, not
+    // flipped, so two quick taps on one box end where the box shows.
+    fun ticked(card: FeedCard, index: Int, item: CardCheckItem, done: Boolean): FeedCard {
         val items = of(card).items
-        val at = if (items.getOrNull(index) == item) index else items.indexOf(item)
+        val at = if (items.getOrNull(index)?.text == item.text) index else items.indexOfFirst { it.text == item.text }
         if (at < 0) return card
         val list = items.toMutableList()
-        list[at] = item.copy(done = !item.done)
+        list[at] = list[at].copy(done = done)
         return card.copy(note = of(card).copy(items = list))
     }
 

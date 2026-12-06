@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A notes card's note: its title, the note itself, then the checklist
      (a tick box, the item, an x to remove it) and Add item. Changes save as
-     they are typed; Clear ticked items stands on the left, Done closes. -->
+     they are typed (from the card editor, with the card's Save, and the
+     line under the title says which); Clear ticked items stands on the
+     left, Done closes. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -18,6 +20,7 @@
         android:maxLines="1" />
 
     <TextView
+        android:id="@+id/noteSavedHint"
         style="@style/SheetRowSubtitle"
         android:paddingHorizontal="@dimen/space_ml"
         android:text="@string/card_note_saved_hint" />

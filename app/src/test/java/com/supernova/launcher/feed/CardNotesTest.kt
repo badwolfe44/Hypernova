@@ -78,14 +78,26 @@ class CardNotesTest {
     @Test
     fun aTickFromTheCard() {
         val card = FeedCard.newNotesCard("n").copy(note = CardNote("List", listOf(milk, bread, eggs)))
-        val ticked = CardNotes.toggled(card, 0, milk)
+        val ticked = CardNotes.ticked(card, 0, milk, done = true)
         assertEquals(listOf(milk.copy(done = true), bread, eggs), ticked.note?.items)
         assertEquals("List", ticked.note?.text)
-        assertEquals(listOf(milk, bread.copy(done = false), eggs), CardNotes.toggled(card, 1, bread).note?.items)
+        assertEquals(listOf(milk, bread.copy(done = false), eggs), CardNotes.ticked(card, 1, bread, done = false).note?.items)
         // The list moved on meanwhile: the item is found where it now is.
-        assertEquals(listOf(milk, bread, eggs.copy(done = true)), CardNotes.toggled(card, 0, eggs).note?.items)
+        assertEquals(listOf(milk, bread, eggs.copy(done = true)), CardNotes.ticked(card, 0, eggs, done = true).note?.items)
         // No longer on the card: nothing changes.
-        assertSame(card, CardNotes.toggled(card, 0, CardCheckItem("Gone")))
+        assertSame(card, CardNotes.ticked(card, 0, CardCheckItem("Gone"), done = true))
+    }
+
+    @Test
+    fun quickTicksEachBuildOnTheLast() {
+        val card = FeedCard.newNotesCard("n").copy(note = CardNote("List", listOf(milk, eggs)))
+        // Two boxes, both tapped from the same shown card: both stay ticked.
+        val both = CardNotes.ticked(CardNotes.ticked(card, 0, milk, done = true), 1, eggs, done = true)
+        assertEquals(listOf(milk.copy(done = true), eggs.copy(done = true)), both.note?.items)
+        // One box tapped twice from the same shown item: it ends unticked,
+        // as the box shows, not ticked twice.
+        val twice = CardNotes.ticked(CardNotes.ticked(card, 0, milk, done = true), 0, milk, done = false)
+        assertEquals(listOf(milk, eggs), twice.note?.items)
     }
 
     @Test

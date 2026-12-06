@@ -953,8 +953,13 @@ class AppCatalog(
 
     private fun unlaunchableAppIcon(packageName: String, userSerial: Long): Drawable? {
         val user = userForSerial(userSerial) ?: return null
-        return runCatching { launcherApps.getApplicationInfo(packageName, 0, user).loadIcon(pm) }
-            .getOrNull()
+        // Apps' original icons (#41) skips the skin's plate here too, as
+        // for the launchable apps beside it in the sheet.
+        return runCatching {
+            val info = launcherApps.getApplicationInfo(packageName, 0, user)
+            val system = info.loadIcon(pm)
+            if (originalIcons) originalAppIcons.iconFor(info, system) else system
+        }.getOrNull()
             ?.let { raw ->
                 val rendered = renderThemedDrawable(raw) ?: raw
                 runCatching { badged(rendered, user) }.getOrDefault(rendered)

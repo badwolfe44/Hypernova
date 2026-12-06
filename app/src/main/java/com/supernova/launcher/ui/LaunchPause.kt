@@ -35,6 +35,12 @@ object LaunchPause {
 
     fun seconds(prefs: LauncherPrefs): Int = seconds(prefs.styleConfig)
 
+    // The name the pause shows: the user's rename, else the app's label, else
+    // the catalogue's (a gesture's or swipe's app carries no label of its
+    // own, and "A moment before " read as a blank).
+    fun title(customLabel: String?, label: String, catalogLabel: () -> String): String =
+        customLabel ?: label.ifBlank(catalogLabel)
+
     // The style settings' text with the length set, all else kept.
     fun into(styleConfig: String, seconds: Int): String =
         StyleConfig.decode(styleConfig).copy(pauseSeconds = seconds.coerceIn(MIN_SECONDS, MAX_SECONDS)).encode()

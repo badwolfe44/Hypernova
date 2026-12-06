@@ -2485,6 +2485,21 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.legacyIcons, it) },
                     subtitle = R.string.legacy_icons_summary
                 ),
+                // Each app's icon read from its own package, without the
+                // plate a phone's skin adds (#41). Kept in the style
+                // settings, as LauncherPrefs has no room left
+                // (OriginalAppIcons).
+                SettingItem.Toggle(
+                    R.string.original_icons,
+                    get = { com.supernova.launcher.data.OriginalAppIcons.enabled(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.data.OriginalAppIcons.into(viewModel.state.value.prefs.styleConfig, it)
+                        )
+                    },
+                    subtitle = R.string.original_icons_summary
+                ).searchableBy(R.string.original_icons_keywords),
                 SettingItem.Toggle(
                     R.string.icon_swipe_indicator,
                     get = { it.iconSwipeIndicator },

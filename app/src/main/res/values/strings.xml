@@ -422,6 +422,9 @@
     <string name="work_badge_summary">The small briefcase on the icons of work apps</string>
     <string name="icon_shadow">Icon shadow</string>
     <string name="legacy_icons">Older app icons</string>
+    <string name="original_icons">Apps\' original icons</string>
+    <string name="original_icons_summary">Skip the plate your phone\'s skin adds behind app icons. Icon packs and themed icons come first</string>
+    <string name="original_icons_keywords">samsung one ui xiaomi miui hyperos plate squircle frame background border system icon theme bypass skin</string>
     <string name="legacy_icons_summary">Use the icon an app drew before adaptive icons, as it is, when it still includes one. Icon packs and themed icons come first</string>
     <string name="icon_glass">Glass background</string>
     <string name="icon_glass_frosted">Frosted</string>

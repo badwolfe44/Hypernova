@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import com.supernova.launcher.runLogged
+import com.supernova.launcher.ui.WallpaperScrollMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +43,15 @@ import kotlin.math.min
 // The folder is reached only through the grant the system's folder picker
 // gave, kept with takePersistableUriPermission; setting the wallpaper uses
 // the SET_WALLPAPER permission Image from files already has.
-class WallpaperRotator(private val context: Context) {
+//
+// The settings and the layout are read only for where the home page sits
+// across a scrolling wallpaper, so a picture set on the home screen has
+// width to scroll across as Image from files gives it.
+class WallpaperRotator(
+    private val context: Context,
+    private val repository: LauncherRepository,
+    private val preferences: LauncherPreferences
+) {
 
     // The app's own scope: a change runs to the end when the screen that
     // asked for it goes.
@@ -116,7 +125,7 @@ class WallpaperRotator(private val context: Context) {
             // A folder gone or empty is said under the row, not noted in the
             // crash log: it would be again at every hourly retry.
             val failure = try {
-                set = setNext(state)
+                set = setNext(state, homeOffset())
                 null
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -138,7 +147,8 @@ class WallpaperRotator(private val context: Context) {
                 // A folder changed while this one was being read keeps its
                 // fresh start.
                 if (it[WallpaperRotation.Keys.folder] == state.folder) {
-                    WallpaperRotation.writeOutcome(it, now, outcome, set, message)
+                    val passed = (failure as? NoImages)?.passed.orEmpty()
+                    WallpaperRotation.writeOutcome(it, now, outcome, set, message, passed)
                 }
             }
         } finally {
@@ -148,11 +158,28 @@ class WallpaperRotator(private val context: Context) {
 
     private open class Expected(message: String, cause: Throwable? = null) : Exception(message, cause)
     private class FolderGone(cause: Throwable? = null) : Expected("folder no longer available", cause)
-    private class NoImages : Expected("no picture could be opened")
+
+    // `passed`: the last name an In order try passed over, which the next
+    // goes on beyond (WallpaperRotation.passedTo); empty for Shuffle.
+    private class NoImages(val passed: String) : Expected("no picture could be opened")
+
+    // Where the home page sits across the wallpaper (0..1) while the home
+    // screen scrolls it, as the launcher works it out for Image from files;
+    // null when it doesn't scroll.
+    private suspend fun homeOffset(): Float? {
+        val mode = WallpaperScrollMode.fromPrefs(preferences.flow.first())
+        if (mode == WallpaperScrollMode.OFF) return null
+        val model = repository.modelFlow.first()
+        // The pages the home screen shows: as many as the layout says, and
+        // never fewer than reach its last item.
+        val itemPages = model.items.filter { it.container == ContainerType.WORKSPACE }.maxOfOrNull { it.page + 1 } ?: 1
+        val pages = max(1, max(model.pageCount, itemPages))
+        return mode.offset(model.defaultPage.coerceIn(0, pages - 1).toFloat(), pages)
+    }
 
     // Sets the next picture that opens and gives its name. A file that
     // can't be read as a picture is passed over for the next.
-    private fun setNext(state: WallpaperRotation): String {
+    private fun setNext(state: WallpaperRotation, homeOffset: Float?): String {
         val tree = state.folder.toUri()
         val resolver = context.contentResolver
         val granted = resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission }
@@ -166,13 +193,16 @@ class WallpaperRotator(private val context: Context) {
         val manager = WallpaperManager.getInstance(context)
         check(manager.isSetWallpaperAllowed) { "setting the wallpaper is not allowed" }
         val (width, height) = screenSize()
-        val tries = WallpaperRotation.candidates(files.map { it.name }, state.order, state.lastFile)
-            .take(WallpaperRotation.MAX_TRIES)
+        val tries = WallpaperRotation.candidates(
+            files.map { it.name }, state.order, state.lastFile, from = state.passedTo
+        ).take(WallpaperRotation.MAX_TRIES)
+        // Scrolling reaches only the home screen's piece.
+        val offset = homeOffset?.takeIf { state.target != RotationTarget.LOCK }
         for (name in tries) {
             val id = ids[name] ?: continue
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-            val bitmap = try {
-                decode(uri, width, height)
+            val pieces = try {
+                pieces(uri, width, height, state.target, offset)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (unreadable: Exception) {
@@ -180,14 +210,52 @@ class WallpaperRotator(private val context: Context) {
             } catch (tooLarge: OutOfMemoryError) {
                 continue
             }
+            // The home screen's piece first, as Image from files sets them:
+            // it is the larger, the likelier to fail, and a failure then
+            // leaves the lock screen as it was (B156).
             try {
-                manager.setBitmap(bitmap, null, true, flags(state.target))
+                for ((flags, bitmap) in pieces) manager.setBitmap(bitmap, null, true, flags)
             } finally {
-                bitmap.recycle()
+                pieces.forEach { it.second.recycle() }
             }
             return name
         }
-        throw NoImages()
+        val passed = if (state.order == RotationOrder.IN_ORDER) tries.lastOrNull().orEmpty() else ""
+        throw NoImages(passed)
+    }
+
+    // The picture cut for where it goes, with the flags for each piece: one
+    // piece, framed to the screen, unless a scrolling home screen gets the
+    // picture beyond that too, when the lock screen (for Home and lock
+    // screen) gets just the framed part, as Image from files gives them.
+    private fun pieces(
+        uri: Uri,
+        width: Int,
+        height: Int,
+        target: RotationTarget,
+        homeOffset: Float?
+    ): List<Pair<Int, Bitmap>> {
+        val decoded = decode(uri, width, height)
+        val pieces = mutableListOf<Pair<Int, Bitmap>>()
+        try {
+            val framed = WallpaperRotation.coverCrop(decoded.width, decoded.height, width, height)
+            val scale = width.toFloat() / framed.width
+            val home = homeOffset?.let {
+                WallpaperRotation.widenForScrolling(framed, decoded.width, decoded.height, it)
+            } ?: framed
+            if (home == framed) {
+                pieces += flags(target) to cut(decoded, framed, scale)
+            } else {
+                pieces += WallpaperManager.FLAG_SYSTEM to cut(decoded, home, scale)
+                if (target == RotationTarget.BOTH) pieces += WallpaperManager.FLAG_LOCK to cut(decoded, framed, scale)
+            }
+        } catch (failure: Throwable) {
+            pieces.forEach { if (it.second !== decoded) it.second.recycle() }
+            decoded.recycle()
+            throw failure
+        }
+        if (pieces.none { it.second === decoded }) decoded.recycle()
+        return pieces
     }
 
     private fun flags(target: RotationTarget): Int = when (target) {
@@ -218,19 +286,18 @@ class WallpaperRotator(private val context: Context) {
 
     private class FolderImage(val name: String, val id: String)
 
-    // The picture decoded no larger than it needs to be to cover the
-    // screen, its middle cut to the screen's shape and scaled to its size.
-    private fun decode(uri: Uri, width: Int, height: Int): Bitmap {
-        val decoded = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+    // The picture decoded no larger than it needs to be to cover the screen.
+    private fun decode(uri: Uri, width: Int, height: Int): Bitmap =
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetSampleSize(WallpaperRotation.sampleSize(info.size.width, info.size.height, width, height))
         }
-        val crop = WallpaperRotation.coverCrop(decoded.width, decoded.height, width, height)
-        val scale = width.toFloat() / crop.width
+
+    // A part of the decoded picture at `scale`: the framed part's to the
+    // screen's width, so the framed part comes out at the screen's size.
+    private fun cut(decoded: Bitmap, crop: WallpaperRotation.Crop, scale: Float): Bitmap {
         val matrix = Matrix().apply { setScale(scale, scale) }
-        val framed = Bitmap.createBitmap(decoded, crop.left, crop.top, crop.width, crop.height, matrix, true)
-        if (framed !== decoded) decoded.recycle()
-        return framed
+        return Bitmap.createBitmap(decoded, crop.left, crop.top, crop.width, crop.height, matrix, true)
     }
 
     // The screen's full size, upright on a phone, whichever way it is held

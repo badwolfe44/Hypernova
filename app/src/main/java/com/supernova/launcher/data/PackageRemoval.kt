@@ -24,7 +24,10 @@ internal object PackageRemoval {
                 ItemType.FOLDER -> false
             }
         }
-        if (removed.isEmpty()) return current
+        // With no icon of it anywhere its overrides stay, as they always
+        // have, but a pop-up widget it had (#129) goes: the system has
+        // dropped the widget, and the id is given back.
+        if (removed.isEmpty()) return withoutPopupWidgets(current, "$userSerial/$packageName/")
         val removedIds = removed.mapTo(HashSet()) { it.id }
         val touchedFolders = removed.mapNotNullTo(LinkedHashSet()) { it.folderId }
 
@@ -42,5 +45,16 @@ internal object PackageRemoval {
         // Any other folder found empty goes too, as it always has, and so
         // does one that held nothing but such folders.
         return next.copy(items = NestedFolders.withEmptyFoldersRemoved(next.items))
+    }
+
+    private fun withoutPopupWidgets(current: LauncherModel, keyPrefix: String): LauncherModel {
+        val held = current.appOverrides.filter { (key, edit) ->
+            key.startsWith(keyPrefix) && (edit.popupWidgetProvider != null || edit.popupWidgetId != null)
+        }
+        if (held.isEmpty()) return current
+        val cleared = held.mapValues { it.value.withoutPopupWidget() }
+        return current.copy(
+            appOverrides = (current.appOverrides + cleared).filter { (key, edit) -> key !in held || !edit.isEmpty() }
+        )
     }
 }

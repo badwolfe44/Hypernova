@@ -37,6 +37,14 @@ internal object RestoredWidgets {
             },
             feedCards = model.feedCards.map { card ->
                 card.copy(appWidgetId = remap(card.appWidgetId, card.widgetProvider))
+            },
+            // An app's pop-up widget (#129) follows the map too.
+            appOverrides = model.appOverrides.mapValues { (_, edit) ->
+                if (edit.popupWidgetId == null) {
+                    edit
+                } else {
+                    edit.copy(popupWidgetId = remap(edit.popupWidgetId, edit.popupWidgetProvider))
+                }
             }
         )
     }
@@ -56,6 +64,12 @@ internal object RestoredWidgets {
         feedCards = model.feedCards.map { card ->
             val id = card.appWidgetId
             if (id != null && !widgetBound(id, card.widgetProvider)) card.copy(appWidgetId = null) else card
+        },
+        // An app's pop-up widget (#129) keeps its provider, the backup's
+        // reference to it, and binds a new id on its next swipe.
+        appOverrides = model.appOverrides.mapValues { (_, edit) ->
+            val id = edit.popupWidgetId
+            if (id != null && !widgetBound(id, edit.popupWidgetProvider)) edit.copy(popupWidgetId = null) else edit
         }
     )
 }

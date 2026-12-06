@@ -426,8 +426,9 @@ class LauncherViewModel(
                 preferences.markSmartFoldersFirstPassDone()
             }
         }
+        watchPopupWidgetIds()
         viewModelScope.launch {
-            repository.modelFlow.map { it.appOverrides }.distinctUntilChanged().collect { overrides ->
+            repository.modelFlow.map(::iconOverrides).distinctUntilChanged().collect { overrides ->
                 withContext(Dispatchers.Default) { catalog.applyOverrides(overrides) }
                 // A name the user gave is found by its Latin form too.
                 launch(Dispatchers.Default) {
@@ -714,9 +715,13 @@ class LauncherViewModel(
             preferences.launchKeys(),
             gone,
             { item -> dead(item.appWidgetId, item.widgetProvider, item.userSerial) },
+            // An app's pop-up widget (#129) is its app's profile's.
+            deadPopup = { key, edit ->
+                dead(edit.popupWidgetId, edit.popupWidgetProvider, key.substringBefore('/').toLongOrNull() ?: 0L)
+            },
             // A card's widget keeps no profile: it is the launcher's own
             // user's, as its rebind after a restore takes it to be.
-            { card -> dead(card.appWidgetId, card.widgetProvider, 0L) }
+            deadCard = { card -> dead(card.appWidgetId, card.widgetProvider, 0L) }
         )
     }
 
@@ -1286,7 +1291,57 @@ class LauncherViewModel(
         val searchBarWidget = preferences.snapshot().searchBarWidgetId
         return (model.items.mapNotNull { it.appWidgetId } +
             model.feedCards.mapNotNull { it.appWidgetId } +
+            com.supernova.launcher.data.PopupWidgets.ids(model) +
             listOfNotNull(searchBarWidget.takeIf { it != 0 })).toSet()
+    }
+
+    // Widget pop-ups from icons (#129): the app's choice, kept on its drawer
+    // entry's override whichever icon of it was swiped.
+    fun popupWidgetOf(appKey: String): AppOverride? = state.value.model.appOverrides[appKey]
+
+    fun setPopupWidget(appKey: String, appWidgetId: Int, provider: String) = persist {
+        repository.setAppOverride(appKey) { com.supernova.launcher.data.PopupWidgets.picked(it, appWidgetId, provider) }
+    }
+
+    // The choice cleared: the next swipe asks again. The id is given back
+    // as the layout lets go of it (watchPopupWidgetIds).
+    fun clearPopupWidget(appKey: String) = persist {
+        repository.setAppOverride(appKey) { it.withoutPopupWidget() }
+    }
+
+    // The overrides as icons and names read them: a pop-up widget picked or
+    // bound again (#129) changes no icon.
+    private fun iconOverrides(model: com.supernova.launcher.data.LauncherModel): Map<String, AppOverride> =
+        model.appOverrides.mapValues { it.value.withoutPopupWidget() }
+
+    // A pop-up widget's host id goes back to the widget host as soon as no
+    // layout holds it: its choice cleared or changed, its app uninstalled
+    // (PackageRemoval drops the app's override), Clean up leftovers (#108),
+    // or a restore. Not while anything saved still points at it, nor while
+    // the layout can't be read. Whatever a crash in between leaves is the
+    // start-up sweep's.
+    private fun watchPopupWidgetIds() {
+        viewModelScope.launch {
+            var held: Set<Int>? = null
+            repository.modelFlow.map(com.supernova.launcher.data.PopupWidgets::ids).distinctUntilChanged().collect { ids ->
+                val before = held
+                held = ids
+                if (before == null || before.all { it in ids }) return@collect
+                val referenced = persistedWidgetIds() ?: return@collect
+                releaseWidgetIds(com.supernova.launcher.data.PopupWidgets.released(before, ids, referenced))
+            }
+        }
+    }
+
+    // The host is addressed by id alone, so a local instance frees them.
+    private fun releaseWidgetIds(ids: Collection<Int>) {
+        if (ids.isEmpty()) return
+        com.supernova.launcher.runLogged("release widget ids") {
+            val host = android.appwidget.AppWidgetHost(
+                getApplication(), com.supernova.launcher.widget.SupernovaWidgetHost.HOST_ID
+            )
+            ids.forEach(host::deleteAppWidgetId)
+        }
     }
 
     // The widgets Android's own restore re-bound under fresh ids: the layout

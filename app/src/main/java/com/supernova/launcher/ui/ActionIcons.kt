@@ -28,6 +28,7 @@ object ActionIcons {
         GestureAction.WEB_SEARCH -> R.drawable.ic_action_web_search
         GestureAction.PRIVATE_SPACE -> R.drawable.ic_action_private_space
         GestureAction.SEARCH_QUERY -> R.drawable.ic_action_search
+        GestureAction.SHOW_WIDGET -> R.drawable.ic_action_widget
         // Not offered as standalone home icons (they need a specific gesture
         // context or a payload target), but map to something sensible.
         GestureAction.LAUNCH_APP,

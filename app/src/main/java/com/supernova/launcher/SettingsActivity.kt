@@ -3246,6 +3246,7 @@ class SettingsActivity : AppCompatActivity() {
         fun counts(withPlaceholders: Boolean) = listOf(
             R.plurals.leftovers_icons to found.icons.size,
             R.plurals.leftovers_widgets to found.widgets.size + found.cards.size,
+            R.plurals.leftovers_popups to found.popups.size,
             R.plurals.leftovers_overrides to found.overrides(withPlaceholders).size,
             R.plurals.leftovers_hidden to found.hidden(withPlaceholders).size,
             R.plurals.leftovers_usage to found.usage(withPlaceholders).size

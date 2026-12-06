@@ -1070,6 +1070,7 @@ class LauncherActivity :
         activeFolderPopup?.dismiss()
         activeFolderPopup = null
         widgets.dismissResizeFrame()
+        widgets.dismissWidgetPopup()
         if (desktopPreviews.isShowing) desktopPreviews.dismiss()
         // Edit mode's page zoom, sheet height and chip row were all worked
         // out for the old window; left open, the page sat off-centre under
@@ -1430,6 +1431,8 @@ class LauncherActivity :
         getSystemService(android.hardware.display.DisplayManager::class.java)
             ?.unregisterDisplayListener(sideDockWatch)
         if (!viewModel.state.value.prefs.dockRememberPosition) showMainDockPage(animate = false)
+        // A pop-up widget (#129) that opened its app is gone on the way back.
+        widgets.dismissWidgetPopup()
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
         glance.stop()
@@ -3720,6 +3723,7 @@ class LauncherActivity :
             closed = true
         }
         activeFolderPopup = null
+        if (widgets.dismissWidgetPopup()) closed = true
         if (::editMode.isInitialized && editMode.isOpen) {
             editMode.exit()
             closed = true
@@ -5409,7 +5413,9 @@ class LauncherActivity :
     // screen. Targets are stored as LaunchTarget strings, action uris
     // (ActionShortcut) or intent URIs (CreatedShortcuts).
     private fun showSwipeActionPicker(item: LauncherItem, down: Boolean, onPicked: (String?) -> Unit = {}) {
-        val actions = com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE
+        // An app's icon can also pop up the app's widget (#129).
+        val actions = com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE +
+            listOfNotNull(GestureAction.SHOW_WIDGET.takeIf { item.itemType == ItemType.APP })
         com.supernova.launcher.ui.ActionPickerSheet.show(
             this,
             viewModel,
@@ -6722,9 +6728,9 @@ class LauncherActivity :
             ) { _, _ ->
                 inFolder?.invoke()
                 if (swipe.down) {
-                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown)
+                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, view)
                 } else {
-                    launchSwipeAction(item, item.swipeAction, item.swipeLabel)
+                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, view)
                 }
                 true
             }
@@ -6779,8 +6785,8 @@ class LauncherActivity :
         inFolder?.invoke()
         when {
             up && opensOnSwipe -> showFolderPopup(v, item)
-            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel)
-            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown)
+            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, v)
+            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, v)
         }
     }
 
@@ -6796,11 +6802,17 @@ class LauncherActivity :
         launchItem(first, anchor)
     }
 
-    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?) {
+    // anchor: the swiped icon, which a pop-up widget (#129) opens over.
+    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?, anchor: View? = null) {
         action ?: return
-        // A launcher-action uri runs through the shared action dispatcher.
+        // A launcher-action uri runs through the shared action dispatcher,
+        // but for Show widget, which is the swiped app's own.
         com.supernova.launcher.gesture.ActionShortcut.decode(action)?.let {
-            actions.run(it)
+            if (it.action == GestureAction.SHOW_WIDGET) {
+                if (anchor != null && item.itemType == ItemType.APP) widgets.showWidgetPopup(item, anchor)
+            } else {
+                actions.run(it)
+            }
             return
         }
         // An intent an app's shortcut screen made (a direct dial, a route).

@@ -3,8 +3,8 @@ package com.supernova.launcher.data
 // Settings > Data and privacy > Clean up leftovers (#108): what is still kept
 // for an app, or a whole profile, that is gone - icons and shortcuts on the
 // home screen, the dock or in folders, widgets with no provider (on the
-// pages, and a feed card's featured widget), the drawer's
-// per-app overrides, hidden-app entries and usage counts. Counted first,
+// pages, a feed card's featured widget, and an app's pop-up widget, #129),
+// the drawer's per-app overrides, hidden-app entries and usage counts. Counted first,
 // then removed after a confirmation and an automatic backup.
 //
 // Placeholder icons (#103) wait for an app not installed yet: they are listed
@@ -26,6 +26,9 @@ internal object Leftovers {
         val overrides: Set<String> = emptySet(),
         val hidden: Set<String> = emptySet(),
         val usage: Set<String> = emptySet(),
+        // App keys of installed apps whose pop-up widget (#129) has no
+        // provider left: the choice goes, the rest of the override stays.
+        val popups: Set<String> = emptySet(),
         // Placeholder icons, and their apps as "userSerial/pkg".
         val placeholders: Set<String> = emptySet(),
         val waitingApps: Set<String> = emptySet()
@@ -40,7 +43,8 @@ internal object Leftovers {
 
         // Everything that goes without the placeholders.
         val total: Int
-            get() = icons.size + widgets.size + cards.size + overrides(false).size + hidden(false).size + usage(false).size
+            get() = icons.size + widgets.size + cards.size + popups.size + overrides(false).size +
+                hidden(false).size + usage(false).size
 
         val isEmpty: Boolean get() = total == 0 && placeholders.isEmpty()
     }
@@ -59,6 +63,8 @@ internal object Leftovers {
         usageKeys: Set<String>,
         gone: (packageName: String, userSerial: Long) -> Boolean,
         deadWidget: (LauncherItem) -> Boolean,
+        // An app's pop-up widget, by its app key and override.
+        deadPopup: (key: String, edit: AppOverride) -> Boolean = { _, _ -> false },
         deadCard: (com.supernova.launcher.feed.FeedCard) -> Boolean = { false }
     ): Found {
         val asked = HashMap<String, Boolean>()
@@ -68,6 +74,7 @@ internal object Leftovers {
             return isGone(app.substringAfter('/'), app.substringBefore('/').toLong())
         }
         val placeholders = model.items.filter { it.placeholder }
+        val overrides = model.appOverrides.keys.filterTo(LinkedHashSet(), ::keyGone)
         return Found(
             icons = model.items.filter { item ->
                 val pkg = item.packageName
@@ -77,7 +84,10 @@ internal object Leftovers {
                 .mapTo(LinkedHashSet()) { it.id },
             cards = model.feedCards.filter { com.supernova.launcher.feed.CardItems.isWidget(it) && deadCard(it) }
                 .mapTo(LinkedHashSet()) { it.id },
-            overrides = model.appOverrides.keys.filterTo(LinkedHashSet(), ::keyGone),
+            overrides = overrides,
+            popups = model.appOverrides.filter { (key, edit) ->
+                key !in overrides && edit.popupWidgetProvider != null && deadPopup(key, edit)
+            }.keys.toCollection(LinkedHashSet()),
             hidden = hiddenApps.filterTo(LinkedHashSet(), ::keyGone),
             usage = usageKeys.filterTo(LinkedHashSet(), ::keyGone),
             placeholders = placeholders.mapTo(LinkedHashSet()) { it.id },
@@ -95,12 +105,19 @@ internal object Leftovers {
         val gone = current.items.filter { it.id in goneIds || (withPlaceholders && it.placeholder) }
         val overrides = found.overrides(withPlaceholders)
         val deadCards = current.feedCards.any { it.id in found.cards }
-        if (gone.isEmpty() && !deadCards && overrides.none { it in current.appOverrides }) return current
+        val deadPopups = found.popups.any { it in current.appOverrides }
+        if (gone.isEmpty() && !deadCards && !deadPopups && overrides.none { it in current.appOverrides }) return current
         val ids = gone.mapTo(HashSet()) { it.id }
         val touchedFolders = gone.mapNotNullTo(LinkedHashSet()) { it.folderId }
+        // An override held only for its pop-up widget goes with it. Its host
+        // id, like a removed override's, is given back as the layout lets go
+        // of it (PopupWidgets.released).
+        val keptOverrides = current.appOverrides.filterKeys { it !in overrides }
+            .mapValues { (key, edit) -> if (key in found.popups) edit.withoutPopupWidget() else edit }
+            .filter { (key, edit) -> key !in found.popups || !edit.isEmpty() }
         var next = current.copy(
             items = current.items.filterNot { it.id in ids },
-            appOverrides = current.appOverrides.filterKeys { it !in overrides },
+            appOverrides = keptOverrides,
             feedCards = if (deadCards) withoutDeadWidgets(current.feedCards, found.cards) else current.feedCards
         )
         if (gone.isEmpty()) return next

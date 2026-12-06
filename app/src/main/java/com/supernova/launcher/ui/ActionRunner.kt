@@ -52,6 +52,9 @@ class ActionRunner(
         // The private space card, grown out of anchor (the action's home
         // icon) or, with none, from the middle of the home screen.
         fun openPrivateSpace(anchor: View?)
+        // Guest mode (#133): on, when there is a screen lock to leave it
+        // with and an app picked to show; otherwise a toast says why not.
+        fun startGuestMode()
     }
 
     fun runGesture(gesture: Gesture): Boolean {
@@ -164,6 +167,10 @@ class ActionRunner(
             }
             GestureAction.SWITCH_HOME_PROFILE -> {
                 switchHomeProfile()
+                true
+            }
+            GestureAction.GUEST_MODE -> {
+                host.startGuestMode()
                 true
             }
             // Only an app icon's swipe runs it, with the icon's app

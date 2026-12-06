@@ -64,6 +64,10 @@ enum class GestureAction {
     // round to the first. A version without it reads it as Nothing.
     SWITCH_HOME_PROFILE,
 
+    // Guest mode (#133): the plain, locked home screen of picked apps. A
+    // version without it reads it as Nothing.
+    GUEST_MODE,
+
     // An intent an app's own shortcut screen made (the Shortcuts tab: a
     // direct dial, a Maps route). Payload = the intent's URI.
     LAUNCH_INTENT,

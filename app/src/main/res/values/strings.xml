@@ -1215,6 +1215,30 @@
     <string name="home_profile_delete_message">Its saved layout goes. The home screen stays as it is</string>
     <string name="home_profiles_unreadable">Couldn\'t read the saved home profiles</string>
     <string name="home_profiles_failed">Couldn\'t save home profiles: %1$s</string>
+    <!-- Home screen > Pages: a plain, locked home screen of picked apps for a guest or a child (#133). -->
+    <string name="guest_mode">Guest mode</string>
+    <string name="guest_mode_summary">A simple, locked home screen that shows only the apps you pick, for a guest or a child. Leaving it asks for your screen lock</string>
+    <string name="guest_mode_keywords">kids child children guest visitor simple locked restricted lend borrow apps only</string>
+    <string name="guest_mode_about">Guest mode shows only the apps you pick, with no app drawer, search, settings, editing or long-press menus. Your home screen stays as it is and comes back when you leave.\n\nTo leave, tap Exit guest mode or long-press an empty spot, then confirm with your screen lock.\n\nThis is a simple mode, not a security lock: Android\'s own Home, Recents and notifications can still reach other apps. For stricter use, try screen pinning (App pinning) in the phone\'s security settings.</string>
+    <plurals name="guest_mode_apps_picked">
+        <item quantity="one">%d app picked</item>
+        <item quantity="other">%d apps picked</item>
+    </plurals>
+    <string name="guest_mode_no_apps_picked">No apps picked yet</string>
+    <string name="guest_mode_pick_apps">Pick apps</string>
+    <string name="guest_mode_start">Start guest mode</string>
+    <string name="guest_mode_apps_title">Apps in guest mode</string>
+    <string name="guest_mode_pick_first">Pick at least one app for guest mode first</string>
+    <string name="guest_mode_pick_in_settings">Pick the apps for guest mode first in Settings, Home screen, Guest mode</string>
+    <string name="guest_mode_no_screen_lock">This phone has no screen lock, so anyone could leave guest mode. Set a PIN, pattern or password in the phone\'s settings first, then start guest mode.</string>
+    <string name="guest_mode_started">Guest mode on</string>
+    <string name="guest_mode_ended">Guest mode off</string>
+    <!-- On the guest mode screen itself. -->
+    <string name="guest_mode_note">A simple mode, not a security lock: Home and Recents can still open other apps. Long-press an empty spot to leave</string>
+    <string name="guest_mode_exit">Exit guest mode</string>
+    <string name="guest_mode_exit_message">Confirm your screen lock to leave guest mode.</string>
+    <string name="guest_mode_empty">None of the picked apps are installed now</string>
+    <string name="guest_mode_settings_blocked">Settings are off in guest mode</string>
     <!-- Home screen > Layout: a band at the top of the home screen (#128). -->
     <string name="glance_header">At a glance</string>
     <string name="glance_header_summary">The date, your next event and alarm, the battery while it charges and the song playing, in a band at the top of the home screen. Events need calendar access; the song needs notification access</string>
@@ -1628,6 +1652,8 @@
     <string name="home_profile_switched">Home profile: %1$s</string>
     <string name="home_profile_none_next">No other home profile to switch to. Save one in Settings, Home screen, Home profiles</string>
     <string name="home_profile_switch_failed">Couldn\'t switch home profile</string>
+    <!-- Guest mode (#133): the action that turns guest mode on. -->
+    <string name="action_guest_mode">Start guest mode</string>
     <!-- An app icon's swipe action (#129): the app's widget pops up over the icon. -->
     <string name="action_show_widget">Show widget</string>
     <string name="widget_popup_none">This app has no widgets</string>

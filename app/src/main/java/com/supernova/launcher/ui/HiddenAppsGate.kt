@@ -50,21 +50,33 @@ class HiddenAppsGate(
         }
     }
 
+    // Leaving guest mode (#133): always asks for the screen lock, whatever
+    // the hidden-apps switch says or an earlier unlock. A phone whose screen
+    // lock has gone since has nothing to ask for, and `then` runs at once.
+    fun confirm(title: Int, message: Int, denied: () -> Unit = {}, then: () -> Unit) {
+        ask(then, denied, title, message)
+    }
+
     // Whether what shows hidden apps may stay up: false once the launcher
     // has been in the background with the switch on (or not read yet).
     // With the switch off, every return home, the screen lock isn't looked up.
     fun mayShow(): Boolean =
         !HiddenAppsLock.asks(viewModel().hiddenAppsLockState.value ?: true, unlocked) { deviceSecure(activity) }
 
-    private fun ask(then: () -> Unit, denied: () -> Unit) {
+    private fun ask(
+        then: () -> Unit,
+        denied: () -> Unit,
+        title: Int = R.string.show_hidden_apps,
+        message: Int = R.string.hidden_apps_unlock_message
+    ) {
         val keyguard = activity.getSystemService(KeyguardManager::class.java)
         // Deprecated for BiometricPrompt, which would need a permission
         // (USE_BIOMETRIC) and a library; this screen asks for the PIN,
         // pattern, password or biometrics the phone is set up with.
         @Suppress("DEPRECATION")
         val intent = keyguard?.createConfirmDeviceCredentialIntent(
-            activity.getString(R.string.show_hidden_apps),
-            activity.getString(R.string.hidden_apps_unlock_message)
+            activity.getString(title),
+            activity.getString(message)
         )
         // Null: no screen lock after all, nothing to ask for.
         if (intent == null) {

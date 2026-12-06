@@ -48,10 +48,14 @@ internal object UsageData {
         else -> null
     }
 
-    // The launch counts take today's counts (#123) with them.
+    // The launch counts take today's counts (#123) and the opens by day
+    // (#131) with them.
     fun clear(values: MutablePreferences, kind: LocalData) {
         key(kind)?.let { values.remove(it) }
-        if (kind == LocalData.LAUNCH_COUNTS) DailyLaunches.clear(values)
+        if (kind == LocalData.LAUNCH_COUNTS) {
+            DailyLaunches.clear(values)
+            LaunchHistory.clear(values)
+        }
     }
 
     // Clear usage history (#105): every usage kind at once.
@@ -59,17 +63,19 @@ internal object UsageData {
         LocalData.entries.filter { it.inUsageStore }.forEach { clear(values, it) }
     }
 
-    // The app keys ("userSerial/pkg/cls") the launch counts and recent apps
-    // hold entries for.
+    // The app keys ("userSerial/pkg/cls") the launch counts, recent apps
+    // and opens by day (#131) hold entries for.
     fun appKeys(values: Preferences): Set<String> =
-        listOf(UsageKeys.launchCounts, UsageKeys.recentLaunches)
+        listOf(UsageKeys.launchCounts, UsageKeys.recentLaunches, UsageKeys.launchDays)
             .flatMapTo(LinkedHashSet()) { key -> values[key].orEmpty().map { it.substringBeforeLast('=') } }
 
-    // Drops the launch counts, today's counts and recent apps kept for the
-    // app keys `drop` picks ("userSerial/pkg/cls"); every other entry stays
-    // as it is.
+    // Drops the launch counts, today's counts, the opens by day (#131) and
+    // recent apps kept for the app keys `drop` picks ("userSerial/pkg/cls");
+    // every other entry stays as it is.
     fun forget(values: MutablePreferences, drop: (String) -> Boolean) {
-        listOf(UsageKeys.launchCounts, UsageKeys.launchesToday, UsageKeys.recentLaunches).forEach { key ->
+        listOf(
+            UsageKeys.launchCounts, UsageKeys.launchesToday, UsageKeys.launchDays, UsageKeys.recentLaunches
+        ).forEach { key ->
             val kept = values[key] ?: return@forEach
             val left = kept.filterNot { drop(it.substringBeforeLast('=')) }.toSet()
             if (left.size != kept.size) values[key] = left

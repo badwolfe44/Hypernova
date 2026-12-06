@@ -2373,7 +2373,8 @@ class DrawerController(
 
     // The fast scrollbar's sections for an order not by name, asked for as
     // a thumb drag starts: install months in the device language ("Dec
-    // 2026"), launch bands ("20+"). Null for the name orders.
+    // 2026"), launch bands ("20+"), and Today, This week and Earlier for
+    // the recently opened apps (#131). Null for the name orders.
     private fun sectionLabeler(): ((LaunchableApp) -> String)? {
         val context = binding.root.context
         val locale = java.util.Locale.getDefault()
@@ -2384,7 +2385,10 @@ class DrawerController(
             month = { time -> monthFormat.format(java.util.Date(time)) },
             launches = { count -> context.getString(R.string.drawer_section_launches, count) },
             recent = context.getString(R.string.drawer_section_recent),
-            letter = LabelSections::of
+            letter = LabelSections::of,
+            today = context.getString(R.string.today),
+            thisWeek = context.getString(R.string.drawer_section_this_week),
+            earlier = context.getString(R.string.drawer_section_earlier)
         )
         val (sort, usage) = sectionBasis ?: (viewModel.state.value.prefs.drawerSort to viewModel.appUsage())
         return DrawerSections.labeler(sort, usage, labels)

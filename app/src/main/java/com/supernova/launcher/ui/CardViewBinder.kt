@@ -62,7 +62,10 @@ class CardViewBinder(
         val onNoteTick: ((FeedCard, Int, com.supernova.launcher.feed.CardCheckItem, Boolean) -> Unit)? = null,
         // A quick toggles card's button tapped: the flashlight, or a panel.
         // Null for none (the editor's preview), where the buttons only show.
-        val onToggle: ((com.supernova.launcher.feed.QuickToggle, View) -> Unit)? = null
+        val onToggle: ((com.supernova.launcher.feed.QuickToggle, View) -> Unit)? = null,
+        // A Your week card's figures (#131), worked out as it binds. Null
+        // for none: the card then says there is nothing to show yet.
+        val yourWeek: (() -> com.supernova.launcher.feed.YourWeek.Summary)? = null
     )
 
     // The room one card has on this surface (the list's whole box and its
@@ -215,7 +218,16 @@ class CardViewBinder(
             ?.setColor(if (framed) cardColor else Color.TRANSPARENT)
         val pad = if (framed) binding.root.resources.getDimensionPixelSize(R.dimen.space_md) else 0
         binding.root.setPadding(pad, pad, pad, pad)
-        val name = card.name.trim().takeIf { framed && it.isNotEmpty() }
+        // A Your week card (#131) without a name of its own says what it is.
+        val name = card.name.trim()
+            .ifEmpty {
+                if (com.supernova.launcher.feed.YourWeek.isWeek(card)) {
+                    binding.root.context.getString(R.string.card_week_label)
+                } else {
+                    ""
+                }
+            }
+            .takeIf { framed && it.isNotEmpty() }
         binding.cardHeader.visibility = if (name != null) View.VISIBLE else View.GONE
         binding.customName.setTextColor(textColor)
         binding.customName.text = name
@@ -336,6 +348,15 @@ class CardViewBinder(
             FeaturedType.TOGGLES -> {
                 container.addView(
                     togglesView(context, card),
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+                true
+            }
+            FeaturedType.WEEK -> {
+                container.addView(
+                    weekView(context),
                     FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                     )
@@ -659,6 +680,112 @@ class CardViewBinder(
         return button
     }
 
+    // A Your week card (#131): this week's opens from the launcher, how
+    // they compare with last week's, the busiest day, then the apps opened
+    // most, each with its icon and its opens, a tap opening it. With no
+    // opens this week, a dim line says what will show. Counted as it binds:
+    // the feed binds again as it opens and after a launch from it.
+    private fun weekView(context: Context): View {
+        val week = callbacks.yourWeek?.invoke()
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val dim = (PLACE_SECONDARY_ALPHA shl 24) or (textColor and 0xFFFFFF)
+        fun line(text: CharSequence, color: Int, @androidx.annotation.DimenRes size: Int, medium: Boolean = false) =
+            TextView(context).apply {
+                this.text = text
+                setTextColor(color)
+                textSizeOf(size)
+                if (medium) typeface = MEDIUM
+            }
+        if (week == null || week.isEmpty) {
+            list.addView(
+                line(context.getString(R.string.card_week_none), dim, R.dimen.text_body).apply {
+                    setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
+                }
+            )
+            return list
+        }
+        val resources = context.resources
+        list.addView(
+            line(
+                resources.getQuantityString(R.plurals.card_week_total, week.thisWeek, week.thisWeek),
+                textColor, R.dimen.text_body, medium = true
+            )
+        )
+        val change = week.change
+        list.addView(
+            line(
+                when {
+                    change == null -> context.getString(R.string.card_week_no_last)
+                    change > 0 -> context.getString(R.string.card_week_up, change)
+                    change < 0 -> context.getString(R.string.card_week_down, -change)
+                    else -> context.getString(R.string.card_week_same)
+                },
+                dim, R.dimen.text_secondary
+            )
+        )
+        week.busiestDay?.let { day ->
+            val today = java.time.LocalDate.now().toEpochDay()
+            val dayName = if (day == today) {
+                context.getString(R.string.today)
+            } else {
+                java.time.LocalDate.ofEpochDay(day).dayOfWeek
+                    .getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+            }
+            list.addView(
+                line(
+                    context.getString(
+                        R.string.card_week_busiest, dayName,
+                        resources.getQuantityString(R.plurals.card_week_opens, week.busiestCount, week.busiestCount)
+                    ),
+                    dim, R.dimen.text_secondary
+                )
+            )
+        }
+        week.top.forEach { (key, count) ->
+            val target = com.supernova.launcher.feed.YourWeek.targetOf(key) ?: return@forEach
+            val label = callbacks.labelForTarget(target) ?: return@forEach
+            val opens = resources.getQuantityString(R.plurals.card_week_opens, count, count)
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = context.dp(PLACE_ROW_MIN_DP)
+                contentDescription = "$label, $opens"
+                foreground = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ripple_icon)
+                setOnClickListener { view -> callbacks.onLaunchTarget(FeaturedType.APP, target, view) }
+            }
+            val iconSize = context.dp(PLACE_PIN_DP)
+            row.addView(
+                ImageView(context).apply { setImageDrawable(callbacks.iconForTarget(target)) },
+                LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = context.dp(PLACE_PIN_GAP_DP) }
+            )
+            row.addView(
+                FadingTextView(context).apply {
+                    text = label
+                    setTextColor(textColor)
+                    textSizeOf(R.dimen.text_body)
+                    maxLines = 1
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            row.addView(
+                TextView(context).apply {
+                    text = java.text.NumberFormat.getIntegerInstance().format(count.toLong())
+                    setTextColor(textColor)
+                    textSizeOf(R.dimen.text_body)
+                    typeface = MEDIUM
+                    maxLines = 1
+                    setPaddingRelative(context.dp(PLACE_PIN_GAP_DP), 0, 0, 0)
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            list.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+        }
+        return list
+    }
+
     private fun bindActions(binding: ItemFeedCustomBinding, card: FeedCard): Boolean {
         val flow = binding.customActions
         flow.removeAllViews()
@@ -667,7 +794,7 @@ class CardViewBinder(
         card.actions.take(FeedCard.MAX_ACTIONS).forEach { action ->
             val type = FeaturedType.fromName(action.type) ?: return@forEach
             if (type == FeaturedType.WIDGET || type == FeaturedType.PLACES || type == FeaturedType.COUNTDOWNS ||
-                type == FeaturedType.NOTES || type == FeaturedType.TOGGLES
+                type == FeaturedType.NOTES || type == FeaturedType.TOGGLES || type == FeaturedType.WEEK
             ) {
                 return@forEach
             }

@@ -41,7 +41,8 @@ import java.util.UUID
 //   card's name is the note's title (CardNotes);
 // - quick toggles: a live preview and its buttons as chips, each moving
 //   earlier or later, with an x to take it off, and + Add for one not on
-//   the card (CardToggles).
+//   the card (CardToggles);
+// - Your week: a live preview and a line on what it counts (YourWeek).
 // Only Save commits; Cancel and Back leave the card as it was. Remove offers
 // Undo.
 object CustomCardEditorSheet {
@@ -92,7 +93,9 @@ object CustomCardEditorSheet {
         // Or a notes card.
         newNotes: Boolean = false,
         // Or a quick toggles card.
-        newToggles: Boolean = false
+        newToggles: Boolean = false,
+        // Or a Your week card (#131).
+        newWeek: Boolean = false
     ) {
         val binding = SheetCardEditorBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
@@ -109,6 +112,7 @@ object CustomCardEditorSheet {
                 newCountdowns -> FeedCard.newCountdownsCard(id)
                 newNotes -> FeedCard.newNotesCard(id)
                 newToggles -> FeedCard.newTogglesCard(id)
+                newWeek -> FeedCard.newWeekCard(id)
                 else -> FeedCard(id = id)
             }
         }
@@ -117,6 +121,7 @@ object CustomCardEditorSheet {
         val countdowns = CardCountdowns.isCountdowns(base)
         val notes = CardNotes.isNotes(base)
         val toggles = CardToggles.isToggles(base)
+        val week = com.supernova.launcher.feed.YourWeek.isWeek(base)
         val draft = Draft(base)
         binding.cardName.setText(base.name)
         binding.cardFrame.isChecked = base.showFrame
@@ -143,7 +148,8 @@ object CustomCardEditorSheet {
         val shortcutsOnly = if (widget) View.GONE else View.VISIBLE
         val widgetOnly = if (widget) View.VISIBLE else View.GONE
         binding.cardPreviewWell.visibility = shortcutsOnly
-        binding.cardLargeTileRow.visibility = if (places || countdowns || notes || toggles) View.GONE else shortcutsOnly
+        binding.cardLargeTileRow.visibility =
+            if (places || countdowns || notes || toggles || week) View.GONE else shortcutsOnly
         binding.cardWidgetRow.visibility = widgetOnly
         binding.cardFrameRow.visibility = widgetOnly
         binding.cardFullscreenRow.visibility = widgetOnly
@@ -158,6 +164,7 @@ object CustomCardEditorSheet {
                 countdowns -> R.string.card_countdowns_label
                 notes -> R.string.card_notes_label
                 toggles -> R.string.card_toggles_buttons
+                week -> R.string.card_week_label
                 else -> R.string.card_items_label
             }
         )
@@ -193,7 +200,8 @@ object CustomCardEditorSheet {
                 widgetView = { null },
                 iconForTarget = { target -> iconForTarget(viewModel, target) },
                 labelForTarget = { target -> labelForTarget(viewModel, target) },
-                onMenu = null
+                onMenu = null,
+                yourWeek = viewModel::yourWeek
             )
         )
         val look = com.supernova.launcher.ui.theme.Styles
@@ -234,8 +242,18 @@ object CustomCardEditorSheet {
         // a blank plate in the feed. A places card, once it holds a place;
         // a countdowns card, once it holds a date. A notes card saves empty:
         // it asks for its note on the card. A quick toggles card, once it
-        // holds a button.
-        if (toggles) {
+        // holds a button. A Your week card has nothing to fill: it saves at once.
+        if (week) {
+            binding.cardItems.removeAllViews()
+            binding.cardItemsCount.text = ""
+            binding.cardItems.addView(
+                TextView(activity).apply {
+                    setText(R.string.card_week_about)
+                    setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.textSecondary))
+                    textSizeOf(R.dimen.text_secondary)
+                }
+            )
+        } else if (toggles) {
             bindToggles(activity, viewModel, binding, draft) {
                 refreshPreview()
                 binding.cardSave.isEnabled = draft.toggles.isNotEmpty()

@@ -290,6 +290,10 @@
     <string name="drawer_section_launches">%1$d+</string>
     <!-- The fast scroll bubble's section for the recently opened apps, in the Recently used order. -->
     <string name="drawer_section_recent">Recent</string>
+    <!-- The fast scroll bubble's section for the apps last opened in the 6 days before today, in the Recently used order. -->
+    <string name="drawer_section_this_week">This week</string>
+    <!-- The fast scroll bubble's section for the recently opened apps last opened over a week ago, in the Recently used order. -->
+    <string name="drawer_section_earlier">Earlier</string>
     <string name="drawer_work_tab">Separate Work tab</string>
     <string name="drawer_default_tab">Default tab</string>
     <string name="drawer_hide_all_tab">Hide the All tab</string>
@@ -1855,6 +1859,30 @@
         <item quantity="one">%d button</item>
         <item quantity="other">%d buttons</item>
     </plurals>
+    <string name="feed_add_week">Your week</string>
+    <string name="feed_add_week_desc">Your most opened apps, and how this week compares with last week</string>
+    <string name="card_week_label">Your week</string>
+    <!-- The card editor's line under a Your week card. -->
+    <string name="card_week_about">Counts the apps you open from this launcher. Kept on this phone for 14 days; Clear usage history empties it.</string>
+    <!-- A Your week card's row in Settings. -->
+    <string name="card_week_summary">Most opened apps this week</string>
+    <string name="card_week_none">Apps you open from the launcher this week show here.</string>
+    <!-- A Your week card's first line: every app opened from the launcher in the last 7 days. -->
+    <plurals name="card_week_total">
+        <item quantity="one">%d app open this week</item>
+        <item quantity="other">%d app opens this week</item>
+    </plurals>
+    <plurals name="card_week_opens">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d opens</item>
+    </plurals>
+    <!-- This week's opens against last week's, in percent. -->
+    <string name="card_week_up">Up %1$d%% on last week</string>
+    <string name="card_week_down">Down %1$d%% on last week</string>
+    <string name="card_week_same">Same as last week</string>
+    <string name="card_week_no_last">Nothing counted last week</string>
+    <!-- The busiest of the last 7 days: a weekday name (or Today), then its opens, as "12 opens". -->
+    <string name="card_week_busiest">Busiest day: %1$s, %2$s</string>
     <string name="feed_ready_made">Ready-made cards</string>
     <string name="card_menu_remove">Remove</string>
     <string name="card_removed">Card removed</string>

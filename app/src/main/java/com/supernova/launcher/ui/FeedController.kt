@@ -562,7 +562,12 @@ class FeedController(
                 // opened.
                 viewModel.launchGeneration.drop(1).collect {
                     val prefs = viewModel.state.value.prefs
-                    if (prefs.feedShowFrequent || prefs.feedShowShortcuts) rebuild()
+                    // A Your week card (#131) counts the launch too.
+                    if (prefs.feedShowFrequent || prefs.feedShowShortcuts ||
+                        viewModel.feedCards().any { it.enabled && com.supernova.launcher.feed.YourWeek.isWeek(it) }
+                    ) {
+                        rebuild()
+                    }
                 }
             }
             launch {
@@ -636,7 +641,10 @@ class FeedController(
         // launcher, scheduled cards look at the clock again, and countdowns
         // at the day.
         if (viewModel.feedCards().any {
-                it.enabled && (it.feedSchedule != null || com.supernova.launcher.feed.CardCountdowns.isCountdowns(it))
+                it.enabled && (
+                    it.feedSchedule != null || com.supernova.launcher.feed.CardCountdowns.isCountdowns(it) ||
+                        com.supernova.launcher.feed.YourWeek.isWeek(it)
+                    )
             }
         ) {
             rebuild()

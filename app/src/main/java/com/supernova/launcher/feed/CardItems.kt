@@ -6,7 +6,8 @@ package com.supernova.launcher.feed
 // one onto the other. A widget card's list is its actions alone (the widget
 // is its featured content). A places card has no such list: its places are
 // its own (CardPlaces). Nor has a countdowns card (CardCountdowns), a
-// notes card (CardNotes) or a quick toggles card (CardToggles).
+// notes card (CardNotes), a quick toggles card (CardToggles) or a Your
+// week card (YourWeek).
 object CardItems {
 
     // How many apps and shortcuts a card holds, the large tile included.
@@ -36,7 +37,7 @@ object CardItems {
     // its actions. At most MAX actions either way.
     fun apply(card: FeedCard, items: List<CardAction>, largeTile: Boolean): FeedCard {
         if (CardPlaces.isPlaces(card) || CardCountdowns.isCountdowns(card) || CardNotes.isNotes(card) ||
-            CardToggles.isToggles(card)
+            CardToggles.isToggles(card) || YourWeek.isWeek(card)
         ) {
             return card
         }

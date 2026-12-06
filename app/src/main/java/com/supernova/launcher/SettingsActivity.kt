@@ -965,6 +965,13 @@ class SettingsActivity : AppCompatActivity() {
                             newToggles = true
                         )
                     },
+                    onWeek = {
+                        com.supernova.launcher.ui.CustomCardEditorSheet.show(
+                            this, viewModel, null,
+                            undoAnchor = binding.settingsTabs.takeIf { it.isVisible },
+                            newWeek = true
+                        )
+                    },
                     requestCalendar = ::requestFeedCalendarIfNeeded,
                     requestContacts = ::requestFeedContactsIfNeeded,
                     requestPictures = ::requestFeedPicturesIfNeeded

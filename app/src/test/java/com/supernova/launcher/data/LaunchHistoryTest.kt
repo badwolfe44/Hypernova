@@ -95,6 +95,21 @@ class LaunchHistoryTest {
     }
 
     @Test
+    fun `the day each recent app was last opened on, from its exact time`() {
+        val utc = java.time.ZoneOffset.UTC
+        val day = 86_400_000L
+        val entries = setOf(
+            "$maps=${today * day + 9 * 3_600_000L}",
+            "$bank=${(today - 3) * day + 23 * 3_600_000L}",
+            "0/com.bad/com.bad.Main=soon",
+            "=${today * day}"
+        )
+        assertEquals(mapOf(maps to today, bank to today - 3), LaunchHistory.recentDays(entries, utc))
+        // The phone's own time zone: 23:00 UTC is the next day two hours east.
+        assertEquals(today - 2, LaunchHistory.recentDays(entries, java.time.ZoneOffset.ofHours(2))[bank])
+    }
+
+    @Test
     fun `a usage block from before the history decodes with none, and none writes no key`() {
         val decoded = json.decodeFromString<BackupUsage>("""{"launchCounts":{"$maps":3}}""")
         assertEquals(emptyMap<String, Map<Long, Int>>(), decoded.launchDays)

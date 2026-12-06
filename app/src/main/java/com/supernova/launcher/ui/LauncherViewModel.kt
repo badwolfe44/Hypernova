@@ -113,6 +113,8 @@ class LauncherViewModel(
     // the Recently used order's sections.
     private var launchHistory: Map<String, Map<Long, Int>> = emptyMap()
     private var lastOpenedDays: Map<String, Long> = emptyMap()
+    // The day each recent app was last opened on, from its exact time.
+    private var recentLaunchDays: Map<String, Long> = emptyMap()
     // Bumped whenever either of those moves. Launches stay out of state (each
     // would re-render every screen), so the rows that list them - the
     // drawer's frequent row, the feed's - watch this to catch up while open.
@@ -422,6 +424,12 @@ class LauncherViewModel(
             preferences.launchHistoryFlow.collect {
                 launchHistory = it
                 lastOpenedDays = com.supernova.launcher.data.LaunchHistory.lastDays(it)
+                launches.value += 1
+            }
+        }
+        viewModelScope.launch {
+            preferences.recentLaunchDaysFlow.collect {
+                recentLaunchDays = it
                 launches.value += 1
             }
         }
@@ -2104,7 +2112,10 @@ class LauncherViewModel(
         DrawerOrder.sorted(apps, state.value.prefs.drawerSort, usage())
 
     private fun usage(): AppUsage =
-        AppUsage(launchCounts, recentLaunches, lastOpenedDay = lastOpenedDays, keyOf = ::hiddenKey)
+        AppUsage(
+            launchCounts, recentLaunches, lastOpenedDay = lastOpenedDays, recentDay = recentLaunchDays,
+            keyOf = ::hiddenKey
+        )
 
     // What the usage orders were sorted by, for the drawer's fast scroll
     // sections (DrawerSections).

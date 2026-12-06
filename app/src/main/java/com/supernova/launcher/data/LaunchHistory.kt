@@ -102,6 +102,22 @@ internal object LaunchHistory {
     fun lastDays(history: Map<String, Map<Long, Int>>): Map<String, Long> =
         history.mapNotNull { (key, days) -> days.keys.maxOrNull()?.let { key to it } }.toMap()
 
+    // The day (days since 1970 in `zone`) each recent app was last opened
+    // on, from the recent apps' "key=epochMillis" entries: an app opened
+    // before this history was kept, or since Clear launch counts took it,
+    // has its day here. An entry that doesn't read is skipped.
+    fun recentDays(entries: Set<String>, zone: java.time.ZoneId): Map<String, Long> {
+        val result = HashMap<String, Long>()
+        entries.forEach { entry ->
+            val key = entry.substringBeforeLast('=', "")
+            val at = entry.substringAfterLast('=', "").toLongOrNull()
+            if (key.isEmpty() || at == null || at <= 0L) return@forEach
+            val day = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toEpochDay()
+            result[key] = maxOf(result[key] ?: day, day)
+        }
+        return result
+    }
+
     // Cleared with the launch counts (Data and privacy).
     fun clear(values: MutablePreferences) {
         values.remove(UsageKeys.launchDays)

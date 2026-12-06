@@ -6,8 +6,9 @@ import com.supernova.launcher.data.LaunchableApp
 // name (DrawerOrder): the install month for Newest installed, and bands of
 // launches for Most opened. Recently used puts the recently opened apps under
 // Today, This week and Earlier, by the day each was last opened on (the
-// opens by day the usage store keeps, #131), then goes on as Most opened
-// does; with no opens by day kept yet, they are all under one Recent. The
+// opens by day the usage store keeps, #131, or the exact time the recent
+// apps keep for each), then goes on as Most opened does; with no day for
+// any of them, they are all under one Recent. The
 // apps never opened sit by name at the end of a usage order, so they keep
 // their letters. Only what the drawer already knows: the apps' install
 // times and launch counts.
@@ -32,8 +33,8 @@ internal object DrawerSections {
     )
 
     // Where a recently opened app goes by the day it was last opened on
-    // (days since 1970): today, one of the 6 days before, or earlier (no
-    // day kept for it: before the last 14 days, or before they were kept).
+    // (days since 1970): today, one of the 6 days before, or earlier (or no
+    // day known for it).
     enum class Recency { TODAY, THIS_WEEK, EARLIER }
 
     fun recency(lastDay: Long?, today: Long): Recency = when {
@@ -65,13 +66,13 @@ internal object DrawerSections {
             DrawerSort.MOST_USED -> { app -> byLaunches(app, usage, labels) }
             DrawerSort.RECENTLY_USED -> {
                 val recent = usage.recent.toHashSet()
-                val byDay = usage.lastOpenedDay.isNotEmpty()
+                val byDay = usage.lastOpenedDay.isNotEmpty() || usage.recentDay.isNotEmpty()
                 val labeler: (LaunchableApp) -> String = { app ->
                     val key = usage.keyOf(app)
                     when {
                         key !in recent -> byLaunches(app, usage, labels)
                         !byDay -> labels.recent
-                        else -> when (recency(usage.lastOpenedDay[key], today)) {
+                        else -> when (recency(lastDay(usage, key), today)) {
                             Recency.TODAY -> labels.today
                             Recency.THIS_WEEK -> labels.thisWeek
                             Recency.EARLIER -> labels.earlier
@@ -81,6 +82,15 @@ internal object DrawerSections {
                 labeler
             }
         }
+
+    // The later of the app's opens by day and its recent time's day: an
+    // app opened before the opens by day were kept, or since Clear launch
+    // counts took them, still has the day its recent time gives.
+    private fun lastDay(usage: AppUsage, key: String): Long? {
+        val byDay = usage.lastOpenedDay[key]
+        val byTime = usage.recentDay[key]
+        return if (byDay == null || byTime == null) byDay ?: byTime else maxOf(byDay, byTime)
+    }
 
     private fun byLaunches(app: LaunchableApp, usage: AppUsage, labels: Labels): String {
         val band = launchBand(usage.count(app)) ?: return labels.letter(app.label)

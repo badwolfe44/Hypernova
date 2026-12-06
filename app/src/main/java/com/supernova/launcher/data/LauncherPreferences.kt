@@ -473,6 +473,14 @@ class LauncherPreferences(private val context: Context) {
             .map { it.substringBeforeLast('=') }
     }
 
+    // The day each recent app was last opened on, from the exact times the
+    // recent apps keep (#131): the Recently used order's sections, for an
+    // app opened before the opens by day were kept or since Clear launch
+    // counts took them.
+    val recentLaunchDaysFlow: Flow<Map<String, Long>> = context.supernovaUsageStore.data.map { values ->
+        LaunchHistory.recentDays(values[UsageKeys.recentLaunches].orEmpty(), java.time.ZoneId.systemDefault())
+    }.distinctUntilChanged()
+
     suspend fun recordLaunch(key: String) {
         context.supernovaUsageStore.edit { prefs ->
             val current = prefs[UsageKeys.launchCounts].orEmpty()

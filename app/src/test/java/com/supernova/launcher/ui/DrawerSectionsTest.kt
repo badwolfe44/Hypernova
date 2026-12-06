@@ -164,6 +164,48 @@ class DrawerSectionsTest {
     }
 
     @Test
+    fun aRecentAppWithNoDayEntryGoesByItsRecentTime() {
+        // Chrome and Bank were opened before the opens by day were kept (or
+        // since Clear launch counts took them); only Maps has a day entry.
+        val today = 20_000L
+        val maps = app("Maps")
+        val chrome = app("Chrome")
+        val bank = app("Bank")
+        val clock = app("Clock")
+        val usage = AppUsage(
+            emptyMap(),
+            listOf("pkg.Maps", "pkg.Chrome", "pkg.Bank", "pkg.Clock"),
+            lastOpenedDay = mapOf("pkg.Maps" to today),
+            recentDay = mapOf(
+                "pkg.Maps" to today, "pkg.Chrome" to today, "pkg.Bank" to today - 1, "pkg.Clock" to today - 30
+            )
+        ) { it.packageName }
+        val byDay = DrawerSections.Labels(
+            labels.month, labels.launches, "Recent", labels.letter,
+            today = "Today", thisWeek = "This week", earlier = "Earlier"
+        )
+        val labelOf = DrawerSections.labeler(DrawerSort.RECENTLY_USED, usage, byDay, today)!!
+        assertEquals(
+            listOf("Today", "Today", "This week", "Earlier"),
+            listOf(maps, chrome, bank, clock).map(labelOf)
+        )
+        // Recent times alone, before any opens by day, give the sections too.
+        val timesOnly = AppUsage(
+            emptyMap(), listOf("pkg.Chrome"), recentDay = mapOf("pkg.Chrome" to today - 2)
+        ) { it.packageName }
+        assertEquals(
+            "This week",
+            DrawerSections.labeler(DrawerSort.RECENTLY_USED, timesOnly, byDay, today)!!(chrome)
+        )
+        // The later of the two days counts.
+        val both = AppUsage(
+            emptyMap(), listOf("pkg.Chrome"),
+            lastOpenedDay = mapOf("pkg.Chrome" to today - 3), recentDay = mapOf("pkg.Chrome" to today)
+        ) { it.packageName }
+        assertEquals("Today", DrawerSections.labeler(DrawerSort.RECENTLY_USED, both, byDay, today)!!(chrome))
+    }
+
+    @Test
     fun recencyByDay() {
         val today = 20_000L
         assertEquals(DrawerSections.Recency.TODAY, DrawerSections.recency(today, today))

@@ -687,6 +687,35 @@ object SettingsCatalogue {
             listOfNotNull(
                 SettingItem.Preview(PreviewKind.HOME),
                 SettingItem.Header(R.string.group_layout),
+                // Grid, the pages, or List (#134): the favourite apps by
+                // name where the pages stand, the pages kept as they are.
+                // Kept in the style settings, as LauncherPrefs has no room
+                // left (ListHome).
+                rows.choice(
+                    R.string.home_style, com.supernova.launcher.ui.HomeStyle.entries,
+                    { com.supernova.launcher.ui.ListHome.style(it) }, { EnumLabels.of(it) }
+                ) {
+                    viewModel.set(
+                        Pref.styleConfig,
+                        com.supernova.launcher.ui.ListHome.styleInto(viewModel.state.value.prefs.styleConfig, it)
+                    )
+                }.describedBy(R.string.home_style_summary).searchableBy(R.string.home_style_keywords),
+                SettingItem.Toggle(
+                    R.string.list_home_icons,
+                    get = { com.supernova.launcher.ui.ListHome.icons(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.ui.ListHome.iconsInto(viewModel.state.value.prefs.styleConfig, it)
+                        )
+                    },
+                    subtitle = R.string.list_home_icons_summary
+                ).hiddenWhen {
+                    dependsOn(
+                        R.string.home_style,
+                        com.supernova.launcher.ui.ListHome.style(it) != com.supernova.launcher.ui.HomeStyle.LIST
+                    )
+                },
                 // The Home screen's Layout group opens with the desktop's
                 // icon size and its Label card. The dock, drawer and folders
                 // follow both unless they are given their own.

@@ -92,6 +92,13 @@ object EnumLabels {
         GestureAction.SHOW_WIDGET -> R.string.action_show_widget
     }
 
+    // Home screen's Style (#134).
+    @StringRes
+    fun of(style: com.supernova.launcher.ui.HomeStyle): Int = when (style) {
+        com.supernova.launcher.ui.HomeStyle.GRID -> R.string.home_style_grid
+        com.supernova.launcher.ui.HomeStyle.LIST -> R.string.home_style_list
+    }
+
     @StringRes
     fun of(speed: AnimationSpeed): Int = when (speed) {
         AnimationSpeed.RELAXED -> R.string.anim_speed_relaxed

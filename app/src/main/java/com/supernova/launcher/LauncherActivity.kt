@@ -886,6 +886,8 @@ class LauncherActivity :
                 // A query typed in the drawer goes first: the full list
                 // comes back, and the next Back closes the drawer.
                 ::drawer.isInitialized && drawer.isExpanded -> if (!drawer.clearQuery()) drawer.hide()
+                // The list-style home's edit mode (#134), with nothing over it.
+                binding.listHome.isEditing -> binding.listHome.exitEdit()
                 // Nothing left to close: the Back button's own action, if
                 // one is bound (#59). Always this callback, never the
                 // system's, so a predictive back on Android 13+ ends here too.
@@ -894,6 +896,7 @@ class LauncherActivity :
         }
 
         setupWorkspace()
+        setupListHome()
         setupDrawer()
         setupSearch()
         setupFeed()
@@ -1505,6 +1508,93 @@ class LauncherActivity :
         }
     }
 
+    // List-style home (#134): the list's taps, letters and edits. Its
+    // favourites are kept in the style settings, so they go in backups.
+    private fun setupListHome() {
+        binding.listHome.host = object : com.supernova.launcher.ui.ListHomeView.Host {
+            override fun iconFor(app: LaunchableApp) = viewModel.appCatalog().iconFor(app)
+            override fun launch(app: LaunchableApp, anchor: View) = launchApp(app, anchor)
+            override fun openDrawerAt(letter: String) {
+                animateWallpaperZoom(1f)
+                drawer.openAt(letter)
+            }
+            override fun saveOrder(keys: List<String>) =
+                saveListFavourites { com.supernova.launcher.ui.ListHome.reordered(it, keys) }
+            override fun remove(key: String) = saveListFavourites { it - key }
+            override fun pickFavourites() = showListFavouritesPicker()
+        }
+    }
+
+    private fun saveListFavourites(change: (List<String>) -> List<String>) {
+        val config = viewModel.state.value.prefs.styleConfig
+        val keys = com.supernova.launcher.ui.ListHome.favourites(config).orEmpty()
+        viewModel.set(
+            com.supernova.launcher.data.Pref.styleConfig,
+            com.supernova.launcher.ui.ListHome.favouritesInto(config, change(keys))
+        )
+    }
+
+    // Add apps: every app the drawer shows, the favourites ticked; new
+    // ticks go on the end of the list.
+    private fun showListFavouritesPicker() {
+        val apps = viewModel.visibleApps()
+        if (apps.isEmpty()) return
+        val keys = com.supernova.launcher.ui.ListHome.favourites(viewModel.state.value.prefs.styleConfig).orEmpty()
+        val favourite = keys.toSet()
+        val checked = apps.map { com.supernova.launcher.ui.ListHome.key(it) in favourite }.toBooleanArray()
+        val checklist = com.supernova.launcher.ui.AppChecklist(
+            this, apps, checked.copyOf(), viewModel.appCatalog()::iconFor, LaunchableApp::label
+        )
+        checklist.show(getString(R.string.list_home_picker_title)) { ticks ->
+            val changes = apps.indices.filter { ticks[it] != checked[it] }
+                .map { com.supernova.launcher.ui.ListHome.key(apps[it]) to ticks[it] }
+            if (changes.isNotEmpty()) {
+                saveListFavourites { com.supernova.launcher.ui.ListHome.withTicks(it, changes) }
+            }
+        }
+    }
+
+    // Set once per run: the favourites seeded the first time List shows.
+    private var listHomeSeeded = false
+
+    // Style: List puts the list where the pages stand and hides them, still
+    // bound and untouched, with their indicator; Grid puts them back as they
+    // were. The first time List shows, its favourites start as the apps on
+    // the home page and the dock.
+    private fun applyListHome(state: LauncherUiState, bindRows: Boolean) {
+        val list = binding.listHome
+        if (!com.supernova.launcher.ui.ListHome.enabled(state.prefs)) {
+            if (list.visibility != View.GONE) {
+                list.exitEdit()
+                list.visibility = View.GONE
+                binding.workspacePager.visibility = View.VISIBLE
+                binding.pageIndicator.visibility = View.VISIBLE
+            }
+            return
+        }
+        if (list.visibility != View.VISIBLE) {
+            list.visibility = View.VISIBLE
+            binding.workspacePager.visibility = View.INVISIBLE
+            binding.pageIndicator.visibility = View.INVISIBLE
+        }
+        if (!bindRows) return
+        val config = state.prefs.styleConfig
+        val keys = com.supernova.launcher.ui.ListHome.favourites(config)
+            ?: com.supernova.launcher.ui.ListHome.seed(state.model).also { seed ->
+                if (!listHomeSeeded) {
+                    listHomeSeeded = true
+                    viewModel.set(
+                        com.supernova.launcher.data.Pref.styleConfig,
+                        com.supernova.launcher.ui.ListHome.favouritesInto(config, seed)
+                    )
+                }
+            }
+        list.bind(
+            com.supernova.launcher.ui.ListHome.shown(viewModel.appsForPicking(), keys),
+            state.prefs, state.iconGeneration
+        )
+    }
+
     override fun onStop() {
         // The launched app covers the launcher now: its circle can go, and
         // the lifted icon comes back.
@@ -1621,6 +1711,22 @@ class LauncherActivity :
             desktopPreviews.isShowing
         ) {
             return super.dispatchTouchEvent(ev)
+        }
+        // The list-style home (#134): its letter strip, its edit mode and a
+        // scroll of a long list are its own, read by no home gesture; a
+        // swipe past the list's end still opens the drawer or the shade.
+        when (binding.listHome.onHomeTouch(ev)) {
+            com.supernova.launcher.ui.ListHomeView.Touch.OWN -> return super.dispatchTouchEvent(ev)
+            com.supernova.launcher.ui.ListHomeView.Touch.TAKE_OVER -> {
+                drawerPullArmed = false
+                val cancel = MotionEvent.obtain(ev)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                gestureDetector.onTouchEvent(cancel)
+                if (::feed.isInitialized) feed.onTouch(cancel)
+                cancel.recycle()
+                return super.dispatchTouchEvent(ev)
+            }
+            com.supernova.launcher.ui.ListHomeView.Touch.PASS -> Unit
         }
         // A drag on a widget resize frame's edge is the frame's alone, as a
         // live drag is the drag layer's: nothing below may read it. On the
@@ -1954,8 +2060,10 @@ class LauncherActivity :
     private fun feedPullAllowed(x: Float, y: Float): Boolean {
         val prefs = viewModel.state.value.prefs
         if (!prefs.feedEnabled) return false
-        if (prefs.infiniteScroll && workspaceAdapter.realPageCount > 1) return false
-        if (workspaceAdapter.realPage(binding.workspacePager.currentItem) != 0) return false
+        // The list-style home (#134) is one page: the feed is always beside it.
+        val list = binding.listHome.isVisible
+        if (!list && prefs.infiniteScroll && workspaceAdapter.realPageCount > 1) return false
+        if (!list && workspaceAdapter.realPage(binding.workspacePager.currentItem) != 0) return false
         if (drag.isArmed || drag.activeItemPopup != null) return false
         if (desktopPreviews.isShowing) return false
         if (::editMode.isInitialized && editMode.isOpen) return false
@@ -2729,6 +2837,9 @@ class LauncherActivity :
                     applySystemChrome(state.prefs)
                     feed.onPrefs(state.prefs)
                     glance.onPrefs(state.prefs)
+                    // The list-style home (#134) takes the pages' place from
+                    // the first frame; its rows bind below, with the icons.
+                    applyListHome(state, bindRows = false)
                     // Everything above needs no icons, so it runs as soon as
                     // the persisted state decodes. Everything below binds
                     // icons: doing that before the catalog is configured and
@@ -2750,6 +2861,7 @@ class LauncherActivity :
                         binding.root.post(::preloadHomePages)
                     }
                     drawer.onState(state)
+                    applyListHome(state, bindRows = true)
                     // Search lists what the apps, the hidden set, app edits
                     // and the drawer's groups made; a change to any of them
                     // (Hide, Edit or Rename from one of its own menus, an
@@ -3671,6 +3783,13 @@ class LauncherActivity :
         pagerParams.leftMargin = systemInsets.left + reserveLeft
         pagerParams.rightMargin = systemInsets.right + reserveRight
         binding.workspacePager.layoutParams = pagerParams
+        // The list-style home (#134) stands exactly where the pages do.
+        binding.listHome.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = pagerParams.topMargin
+            bottomMargin = pagerParams.bottomMargin
+            leftMargin = pagerParams.leftMargin
+            rightMargin = pagerParams.rightMargin
+        }
         val indicatorParams = binding.pageIndicator.layoutParams as ViewGroup.MarginLayoutParams
         // Taking touches it stands 48dp tall for a finger, its marks
         // centred on the same line as at its usual 24dp.
@@ -3850,6 +3969,13 @@ class LauncherActivity :
             closed = true
         }
         if (!keepPage) binding.workspacePager.setCurrentItem(defaultPagePosition(), animate)
+        // The list-style home (#134): its edit mode ends, and Home puts the
+        // list back at its top as it puts the pager back on its home page.
+        if (binding.listHome.isEditing) {
+            binding.listHome.exitEdit()
+            closed = true
+        }
+        if (!keepPage && binding.listHome.isVisible) binding.listHome.onHome()
         rewriteSavedPlace()
         return closed
     }
@@ -4847,7 +4973,10 @@ class LauncherActivity :
         drawer.hideKeyboardIfShowing()
         // A private space app stays in the drawer: on the home screen it
         // would show while the space is locked.
-        drag.arm(view, DragPayload.DrawerApp(app), draggable = !app.privateSpace) { showDrawerItemMenu(view, app) }
+        // The list-style home (#134) has no grid to drop on: the menu only.
+        drag.arm(
+            view, DragPayload.DrawerApp(app), draggable = !app.privateSpace && !binding.listHome.isVisible
+        ) { showDrawerItemMenu(view, app) }
     }
 
     private fun longPressNewShortcut(
@@ -6157,7 +6286,7 @@ class LauncherActivity :
         }
         listOf(
             binding.workspacePager, binding.dockBar, binding.desktopSearchBar, binding.pageIndicator,
-            binding.glanceHeader
+            binding.glanceHeader, binding.listHome
         )
             .forEach { it.importantForAccessibility = mode }
     }

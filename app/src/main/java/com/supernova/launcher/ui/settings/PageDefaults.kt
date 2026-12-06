@@ -154,6 +154,16 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Home screen's Style (#134): Grid or List and List's icons switch, the
+    // rest of the style settings kept. The favourites are the user's own
+    // list, and stay.
+    private val listHome = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(listHome = theirs.listHome, listHomeIcons = theirs.listHomeIcons)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     // Icons' Greyscale icons (#121): the switch and its hours, the rest of
     // the style settings kept.
     private val greyIcons = { current: LauncherPrefs, source: LauncherPrefs ->
@@ -224,7 +234,7 @@ object PageDefaults {
                 Pref.widgetPadding, Pref.widgetCornerRadius, Pref.widgetColorMode, Pref.widgetColorAccent,
                 Pref.widgetColorCustom
             ),
-            listOf(followSystemAnimations, loadAllPages, glanceHeader),
+            listOf(followSystemAnimations, loadAllPages, glanceHeader, listHome),
             listOf(Pref.styleConfig)
         ),
         R.string.settings_section_dock to Page(

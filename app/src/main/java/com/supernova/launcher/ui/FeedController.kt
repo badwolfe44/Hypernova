@@ -266,7 +266,7 @@ class FeedController(
         listOf(
             binding.workspacePager, binding.dockBar, binding.pageIndicator,
             binding.dockSwipeIndicator, binding.desktopSearchBar, binding.desktopSearchWidget,
-            binding.glanceHeader
+            binding.glanceHeader, binding.listHome
         )
     }
     private var homeAnimator: android.animation.ValueAnimator? = null

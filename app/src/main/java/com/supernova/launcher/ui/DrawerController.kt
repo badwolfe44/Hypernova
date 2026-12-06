@@ -1221,6 +1221,33 @@ class DrawerController(
         }
     }
 
+    // The list-style home's letter strip (#134): the drawer opens with the
+    // list at that letter's apps, or the nearest letter after it. Only the
+    // name orders have letters, and the paged style has no list to scroll:
+    // those just open.
+    fun openAt(letter: String) {
+        open()
+        val sort = viewModel.state.value.prefs.drawerSort
+        if (!sort.byName || currentStyle == DrawerStyle.PAGED_GRID) return
+        scrollToLetter(letter, sort == DrawerSort.ALPHA_REVERSE, LETTER_TRIES)
+    }
+
+    // After the open's list is in: a fresh one may still be on its way to
+    // the adapter, so a list with no sections yet is tried again a frame on.
+    private fun scrollToLetter(letter: String, descending: Boolean, tries: Int) {
+        binding.drawerRecycler.post {
+            val list = binding.drawerRecycler
+            val shown = list.adapter as? AppDrawerAdapter ?: return@post
+            val sections = shown.fastScrollSections(sectionLabeler())
+            val index = ListHome.sectionFor(letter, sections.map { it.label }, descending)
+            if (index == null) {
+                if (tries > 1) scrollToLetter(letter, descending, tries - 1)
+                return@post
+            }
+            (list.layoutManager as? GridLayoutManager)?.scrollToPositionWithOffset(sections[index].position, 0)
+        }
+    }
+
     // Everything an open needs ready before the sheet shows: list current,
     // scroll parked. Shared by open() and the finger pull.
     // The date button's text: on each open, and from the launcher when the
@@ -1583,7 +1610,7 @@ class DrawerController(
         listOf(
             binding.workspacePager, binding.dockBar, binding.pageIndicator,
             binding.dockSwipeIndicator, binding.desktopSearchBar, binding.desktopSearchWidget,
-            binding.glanceHeader
+            binding.glanceHeader, binding.listHome
         )
     }
 
@@ -3599,6 +3626,8 @@ class DrawerController(
         )
         // How long a tab move waits for its write before moves come back.
         const val TAB_MOVE_WAIT_MS = 1_000L
+        // openAt's frames to wait for a fresh list's sections (#134).
+        const val LETTER_TRIES = 4
         // showKeyboard's retries: up to ten, 50ms apart (half a second in
         // all), and how long after the ask a window that gets focus (back)
         // asks again.

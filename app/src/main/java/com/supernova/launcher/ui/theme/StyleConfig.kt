@@ -93,7 +93,18 @@ data class StyleConfig(
     // Kept here, and so in backups, for the same lack of room. Missing =
     // off, 12 hours: no header, the grid where it always was.
     val glanceHeader: Boolean = false,
-    val glanceEventHours: Int = GLANCE_EVENT_HOURS
+    val glanceEventHours: Int = GLANCE_EVENT_HOURS,
+    // Home screen's Style (#134, ui/ListHome): List shows the favourite
+    // apps as a list of names in place of the grid; whether its rows show
+    // small icons; and the favourites, as app keys
+    // ("userSerial/package/class") in the list's order. Kept here, and so
+    // in backups, for the same lack of room. Missing = Grid, no icons, and
+    // no favourites chosen yet (null: the first time List shows, they start
+    // as the apps on the home page and the dock). Grid draws as it always
+    // did, and List never changes it.
+    val listHome: Boolean = false,
+    val listHomeIcons: Boolean = false,
+    val listHomeApps: List<String>? = null
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -146,13 +157,16 @@ data class StyleConfig(
         // length (#123) draws nothing either, and nor does the At a glance
         // header (#128) on any page: it stands above them, and the chrome
         // pass, which reads the whole text, shows it and makes room for it.
+        // List-style home (#134) draws on no page either: its list stands in
+        // their place, and the grid under it is left as it was.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
             val drawn = config.copy(
                 pinnedColors = emptyList(), nightLocation = "", followSystemAnimations = false,
                 loadAllPages = false, greyIcons = false, greyIconsTimed = false,
                 greyIconsStart = GREY_START, greyIconsEnd = GREY_END, pauseSeconds = PAUSE_SECONDS,
-                glanceHeader = false, glanceEventHours = GLANCE_EVENT_HOURS
+                glanceHeader = false, glanceEventHours = GLANCE_EVENT_HOURS,
+                listHome = false, listHomeIcons = false, listHomeApps = null
             )
             return if (drawn == config) raw else drawn.encode()
         }

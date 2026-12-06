@@ -1218,6 +1218,26 @@
     <!-- Home screen > Pages: a plain, locked home screen of picked apps for a guest or a child (#133). -->
     <string name="guest_mode">Guest mode</string>
     <string name="guest_mode_summary">A simple, locked home screen that shows only the apps you pick, for a guest or a child. Leaving it asks for your screen lock</string>
+    <!-- Settings > Home screen > Style (#134): the home screen as pages of icons, or as a list of favourite apps by name. -->
+    <string name="home_style">Style</string>
+    <string name="home_style_grid">Grid</string>
+    <string name="home_style_list">List</string>
+    <string name="home_style_summary">Grid shows your pages of icons. List shows your favourite apps by name, with letters along the edge that open the app drawer at that letter. Long-press the list to add, reorder or remove favourites. Your grid is kept as it is and comes back when you switch to Grid</string>
+    <string name="home_style_keywords">list minimal text names favourites favorites simple plain layout grid look</string>
+    <string name="list_home_icons">Icons in the list</string>
+    <string name="list_home_icons_summary">A small app icon beside each name</string>
+    <!-- The list-style home screen (#134). -->
+    <string name="list_home_empty">No favourite apps yet</string>
+    <string name="list_home_add">Add apps</string>
+    <string name="list_home_done">Done</string>
+    <!-- Screen reader name of a favourite's long-press, which starts the list's edit mode. -->
+    <string name="list_home_edit">Edit favourites</string>
+    <!-- Said by a screen reader as the list's edit mode starts. -->
+    <string name="list_home_editing">Editing favourites. Drag a name to move it, or use its actions</string>
+    <string name="list_home_remove">Remove from favourites</string>
+    <!-- A letter of the strip along the list's edge, for a screen reader. %1$s is the letter. -->
+    <string name="list_home_letter">Open the app drawer at %1$s</string>
+    <string name="list_home_picker_title">Favourite apps</string>
     <string name="guest_mode_keywords">kids child children guest visitor simple locked restricted lend borrow apps only</string>
     <string name="guest_mode_about">Guest mode shows only the apps you pick, with no app drawer, search, settings, editing or long-press menus. Your home screen stays as it is and comes back when you leave.\n\nTo leave, tap Exit guest mode or long-press an empty spot, then confirm with your screen lock.\n\nThis is a simple mode, not a security lock: Android\'s own Home, Recents and notifications can still reach other apps. For stricter use, try screen pinning (App pinning) in the phone\'s security settings.</string>
     <plurals name="guest_mode_apps_picked">

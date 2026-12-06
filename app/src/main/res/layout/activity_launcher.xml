@@ -35,6 +35,17 @@
         android:layout_height="match_parent"
         android:layout_marginBottom="94dp" />
 
+    <!-- List-style home (#134): GONE until Settings > Home screen > Style is
+         List; then it stands where the pager stands (applyDockChrome gives
+         it the pager's margins) and the pager, still bound, is hidden
+         under it. -->
+    <com.supernova.launcher.ui.ListHomeView
+        android:id="@+id/listHome"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginBottom="94dp"
+        android:visibility="gone" />
+
     <!-- Height is wrap_content, not a constant: an icon column is an icon box
          at the dock's scale plus however many label lines it needs, and a
          fixed height clipped both. setupDock reads the laid-out height back,

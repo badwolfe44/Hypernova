@@ -47,7 +47,8 @@ object ActionShortcut {
         GestureAction.ASSISTANT,
         GestureAction.VOICE_SEARCH,
         GestureAction.WEB_SEARCH,
-        GestureAction.PRIVATE_SPACE
+        GestureAction.PRIVATE_SPACE,
+        GestureAction.SWITCH_HOME_PROFILE
     )
 
     // What a picker lists on this phone: the private space action only

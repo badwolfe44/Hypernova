@@ -117,8 +117,15 @@ class WidgetController(
     // and so do its cached view and size. One left behind by a recreate or a
     // process death in between is reclaimed by the start-up sweep.
     // A stack (#130) gives back every widget's id.
+    // One a saved home profile holds too (#132) stays bound for it; none is
+    // given back while the profiles can't be read (the start-up sweep's).
     fun releaseWidget(item: LauncherItem) {
-        WidgetStacks.ids(item).forEach(::releaseWidgetId)
+        val ids = WidgetStacks.ids(item)
+        if (ids.isEmpty()) return
+        activity.lifecycleScope.launch {
+            val held = viewModel.homeProfileWidgetIds() ?: return@launch
+            ids.filterNot { it in held }.forEach(::releaseWidgetId)
+        }
     }
 
     private fun releaseWidgetId(id: Int) {

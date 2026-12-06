@@ -1357,11 +1357,14 @@ class LauncherViewModel(
     // cards, and the search bar's Replace widget, which lives in a pref. The
     // orphan sweep deletes whatever this leaves out, so it must be complete,
     // and it is null while the layout can't be read: then nobody knows.
+    // The saved home profiles' widgets (#132) count too: they stay bound
+    // while their profile isn't on show.
     suspend fun persistedWidgetIds(): Set<Int>? {
         if (!repository.modelReadable()) return null
+        val profileWidgets = repository.homeProfileWidgetIds() ?: return null
         val model = repository.modelFlow.first()
         val searchBarWidget = preferences.snapshot().searchBarWidgetId
-        return (model.items.mapNotNull { it.appWidgetId } +
+        return (profileWidgets + model.items.mapNotNull { it.appWidgetId } +
             // The widgets waiting in a stack (#130), out of view.
             com.supernova.launcher.data.WidgetStacks.waitingIds(model) +
             model.feedCards.mapNotNull { it.appWidgetId } +
@@ -1415,6 +1418,65 @@ class LauncherViewModel(
                 getApplication(), com.supernova.launcher.widget.SupernovaWidgetHost.HOST_ID
             )
             ids.forEach(host::deleteAppWidgetId)
+        }
+    }
+
+    // Home profiles (#132): Settings > Home screen > Home profiles and the
+    // Switch home profile action. Each throws when it couldn't be saved,
+    // for the caller to say so.
+    suspend fun homeProfiles(): com.supernova.launcher.data.HomeProfilesState? = repository.homeProfiles()
+
+    suspend fun homeProfileWidgetIds(): Set<Int>? = repository.homeProfileWidgetIds()
+
+    suspend fun saveHomeProfile(name: String) = repository.saveHomeProfile(name)
+
+    suspend fun renameHomeProfile(id: String, name: String) = repository.renameHomeProfile(id, name)
+
+    suspend fun updateHomeProfile(id: String) = repository.updateHomeProfile(id)
+
+    // A deleted profile's widgets go back to the host unless the layout on
+    // show or another profile still holds them.
+    suspend fun deleteHomeProfile(id: String) {
+        val gone = repository.deleteHomeProfile(id)
+        if (gone.isEmpty()) return
+        val referenced = persistedWidgetIds() ?: return
+        releaseWidgetIds(gone - referenced)
+    }
+
+    // The layout now on show, or null when the profile already was. An app
+    // that may come back (a paused work profile) keeps its icon live.
+    suspend fun switchHomeProfile(id: String): com.supernova.launcher.data.LauncherModel? =
+        withContext(Dispatchers.IO) {
+            repository.switchHomeProfile(
+                id,
+                preferences.snapshot(),
+                { pkg, serial -> !catalog.isUninstalled(pkg, serial) },
+                widgetBoundCheck()
+            )
+        }
+
+    // Where the Switch home profile action goes: the profile after the one
+    // on show. Null with none to go to (no profiles, or only that one).
+    suspend fun nextHomeProfile(): com.supernova.launcher.data.HomeProfile? {
+        val state = homeProfiles() ?: return null
+        return com.supernova.launcher.data.HomeProfiles.next(
+            com.supernova.launcher.data.HomeProfileList(profiles = state.profiles), state.activeId
+        )
+    }
+
+    // The Switch home profile action, seen through once begun: onDone on
+    // the main thread with the profile's name (null: none to go to) and
+    // whether it failed.
+    fun switchToNextHomeProfile(onDone: (name: String?, failed: Boolean) -> Unit) {
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
+            val next = com.supernova.launcher.runLogged("read home profiles") { nextHomeProfile() }
+            val target = next.getOrNull()
+            if (next.isFailure || target == null) {
+                onDone(null, next.isFailure)
+                return@launch
+            }
+            val switched = com.supernova.launcher.runLogged("switch home profile") { switchHomeProfile(target.id) }
+            onDone(target.name, switched.isFailure)
         }
     }
 

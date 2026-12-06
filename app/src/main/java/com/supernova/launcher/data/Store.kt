@@ -55,4 +55,9 @@ object StoreKeys {
     // dragged into an order of their own. Read only to sort the folders of
     // a store or backup that had it on (FolderSort.allSorted), then dropped.
     val retiredFolderSortAz: Preferences.Key<Boolean> = booleanPreferencesKey("folder_sort_az")
+
+    // Home profiles (#132): the id of the saved profile the layout on show
+    // is, written in the same edit as the layout. Absent: none of them.
+    // Not a LauncherPrefs field; a backup carries it beside the profiles.
+    val activeHomeProfile: Preferences.Key<String> = stringPreferencesKey("active_home_profile")
 }

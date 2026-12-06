@@ -60,6 +60,10 @@ enum class GestureAction {
     // unlocking the space first when it is locked (#75).
     PRIVATE_SPACE,
 
+    // Home profiles (#132): the saved home layout after the one on show,
+    // round to the first. A version without it reads it as Nothing.
+    SWITCH_HOME_PROFILE,
+
     // An intent an app's own shortcut screen made (the Shortcuts tab: a
     // direct dial, a Maps route). Payload = the intent's URI.
     LAUNCH_INTENT,

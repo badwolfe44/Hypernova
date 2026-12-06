@@ -113,7 +113,13 @@ data class StyleConfig(
     // of an app's notifications its long-press menu lists. Kept here, and
     // so in backups, for the same lack of room. Missing = 2, as the menu
     // always showed.
-    val popupNotificationLines: Int = POPUP_NOTIFICATION_LINES
+    val popupNotificationLines: Int = POPUP_NOTIFICATION_LINES,
+    // Folders' Folder open animation (#39, ui/FolderOpenAnimation): how an
+    // opened folder arrives and leaves. Kept here, and so in backups, for
+    // the same lack of room. Missing (or a name this version does not know)
+    // = DEFAULT: the card grows out of its icon, as folders always opened.
+    val folderOpenAnimation: com.supernova.launcher.ui.FolderOpenAnimation =
+        com.supernova.launcher.ui.FolderOpenAnimation.DEFAULT
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -169,7 +175,8 @@ data class StyleConfig(
         // pass, which reads the whole text, shows it and makes room for it.
         // List-style home (#134) draws on no page either: its list stands in
         // their place, and the grid under it is left as it was. The popup's
-        // notification lines (#32) are read as a menu opens, on no page.
+        // notification lines (#32) are read as a menu opens, on no page,
+        // and the folder open animation (#39) as a folder opens.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
             val drawn = config.copy(
@@ -178,7 +185,8 @@ data class StyleConfig(
                 greyIconsStart = GREY_START, greyIconsEnd = GREY_END, pauseSeconds = PAUSE_SECONDS,
                 glanceHeader = false, glanceEventHours = GLANCE_EVENT_HOURS,
                 listHome = false, listHomeIcons = false, listHomeApps = null,
-                popupNotificationLines = POPUP_NOTIFICATION_LINES
+                popupNotificationLines = POPUP_NOTIFICATION_LINES,
+                folderOpenAnimation = com.supernova.launcher.ui.FolderOpenAnimation.DEFAULT
             )
             return if (drawn == config) raw else drawn.encode()
         }

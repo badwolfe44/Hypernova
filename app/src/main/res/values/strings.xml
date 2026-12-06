@@ -474,6 +474,14 @@
     <string name="folder_mode">Folder open style</string>
     <string name="folder_mode_window">Window</string>
     <string name="folder_mode_immersive">Full screen</string>
+    <!-- Settings > Folders: how an opened folder animates in and out (#39),
+         apart from Folder open style, which is window or full screen. -->
+    <string name="folder_open_animation">Folder open animation</string>
+    <string name="folder_open_animation_default">Default</string>
+    <string name="folder_open_animation_circle">Circle reveal</string>
+    <string name="folder_open_animation_zoom">Zoom</string>
+    <string name="folder_open_animation_fade">Fade</string>
+    <string name="folder_open_animation_none">None</string>
     <string name="folder_align_bottom">Align to bottom</string>
     <string name="folder_align_bottom_summary">A full-screen folder sits at the bottom of the screen, within reach of a thumb</string>
     <string name="folder_scroll">Folder scrolling</string>

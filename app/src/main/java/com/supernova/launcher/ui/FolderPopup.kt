@@ -12,6 +12,7 @@ import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.PopupWindow
+import androidx.core.animation.doOnEnd
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -65,6 +66,9 @@ class FolderPopup(private val context: Context) {
         animate: Boolean = true,
         // Duration multiplier from the animation-speed pref.
         speed: Float = 1f,
+        // Folder open animation (#39): how the card arrives and leaves while
+        // animations are on; DEFAULT grows it out of its icon.
+        openAnimation: FolderOpenAnimation = FolderOpenAnimation.DEFAULT,
         // False: the title is a name to read, not a field to rename in (the
         // private space card's).
         titleEditable: Boolean = true,
@@ -133,6 +137,9 @@ class FolderPopup(private val context: Context) {
         }
 
         val immersive = mode == FolderMode.IMMERSIVE
+        // How the card comes and goes: NONE, at once, while animations are
+        // off too.
+        val motion = if (animate) openAnimation else FolderOpenAnimation.NONE
         val metrics = context.resources.displayMetrics
         // Beside a side dock the card has the width the column leaves.
         val besideDock = dockReserve(context, dockColumnWidth)
@@ -267,8 +274,12 @@ class FolderPopup(private val context: Context) {
             // The window style keeps a generic shrink+fade for the dismiss
             // paths that bypass the animated close (back key, launching an
             // app from the folder); 0 restores the old instant pop when
-            // animations are disabled.
-            animationStyle = if (animate) com.supernova.launcher.R.style.FolderPopupAnimation else 0
+            // animations are disabled or the folder opens with None.
+            animationStyle = if (motion != FolderOpenAnimation.NONE) {
+                com.supernova.launcher.R.style.FolderPopupAnimation
+            } else {
+                0
+            }
             // Below Android 11 a resizing window is what reports the keyboard
             // at all; the card is lifted clear of it below either way. From
             // 11 the keyboard arrives as an inset, so the window keeps its
@@ -297,25 +308,43 @@ class FolderPopup(private val context: Context) {
         var restingY = 0f
 
         // Collapse back into the folder icon, then dismiss for real. The
-        // pivot/scale captured at open time make close the exact reverse.
+        // pivot/scale captured at open time make close the exact reverse;
+        // the other open animations (#39) play theirs backwards too.
         var openScale = 0.3f
+        // CIRCLE's centre, in the card's own coordinates, kept from the open.
+        var revealX = 0f
+        var revealY = 0f
         var closing = false
         fun animateClose() {
             if (closing) return
-            if (!animate) {
+            val card = binding.folderCard
+            if (motion == FolderOpenAnimation.NONE || !card.isAttachedToWindow) {
                 popup.dismiss()
                 return
             }
             closing = true
-            binding.root.animate().alpha(0f).setDuration((CLOSE_MS * speed).toLong()).start()
-            binding.folderCard.animate()
-                .scaleX(openScale).scaleY(openScale)
-                // Down from above the keyboard too, if the title had it up.
-                .translationY(restingY)
-                .setDuration((CLOSE_MS * speed).toLong())
-                .setInterpolator(COLLAPSE)
-                .withEndAction { popup.dismiss() }
-                .start()
+            val closeMs = (CLOSE_MS * speed).toLong()
+            binding.root.animate().alpha(0f).setDuration(closeMs).start()
+            // Down from above the keyboard too, if the title had it up.
+            val collapse = card.animate().translationY(restingY).setDuration(closeMs).setInterpolator(COLLAPSE)
+            when (motion) {
+                FolderOpenAnimation.DEFAULT -> collapse.scaleX(openScale).scaleY(openScale)
+                FolderOpenAnimation.ZOOM ->
+                    collapse.scaleX(FolderOpenAnimation.ZOOM_FROM).scaleY(FolderOpenAnimation.ZOOM_FROM).alpha(0f)
+                FolderOpenAnimation.CIRCLE -> android.view.ViewAnimationUtils.createCircularReveal(
+                    card, revealX.toInt(), revealY.toInt(),
+                    FolderOpenAnimation.revealRadius(revealX, revealY, card.width, card.height), 0f
+                ).apply {
+                    duration = closeMs
+                    interpolator = COLLAPSE
+                    // Gone at the end, so the circle's last frame is not
+                    // the card whole again before the window goes.
+                    doOnEnd { card.visibility = View.INVISIBLE }
+                }.start()
+                // FADE: the window's fade above is all of it.
+                else -> Unit
+            }
+            collapse.withEndAction { popup.dismiss() }.start()
         }
         binding.folderScrim.setOnClickListener { animateClose() }
 
@@ -370,14 +399,39 @@ class FolderPopup(private val context: Context) {
         // the card has a measured size, and showing it centred for one frame
         // before that would flash.
         binding.root.alpha = 0f
-        if (animate) {
-            binding.folderCard.scaleX = 0f
-            binding.folderCard.scaleY = 0f
+        when (motion) {
+            FolderOpenAnimation.DEFAULT -> {
+                binding.folderCard.scaleX = 0f
+                binding.folderCard.scaleY = 0f
+            }
+            FolderOpenAnimation.ZOOM -> binding.folderCard.alpha = 0f
+            else -> Unit
         }
 
         fun startExpand(card: View) {
-            binding.root.animate().alpha(1f).setDuration((SCRIM_MS * speed).toLong()).start()
-            if (!animate) return
+            when (motion) {
+                FolderOpenAnimation.NONE -> {
+                    binding.root.alpha = 1f
+                    return
+                }
+                // The card fades in with the window, over the open's length.
+                FolderOpenAnimation.FADE -> {
+                    binding.root.animate().alpha(1f).setDuration((OPEN_MS * speed).toLong()).start()
+                    return
+                }
+                else -> binding.root.animate().alpha(1f).setDuration((SCRIM_MS * speed).toLong()).start()
+            }
+            if (motion == FolderOpenAnimation.ZOOM) {
+                // Grows a little from its own middle as it fades in.
+                card.scaleX = FolderOpenAnimation.ZOOM_FROM
+                card.scaleY = FolderOpenAnimation.ZOOM_FROM
+                card.animate()
+                    .scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration((OPEN_MS * speed).toLong())
+                    .setInterpolator(EXPAND)
+                    .start()
+                return
+            }
             val anchorAt = IntArray(2).also(anchor::getLocationOnScreen)
             // The card is mid-transform, so derive its untransformed screen
             // position from the (unscaled) root plus layout left/top and the
@@ -385,6 +439,20 @@ class FolderPopup(private val context: Context) {
             val rootAt = IntArray(2).also(binding.root::getLocationOnScreen)
             val anchorCenterX = anchorAt[0] + anchor.width / 2f
             val anchorCenterY = anchorAt[1] + anchor.height / 2f
+            if (motion == FolderOpenAnimation.CIRCLE) {
+                // A circle spreads from the icon's middle, which may be off
+                // the card (a full-screen folder's), until it covers it.
+                revealX = anchorCenterX - (rootAt[0] + card.left + card.translationX)
+                revealY = anchorCenterY - (rootAt[1] + card.top + card.translationY)
+                android.view.ViewAnimationUtils.createCircularReveal(
+                    card, revealX.toInt(), revealY.toInt(),
+                    0f, FolderOpenAnimation.revealRadius(revealX, revealY, card.width, card.height)
+                ).apply {
+                    duration = (OPEN_MS * speed).toLong()
+                    interpolator = EXPAND
+                }.start()
+                return
+            }
             card.pivotX = (anchorCenterX - (rootAt[0] + card.left + card.translationX))
                 .coerceIn(0f, card.width.toFloat())
             card.pivotY = (anchorCenterY - (rootAt[1] + card.top + card.translationY))

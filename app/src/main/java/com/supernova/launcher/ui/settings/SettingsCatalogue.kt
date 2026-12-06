@@ -2420,6 +2420,17 @@ object SettingsCatalogue {
                     set = { viewModel.set(Pref.folderAlignBottom, it) },
                     subtitle = R.string.folder_align_bottom_summary
                 ).hiddenWhen { dependsOn(R.string.folder_mode, it.folderMode != FolderMode.IMMERSIVE) },
+                // How the folder animates in and out, in either open style
+                // (#39), kept in the style settings (FolderOpenAnimation).
+                rows.choice(
+                    R.string.folder_open_animation, com.supernova.launcher.ui.FolderOpenAnimation.entries,
+                    { com.supernova.launcher.ui.FolderOpenAnimation.of(it) }, { EnumLabels.of(it) }
+                ) {
+                    viewModel.set(
+                        Pref.styleConfig,
+                        com.supernova.launcher.ui.FolderOpenAnimation.into(viewModel.state.value.prefs.styleConfig, it)
+                    )
+                }.blockedWhen(animationsOff),
                 SettingItem.Toggle(
                     R.string.folder_shadow,
                     get = { it.folderShadow },

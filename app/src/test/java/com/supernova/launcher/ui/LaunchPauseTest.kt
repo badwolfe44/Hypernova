@@ -133,6 +133,16 @@ class LaunchPauseTest {
         assertEquals(0, LaunchPause.untilNextTickMs(5, 5000))
     }
 
+    // A gesture's or swipe's app arrives with no label: the pause names it
+    // from the catalogue, and a rename still wins.
+    @Test
+    fun theTitleFallsBackToTheCatalogueLabel() {
+        assertEquals("Camera", LaunchPause.title(null, "", { "Camera" }))
+        assertEquals("Camera", LaunchPause.title(null, "  ", { "Camera" }))
+        assertEquals("Cam", LaunchPause.title(null, "Cam", { error("not asked") }))
+        assertEquals("Photos", LaunchPause.title("Photos", "", { "Camera" }))
+    }
+
     // Today's opens: counted per app, started again on a new day, and none
     // in a store from before them.
     @Test

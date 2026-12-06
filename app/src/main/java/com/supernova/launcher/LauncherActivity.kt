@@ -3924,16 +3924,20 @@ class LauncherActivity :
     // The pause up now, at most one.
     private var launchPause: com.supernova.launcher.ui.LaunchPause.Screen? = null
 
-    private fun showLaunchPause(app: LaunchableApp) {
+    // `open` runs on Open anyway: the launch itself, or Relaunch's close and
+    // launch, so Not now leaves the app as it was.
+    private fun showLaunchPause(app: LaunchableApp, open: () -> Unit = { launchAppNow(app, null) }) {
         if (launchPause?.isShowing == true) return
-        val label = viewModel.overrideFor(app).customLabel ?: app.label
+        val label = com.supernova.launcher.ui.LaunchPause.title(
+            viewModel.overrideFor(app).customLabel, app.label
+        ) { viewModel.rawLabelOf(app) }
         val screen = com.supernova.launcher.ui.LaunchPause.Screen(
             this, label,
             runLogged("draw pause icon") { viewModel.appCatalog().iconFor(app) }.getOrNull(),
             com.supernova.launcher.ui.LaunchPause.seconds(viewModel.state.value.prefs),
             onOpen = {
                 launchPause = null
-                launchAppNow(app, null)
+                open()
             },
             // Not now: back to the home screen, its page kept.
             onNotNow = {
@@ -5373,10 +5377,15 @@ class LauncherActivity :
     }
 
     // An app in another profile can't be ended from here (closeApp would
-    // end the personal copy): it is just opened again.
+    // end the personal copy): it is just opened again. An app picked for
+    // Pause before opening (#123) is ended only on Open anyway, so Not now
+    // leaves it running.
     private fun relaunchApp(app: LaunchableApp) {
-        if (inOwnProfile(app)) closeApp(app.packageName, app.label, toast = false)
-        launchApp(app)
+        val relaunch = {
+            if (inOwnProfile(app)) closeApp(app.packageName, app.label, toast = false)
+            launchAppNow(app, null)
+        }
+        if (viewModel.pausesBeforeOpening(app)) showLaunchPause(app, relaunch) else relaunch()
     }
 
     private fun inOwnProfile(app: LaunchableApp): Boolean =

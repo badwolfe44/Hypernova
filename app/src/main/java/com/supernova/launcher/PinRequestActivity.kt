@@ -64,6 +64,17 @@ class PinRequestActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Guest mode (#133) keeps the desktop locked: another app's Add to
+        // Home screen waits for it to end. A widget id held from a bind
+        // dialog answered before guest mode began is let go.
+        if (com.supernova.launcher.data.GuestModeStore.get(this).state.value.active) {
+            val held = savedInstanceState?.getInt(KEY_PENDING_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                ?: AppWidgetManager.INVALID_APPWIDGET_ID
+            if (held != AppWidgetManager.INVALID_APPWIDGET_ID) widgetHost.deleteAppWidgetId(held)
+            say(getString(R.string.guest_mode_pin_blocked))
+            finish()
+            return
+        }
         // The accent overlay is what sets colorAccent, which the dialog's
         // colours resolve through: without it MaterialAlertDialogBuilder
         // found no theme colours and this screen crashed on open.

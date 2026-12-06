@@ -955,6 +955,19 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // One stored card changed in place, against the card as it is stored
+    // at the moment of the write, not as the screen last saw it: quick
+    // edits in a row (ticks on a notes card) each build on the one before.
+    // A card removed meanwhile stays removed.
+    suspend fun updateFeedCard(
+        cardId: String,
+        transform: (com.supernova.launcher.feed.FeedCard) -> com.supernova.launcher.feed.FeedCard
+    ) {
+        mutate { current ->
+            current.copy(feedCards = current.feedCards.map { if (it.id == cardId) transform(it) else it })
+        }
+    }
+
     // The card's key stays in feedOrder, so an Undo puts it back where it
     // stood; the next reorder drops it.
     suspend fun removeFeedCard(cardId: String) {

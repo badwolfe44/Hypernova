@@ -175,9 +175,10 @@ class FeedCardRoutes(
         }
     }
 
-    private fun tickNote(card: FeedCard, index: Int, item: com.supernova.launcher.feed.CardCheckItem) {
-        val stored = viewModel.feedCards().firstOrNull { it.id == card.id } ?: return
-        viewModel.upsertFeedCard(com.supernova.launcher.feed.CardNotes.toggled(stored, index, item))
+    // Applied to the card as stored when the write runs, not as last
+    // shown: taps quicker than a save each keep the one before.
+    private fun tickNote(card: FeedCard, index: Int, item: com.supernova.launcher.feed.CardCheckItem, done: Boolean) {
+        viewModel.updateFeedCard(card.id) { com.supernova.launcher.feed.CardNotes.ticked(it, index, item, done) }
     }
 
     private fun clearTicked(card: FeedCard) {

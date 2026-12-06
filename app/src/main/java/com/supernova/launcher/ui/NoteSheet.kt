@@ -26,14 +26,23 @@ import com.supernova.launcher.feed.CardNotes
 // closes (Done, Back, a drag, Home), what changed is handed to onSave,
 // which writes it off the main thread (LauncherViewModel.upsertFeedCard).
 // Used by the card itself (a tap on it, Edit note in its menu) and by the
-// card editor, which keeps it for its own Save.
+// card editor, which keeps it for its own Save (savesAsYouType false):
+// there the line under the title says the card's Save keeps it, as nothing
+// is written until then.
 object NoteSheet {
 
-    fun show(activity: AppCompatActivity, title: String, note: CardNote, onSave: (CardNote) -> Unit) {
+    fun show(
+        activity: AppCompatActivity,
+        title: String,
+        note: CardNote,
+        savesAsYouType: Boolean = true,
+        onSave: (CardNote) -> Unit
+    ) {
         val binding = SheetNoteBinding.inflate(LayoutInflater.from(activity))
         val dialog = Sheets.open(activity)
         dialog.setContentView(binding.root)
         binding.noteTitle.text = title
+        if (!savesAsYouType) binding.noteSavedHint.setText(R.string.card_note_editor_hint)
 
         val items = CardNotes.shownItems(note).map { it.value }.toMutableList()
         var lastSaved = note
@@ -83,10 +92,6 @@ object NoteSheet {
                     textSize = ITEM_SP
                     setTextColor(activity.getColor(R.color.textPrimary))
                     strike(this, item.done)
-                    doAfterTextChanged {
-                        items[index] = items[index].copy(text = it?.toString().orEmpty())
-                        changed()
-                    }
                     // Next on the last item starts another below it.
                     setOnEditorActionListener { _, action, _ ->
                         if (action == EditorInfo.IME_ACTION_NEXT && index == items.lastIndex) {
@@ -99,7 +104,6 @@ object NoteSheet {
                 }
                 val box = CheckBox(activity).apply {
                     isChecked = item.done
-                    contentDescription = activity.getString(R.string.card_note_item_hint)
                     setOnCheckedChangeListener { _, checked ->
                         items[index] = items[index].copy(done = checked)
                         strike(field, checked)
@@ -113,14 +117,25 @@ object NoteSheet {
                     textSize = REMOVE_SP
                     setTextColor(activity.getColor(R.color.textSecondary))
                     background = AppCompatResources.getDrawable(activity, R.drawable.ripple_icon)
-                    contentDescription = activity.getString(
-                        R.string.card_item_remove, item.text.ifBlank { activity.getString(R.string.card_note_item_hint) }
-                    )
                     setOnClickListener {
                         items.removeAt(index)
                         refresh(null)
                         changed()
                     }
+                }
+                // TalkBack names the box and the x by the item, kept up as
+                // it is typed ("To-do" while it is blank).
+                fun describe(text: String) {
+                    val label = text.trim().ifEmpty { activity.getString(R.string.card_note_item_hint) }
+                    box.contentDescription = label
+                    remove.contentDescription = activity.getString(R.string.card_item_remove, label)
+                }
+                describe(item.text)
+                field.doAfterTextChanged {
+                    val text = it?.toString().orEmpty()
+                    items[index] = items[index].copy(text = text)
+                    describe(text)
+                    changed()
                 }
                 val row = LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL

@@ -651,7 +651,8 @@ object CustomCardEditorSheet {
 
     // ---- Notes ----
     // Edit note opens the note sheet on the draft: what it writes shows in
-    // the preview, and the editor's Save keeps it.
+    // the preview, and the editor's Save keeps it (Cancel drops it with the
+    // rest), so the sheet says so rather than "saved as you type".
     private fun bindNote(
         activity: AppCompatActivity,
         binding: SheetCardEditorBinding,
@@ -666,7 +667,8 @@ object CustomCardEditorSheet {
                     activity,
                     binding.cardName.text?.toString()?.trim().orEmpty()
                         .ifEmpty { activity.getString(R.string.card_notes_label) },
-                    draft.note
+                    draft.note,
+                    savesAsYouType = false
                 ) {
                     draft.note = it
                     onChanged()

@@ -115,6 +115,60 @@ class LeftoversTest {
     }
 
     @Test
+    fun `a stack showing a dead widget loses only that one, and the live ones stay`() {
+        // #130: A shows and is dead; B and C wait and are live.
+        val stack = widget("s", "com.app/.A").copy(
+            appWidgetId = 1,
+            stackWidgets = listOf(
+                StackedWidget(appWidgetId = 2, widgetProvider = "com.app/.B"),
+                StackedWidget(appWidgetId = 3, widgetProvider = "com.app/.C")
+            )
+        )
+        val model = LauncherModel(items = listOf(stack))
+        val found = find(model) { it.widgetProvider == "com.app/.A" }
+        assertTrue(found.widgets.isEmpty())
+        assertEquals(setOf(WidgetStacks.shownMember(stack)), found.stackWidgets["s"])
+        assertEquals(1, found.widgetCount)
+        assertEquals(1, found.total)
+
+        val next = Leftovers.removed(model, found, withPlaceholders = false)
+        val kept = next.items.single()
+        assertEquals("s", kept.id)
+        assertEquals(listOf(2, 3), WidgetStacks.ids(kept))
+        assertEquals(2, kept.appWidgetId)
+    }
+
+    @Test
+    fun `a dead widget waiting in a stack is counted and taken out`() {
+        val stack = widget("s", "com.app/.A").copy(
+            stackWidgets = listOf(StackedWidget(appWidgetId = 2, widgetProvider = "com.gone/.B"))
+        )
+        val model = LauncherModel(items = listOf(stack))
+        val found = find(model) { it.widgetProvider == "com.gone/.B" }
+        assertEquals(1, found.widgetCount)
+
+        val kept = Leftovers.removed(model, found, withPlaceholders = false).items.single()
+        assertFalse(WidgetStacks.isStack(kept))
+        assertEquals("com.app/.A", kept.widgetProvider)
+        assertEquals(7, kept.appWidgetId)
+    }
+
+    @Test
+    fun `a stack whose widgets are all dead goes whole`() {
+        val stack = widget("s", "com.gone/.A").copy(
+            stackWidgets = listOf(StackedWidget(appWidgetId = 2, widgetProvider = "com.gone/.B"))
+        )
+        val model = LauncherModel(items = listOf(stack, widget("w", "com.here/.Clock")))
+        val found = find(model) { it.widgetProvider?.startsWith("com.gone/") == true }
+        assertEquals(setOf("s"), found.widgets)
+        assertTrue(found.stackWidgets.isEmpty())
+        assertEquals(1, found.widgetCount)
+
+        val next = Leftovers.removed(model, found, withPlaceholders = false)
+        assertEquals(listOf("w"), next.items.map { it.id })
+    }
+
+    @Test
     fun `a feed card's dead widget is counted, and the card goes unless it holds actions`() {
         fun card(id: String, provider: String, actions: List<com.supernova.launcher.feed.CardAction> = emptyList()) =
             com.supernova.launcher.feed.FeedCard(

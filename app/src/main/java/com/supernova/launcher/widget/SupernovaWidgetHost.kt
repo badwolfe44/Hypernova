@@ -217,6 +217,9 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
     // The press may still become a stack swipe; the swipe has started.
     private var stackSwipeArmed = false
     private var stackSwiping = false
+    // The press landed on the dots' strip: there the stack takes a vertical
+    // drag at the first slop, the moment a list beneath would claim it.
+    private var stackEdgePress = false
     // A child (a list, a stack view) asked for this gesture: it scrolls, and
     // the stack doesn't move.
     private var childClaimed = false
@@ -249,7 +252,8 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
                 stackSwiping = false
                 // Content that scrolls keeps its vertical drags, except on
                 // the dots' strip.
-                stackSwipeArmed = isStack && (!contentOwnsTouch || onStackEdge(ev.x))
+                stackEdgePress = isStack && onStackEdge(ev.x)
+                stackSwipeArmed = isStack && (!contentOwnsTouch || stackEdgePress)
                 postDelayed(longPressCheck, ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> {
@@ -265,12 +269,15 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
 
     // A stack swipe starts once the finger has gone well past the slop and
     // mostly up or down: past twice the slop, so a child that scrolls that
-    // way has claimed the gesture by then. Sideways it is a page turn.
+    // way has claimed the gesture by then. Sideways it is a page turn. On
+    // the dots' strip it starts at the slop itself: this intercept sees each
+    // move before the content does, so it is taken before a list there can
+    // start its own scroll and shut the intercept out for the gesture.
     private fun startStackSwipe(ev: MotionEvent): Boolean {
         if (!stackSwipeArmed || stackSwiping) return false
         val dx = abs(ev.x - downX)
         val dy = abs(ev.y - downY)
-        val reach = touchSlop * STACK_SLOP_FACTOR
+        val reach = if (stackEdgePress) touchSlop else touchSlop * STACK_SLOP_FACTOR
         if (childClaimed || (dx > reach && dx >= dy)) {
             stackSwipeArmed = false
             return false

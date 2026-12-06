@@ -454,7 +454,7 @@ class WidgetController(
     private fun widgetHostUnder(rawX: Float, rawY: Float): SupernovaWidgetHostView? {
         val x = rawX.toInt()
         val y = rawY.toInt()
-        for (host in widgetHostViews.values) {
+        for (host in widgetHostViews.values + stackPlaceholders) {
             if (host !is SupernovaWidgetHostView || !host.isShown) continue
             host.getLocationOnScreen(widgetHitLocation)
             widgetHitRect.set(
@@ -746,7 +746,8 @@ class WidgetController(
 
     fun reportWidgetSize(item: LauncherItem, view: View) {
         val widgetId = item.appWidgetId ?: return
-        val hostView = view as? AppWidgetHostView ?: return
+        // A stack's placeholder (#130) is a host view holding no widget.
+        val hostView = (view as? AppWidgetHostView)?.takeIf { it.appWidgetId == widgetId } ?: return
         if (view.width <= 0 || view.height <= 0) return
         val size = SizeF(view.width.toFloat(), view.height.toFloat())
         if (lastReportedSizes[widgetId] == size) return
@@ -937,7 +938,7 @@ class WidgetController(
     // With its provider gone, the tap picks a widget to take its place.
     private fun fallbackWidgetView(item: LauncherItem): View {
         val info = installedProvider(item.widgetProvider, item.userSerial)
-        return TextView(activity).apply {
+        val placeholder = TextView(activity).apply {
             setBackgroundResource(R.drawable.bg_widget_fallback)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -955,13 +956,38 @@ class WidgetController(
                     if (!DesktopLock.refused(activity, viewModel)) showReplacePicker(item)
                 }
             }
+        }
+        if (!WidgetStacks.isStack(item)) {
+            return placeholder.apply {
+                setOnLongClickListener { v ->
+                    host.onWidgetLongPress(v, item)
+                    true
+                }
+                stackActions(this, item, 1)
+            }
+        }
+        // In a stack (#130) it sits in an empty host view, which draws the
+        // stack's dots and takes its swipes and long press as a widget's
+        // does. TalkBack reads the host view, which taps the text.
+        return SupernovaWidgetHostView(activity).apply {
+            placeholder.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(placeholder, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            contentDescription = placeholder.text
+            setOnClickListener { placeholder.performClick() }
             setOnLongClickListener { v ->
                 host.onWidgetLongPress(v, item)
                 true
             }
-            stackActions(this, item, WidgetStacks.size(item))
+            bindStack(this, item)
+            stackPlaceholders += this
         }
     }
+
+    // The host views standing in for a stack's placeholder, for the home
+    // swipes to stay off as they do a stack's widget. Weak: a page rebind
+    // drops them.
+    private val stackPlaceholders: MutableSet<SupernovaWidgetHostView> =
+        java.util.Collections.newSetFromMap(java.util.WeakHashMap())
 
     // A home screen widget whose provider is gone: no live widget, and no
     // installed provider to bind it to again. Its menu offers Replace widget.

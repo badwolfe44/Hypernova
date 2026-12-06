@@ -3505,7 +3505,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun showLeftovers(found: com.supernova.launcher.data.Leftovers.Found) {
         fun counts(withPlaceholders: Boolean) = listOf(
             R.plurals.leftovers_icons to found.icons.size,
-            R.plurals.leftovers_widgets to found.widgets.size + found.cards.size,
+            R.plurals.leftovers_widgets to found.widgetCount,
             R.plurals.leftovers_popups to found.popups.size,
             R.plurals.leftovers_overrides to found.overrides(withPlaceholders).size,
             R.plurals.leftovers_hidden to found.hidden(withPlaceholders).size,

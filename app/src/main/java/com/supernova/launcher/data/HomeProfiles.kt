@@ -95,6 +95,22 @@ internal object HomeProfiles {
         return profiles[(at + 1) % profiles.size].takeIf { it.id != activeId }
     }
 
+    // Where the Switch home profile action (a gesture, the Home button)
+    // goes from the layout on show. From a layout no profile holds (its
+    // profile deleted, a reset, a restore) it doesn't go: that layout would
+    // then be kept only in Automatic backups, which Settings' Switch to asks
+    // about first and an action can't.
+    fun actionTarget(list: HomeProfileList, activeId: String?): ActionTarget {
+        if (list.profiles.isNotEmpty() && activeIn(list, activeId) == null) return ActionTarget.Unsaved
+        return next(list, activeId)?.let(ActionTarget::To) ?: ActionTarget.None
+    }
+
+    sealed interface ActionTarget {
+        data class To(val profile: HomeProfile) : ActionTarget
+        object None : ActionTarget
+        object Unsaved : ActionTarget
+    }
+
     // A switch from the layout on show to `targetId`: the list with that
     // layout saved back into its own profile first (when it is one), and
     // the layout to show. Null when the target is gone.

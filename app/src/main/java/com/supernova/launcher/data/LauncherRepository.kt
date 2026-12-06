@@ -51,6 +51,13 @@ class LauncherRepository(private val context: Context) {
     @Volatile
     private var lastDecoded: Pair<String, LauncherModel>? = null
 
+    // Home profile switches (#132) this process has made, in memory only:
+    // an Undo bar from before one would put its item into the other layout.
+    // Counted under the profile lock.
+    @Volatile
+    var homeProfileSwitches: Int = 0
+        private set
+
     // Null for a stored layout that doesn't decode, one written by a newer
     // build say (an older one installed over it can't read its new types).
     // Nothing is ever written over it (mutate), so installing a build that
@@ -1223,6 +1230,7 @@ class LauncherRepository(private val context: Context) {
                 store[StoreKeys.activeHomeProfile] = targetId
             }
             lastDecoded = raw to settled
+            homeProfileSwitches++
             settled
         }
         // Its app shortcuts pinned again where a pin went missing.

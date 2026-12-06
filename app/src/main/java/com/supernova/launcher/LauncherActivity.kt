@@ -232,6 +232,10 @@ class LauncherActivity :
                 override fun openFeed() = feed.open()
                 override fun openPrivateSpace(anchor: View?) = privateSpaceCard.open(anchor)
                 override fun startGuestMode() = this@LauncherActivity.startGuestMode()
+                // The removal it offered to take back stands (#132).
+                override fun onHomeProfileSwitched() {
+                    undoSnackbar?.dismiss()
+                }
             }
         )
     }
@@ -5294,9 +5298,16 @@ class LauncherActivity :
             return
         }
         val host = window ?: binding.root
+        val switches = viewModel.homeProfileSwitches
         val snackbar = Snackbar
             .make(host, R.string.item_removed, UNDO_DURATION_MS)
             .setAction(R.string.undo) {
+                // Another home profile on show since (#132): the item left
+                // with its own layout, so the removal stands.
+                if (viewModel.homeProfileSwitches != switches) {
+                    if (widget) widgets.releaseWidget(item)
+                    return@setAction
+                }
                 val before = viewModel.state.value.model
                 if (dissolved != null) {
                     viewModel.restoreFolder(dissolved)
@@ -5452,6 +5463,7 @@ class LauncherActivity :
     // has gone, `onUndo` once Undo is tapped.
     private fun removePageWithUndo(page: Int, onUndo: () -> Unit = {}, onRemoved: () -> Unit = {}) {
         val count = workspaceAdapter.realPageCount
+        val switches = viewModel.homeProfileSwitches
         viewModel.removePageWithItems(page) { removed ->
             onRemoved()
             removed.widgets.forEach(widgets::onWidgetItemRemoved)
@@ -5461,6 +5473,12 @@ class LauncherActivity :
             }
             val snackbar = Snackbar.make(binding.root, R.string.page_removed, UNDO_DURATION_MS)
                 .setAction(R.string.undo) {
+                    // Another home profile on show since (#132): the page
+                    // left with its own layout, so the removal stands.
+                    if (viewModel.homeProfileSwitches != switches) {
+                        removed.widgets.forEach(widgets::releaseWidget)
+                        return@setAction
+                    }
                     viewModel.restorePage(removed)
                     followRemovedPages(count, removed.page)
                     onUndo()

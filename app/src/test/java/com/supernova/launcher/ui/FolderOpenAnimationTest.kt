@@ -119,6 +119,16 @@ class FolderOpenAnimationTest {
     }
 
     @Test
+    fun aCloseMidOpenStartsFromHowFarTheOpenGot() {
+        assertEquals(0f, FolderOpenAnimation.progress(0L, 240L), 0.001f)
+        assertEquals(0.5f, FolderOpenAnimation.progress(120L, 240L), 0.001f)
+        assertEquals(1f, FolderOpenAnimation.progress(500L, 240L), 0.001f)
+        assertEquals(0f, FolderOpenAnimation.progress(-5L, 240L), 0.001f)
+        // A zero-length open has already finished.
+        assertEquals(1f, FolderOpenAnimation.progress(0L, 0L), 0.001f)
+    }
+
+    @Test
     fun everyChoiceHasItsOwnName() {
         val names = FolderOpenAnimation.entries.map { EnumLabels.of(it) }
         assertEquals(names.size, names.toSet().size)

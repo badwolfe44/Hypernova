@@ -49,5 +49,11 @@ enum class FolderOpenAnimation {
             val dy = max(y, height - y)
             return hypot(dx, dy)
         }
+
+        // How far through an open lasting durationMs one is, elapsedMs
+        // after it started, from 0 to 1: where a close begun partway
+        // through an opening circle starts shrinking it from.
+        fun progress(elapsedMs: Long, durationMs: Long): Float =
+            if (durationMs <= 0L) 1f else (elapsedMs.toFloat() / durationMs).coerceIn(0f, 1f)
     }
 }

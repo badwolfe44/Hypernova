@@ -314,6 +314,11 @@ class FolderPopup(private val context: Context) {
         // CIRCLE's centre, in the card's own coordinates, kept from the open.
         var revealX = 0f
         var revealY = 0f
+        // The opening circle while it may still be spreading, and when it
+        // started: a close begun before it covers the card shrinks it from
+        // where it got to, rather than jumping to the whole card first.
+        var openReveal: android.animation.Animator? = null
+        var openRevealStart = 0L
         var closing = false
         fun animateClose() {
             if (closing) return
@@ -331,16 +336,31 @@ class FolderPopup(private val context: Context) {
                 FolderOpenAnimation.DEFAULT -> collapse.scaleX(openScale).scaleY(openScale)
                 FolderOpenAnimation.ZOOM ->
                     collapse.scaleX(FolderOpenAnimation.ZOOM_FROM).scaleY(FolderOpenAnimation.ZOOM_FROM).alpha(0f)
-                FolderOpenAnimation.CIRCLE -> android.view.ViewAnimationUtils.createCircularReveal(
-                    card, revealX.toInt(), revealY.toInt(),
-                    FolderOpenAnimation.revealRadius(revealX, revealY, card.width, card.height), 0f
-                ).apply {
-                    duration = closeMs
-                    interpolator = COLLAPSE
-                    // Gone at the end, so the circle's last frame is not
-                    // the card whole again before the window goes.
-                    doOnEnd { card.visibility = View.INVISIBLE }
-                }.start()
+                FolderOpenAnimation.CIRCLE -> {
+                    val fullRadius = FolderOpenAnimation.revealRadius(revealX, revealY, card.width, card.height)
+                    var fromRadius = fullRadius
+                    openReveal?.let { open ->
+                        if (open.isRunning) {
+                            val elapsed = android.view.animation.AnimationUtils.currentAnimationTimeMillis() -
+                                openRevealStart
+                            fromRadius = fullRadius *
+                                EXPAND.getInterpolation(FolderOpenAnimation.progress(elapsed, open.duration))
+                        }
+                        // Stopped, so its end cannot lift the closing
+                        // circle's clip and show the card whole.
+                        open.cancel()
+                    }
+                    openReveal = null
+                    android.view.ViewAnimationUtils.createCircularReveal(
+                        card, revealX.toInt(), revealY.toInt(), fromRadius, 0f
+                    ).apply {
+                        duration = closeMs
+                        interpolator = COLLAPSE
+                        // Gone at the end, so the circle's last frame is not
+                        // the card whole again before the window goes.
+                        doOnEnd { card.visibility = View.INVISIBLE }
+                    }.start()
+                }
                 // FADE: the window's fade above is all of it.
                 else -> Unit
             }
@@ -444,13 +464,15 @@ class FolderPopup(private val context: Context) {
                 // the card (a full-screen folder's), until it covers it.
                 revealX = anchorCenterX - (rootAt[0] + card.left + card.translationX)
                 revealY = anchorCenterY - (rootAt[1] + card.top + card.translationY)
-                android.view.ViewAnimationUtils.createCircularReveal(
+                openRevealStart = android.view.animation.AnimationUtils.currentAnimationTimeMillis()
+                openReveal = android.view.ViewAnimationUtils.createCircularReveal(
                     card, revealX.toInt(), revealY.toInt(),
                     0f, FolderOpenAnimation.revealRadius(revealX, revealY, card.width, card.height)
                 ).apply {
                     duration = (OPEN_MS * speed).toLong()
                     interpolator = EXPAND
-                }.start()
+                    start()
+                }
                 return
             }
             card.pivotX = (anchorCenterX - (rootAt[0] + card.left + card.translationX))

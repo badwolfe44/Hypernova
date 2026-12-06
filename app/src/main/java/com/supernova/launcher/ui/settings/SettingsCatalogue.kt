@@ -2738,6 +2738,21 @@ object SettingsCatalogue {
                         if (enabled) actions.onPopupNotificationsEnabled()
                     }
                 ),
+                // How many of the app's latest notifications the menu lists
+                // (#32), kept in the style settings (PopupNotificationLines).
+                SettingItem.Slider(
+                    R.string.popup_notification_lines,
+                    min = com.supernova.launcher.ui.PopupNotificationLines.MIN,
+                    max = com.supernova.launcher.ui.PopupNotificationLines.MAX,
+                    get = { com.supernova.launcher.ui.PopupNotificationLines.lines(it) },
+                    set = {
+                        viewModel.set(
+                            Pref.styleConfig,
+                            com.supernova.launcher.ui.PopupNotificationLines.into(viewModel.state.value.prefs.styleConfig, it)
+                        )
+                    },
+                    display = { context.resources.getQuantityString(R.plurals.popup_notification_lines_value, it, it) }
+                ).hiddenWhen { needsOn(R.string.popup_notifications, !it.popupNotifications) }.nested(),
                 rows.needsNotificationAccess(R.string.popup_needs_access_summary) { it.popupNotifications },
                 rows.choice(
                     R.string.popup_style, com.supernova.launcher.ui.PopupMenuStyle.entries,

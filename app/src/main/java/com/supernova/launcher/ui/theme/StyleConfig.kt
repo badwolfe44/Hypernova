@@ -104,7 +104,12 @@ data class StyleConfig(
     // did, and List never changes it.
     val listHome: Boolean = false,
     val listHomeIcons: Boolean = false,
-    val listHomeApps: List<String>? = null
+    val listHomeApps: List<String>? = null,
+    // Icons' Notification lines (#32, ui/PopupNotificationLines): how many
+    // of an app's notifications its long-press menu lists. Kept here, and
+    // so in backups, for the same lack of room. Missing = 2, as the menu
+    // always showed.
+    val popupNotificationLines: Int = POPUP_NOTIFICATION_LINES
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -131,6 +136,7 @@ data class StyleConfig(
         const val GREY_END = 7 * 60
         const val PAUSE_SECONDS = 5
         const val GLANCE_EVENT_HOURS = 12
+        const val POPUP_NOTIFICATION_LINES = 2
 
         val EMPTY = StyleConfig()
         private val EMPTY_SURFACE = SurfaceStyle()
@@ -158,7 +164,8 @@ data class StyleConfig(
         // header (#128) on any page: it stands above them, and the chrome
         // pass, which reads the whole text, shows it and makes room for it.
         // List-style home (#134) draws on no page either: its list stands in
-        // their place, and the grid under it is left as it was.
+        // their place, and the grid under it is left as it was. The popup's
+        // notification lines (#32) are read as a menu opens, on no page.
         fun drawnKey(raw: String): String {
             val config = decode(raw)
             val drawn = config.copy(
@@ -166,7 +173,8 @@ data class StyleConfig(
                 loadAllPages = false, greyIcons = false, greyIconsTimed = false,
                 greyIconsStart = GREY_START, greyIconsEnd = GREY_END, pauseSeconds = PAUSE_SECONDS,
                 glanceHeader = false, glanceEventHours = GLANCE_EVENT_HOURS,
-                listHome = false, listHomeIcons = false, listHomeApps = null
+                listHome = false, listHomeIcons = false, listHomeApps = null,
+                popupNotificationLines = POPUP_NOTIFICATION_LINES
             )
             return if (drawn == config) raw else drawn.encode()
         }

@@ -162,6 +162,9 @@ class ActionRunner(
                 host.openPrivateSpace(anchor)
                 true
             }
+            // Only an app icon's swipe runs it, with the icon's app
+            // (LauncherActivity.launchSwipeAction): nothing to show here.
+            GestureAction.SHOW_WIDGET -> false
         }
     }
 

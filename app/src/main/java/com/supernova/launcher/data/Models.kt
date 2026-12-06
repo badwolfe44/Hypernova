@@ -163,12 +163,24 @@ data class AppOverride(
     // Drawer entries only (#123): opening the app from the launcher first
     // shows a short pause (ui/LaunchPause), wherever its icon is. False =
     // opens at once, as on every override saved before it.
-    val pauseBeforeOpening: Boolean = false
+    val pauseBeforeOpening: Boolean = false,
+    // Drawer entries only (#129): the widget an icon's Show widget swipe pops
+    // up (ui/WidgetPopup). popupWidgetProvider is the provider as a flattened
+    // ComponentName, what a backup carries; popupWidgetId is its host id on
+    // this install, null when none is bound (after a restore, say), and then
+    // a new one is bound to the provider on the next swipe. Null on every
+    // override saved before them: nothing picked.
+    val popupWidgetProvider: String? = null,
+    val popupWidgetId: Int? = null
 ) {
     fun isEmpty(): Boolean =
         customLabel == null && !hideLabel && iconShape == null &&
             iconPackPackage == null && iconDrawableName == null && iconBase64 == null &&
-            iconVariant == null && searchKeywords == null && !pauseBeforeOpening
+            iconVariant == null && searchKeywords == null && !pauseBeforeOpening &&
+            popupWidgetProvider == null && popupWidgetId == null
+
+    // The same edit with no pop-up widget picked.
+    fun withoutPopupWidget(): AppOverride = copy(popupWidgetProvider = null, popupWidgetId = null)
 }
 
 const val CURRENT_MODEL_VERSION = 6

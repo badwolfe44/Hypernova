@@ -193,7 +193,8 @@ object AppEditSheet {
 
     // A placed copy's edit is its own; the drawer's is the app's. Null resets.
     // The search keywords and the pause before opening are always the
-    // drawer entry's, kept through a reset.
+    // drawer entry's, kept through a reset, and so is its pop-up widget
+    // (#129), which this sheet doesn't show.
     private fun save(
         viewModel: LauncherViewModel,
         app: LaunchableApp,
@@ -210,7 +211,12 @@ object AppEditSheet {
             }
         } else {
             viewModel.setAppOverride(app) {
-                (edit ?: AppOverride()).copy(searchKeywords = keywords, pauseBeforeOpening = pause)
+                (edit ?: AppOverride()).copy(
+                    searchKeywords = keywords,
+                    pauseBeforeOpening = pause,
+                    popupWidgetProvider = it.popupWidgetProvider,
+                    popupWidgetId = it.popupWidgetId
+                )
             }
         }
     }

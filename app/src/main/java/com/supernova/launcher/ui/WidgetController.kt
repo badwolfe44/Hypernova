@@ -171,6 +171,8 @@ class WidgetController(
         data class Replace(val itemId: String) : Target
         // Replace: the widget stands in for the desktop search bar.
         data object SearchBar : Target
+        // An app's pop-up widget (#129), by its app key ("serial/pkg/cls").
+        data class Popup(val appKey: String) : Target
     }
 
     // Kept in the view model: a dark-mode, font-size or language change
@@ -195,6 +197,13 @@ class WidgetController(
     private val lastReportedSizes = mutableMapOf<Int, SizeF>()
     // Feed and search cards' featured widgets, by widget id.
     private val cardWidgetViews = mutableMapOf<Int, View>()
+    // Apps' pop-up widgets (#129), by widget id, kept between pop-ups so one
+    // opened again shows at once rather than blank until its next update.
+    private val popupWidgetViews = mutableMapOf<Int, AppWidgetHostView>()
+    private val widgetPopup = WidgetPopup(activity)
+    // Where the icon was that asked for a pop-up widget still being picked
+    // or bound, on screen: the widget pops up there once it is.
+    private var popupAnchor: Rect? = null
 
     // Live workspace widget views, reused across page rebinds: recreating an
     // AppWidgetHostView leaves it blank until the provider redelivers its
@@ -320,6 +329,7 @@ class WidgetController(
                     appWidgetHost.deleteAppWidgetId(it)
                     widgetHostViews.remove(it)
                     cardWidgetViews.remove(it)
+                    popupWidgetViews.remove(it)
                 }
         }
     }
@@ -1190,6 +1200,13 @@ class WidgetController(
                     pending.widgetId, info.provider?.flattenToString().orEmpty()
                 )
             }
+            // The app's old pop-up widget, if any, is given back as the
+            // layout lets go of it (LauncherViewModel.watchPopupWidgetIds).
+            is Target.Popup -> {
+                viewModel.setPopupWidget(target.appKey, pending.widgetId, info.provider?.flattenToString().orEmpty())
+                popupAnchor?.let { anchor -> openPopup(target.appKey, pending.widgetId, info, anchor) }
+                popupAnchor = null
+            }
         }
         reboundIds += pending.widgetId
         pendingWidget = null
@@ -1256,7 +1273,116 @@ class WidgetController(
         val state = viewModel.state.value
         return state.model.items.any { it.appWidgetId == widgetId } ||
             state.model.feedCards.any { it.appWidgetId == widgetId } ||
+            state.model.appOverrides.values.any { it.popupWidgetId == widgetId } ||
             state.prefs.searchBarWidgetId == widgetId
+    }
+
+    // Widget pop-ups from icons (#129): an app icon's Show widget swipe. The
+    // app's widget pops up over the icon; the first time, or once its widget
+    // is gone from the app, the widget picker narrowed to the app (and its
+    // profile) asks which, and the pick is bound through the add flow above,
+    // allow and setup screens included. A choice whose id is gone (a
+    // restore) is bound again to the same provider the same way.
+    fun showWidgetPopup(item: LauncherItem, anchor: View) {
+        val key = com.supernova.launcher.data.AppItemEdits.appKey(item) ?: return
+        val edit = viewModel.popupWidgetOf(key)
+        val id = edit?.popupWidgetId
+        val bound = id?.let { runCatching { appWidgetManager.getAppWidgetInfo(it) }.getOrNull() }
+        val installed = if (bound == null) installedProvider(edit?.popupWidgetProvider, item.userSerial) else null
+        val where = screenRect(anchor)
+        when (com.supernova.launcher.data.PopupWidgets.step(edit, bound != null, installed != null)) {
+            com.supernova.launcher.data.PopupWidgets.Step.SHOW ->
+                if (id != null && bound != null) openPopup(key, id, bound, where)
+            com.supernova.launcher.data.PopupWidgets.Step.REBIND -> installed?.let {
+                popupAnchor = where
+                bind(it, Target.Popup(key))
+            }
+            com.supernova.launcher.data.PopupWidgets.Step.PICK -> pickPopupWidget(item, key, where)
+        }
+    }
+
+    // A Home press or a new window size takes it down. Whether one was up.
+    fun dismissWidgetPopup(): Boolean = widgetPopup.dismiss()
+
+    private fun screenRect(view: View): Rect {
+        val location = IntArray(2).also(view::getLocationOnScreen)
+        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+    }
+
+    // The widget picker with only this app's widgets in the icon's profile.
+    private fun pickPopupWidget(item: LauncherItem, key: String, where: Rect) {
+        val pkg = item.packageName ?: return
+        val user = viewModel.appCatalog().userForSerial(item.userSerial) ?: android.os.Process.myUserHandle()
+        val offered = providersFor(item.userSerial).orEmpty()
+            .filter { it.provider.packageName == pkg && it.profile == user && WidgetFeatures.listable(it) }
+        if (offered.isEmpty()) {
+            Toast.makeText(activity, R.string.widget_popup_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val prefs = viewModel.state.value.prefs
+        val (cellWidth, cellHeight) = host.currentCellSizePx()
+        WidgetPickerSheet.show(
+            activity, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows,
+            filterPackage = pkg, filter = { it.profile == user }, prefs = prefs,
+            onPicked = { info ->
+                popupAnchor = where
+                bind(info, Target.Popup(key))
+            },
+            icons = WidgetPickerIcons.of(viewModel.appCatalog())
+        )
+    }
+
+    // The card over the icon, the widget at the size it would take on the
+    // home screen (its default cells), at most the screen's room.
+    private fun openPopup(key: String, widgetId: Int, info: AppWidgetProviderInfo, where: Rect) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val view = popupWidgetViews[widgetId]
+            ?: createWidgetHostView(widgetId, info)?.also { hostView ->
+                popupWidgetViews[widgetId] = hostView
+                hostView.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    reportCardWidgetSize(widgetId, v as AppWidgetHostView)
+                }
+            }
+            ?: return
+        applyWidgetCornerRadius(view)
+        applyWidgetColors(view)
+        val prefs = viewModel.state.value.prefs
+        val (cellWidth, cellHeight) = host.currentCellSizePx()
+        val (spanX, spanY) = WidgetSizing.defaultSpans(activity, info, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows)
+        val surface = com.supernova.launcher.ui.theme.Styles.resolve(activity, prefs)
+            .of(com.supernova.launcher.ui.theme.SurfaceId.FOLDER)
+        val title = info.loadLabel(activity.packageManager)?.toString().orEmpty()
+            .ifBlank { activity.getString(R.string.widget) }
+        widgetPopup.show(
+            anchor = where,
+            widget = view,
+            widthPx = spanX * cellWidth,
+            heightPx = spanY * cellHeight,
+            title = title,
+            surfaceColor = androidx.core.graphics.ColorUtils.setAlphaComponent(surface.surface, OPAQUE),
+            textColor = surface.text,
+            accentColor = com.supernova.launcher.ui.theme.CustomAccent.of(binding.root),
+            animate = Animations.enabled(prefs),
+            onChange = { changePopupWidget(key, where) },
+            onRemove = { viewModel.clearPopupWidget(key) },
+            onDismiss = {}
+        )
+    }
+
+    // Change widget: the picker again; the new pick replaces the old.
+    private fun changePopupWidget(key: String, where: Rect) {
+        val item = popupItemFor(key) ?: return
+        pickPopupWidget(item, key, where)
+    }
+
+    // The app behind an app key, as an item the picker can read.
+    private fun popupItemFor(key: String): LauncherItem? {
+        val parts = key.split('/')
+        if (parts.size < KEY_PARTS) return null
+        val serial = parts[0].toLongOrNull() ?: return null
+        return LauncherItem(
+            id = key, itemType = ItemType.APP, packageName = parts[1], className = parts[2], userSerial = serial
+        )
     }
 
     // The launcher is in front again (its onResume, after any answer). A
@@ -1358,6 +1484,9 @@ class WidgetController(
         // The dim behind the padding dialog, which previews on the home screen.
         private const val PREVIEW_DIALOG_DIM = 0.15f
         private const val FALLBACK_PADDING_DP = 8
+        // An app key's "serial/pkg/cls".
+        private const val KEY_PARTS = 3
+        private const val OPAQUE = 0xFF
 
         // One thread for every host view's inflation, shared by the activity
         // instances a recreate makes.

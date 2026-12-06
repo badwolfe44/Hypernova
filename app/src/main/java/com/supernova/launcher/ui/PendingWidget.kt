@@ -38,6 +38,10 @@ internal data class PendingWidget(
                 putString(REF, target.itemId)
             }
             WidgetController.Target.SearchBar -> putString(KIND, KIND_SEARCH_BAR)
+            is WidgetController.Target.Popup -> {
+                putString(KIND, KIND_POPUP)
+                putString(REF, target.appKey)
+            }
         }
     }
 
@@ -56,6 +60,7 @@ internal data class PendingWidget(
         private const val KIND_RESTORED = "restored"
         private const val KIND_SEARCH_BAR = "search_bar"
         private const val KIND_REPLACE = "replace"
+        private const val KIND_POPUP = "popup"
 
         // Null for an empty or unreadable bundle: nothing was pending.
         fun fromBundle(state: Bundle): PendingWidget? {
@@ -75,6 +80,7 @@ internal data class PendingWidget(
             KIND_RESTORED -> state.getString(REF)?.let(WidgetController.Target::Restored)
             KIND_SEARCH_BAR -> WidgetController.Target.SearchBar
             KIND_REPLACE -> state.getString(REF)?.let(WidgetController.Target::Replace)
+            KIND_POPUP -> state.getString(REF)?.let(WidgetController.Target::Popup)
             else -> null
         }
 

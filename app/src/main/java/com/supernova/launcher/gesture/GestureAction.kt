@@ -67,7 +67,13 @@ enum class GestureAction {
     // Re-runs a saved query in the search overlay. The payload is the query
     // itself, so this only ever comes from a pinned recent search - never from
     // the gesture pickers, which have no query to offer.
-    SEARCH_QUERY;
+    SEARCH_QUERY,
+
+    // An app icon's swipe only (#129): the app's widget pops up in a card
+    // over the icon (ui/WidgetPopup). Means nothing without the icon, so the
+    // gesture, Home and Back pickers never list it. A version without it
+    // reads it as Nothing.
+    SHOW_WIDGET;
 
     // Actions that mean nothing without a target.
     val needsPayload: Boolean
@@ -178,7 +184,7 @@ object GestureDefaults {
     // a second "Open search" that saved as Nothing.
     val pickerActions: List<GestureAction> = GestureAction.entries.filterNot {
         it == GestureAction.NONE || it == GestureAction.LAUNCH_APP || it == GestureAction.LAUNCH_SHORTCUT ||
-            it == GestureAction.LAUNCH_INTENT || it == GestureAction.SEARCH_QUERY
+            it == GestureAction.LAUNCH_INTENT || it == GestureAction.SEARCH_QUERY || it == GestureAction.SHOW_WIDGET
     }
 
     // Whether a swipe up on the home screen pulls the drawer in, the gesture

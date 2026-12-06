@@ -1051,6 +1051,10 @@
         <item quantity="one">%1$d widget with no app to draw it</item>
         <item quantity="other">%1$d widgets with no app to draw them</item>
     </plurals>
+    <plurals name="leftovers_popups">
+        <item quantity="one">%1$d pop-up widget with no app to draw it</item>
+        <item quantity="other">%1$d pop-up widgets with no app to draw them</item>
+    </plurals>
     <plurals name="leftovers_overrides">
         <item quantity="one">%1$d custom name or icon of an app that is gone</item>
         <item quantity="other">%1$d custom names or icons of apps that are gone</item>
@@ -1575,6 +1579,11 @@
     <string name="action_voice_search">Voice search</string>
     <string name="action_web_search">Open web search</string>
     <string name="action_private_space">Private space</string>
+    <!-- An app icon's swipe action (#129): the app's widget pops up over the icon. -->
+    <string name="action_show_widget">Show widget</string>
+    <string name="widget_popup_none">This app has no widgets</string>
+    <string name="widget_popup_change">Change widget</string>
+    <string name="widget_popup_remove">Remove</string>
     <string name="settings_launcher_label">Supernova Settings</string>
     <string name="lock_method">Screen lock method</string>
     <string name="lock_method_accessibility">Accessibility service</string>

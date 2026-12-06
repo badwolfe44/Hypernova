@@ -3463,11 +3463,14 @@ object SettingsCatalogue {
                     }
                 com.supernova.launcher.feed.CardNotes.isNotes(card) -> notesSummary(context, card)
                 // The buttons this phone shows: no Flashlight without a
-                // flash, no NFC without NFC.
+                // flash, no NFC without NFC. The flash as the card finds it
+                // (Torch); until that lookup has answered, what the phone
+                // says it has.
                 com.supernova.launcher.feed.CardToggles.isToggles(card) ->
                     com.supernova.launcher.feed.CardToggles.shown(
                         card,
-                        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH),
+                        com.supernova.launcher.ui.Torch.availableIfKnown(context)
+                            ?: context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH),
                         com.supernova.launcher.ui.CardViewBinder.hasNfc(context)
                     ).size.let { context.resources.getQuantityString(R.plurals.card_toggles_summary, it, it) }
                 else -> com.supernova.launcher.feed.CardItems.of(card).size.let {

@@ -558,9 +558,20 @@ class CardViewBinder(
     // icon with its name under it. The flashlight's circle fills while the
     // light is on, whoever turned it on; the rest open the phone's own
     // panels. With no button to show on this phone, a dim line says so.
+    // Whether there is a flash is looked up off the main thread the first
+    // time (Torch); the buttons are laid out again once it is known.
     private fun togglesView(context: Context, card: FeedCard): View {
-        val toggles = com.supernova.launcher.feed.CardToggles.shown(card, Torch.available(context), hasNfc(context))
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fillToggles(context, card, list)
+        Torch.whenKnown(context) {
+            list.removeAllViews()
+            fillToggles(context, card, list)
+        }
+        return list
+    }
+
+    private fun fillToggles(context: Context, card: FeedCard, list: LinearLayout) {
+        val toggles = com.supernova.launcher.feed.CardToggles.shown(card, Torch.available(context), hasNfc(context))
         if (toggles.isEmpty()) {
             list.addView(
                 TextView(context).apply {
@@ -570,7 +581,7 @@ class CardViewBinder(
                     setPadding(0, context.dp(PLACE_ROW_PAD_DP), 0, context.dp(PLACE_ROW_PAD_DP))
                 }
             )
-            return list
+            return
         }
         toggles.chunked(TOGGLES_PER_ROW).forEach { rowToggles ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -586,7 +597,6 @@ class CardViewBinder(
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             )
         }
-        return list
     }
 
     private fun toggleButton(context: Context, toggle: QuickToggle): View {
@@ -635,10 +645,11 @@ class CardViewBinder(
             val follow = {
                 paint(Torch.isOn)
                 button.isActivated = Torch.isOn
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    button.stateDescription =
-                        context.getString(if (Torch.isOn) R.string.toggle_state_on else R.string.toggle_state_off)
-                }
+                // On or off for TalkBack on every version, not only 11 on.
+                androidx.core.view.ViewCompat.setStateDescription(
+                    button,
+                    context.getString(if (Torch.isOn) R.string.toggle_state_on else R.string.toggle_state_off)
+                )
             }
             follow()
             Torch.watch(button, follow)

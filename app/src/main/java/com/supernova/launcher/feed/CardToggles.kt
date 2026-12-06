@@ -54,6 +54,32 @@ object CardToggles {
     fun addable(picked: List<QuickToggle>, hasFlash: Boolean, hasNfc: Boolean): List<QuickToggle> =
         ALL.filter { it !in picked && available(it, hasFlash, hasNfc) }
 
+    // The editor shows and changes only the buttons this phone has; the
+    // others in the pick (NFC on a tablet without it, a pick restored from
+    // another phone) stay in it, each put back where it was, so a save
+    // here never drops a button that phone would show.
+    fun withHidden(
+        edited: List<QuickToggle>,
+        before: List<QuickToggle>,
+        hasFlash: Boolean,
+        hasNfc: Boolean
+    ): List<QuickToggle> {
+        val result = edited.distinct().toMutableList()
+        before.forEachIndexed { index, toggle ->
+            if (!available(toggle, hasFlash, hasNfc) && toggle !in result) {
+                result.add(index.coerceAtMost(result.size), toggle)
+            }
+        }
+        return result
+    }
+
+    // What a save stores: the card's own pick as it was when the buttons
+    // are those it already had, so an untouched pick of every button (null)
+    // stays so, and names a newer version wrote are kept; else the new
+    // pick.
+    fun storedFor(card: FeedCard, list: List<QuickToggle>): List<String>? =
+        if (list == chosen(card)) card.toggles else stored(list)
+
     // One button moved from one place to another; the list as it was when
     // either place is out of range.
     fun moved(list: List<QuickToggle>, from: Int, to: Int): List<QuickToggle> {

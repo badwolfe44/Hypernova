@@ -14,6 +14,7 @@ import com.supernova.launcher.R
 import com.supernova.launcher.SettingsActivity
 import com.supernova.launcher.SupernovaAccessibilityService
 import com.supernova.launcher.SupernovaDeviceAdmin
+import com.supernova.launcher.data.HomeProfiles
 import com.supernova.launcher.data.LaunchTarget
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LockMethod
@@ -55,6 +56,9 @@ class ActionRunner(
         // Guest mode (#133): on, when there is a screen lock to leave it
         // with and an app picked to show; otherwise a toast says why not.
         fun startGuestMode()
+        // Home profiles (#132): another layout is on show, so an Undo bar
+        // from before it has nothing left to put back.
+        fun onHomeProfileSwitched()
     }
 
     fun runGesture(gesture: Gesture): Boolean {
@@ -198,14 +202,20 @@ class ActionRunner(
     }
 
     // Switch home profile (#132): the next saved layout, and a toast that
-    // names it; with none to go to, where to save one.
+    // names it; with none to go to, where to save one. From a layout no
+    // profile holds it doesn't switch, and says where to save or switch
+    // with a question first.
     private fun switchHomeProfile() {
         val app = activity.applicationContext
-        viewModel.switchToNextHomeProfile { name, failed ->
+        viewModel.switchToNextHomeProfile { target, failed ->
             val text = when {
                 failed -> app.getString(R.string.home_profile_switch_failed)
-                name == null -> app.getString(R.string.home_profile_none_next)
-                else -> app.getString(R.string.home_profile_switched, name)
+                target is HomeProfiles.ActionTarget.To -> {
+                    host.onHomeProfileSwitched()
+                    app.getString(R.string.home_profile_switched, target.profile.name)
+                }
+                target == HomeProfiles.ActionTarget.Unsaved -> app.getString(R.string.home_profile_action_unsaved)
+                else -> app.getString(R.string.home_profile_none_next)
             }
             Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
         }

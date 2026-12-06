@@ -158,6 +158,18 @@ class HomeProfilesTest {
     }
 
     @Test
+    fun `the switch action won't leave a layout no profile holds`() {
+        val two = HomeProfileList(profiles = listOf(HomeProfile("a", "A"), HomeProfile("b", "B")))
+        assertEquals(HomeProfiles.ActionTarget.None, HomeProfiles.actionTarget(HomeProfileList(), null))
+        assertEquals(HomeProfiles.ActionTarget.Unsaved, HomeProfiles.actionTarget(two, null))
+        assertEquals(HomeProfiles.ActionTarget.Unsaved, HomeProfiles.actionTarget(two, "deleted"))
+        assertEquals(HomeProfiles.ActionTarget.To(two.profiles[1]), HomeProfiles.actionTarget(two, "a"))
+        assertEquals(HomeProfiles.ActionTarget.To(two.profiles[0]), HomeProfiles.actionTarget(two, "b"))
+        val one = HomeProfileList(profiles = listOf(HomeProfile("a", "A")))
+        assertEquals(HomeProfiles.ActionTarget.None, HomeProfiles.actionTarget(one, "a"))
+    }
+
+    @Test
     fun `every widget a profile holds is kept, stacked ones too`() {
         val profiles = listOf(
             HomeProfile("w", "Work", layout(widget("x", 7, waiting = listOf(8, 9)), app("a"))),

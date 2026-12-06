@@ -119,8 +119,9 @@ class WidgetController(
     // A stack (#130) gives back every widget's id.
     // One a saved home profile holds too (#132) stays bound for it; none is
     // given back while the profiles can't be read (the start-up sweep's).
-    fun releaseWidget(item: LauncherItem) {
-        val ids = WidgetStacks.ids(item)
+    fun releaseWidget(item: LauncherItem) = releaseUnlessProfileHeld(WidgetStacks.ids(item))
+
+    private fun releaseUnlessProfileHeld(ids: Collection<Int>) {
         if (ids.isEmpty()) return
         activity.lifecycleScope.launch {
             val held = viewModel.homeProfileWidgetIds() ?: return@launch
@@ -892,7 +893,8 @@ class WidgetController(
     }
 
     // Edit stack (#130): its widgets in order, each to show, move or take
-    // out (its host id given back), and Unstack.
+    // out (its host id given back, unless a saved home profile holds it,
+    // #132), and Unstack.
     fun showEditStack(item: LauncherItem) {
         WidgetStackDialog.show(activity, item, object : WidgetStackDialog.Actions {
             override fun show(itemId: String, index: Int) = viewModel.showInStack(itemId, index)
@@ -900,7 +902,9 @@ class WidgetController(
             override fun move(itemId: String, from: Int, to: Int) = viewModel.moveInStack(itemId, from, to)
 
             override fun remove(itemId: String, index: Int) =
-                viewModel.removeFromStack(itemId, index) { member -> member.appWidgetId?.let(::releaseWidgetId) }
+                viewModel.removeFromStack(itemId, index) { member ->
+                    releaseUnlessProfileHeld(listOfNotNull(member.appWidgetId))
+                }
 
             override fun unstack(itemId: String) = viewModel.unstackWidget(itemId)
         })

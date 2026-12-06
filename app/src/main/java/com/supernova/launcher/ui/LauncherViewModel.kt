@@ -1464,29 +1464,38 @@ class LauncherViewModel(
         }
 
     // Where the Switch home profile action goes: the profile after the one
-    // on show. Null with none to go to (no profiles, or only that one).
-    suspend fun nextHomeProfile(): com.supernova.launcher.data.HomeProfile? {
-        val state = homeProfiles() ?: return null
-        return com.supernova.launcher.data.HomeProfiles.next(
+    // on show; none with none to go to (no profiles, or only that one), and
+    // not from a layout no profile holds (HomeProfiles.actionTarget).
+    internal suspend fun nextHomeProfile(): com.supernova.launcher.data.HomeProfiles.ActionTarget {
+        val state = homeProfiles() ?: return com.supernova.launcher.data.HomeProfiles.ActionTarget.None
+        return com.supernova.launcher.data.HomeProfiles.actionTarget(
             com.supernova.launcher.data.HomeProfileList(profiles = state.profiles), state.activeId
         )
     }
 
     // The Switch home profile action, seen through once begun: onDone on
-    // the main thread with the profile's name (null: none to go to) and
-    // whether it failed.
-    fun switchToNextHomeProfile(onDone: (name: String?, failed: Boolean) -> Unit) {
+    // the main thread with where it went (or why it didn't) and whether it
+    // failed.
+    internal fun switchToNextHomeProfile(
+        onDone: (target: com.supernova.launcher.data.HomeProfiles.ActionTarget, failed: Boolean) -> Unit
+    ) {
         viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
             val next = com.supernova.launcher.runLogged("read home profiles") { nextHomeProfile() }
             val target = next.getOrNull()
-            if (next.isFailure || target == null) {
-                onDone(null, next.isFailure)
+            if (target !is com.supernova.launcher.data.HomeProfiles.ActionTarget.To) {
+                onDone(target ?: com.supernova.launcher.data.HomeProfiles.ActionTarget.None, next.isFailure)
                 return@launch
             }
-            val switched = com.supernova.launcher.runLogged("switch home profile") { switchHomeProfile(target.id) }
-            onDone(target.name, switched.isFailure)
+            val switched = com.supernova.launcher.runLogged("switch home profile") {
+                switchHomeProfile(target.profile.id)
+            }
+            onDone(target, switched.isFailure)
         }
     }
+
+    // How many home profile switches this process has seen (#132): an Undo
+    // bar made before one would put its item into the other layout.
+    val homeProfileSwitches: Int get() = repository.homeProfileSwitches
 
     // The widgets Android's own restore re-bound under fresh ids: the layout
     // and the search bar's replaced widget follow the map, and come up live

@@ -175,6 +175,7 @@ class PrivateSpaceCard(
             shadow = prefs.folderShadow,
             animate = Animations.enabled(prefs),
             speed = Animations.factor(prefs),
+            openAnimation = FolderOpenAnimation.of(prefs),
             titleEditable = false,
             keepAboveScreenY = host.dockTopOnScreen(),
             keepBesideScreenX = host.sideDockOnScreen(),

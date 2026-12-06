@@ -261,6 +261,15 @@ object EnumLabels {
     }
 
     @StringRes
+    fun of(animation: com.supernova.launcher.ui.FolderOpenAnimation): Int = when (animation) {
+        com.supernova.launcher.ui.FolderOpenAnimation.DEFAULT -> R.string.folder_open_animation_default
+        com.supernova.launcher.ui.FolderOpenAnimation.CIRCLE -> R.string.folder_open_animation_circle
+        com.supernova.launcher.ui.FolderOpenAnimation.ZOOM -> R.string.folder_open_animation_zoom
+        com.supernova.launcher.ui.FolderOpenAnimation.FADE -> R.string.folder_open_animation_fade
+        com.supernova.launcher.ui.FolderOpenAnimation.NONE -> R.string.folder_open_animation_none
+    }
+
+    @StringRes
     fun of(scroll: FolderScroll): Int = when (scroll) {
         FolderScroll.VERTICAL -> R.string.folder_scroll_vertical
         FolderScroll.HORIZONTAL -> R.string.folder_scroll_horizontal

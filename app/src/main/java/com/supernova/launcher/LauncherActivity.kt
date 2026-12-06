@@ -6016,6 +6016,7 @@ class LauncherActivity :
             shadow = prefs.folderShadow,
             animate = Animations.enabled(prefs),
             speed = Animations.factor(prefs),
+            openAnimation = com.supernova.launcher.ui.FolderOpenAnimation.of(prefs),
             keepAboveScreenY = dockTopOnScreen(),
             keepBesideScreenX = sideDockOnScreen(),
             dockColumnWidth = sideDockColumnPx(prefs),
@@ -6277,6 +6278,7 @@ class LauncherActivity :
             shadow = prefs.folderShadow,
             animate = Animations.enabled(prefs),
             speed = Animations.factor(prefs),
+            openAnimation = com.supernova.launcher.ui.FolderOpenAnimation.of(prefs),
             onRename = { newName -> groupName = viewModel.renameGroup(group, newName) },
             onMenu = {
                 // The group editor rewrites the members pref; the drawer

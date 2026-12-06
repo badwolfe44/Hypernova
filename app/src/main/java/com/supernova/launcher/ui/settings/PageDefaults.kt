@@ -194,6 +194,15 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Folders' Folder open animation (#39), the rest of the style settings
+    // kept.
+    private val folderOpenAnimation = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(folderOpenAnimation = theirs.folderOpenAnimation)
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
     private val opacity = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(alpha = theirs.alpha) }
     private val radius = { mine: SurfaceStyle, theirs: SurfaceStyle -> mine.copy(cornerRadii = theirs.cornerRadii) }
     private val wholeStyle = { _: SurfaceStyle, theirs: SurfaceStyle -> theirs }
@@ -320,7 +329,10 @@ object PageDefaults {
                 Pref.folderCloseOnLaunch, Pref.folderShowName, Pref.folderShowCount, Pref.folderMode,
                 Pref.folderAlignBottom, Pref.folderShadow, Pref.folderScroll
             ),
-            listOf(labels(LabelContext.FOLDER), evenRows(LabelContext.FOLDER), style(SurfaceId.FOLDER, radius)),
+            listOf(
+                labels(LabelContext.FOLDER), evenRows(LabelContext.FOLDER), style(SurfaceId.FOLDER, radius),
+                folderOpenAnimation
+            ),
             listOf(Pref.labelConfig, Pref.labelEvenRows, Pref.drawerEvenRows, Pref.folderEvenRows, Pref.styleConfig)
         ),
         R.string.settings_section_icons to Page(

@@ -1282,14 +1282,15 @@ class WidgetController(
     // is gone from the app, the widget picker narrowed to the app (and its
     // profile) asks which, and the pick is bound through the add flow above,
     // allow and setup screens included. A choice whose id is gone (a
-    // restore) is bound again to the same provider the same way.
-    fun showWidgetPopup(item: LauncherItem, anchor: View) {
+    // restore) is bound again to the same provider the same way. where: the
+    // swiped icon's bounds on screen, read before a folder it sits in closes
+    // (a detached view reads as the screen's corner).
+    fun showWidgetPopup(item: LauncherItem, where: Rect) {
         val key = com.supernova.launcher.data.AppItemEdits.appKey(item) ?: return
         val edit = viewModel.popupWidgetOf(key)
         val id = edit?.popupWidgetId
         val bound = id?.let { runCatching { appWidgetManager.getAppWidgetInfo(it) }.getOrNull() }
         val installed = if (bound == null) installedProvider(edit?.popupWidgetProvider, item.userSerial) else null
-        val where = screenRect(anchor)
         when (com.supernova.launcher.data.PopupWidgets.step(edit, bound != null, installed != null)) {
             com.supernova.launcher.data.PopupWidgets.Step.SHOW ->
                 if (id != null && bound != null) openPopup(key, id, bound, where)
@@ -1303,11 +1304,6 @@ class WidgetController(
 
     // A Home press or a new window size takes it down. Whether one was up.
     fun dismissWidgetPopup(): Boolean = widgetPopup.dismiss()
-
-    private fun screenRect(view: View): Rect {
-        val location = IntArray(2).also(view::getLocationOnScreen)
-        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
-    }
 
     // The widget picker with only this app's widgets in the icon's profile.
     private fun pickPopupWidget(item: LauncherItem, key: String, where: Rect) {

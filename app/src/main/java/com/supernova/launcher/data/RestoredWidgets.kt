@@ -9,6 +9,8 @@ internal object RestoredWidgets {
     // What the import's message counts: widgets and widget cards with no id.
     fun needingRebind(model: LauncherModel): Int =
         model.items.count { it.itemType == ItemType.WIDGET && it.appWidgetId == null } +
+            // The widgets waiting in a stack (#130) too.
+            model.items.sumOf { item -> item.stackWidgets.count { it.appWidgetId == null } } +
             model.feedCards.count { it.widgetProvider != null && it.appWidgetId == null }
 
     // Android's own restore (WidgetHostRestore) re-bound every widget under a
@@ -32,7 +34,11 @@ internal object RestoredWidgets {
                 if (item.itemType != ItemType.WIDGET) {
                     item
                 } else {
-                    item.copy(appWidgetId = remap(item.appWidgetId, item.widgetProvider))
+                    item.copy(
+                        appWidgetId = remap(item.appWidgetId, item.widgetProvider),
+                        // A stack's other widgets (#130) follow it too.
+                        stackWidgets = item.stackWidgets.map { it.copy(appWidgetId = remap(it.appWidgetId, it.widgetProvider)) }
+                    )
                 }
             },
             feedCards = model.feedCards.map { card ->
@@ -55,10 +61,25 @@ internal object RestoredWidgets {
     ): LauncherModel = model.copy(
         items = model.items.map { item ->
             val id = item.appWidgetId
-            if (item.itemType == ItemType.WIDGET && id != null && !widgetBound(id, item.widgetProvider)) {
+            val shown = if (item.itemType == ItemType.WIDGET && id != null && !widgetBound(id, item.widgetProvider)) {
                 item.copy(appWidgetId = null)
             } else {
                 item
+            }
+            // A stack's other widgets (#130) keep their providers the same way.
+            if (shown.stackWidgets.isEmpty()) {
+                shown
+            } else {
+                shown.copy(
+                    stackWidgets = shown.stackWidgets.map { member ->
+                        val memberId = member.appWidgetId
+                        if (memberId != null && !widgetBound(memberId, member.widgetProvider)) {
+                            member.copy(appWidgetId = null)
+                        } else {
+                            member
+                        }
+                    }
+                )
             }
         },
         feedCards = model.feedCards.map { card ->

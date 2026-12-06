@@ -607,10 +607,71 @@ class LauncherRepository(private val context: Context) {
                 appWidgetId = appWidgetId,
                 widgetProvider = provider,
                 label = label,
-                userSerial = userSerial
+                userSerial = userSerial,
+                // A stack's dead widget (#130) is replaced in its place; the
+                // stack's other widgets stay with it.
+                stackWidgets = old.stackWidgets,
+                stackIndex = old.stackIndex
             )
             saved = true
             WidgetReplace.replaced(current, old, widget, minSpanX, minSpanY, cols, rows)
+        }
+        return saved
+    }
+
+    // Widget stacks (#130): one change to one placed widget, the stack it
+    // is (WidgetStacks), in one write. False when the widget had gone.
+    suspend fun changeStack(itemId: String, change: (LauncherItem) -> LauncherItem): Boolean {
+        var found = false
+        mutate { current ->
+            current.copy(
+                items = current.items.map {
+                    if (it.id == itemId && it.itemType == ItemType.WIDGET) {
+                        found = true
+                        change(it)
+                    } else {
+                        it
+                    }
+                }
+            )
+        }
+        return found
+    }
+
+    // A widget dropped on another of its size stacks onto it, and its own
+    // item goes.
+    suspend fun mergeWidgets(targetId: String, draggedId: String) {
+        mutate { current -> WidgetStacks.mergedModel(current, targetId, draggedId) }
+    }
+
+    // Unstack: the stack's other widgets each placed as widgets of their own.
+    suspend fun unstackWidget(itemId: String, cols: Int, rows: Int) {
+        mutateFitted(cols, rows) { current -> WidgetStacks.unstackedModel(current, itemId, cols, rows, ::id) }
+    }
+
+    // A restored stack's waiting widget bound again (#130): the new id goes
+    // to the widget at `slot` of stackWidgets while it is still that
+    // provider's, still without one. False when it had changed meanwhile.
+    suspend fun setStackWidgetId(itemId: String, slot: Int, provider: String?, appWidgetId: Int): Boolean {
+        var saved = false
+        mutate { current ->
+            current.copy(
+                items = current.items.map { item ->
+                    val member = item.stackWidgets.getOrNull(slot)
+                    if (item.id == itemId && member != null && member.appWidgetId == null &&
+                        member.widgetProvider == provider
+                    ) {
+                        saved = true
+                        item.copy(
+                            stackWidgets = item.stackWidgets.mapIndexed { i, each ->
+                                if (i == slot) each.copy(appWidgetId = appWidgetId) else each
+                            }
+                        )
+                    } else {
+                        item
+                    }
+                }
+            )
         }
         return saved
     }

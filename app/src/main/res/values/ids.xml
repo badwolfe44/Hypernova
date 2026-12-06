@@ -60,4 +60,7 @@
     <item name="a11y_reset_setting" type="id" />
     <!-- Steppers: the hold-to-repeat wired on a stepper button. -->
     <item name="tag_stepper_repeat" type="id" />
+    <!-- Widget stacks (#130): the Next and Previous widget actions on the
+         view of a stack's widget showing, taken off at its next bind. -->
+    <item name="tag_stack_actions" type="id" />
 </resources>

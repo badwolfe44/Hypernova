@@ -16,6 +16,7 @@ import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherModel
 import com.supernova.launcher.data.NestedFolders
+import com.supernova.launcher.data.WidgetStacks
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.data.isLargeIcon
 import kotlin.math.abs
@@ -114,6 +115,14 @@ class WorkspaceDrops(
                     widget -> widgetDropRect(movingItem, cellX, cellY, rawCellX, rawCellY)
                     large -> largeIconRect(movingItem, rawCellX, rawCellY)
                     else -> iconRectAt(workspaceX, workspaceY, prefs.gridCols, prefs.gridRows)
+                }
+                // A widget dropped right on another of its size stacks onto
+                // it (#130).
+                if (widget) {
+                    stackTarget(payload, page, target)?.let { onto ->
+                        viewModel.mergeWidgets(onto.id, movingItem.id)
+                        return true
+                    }
                 }
                 val (spanX, spanY) = if (widget || large) WorkspaceGeometry.wholeSpans(target) else 1 to 1
                 val moves = WorkspaceGeometry.solveReorder(
@@ -227,6 +236,12 @@ class WorkspaceDrops(
                 val anchorX = clampAnchor(cellX, payload.spanX, prefs.gridCols)
                 val anchorY = clampAnchor(cellY, payload.spanY, prefs.gridRows)
                 val target = WorkspaceGeometry.cellRect(anchorX, anchorY, payload.spanX, payload.spanY)
+                // Right on a placed widget of its size: it joins that
+                // widget's stack once bound (#130).
+                stackTarget(payload, page, target)?.let { onto ->
+                    host.bindWidget(payload.info, WidgetController.Target.Stack(onto.id))
+                    return true
+                }
                 // No arrangement makes room: the drop is refused before any
                 // widget id is allocated, so cancelling costs nothing.
                 val moves = WorkspaceGeometry.solveReorder(
@@ -310,6 +325,20 @@ class WorkspaceDrops(
         val left = anchor(cellX, rawCellX, width, prefs.gridCols)
         val top = anchor(cellY, rawCellY, height, prefs.gridRows)
         return WorkspaceGeometry.CellRect(left, top, left + width, top + height)
+    }
+
+    // Widget stacks (#130): the placed widget a widget dropped on `rect`
+    // stacks onto - one exactly there, so of the same size. Only a widget
+    // (placed, or from the sheet) stacks.
+    private fun stackTarget(payload: DragPayload, page: Int, rect: WorkspaceGeometry.CellRect): LauncherItem? {
+        val state = viewModel.state.value
+        val excludeId = when (payload) {
+            is DragPayload.ExistingItem -> state.model.items
+                .firstOrNull { it.id == payload.itemId && it.itemType == ItemType.WIDGET }?.id ?: return null
+            is DragPayload.NewWidget -> null
+            else -> return null
+        }
+        return WidgetStacks.dropTarget(state.model, page, rect, state.prefs.gridCols, state.prefs.gridRows, excludeId)
     }
 
     // Whether a drop that can't push its neighbours aside still has a free
@@ -482,7 +511,9 @@ class WorkspaceDrops(
     ) {
         if (viewModel.state.value.prefs.desktopLocked) return
         val (target, exclude) = hoverTargetRect(payload, cellX, cellY, rawCellX, rawCellY) ?: return
-        val folder = folderHover(payload, page, rawCellX, rawCellY)
+        // A widget over one it would stack onto (#130) leaves it still, as
+        // an icon over a folder target does.
+        val folder = folderHover(payload, page, rawCellX, rawCellY) || stackTarget(payload, page, target) != null
         val key = ReorderHoverKey(canvas, page, target.left, target.top, folder)
         if (key == reorderHoverKey) return
         pendingReorder?.let(reorderHandler::removeCallbacks)

@@ -4,7 +4,9 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Outline
+import android.graphics.Paint
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
@@ -45,6 +47,9 @@ class SupernovaWidgetHost(context: Context, hostId: Int) : AppWidgetHost(context
 //    (the children receive a cancel), mirroring Launcher3's helper.
 // 3. Reporting when the hosted content is driving the gesture, so the home
 //    swipe gestures can stay off a widget the user is scrolling.
+// 5. Widget stacks (#130): a vertical swipe the content doesn't take moves
+//    to the stack's next or previous widget, and dots at the edge show where
+//    in the stack this one is.
 class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
 
     init {
@@ -188,6 +193,45 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
     private var downX = 0f
     private var downY = 0f
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+
+    // Widget stacks (#130): how many widgets share this spot and this one's
+    // place among them, from 0, set at every bind. One draws no dots and
+    // takes no stack swipe.
+    var stackSize: Int = 1
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    var stackPosition: Int = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    // Hears a finished stack swipe: +1 for the next widget (a swipe up),
+    // -1 for the previous one (a swipe down).
+    var onStackSwipe: ((Int) -> Unit)? = null
+
+    // The press may still become a stack swipe; the swipe has started.
+    private var stackSwipeArmed = false
+    private var stackSwiping = false
+    // A child (a list, a stack view) asked for this gesture: it scrolls, and
+    // the stack doesn't move.
+    private var childClaimed = false
+    private val density = context.resources.displayMetrics.density
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val isStack: Boolean get() = stackSize > 1 && onStackSwipe != null
+
+    // Whether a press at this x is on the dots' strip, where a stack swipes
+    // even over a widget whose content scrolls.
+    private fun onStackEdge(x: Float): Boolean = if (layoutDirection == LAYOUT_DIRECTION_RTL) {
+        x <= STACK_EDGE_DP * density
+    } else {
+        x >= width - STACK_EDGE_DP * density
+    }
     private val longPressCheck = Runnable {
         if (parent != null && hasWindowFocus() && !longPressFired) {
             longPressFired = performLongClick()
@@ -201,15 +245,57 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
                 contentOwnsTouch = hasScrollableContent()
                 downX = ev.x
                 downY = ev.y
+                childClaimed = false
+                stackSwiping = false
+                // Content that scrolls keeps its vertical drags, except on
+                // the dots' strip.
+                stackSwipeArmed = isStack && (!contentOwnsTouch || onStackEdge(ev.x))
                 postDelayed(longPressCheck, ViewConfiguration.getLongPressTimeout().toLong())
             }
-            MotionEvent.ACTION_MOVE ->
+            MotionEvent.ACTION_MOVE -> {
                 if (abs(ev.x - downX) > touchSlop || abs(ev.y - downY) > touchSlop) {
                     removeCallbacks(longPressCheck)
                 }
+                if (startStackSwipe(ev)) return true
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPressCheck)
         }
         return longPressFired
+    }
+
+    // A stack swipe starts once the finger has gone well past the slop and
+    // mostly up or down: past twice the slop, so a child that scrolls that
+    // way has claimed the gesture by then. Sideways it is a page turn.
+    private fun startStackSwipe(ev: MotionEvent): Boolean {
+        if (!stackSwipeArmed || stackSwiping) return false
+        val dx = abs(ev.x - downX)
+        val dy = abs(ev.y - downY)
+        val reach = touchSlop * STACK_SLOP_FACTOR
+        if (childClaimed || (dx > reach && dx >= dy)) {
+            stackSwipeArmed = false
+            return false
+        }
+        if (dy <= reach || dy <= dx) return false
+        stackSwipeArmed = false
+        stackSwiping = true
+        removeCallbacks(longPressCheck)
+        // The launcher's home swipes stay off it, and the pager doesn't
+        // take it for a page turn.
+        contentOwnsTouch = true
+        parent?.requestDisallowInterceptTouchEvent(true)
+        return true
+    }
+
+    // The content follows the finger a little while a stack swipe lasts.
+    private fun dragContent(offset: Float) {
+        for (i in 0 until childCount) getChildAt(i).translationY = offset
+    }
+
+    private fun endStackSwipe(ev: MotionEvent, lifted: Boolean) {
+        stackSwiping = false
+        dragContent(0f)
+        val dy = ev.y - downY
+        if (lifted && abs(dy) >= STACK_SWIPE_DP * density) onStackSwipe?.invoke(if (dy < 0) 1 else -1)
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
@@ -218,13 +304,18 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
             // above, so the slop check has to be made here too: without it a
             // slow swipe starting on a bare part of a widget opened the
             // widget's menu part way and picked the widget up.
-            MotionEvent.ACTION_MOVE ->
+            MotionEvent.ACTION_MOVE -> {
                 if (abs(ev.x - downX) > touchSlop || abs(ev.y - downY) > touchSlop) {
                     removeCallbacks(longPressCheck)
                 }
+                startStackSwipe(ev)
+                if (stackSwiping) dragContent((ev.y - downY) * STACK_DRAG_FOLLOW)
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressCheck)
                 longPressFired = false
+                stackSwipeArmed = false
+                if (stackSwiping) endStackSwipe(ev, lifted = ev.actionMasked == MotionEvent.ACTION_UP)
             }
         }
         // Consume the stolen stream so an intercepted gesture doesn't fall
@@ -243,8 +334,33 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
 
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         // Requests bubble up from any depth, so this covers grandchildren too.
-        if (disallowIntercept) contentOwnsTouch = true
+        if (disallowIntercept) {
+            contentOwnsTouch = true
+            if (!stackSwiping) childClaimed = true
+        }
         super.requestDisallowInterceptTouchEvent(disallowIntercept)
+    }
+
+    // The stack's dots, over the content at the end edge, the one showing
+    // solid: each on a faint dark disc so they read on a light widget too.
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (stackSize < 2) return
+        val radius = STACK_DOT_DP * density / 2f
+        val gap = STACK_DOT_GAP_DP * density
+        val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) {
+            STACK_DOT_INSET_DP * density + radius
+        } else {
+            width - STACK_DOT_INSET_DP * density - radius
+        }
+        val top = height / 2f - gap * (stackSize - 1) / 2f
+        for (i in 0 until stackSize) {
+            val y = top + i * gap
+            dotPaint.color = DOT_HALO
+            canvas.drawCircle(x, y, radius + density, dotPaint)
+            dotPaint.color = if (i == stackPosition) DOT_SHOWN else DOT_WAITING
+            canvas.drawCircle(x, y, radius, dotPaint)
+        }
     }
 
     // Scrollable content announces itself up front, before the finger has
@@ -257,6 +373,22 @@ class SupernovaWidgetHostView(context: Context) : AppWidgetHostView(context) {
         super.cancelLongPress()
         removeCallbacks(longPressCheck)
         longPressFired = false
+    }
+
+    private companion object {
+        // A stack swipe: how far past the slop before it starts, how far it
+        // goes to change widgets, and how much the content follows it.
+        const val STACK_SLOP_FACTOR = 2
+        const val STACK_SWIPE_DP = 32f
+        const val STACK_DRAG_FOLLOW = 0.3f
+        // The dots' strip at the end edge, which swipes over scrolling content.
+        const val STACK_EDGE_DP = 20f
+        const val STACK_DOT_DP = 5f
+        const val STACK_DOT_GAP_DP = 9f
+        const val STACK_DOT_INSET_DP = 6f
+        const val DOT_SHOWN = 0xFFFFFFFF.toInt()
+        const val DOT_WAITING = 0x80FFFFFF.toInt()
+        const val DOT_HALO = 0x40000000
     }
 }
 

@@ -391,6 +391,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
                     }) +
                     // A restored widget's new id swaps its placeholder for the real view.
                     "${it.appWidgetId}" +
+                    // A stack's dots and order (#130).
+                    com.supernova.launcher.data.WidgetStacks.key(it) +
                     // Pausing work apps greys their icons, as a placeholder's are.
                     PausedIcon.mark(state, it) +
                     FolderIconDrawable.customIconKey(it) +

@@ -23,7 +23,14 @@ import kotlinx.coroutines.flow.StateFlow
 // With several players active the card follows the one playing, unless the
 // user picks another from its switcher; that pick holds until the player
 // goes away, has nothing left to show, or the card is hidden.
-class MediaCardSource(private val context: Context) : CardSource<MediaCardSource.MediaState> {
+// [textOnly]: for a reader of the title, the artist and whether it plays
+// (the At a glance header, #128), which starts it on every return home: no
+// artwork is scaled and no app's label or icon is loaded, so its states carry
+// neither, and no players for the switcher.
+class MediaCardSource(
+    private val context: Context,
+    private val textOnly: Boolean = false
+) : CardSource<MediaCardSource.MediaState> {
 
     // Equal when nothing shown changed, so the state flow drops the repeat
     // and the feed isn't rebuilt for it (publish reuses the artwork copy).
@@ -236,10 +243,14 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
             }
             lastPlayback = next?.let { runCatching { it.playbackState }.getOrNull() }
         }
-        players = MediaPlayers.offered(tokens, withContent, nextToken).mapNotNull { token ->
-            val session = all.firstOrNull { it.sessionToken == token } ?: return@mapNotNull null
-            val (label, icon) = app(session.packageName)
-            Player(token, session.packageName, label, icon)
+        players = if (textOnly) {
+            emptyList()
+        } else {
+            MediaPlayers.offered(tokens, withContent, nextToken).mapNotNull { token ->
+                val session = all.firstOrNull { it.sessionToken == token } ?: return@mapNotNull null
+                val (label, icon) = app(session.packageName)
+                Player(token, session.packageName, label, icon)
+            }
         }
         publish()
     }
@@ -282,8 +293,12 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
             state.value = null
             return
         }
-        val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        val art = if (textOnly) {
+            null
+        } else {
+            metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        }
         state.value = MediaState(
             title = title,
             artist = artist,
@@ -291,7 +306,7 @@ class MediaCardSource(private val context: Context) : CardSource<MediaCardSource
             isPlaying = lastPlayback?.state == PlaybackState.STATE_PLAYING,
             controller = active,
             packageName = active.packageName,
-            appIcon = app(active.packageName).second,
+            appIcon = if (textOnly) null else app(active.packageName).second,
             players = players,
             pick = pickPlayer
         )

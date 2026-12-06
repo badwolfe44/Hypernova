@@ -1,5 +1,6 @@
 package com.supernova.launcher.ui
 
+import android.text.format.DateUtils
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.feed.CalendarCardSource
 import com.supernova.launcher.ui.theme.StyleConfig
@@ -45,18 +46,28 @@ object GlanceHeader {
     fun hoursInto(styleConfig: String, hours: Int): String =
         StyleConfig.decode(styleConfig).copy(glanceEventHours = hours.coerceIn(HOURS_MIN, HOURS_MAX)).encode()
 
-    // The event the header shows: the first timed event not yet over that
-    // starts within the next [hours] (one already under way first, as it
-    // sorts first). All-day events fill a day rather than come up in it, so
-    // they are left to the calendar card.
+    // The event the header shows: the first timed event that starts within
+    // the next [hours], or one already under way (the one ending first)
+    // until then. One under way gives way to the next only when that starts
+    // before it ends: a long block (a working day, a trip) would otherwise
+    // hide every meeting inside it. All-day events fill a day rather than
+    // come up in it, so they are left to the calendar card.
     fun nextEvent(events: List<CalendarCardSource.Event>, now: Long, hours: Int): CalendarCardSource.Event? {
         val until = now + hours.coerceIn(HOURS_MIN, HOURS_MAX) * HOUR_MS
-        return events.asSequence()
-            .filterNot { it.allDay }
-            .filter { it.beginMs < until }
-            .filter { it.instanceEnd <= 0L || it.instanceEnd > now }
-            .minByOrNull { it.beginMs }
+        val timed = events.filter { !it.allDay && (it.instanceEnd <= 0L || it.instanceEnd > now) }
+        val upcoming = timed.filter { it.beginMs > now && it.beginMs < until }.minByOrNull { it.beginMs }
+        val running = timed.filter { it.beginMs <= now }.minByOrNull(::endOf)
+        return when {
+            running == null -> upcoming
+            upcoming == null -> running
+            upcoming.beginMs < endOf(running) -> upcoming
+            else -> running
+        }
     }
+
+    // An occurrence with no end read is taken as lasting.
+    private fun endOf(event: CalendarCardSource.Event): Long =
+        if (event.instanceEnd > 0L) event.instanceEnd else Long.MAX_VALUE
 
     // The battery's percentage while it is plugged in, else null, from the
     // sticky ACTION_BATTERY_CHANGED's level, scale and plugged extras.
@@ -74,11 +85,20 @@ object GlanceHeader {
     }
 
     // The band's height: its two lines at the user's font scale, and its
-    // padding. Fixed rather than measured, so the workspace is placed once.
-    fun heightPx(density: Float, fontScale: Float): Int {
-        val lines = (DATE_SP + DETAIL_SP) * LINE_SPACING * density * fontScale
+    // padding. Worked out when the home screen's chrome is placed rather
+    // than as the lines change, so the workspace is placed once.
+    // [measuredLines] is what the two lines take in the label font, measured
+    // with today's date (GlanceHeaderView.linesHeight): a taller font, or a
+    // language whose script falls back to a taller one, gets the room it
+    // needs rather than having the details line cut off.
+    fun heightPx(density: Float, fontScale: Float, measuredLines: Int = 0): Int {
+        val lines = maxOf((DATE_SP + DETAIL_SP) * LINE_SPACING * density * fontScale, measuredLines.toFloat())
         return (lines + (PAD_TOP_DP + PAD_BOTTOM_DP) * density).toInt()
     }
+
+    // What the date line shows: the weekday and the date, without the year.
+    const val DATE_FLAGS =
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_NO_YEAR
 
     // Where the band sits, and where the workspace then starts: under the
     // status bar, or under a search bar at the top (whose own gap to the

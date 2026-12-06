@@ -109,7 +109,8 @@ class GlanceHeaderTest {
         assertNull(GlanceHeader.nextEvent(events, now, 1))
         assertNull(GlanceHeader.nextEvent(listOf(allDay), now, 24))
         assertNull(GlanceHeader.nextEvent(emptyList(), now, 24))
-        // One under way shows first; one over since the read does not.
+        // One under way shows while nothing starts before it ends; one over
+        // since the read does not.
         val running = event(4, now - hour, end = now + hour)
         val over = event(5, now - 2 * hour, end = now - hour)
         assertEquals(running, GlanceHeader.nextEvent(listOf(soon, running, over), now, 12))
@@ -117,6 +118,30 @@ class GlanceHeaderTest {
         // Hours out of range are held to it.
         assertEquals(later, GlanceHeader.nextEvent(listOf(later), now, 99))
         assertNull(GlanceHeader.nextEvent(listOf(soon), now, 0))
+    }
+
+    // A long event under way (a working day, a trip over several days)
+    // does not hide what comes up inside it: the next one to start before
+    // it ends shows, and it shows again once nothing does.
+    @Test
+    fun aLongEventUnderWayGivesWayToTheNextOneInsideIt() {
+        val now = 1_000_000_000L
+        val hour = 60L * 60 * 1000
+        val office = event(1, now - 2 * hour, end = now + 6 * hour)
+        val meeting = event(2, now + 3 * hour)
+        assertEquals(meeting, GlanceHeader.nextEvent(listOf(office, meeting), now, 12))
+        // Past the window, the meeting is not next yet: the office shows.
+        assertEquals(office, GlanceHeader.nextEvent(listOf(office, meeting), now, 2))
+        val trip = event(3, now - 30 * hour, end = now + 50 * hour)
+        assertEquals(meeting, GlanceHeader.nextEvent(listOf(trip, meeting), now, 12))
+        assertEquals(trip, GlanceHeader.nextEvent(listOf(trip), now, 12))
+        // Of two under way, the one ending first.
+        val call = event(4, now - hour, end = now + hour)
+        assertEquals(call, GlanceHeader.nextEvent(listOf(trip, call), now, 12))
+        // One with no end read lasts: the next one shows.
+        val open = event(5, now - hour, end = 0L)
+        assertEquals(meeting, GlanceHeader.nextEvent(listOf(open, meeting), now, 12))
+        assertEquals(open, GlanceHeader.nextEvent(listOf(open), now, 12))
     }
 
     @Test
@@ -166,6 +191,14 @@ class GlanceHeaderTest {
         // Taller at a larger font size.
         assertTrue(GlanceHeader.heightPx(2f, 1.3f) > GlanceHeader.heightPx(2f, 1f))
         assertTrue(GlanceHeader.heightPx(2f, 1f) > 0)
+        // Lines measured taller (a tall font or script) get their room;
+        // measured shorter, the band keeps its height.
+        val usual = GlanceHeader.heightPx(2f, 1f)
+        assertEquals(usual, GlanceHeader.heightPx(2f, 1f, measuredLines = 10))
+        assertEquals(
+            usual + 40,
+            GlanceHeader.heightPx(2f, 1f, measuredLines = GlanceHeader.heightPx(2f, 1f) - 28 + 40)
+        )
     }
 
     // The switch is on the Home screen page: its reset turns it off and

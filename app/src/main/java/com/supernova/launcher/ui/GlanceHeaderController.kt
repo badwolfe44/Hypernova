@@ -40,16 +40,21 @@ class GlanceHeaderController(
     private val app = context.applicationContext
 
     // Two days ahead: the furthest the header looks is a day, and the
-    // window is read again as the day turns.
+    // window is read again as the day turns. Invitations the user declined
+    // are left out as the calendar card's setting says.
     private val calendar = CalendarCardSource(app, scope) {
-        CalendarCardSource.Options(days = 2, events = Pref.FEED_CALENDAR_EVENTS_MAX)
+        CalendarCardSource.Options(days = 2, events = Pref.FEED_CALENDAR_EVENTS_MAX, hideDeclined = hideDeclined)
     }
-    private val media = MediaCardSource(app)
+
+    // The header shows the song's title and artist only: no artwork, app
+    // icons or player names are loaded for it.
+    private val media = MediaCardSource(app, textOnly = true)
 
     private var enabled = false
     private var started = false
     private var listening = false
     private var hours = GlanceHeader.HOURS_MAX
+    private var hideDeclined = false
     private var styled: List<Any?>? = null
     private var jobs: List<Job> = emptyList()
 
@@ -58,10 +63,15 @@ class GlanceHeaderController(
     private var song: MediaCardSource.MediaState? = null
     private var batteryPercent: Int? = null
 
+    // The next alarm, read when listening starts and when it changes (its
+    // own broadcast), not on every minute's tick and battery change.
+    private var alarm: AlarmManager.AlarmClockInfo? = null
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_BATTERY_CHANGED -> readBattery(intent)
+                AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> readAlarm()
                 Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED ->
                     calendar.refresh()
             }
@@ -81,6 +91,10 @@ class GlanceHeaderController(
     fun onPrefs(prefs: LauncherPrefs) {
         enabled = GlanceHeader.enabled(prefs)
         hours = GlanceHeader.hours(prefs)
+        if (prefs.feedCalendarHideDeclined != hideDeclined) {
+            hideDeclined = prefs.feedCalendarHideDeclined
+            if (listening) calendar.refresh()
+        }
         val style = listOf(prefs.labelColor, prefs.labelFont, prefs.labelShadow, prefs.labelConfig)
         if (enabled && style != styled) {
             styled = style
@@ -97,6 +111,7 @@ class GlanceHeaderController(
         if (listening) {
             calendar.refresh()
             media.refresh()
+            readAlarm()
         }
         sync()
         render()
@@ -105,6 +120,13 @@ class GlanceHeaderController(
     fun stop() {
         started = false
         sync()
+    }
+
+    // Calendar access granted from the feed's card while home stayed
+    // started: the header reads the calendar now rather than at the next
+    // return home.
+    fun refresh() {
+        if (listening) calendar.refresh()
     }
 
     private fun sync() {
@@ -126,6 +148,7 @@ class GlanceHeaderController(
         // The battery's broadcast is sticky: its last state comes back at once.
         ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             ?.let(::readBattery)
+        readAlarm()
         calendar.onShown()
         media.onShown()
         jobs = listOf(
@@ -153,6 +176,11 @@ class GlanceHeaderController(
         events = emptyList()
         song = null
         batteryPercent = null
+        alarm = null
+    }
+
+    private fun readAlarm() {
+        alarm = runCatching { context.getSystemService(AlarmManager::class.java)?.nextAlarmClock }.getOrNull()
     }
 
     private fun readBattery(intent: Intent) {
@@ -166,22 +194,14 @@ class GlanceHeaderController(
     private fun render() {
         if (!listening) return
         val now = System.currentTimeMillis()
-        view.show(
-            view.date,
-            DateUtils.formatDateTime(
-                context, now,
-                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_NO_YEAR
-            )
-        )
+        view.show(view.date, DateUtils.formatDateTime(context, now, GlanceHeader.DATE_FLAGS))
 
         val event = GlanceHeader.nextEvent(events, now, hours)
         shownEvent = event
         view.show(view.event, event?.let { eventText(it, now) })
 
-        val alarm = runCatching {
-            context.getSystemService(AlarmManager::class.java)?.nextAlarmClock
-        }.getOrNull()
-        val alarmText = alarm?.let { whenText(it.triggerTime, now) }
+        // One that went off since it was read is no longer next.
+        val alarmText = alarm?.takeIf { it.triggerTime > now }?.let { whenText(it.triggerTime, now) }
         view.show(view.alarm, alarmText)
         view.alarm.contentDescription = alarmText?.let { context.getString(R.string.glance_alarm_description, it) }
 

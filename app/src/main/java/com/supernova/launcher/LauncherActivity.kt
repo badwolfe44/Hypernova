@@ -2248,6 +2248,9 @@ class LauncherActivity :
     private val requestFeedCalendarPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted && ::feed.isInitialized) feed.refreshSources()
+            // The At a glance header (#128) reads the calendar too: the
+            // dialog only paused the launcher, so it was not started again.
+            if (granted) glance.refresh()
         }
 
     private val requestFeedContactsPermission =
@@ -3312,8 +3315,9 @@ class LauncherActivity :
             // A search pill beside the side dock is as long as the window
             // is tall: a rotation applies before the new height is laid out.
             pillRootHeight(prefs, edge),
-            // The At a glance band's height follows the font size.
-            resources.configuration.fontScale
+            // The At a glance band's height follows the font size, and the
+            // label font its lines are measured in.
+            resources.configuration.fontScale, prefs.labelFont, prefs.labelConfig
         )
         if (appliedDockChrome == key) return
         appliedDockChrome = key
@@ -3550,18 +3554,28 @@ class LauncherActivity :
         val glancePlace = if (glanceOn) {
             com.supernova.launcher.ui.GlanceHeader.place(
                 systemInsets.top, topBar?.pagerTop,
-                com.supernova.launcher.ui.GlanceHeader.heightPx(density, resources.configuration.fontScale)
+                com.supernova.launcher.ui.GlanceHeader.heightPx(
+                    density, resources.configuration.fontScale, binding.glanceHeader.linesHeight(prefs)
+                )
             )
         } else {
             null
         }
         binding.glanceHeader.visibility = if (glancePlace != null) View.VISIBLE else View.GONE
         if (glancePlace != null) {
+            // It keeps clear of a side dock's column, and a pill beside it,
+            // even when the dock floats over the page: drawn above the dock,
+            // it would cover its first slots and take their taps.
+            val glanceSide = if (edge != 0) {
+                sideDockWidthPx(prefs) + sideMargin + if (pill) pillThickness + sideMargin else 0
+            } else {
+                0
+            }
             binding.glanceHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = glancePlace.top
                 height = glancePlace.pagerTop - glancePlace.top
-                leftMargin = systemInsets.left + reserveLeft
-                rightMargin = systemInsets.right + reserveRight
+                leftMargin = systemInsets.left + if (edge == Gravity.LEFT) glanceSide else 0
+                rightMargin = systemInsets.right + if (edge == Gravity.RIGHT) glanceSide else 0
             }
         }
         val pagerParams = binding.workspacePager.layoutParams as ViewGroup.MarginLayoutParams

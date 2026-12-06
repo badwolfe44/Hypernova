@@ -4832,6 +4832,16 @@ class LauncherActivity :
                         widgets.showResizeFrame(item, anchor)
                     }
                     addMoveToRow(menu, item)
+                    // Widget stacks (#130): another widget in this spot, and
+                    // a stack's own order, its removals and Unstack.
+                    menu.addRow(getString(R.string.widget_stack_add), R.drawable.ic_menu_add) {
+                        widgets.showAddToStackPicker(item)
+                    }
+                    if (com.supernova.launcher.data.WidgetStacks.isStack(item)) {
+                        menu.addRow(getString(R.string.widget_stack_edit), R.drawable.ic_menu_widgets) {
+                            widgets.showEditStack(item)
+                        }
+                    }
                     menu.addRow(getString(R.string.padding), R.drawable.ic_menu_padding) {
                         widgets.showPaddingDialog(item, anchor)
                     }

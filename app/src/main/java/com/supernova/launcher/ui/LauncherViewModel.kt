@@ -1091,6 +1091,67 @@ class LauncherViewModel(
     // A widget's own colours (WidgetColors); null follows the setting.
     fun setWidgetColors(itemId: String, colors: String?) = persist { repository.setWidgetColors(itemId, colors) }
 
+    // Widget stacks (#130). The next (+1) or previous (-1) widget of a stack.
+    fun stepStack(itemId: String, delta: Int) {
+        launchWrite { repository.changeStack(itemId) { com.supernova.launcher.data.WidgetStacks.stepped(it, delta) } }
+    }
+
+    // The widget at `index` of the stack's order shows.
+    fun showInStack(itemId: String, index: Int) {
+        launchWrite { repository.changeStack(itemId) { com.supernova.launcher.data.WidgetStacks.showing(it, index) } }
+    }
+
+    fun moveInStack(itemId: String, from: Int, to: Int) {
+        launchWrite { repository.changeStack(itemId) { com.supernova.launcher.data.WidgetStacks.moved(it, from, to) } }
+    }
+
+    // A widget taken out of a stack: onRemoved hears it once that is
+    // saved, for its host id to be given back.
+    fun removeFromStack(
+        itemId: String,
+        index: Int,
+        onRemoved: (com.supernova.launcher.data.StackedWidget) -> Unit
+    ) {
+        launchWrite {
+            var gone: com.supernova.launcher.data.StackedWidget? = null
+            repository.changeStack(itemId) { item ->
+                val (rest, member) = com.supernova.launcher.data.WidgetStacks.removed(item, index)
+                    ?: return@changeStack item
+                gone = member
+                rest
+            }
+            gone?.let(onRemoved)
+        }
+    }
+
+    // A bound widget joins a stack and shows: onDone(false) when the stack
+    // had gone meanwhile, for the widget to be placed elsewhere.
+    fun addToStack(
+        itemId: String,
+        member: com.supernova.launcher.data.StackedWidget,
+        onDone: (Boolean) -> Unit
+    ) {
+        launchWrite {
+            onDone(repository.changeStack(itemId) { com.supernova.launcher.data.WidgetStacks.added(it, member) })
+        }
+    }
+
+    // A placed widget dropped onto another of its size.
+    fun mergeWidgets(targetId: String, draggedId: String) {
+        launchWrite { repository.mergeWidgets(targetId, draggedId) }
+    }
+
+    fun unstackWidget(itemId: String) {
+        val prefs = state.value.prefs
+        launchWrite { repository.unstackWidget(itemId, prefs.gridCols, prefs.gridRows) }
+    }
+
+    // A restored stack's waiting widget, bound again without asking.
+    // onDone(false): the stack changed meanwhile and the id is not used.
+    fun setStackWidgetId(itemId: String, slot: Int, provider: String?, appWidgetId: Int, onDone: (Boolean) -> Unit) {
+        launchWrite { onDone(repository.setStackWidgetId(itemId, slot, provider, appWidgetId)) }
+    }
+
     fun addAppToWorkspace(
         app: LaunchableApp,
         page: Int,
@@ -1290,6 +1351,8 @@ class LauncherViewModel(
         val model = repository.modelFlow.first()
         val searchBarWidget = preferences.snapshot().searchBarWidgetId
         return (model.items.mapNotNull { it.appWidgetId } +
+            // The widgets waiting in a stack (#130), out of view.
+            com.supernova.launcher.data.WidgetStacks.waitingIds(model) +
             model.feedCards.mapNotNull { it.appWidgetId } +
             com.supernova.launcher.data.PopupWidgets.ids(model) +
             listOfNotNull(searchBarWidget.takeIf { it != 0 })).toSet()

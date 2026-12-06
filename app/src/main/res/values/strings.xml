@@ -82,6 +82,18 @@
     <string name="widget_finish_setup">%1$s\nTap to finish setup</string>
     <string name="widget_tap_to_replace">%1$s\nNot available. Tap to replace</string>
     <string name="widget_replace">Replace widget</string>
+    <!-- Widget stacks (#130): several widgets sharing one spot. -->
+    <string name="widget_stack_add">Add to stack</string>
+    <string name="widget_stack_edit">Edit stack</string>
+    <string name="widget_stack_unstack">Unstack</string>
+    <string name="widget_stack_show">Show</string>
+    <string name="widget_stack_remove">Remove from stack</string>
+    <string name="widget_stack_remove_confirm">Remove %1$s from the stack?</string>
+    <string name="widget_stack_showing">%1$s (showing)</string>
+    <string name="widget_stack_close">Close</string>
+    <string name="widget_stack_next">Next widget</string>
+    <string name="widget_stack_previous">Previous widget</string>
+    <string name="widget_stack_position">Widget %1$d of %2$d</string>
     <string name="export_backup">Export backup</string>
     <string name="import_backup">Import backup</string>
     <string name="import_backup_subtitle">A Supernova backup, or a backup file from another launcher</string>

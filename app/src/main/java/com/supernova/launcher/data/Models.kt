@@ -134,7 +134,26 @@ data class LauncherItem(
     // before. showCover: the folder wears that app's icon and name in place
     // of its preview. Null and false on every folder saved before them.
     val coverId: String? = null,
-    val showCover: Boolean = false
+    val showCover: Boolean = false,
+    // Widgets only, widget stacks (#130): the other widgets sharing this
+    // spot, in the stack's order, and the place among them of the one
+    // showing - this item's own appWidgetId, widgetProvider, label,
+    // userSerial and widgetColors (WidgetStacks). Empty and 0 on every
+    // widget saved before them: a single widget.
+    val stackWidgets: List<StackedWidget> = emptyList(),
+    val stackIndex: Int = 0
+)
+
+// A widget of a stack (#130) that isn't the one showing: bound and kept by
+// its own host id, with what a placed widget keeps of its own. A backup
+// carries the provider, for a new id to be bound to after a restore.
+@Serializable
+data class StackedWidget(
+    val appWidgetId: Int? = null,
+    val widgetProvider: String? = null,
+    val label: String = "",
+    val userSerial: Long = 0L,
+    val widgetColors: String? = null
 )
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the

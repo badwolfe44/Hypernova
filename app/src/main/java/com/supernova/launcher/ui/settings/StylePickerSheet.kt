@@ -32,7 +32,8 @@ import com.supernova.launcher.ui.theme.SurfaceShapes
 import com.supernova.launcher.ui.theme.ThemeEngine
 import com.supernova.launcher.ui.theme.ToneRamp
 
-// Per-surface style editor: Surface/Text/Accent color slots picked from the
+// Per-surface style editor: Surface/Text/Accent color slots (and the popup
+// menu's Icons, #33) picked from the
 // active tonal palette, fixed swatches or any color, plus opacity.
 // Every change persists through prefs.styleConfig immediately; the strip at
 // the top re-resolves from a prefs copy so it always shows the real result.
@@ -45,7 +46,8 @@ object StylePickerSheet {
         "#FF43A047", "#FF00ACC1", "#FF1E88E5", "#FF8E24AA"
     )
 
-    private enum class Slot { SURFACE, TEXT, ACCENT }
+    // ICONS is the popup menu's alone (#33): the tint of its icons.
+    private enum class Slot { SURFACE, TEXT, ACCENT, ICONS }
 
     // The home bar's opacity is on its own page, with its radius.
     private val OPACITY_SURFACES = SurfaceStyleCopy.OPACITY_SURFACES
@@ -100,6 +102,7 @@ object StylePickerSheet {
             Slot.SURFACE -> style.surface
             Slot.TEXT -> style.text
             Slot.ACCENT -> style.accent
+            Slot.ICONS -> style.icons
         }
 
         fun setActiveSpec(spec: ColorSpec) {
@@ -107,6 +110,7 @@ object StylePickerSheet {
                 Slot.SURFACE -> style.copy(surface = spec)
                 Slot.TEXT -> style.copy(text = spec)
                 Slot.ACCENT -> style.copy(accent = spec)
+                Slot.ICONS -> style.copy(icons = spec)
             }
         }
 
@@ -134,6 +138,7 @@ object StylePickerSheet {
             )
             binding.stripText.setTextColor(resolved.text)
             stripDot.setColor(resolved.accent)
+            binding.stripIcon.imageTintList = android.content.res.ColorStateList.valueOf(resolved.icon)
         }
 
         lateinit var renderSwatches: () -> Unit
@@ -146,6 +151,7 @@ object StylePickerSheet {
                 Slot.SURFACE -> resolved.surface
                 Slot.TEXT -> resolved.text
                 Slot.ACCENT -> resolved.accent
+                Slot.ICONS -> resolved.icon
             }
             custom.show(color or OPAQUE)
         }
@@ -195,6 +201,7 @@ object StylePickerSheet {
             Slot.SURFACE -> R.id.slotSurface
             Slot.TEXT -> R.id.slotText
             Slot.ACCENT -> R.id.slotAccent
+            Slot.ICONS -> R.id.slotIcons
         }
 
         fun renderSlotButtons() {
@@ -434,6 +441,10 @@ object StylePickerSheet {
             // The dock's Text colours its labels on a plate; nothing on it
             // takes an accent.
             listOf(binding.slotAccent, binding.stripAccent).forEach { it.visibility = android.view.View.GONE }
+        }
+        if (surfaceId == SurfaceId.POPUP) {
+            // The popup menu's icons take a colour of their own (#33).
+            listOf(binding.slotIcons, binding.stripIcon).forEach { it.visibility = android.view.View.VISIBLE }
         }
         if (surfaceId in BAR_SURFACES) {
             if (barGlassOn(surfaceId, prefs)) {

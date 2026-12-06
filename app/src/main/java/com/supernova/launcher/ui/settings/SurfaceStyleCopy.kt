@@ -8,8 +8,8 @@ import com.supernova.launcher.ui.theme.SurfaceId
 // the surfaces ticked in its checklist, and the Undo that takes those back.
 // A colour slot goes over only where both sheets show it (the home
 // background has no text or accent, the dock no accent), and the opacity
-// only between surfaces that have one. Corners and minimum contrast stay
-// each surface's own. Nothing new is stored: it writes the same style
+// only between surfaces that have one. Corners, minimum contrast and the
+// popup menu's Icons colour (#33) stay each surface's own. Nothing new is stored: it writes the same style
 // settings the sheet does.
 object SurfaceStyleCopy {
 

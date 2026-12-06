@@ -1432,6 +1432,7 @@
     <string name="style_slot_surface">Background</string>
     <string name="style_slot_text">Text</string>
     <string name="style_slot_accent">Accent</string>
+    <string name="style_slot_icons">Icons</string>
     <string name="style_fixed_colors">Fixed colors</string>
     <string name="style_role_primary">Primary variant</string>
     <string name="style_role_neutral">Neutral</string>

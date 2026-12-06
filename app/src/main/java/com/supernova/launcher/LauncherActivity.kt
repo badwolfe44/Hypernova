@@ -6749,11 +6749,14 @@ class LauncherActivity :
                 androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(id, null),
                 text
             ) { _, _ ->
+                // Read before the folder closes: its tile then reads as the
+                // screen's corner.
+                val where = view.screenRect()
                 inFolder?.invoke()
                 if (swipe.down) {
-                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, view)
+                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where)
                 } else {
-                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, view)
+                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, where)
                 }
                 true
             }
@@ -6805,11 +6808,14 @@ class LauncherActivity :
         // A side dock's icon swiped along the column ran its own swipe: the
         // lift is not also a page turn.
         dockTouchDownX = Float.NaN
+        // The icon's bounds for a pop-up widget (#129), read before an open
+        // folder's close on launch detaches its tile.
+        val where = v.screenRect()
         inFolder?.invoke()
         when {
             up && opensOnSwipe -> showFolderPopup(v, item)
-            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, v)
-            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, v)
+            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where)
+            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where)
         }
     }
 
@@ -6825,8 +6831,9 @@ class LauncherActivity :
         launchItem(first, anchor)
     }
 
-    // anchor: the swiped icon, which a pop-up widget (#129) opens over.
-    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?, anchor: View? = null) {
+    // anchor: the swiped icon's bounds on screen, which a pop-up widget
+    // (#129) opens over.
+    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?, anchor: Rect? = null) {
         action ?: return
         // A launcher-action uri runs through the shared action dispatcher,
         // but for Show widget, which is the swiped app's own.

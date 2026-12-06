@@ -71,7 +71,8 @@ object CustomCardEditorSheet {
         val countdowns = CardCountdowns.current(base.countdowns, java.time.LocalDate.now()).toMutableList()
         // A notes card's note.
         var note = CardNotes.of(base)
-        // A quick toggles card's buttons, in their order.
+        // A quick toggles card's buttons, in their order: the whole pick,
+        // with those this phone lacks, which the editor doesn't show.
         val toggles = CardToggles.chosen(base).toMutableList()
     }
 
@@ -132,7 +133,7 @@ object CustomCardEditorSheet {
                 places = if (places) CardPlaces.cleaned(draft.places) else base.places,
                 countdowns = if (countdowns) CardCountdowns.cleaned(draft.countdowns) else base.countdowns,
                 note = if (notes) CardNotes.cleaned(draft.note) else base.note,
-                toggles = if (toggles) CardToggles.stored(draft.toggles) else base.toggles
+                toggles = if (toggles) CardToggles.storedFor(base, draft.toggles) else base.toggles
             ),
             draft.items,
             binding.cardLargeTile.isChecked
@@ -682,7 +683,9 @@ object CustomCardEditorSheet {
     // The buttons as chips, in the card's order, each opening Move earlier
     // and Move later, with an x to take it off, and + Add, which lists the
     // ones not on the card. Only what this phone has is offered: no
-    // Flashlight without a flash, no NFC without NFC.
+    // Flashlight without a flash, no NFC without NFC. Those the pick has
+    // anyway stay in it, unseen (CardToggles.withHidden). Whether there is
+    // a flash may be looked up as the sheet opens: the chips follow.
     private fun bindToggles(
         activity: AppCompatActivity,
         viewModel: LauncherViewModel,
@@ -690,22 +693,26 @@ object CustomCardEditorSheet {
         draft: Draft,
         onChanged: () -> Unit
     ) {
-        val hasFlash = Torch.available(activity)
+        var hasFlash = Torch.available(activity)
         val hasNfc = CardViewBinder.hasNfc(activity)
         val toggles = draft.toggles
-        toggles.retainAll { CardToggles.available(it, hasFlash, hasNfc) }
         lateinit var refresh: () -> Unit
+        fun shown() = toggles.filter { CardToggles.available(it, hasFlash, hasNfc) }
+        fun change(edited: List<com.supernova.launcher.feed.QuickToggle>) {
+            val all = CardToggles.withHidden(edited, toggles.toList(), hasFlash, hasNfc)
+            toggles.clear()
+            toggles.addAll(all)
+            refresh()
+        }
         fun move(at: Int, anchor: View) {
+            val visible = shown()
             val entries = buildList<Pair<Int, Int>> {
                 if (at > 0) add(R.string.card_item_earlier to at - 1)
-                if (at < toggles.lastIndex) add(R.string.card_item_later to at + 1)
+                if (at < visible.lastIndex) add(R.string.card_item_later to at + 1)
             }
             if (entries.isEmpty()) return
             ChoiceMenu.showActions(anchor, viewModel.state.value.prefs, entries.map { activity.getString(it.first) }) {
-                val moved = CardToggles.moved(toggles, at, entries[it].second)
-                toggles.clear()
-                toggles.addAll(moved)
-                refresh()
+                change(CardToggles.moved(shown(), at, entries[it].second))
             }
         }
         fun icon(toggle: com.supernova.launcher.feed.QuickToggle) =
@@ -714,16 +721,14 @@ object CustomCardEditorSheet {
         refresh = {
             val flow = binding.cardItems
             flow.removeAllViews()
-            toggles.forEachIndexed { index, toggle ->
+            val visible = shown()
+            visible.forEachIndexed { index, toggle ->
                 flow.addView(itemChip(activity, icon(toggle), activity.getString(CardViewBinder.toggleLabel(toggle)),
                     onTap = { anchor -> move(index, anchor) },
-                    onRemove = {
-                        toggles.removeAt(index)
-                        refresh()
-                    }
+                    onRemove = { change(shown() - toggle) }
                 ))
             }
-            val addable = CardToggles.addable(toggles, hasFlash, hasNfc)
+            val addable = CardToggles.addable(visible, hasFlash, hasNfc)
             if (addable.isNotEmpty()) {
                 lateinit var chip: View
                 chip = addChip(activity) {
@@ -731,18 +736,21 @@ object CustomCardEditorSheet {
                         chip, viewModel.state.value.prefs,
                         addable.map { activity.getString(CardViewBinder.toggleLabel(it)) }
                     ) {
-                        toggles.add(addable[it])
-                        refresh()
+                        change(shown() + addable[it])
                     }
                 }
                 flow.addView(chip)
             }
             binding.cardItemsCount.text = activity.getString(
-                R.string.card_items_count, toggles.size, toggles.size + addable.size
+                R.string.card_items_count, visible.size, visible.size + addable.size
             )
             onChanged()
         }
         refresh()
+        Torch.whenKnown(activity) {
+            hasFlash = Torch.available(activity)
+            refresh()
+        }
     }
 
     private fun itemChip(

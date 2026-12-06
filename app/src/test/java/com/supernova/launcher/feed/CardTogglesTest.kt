@@ -86,6 +86,41 @@ class CardTogglesTest {
     }
 
     @Test
+    fun editingOnAPhoneWithoutAButtonKeepsItInThePick() {
+        val before = listOf(QuickToggle.TORCH, QuickToggle.WIFI, QuickToggle.NFC, QuickToggle.VOLUME)
+        // Nothing changed: the hidden ones stay where they were.
+        assertEquals(before, CardToggles.withHidden(listOf(QuickToggle.WIFI, QuickToggle.VOLUME), before, false, false))
+        // Moved and removed among the shown ones; the hidden ones kept.
+        assertEquals(
+            listOf(QuickToggle.TORCH, QuickToggle.VOLUME, QuickToggle.NFC),
+            CardToggles.withHidden(listOf(QuickToggle.VOLUME), before, hasFlash = false, hasNfc = false)
+        )
+        // A button this phone has, taken off, stays off.
+        assertEquals(
+            listOf(QuickToggle.WIFI, QuickToggle.NFC),
+            CardToggles.withHidden(listOf(QuickToggle.WIFI), before, hasFlash = true, hasNfc = false)
+        )
+        // An added button goes at the end, after a hidden one there.
+        assertEquals(
+            listOf(QuickToggle.TORCH, QuickToggle.WIFI, QuickToggle.NFC, QuickToggle.VOLUME, QuickToggle.DISPLAY),
+            CardToggles.withHidden(
+                listOf(QuickToggle.WIFI, QuickToggle.VOLUME, QuickToggle.DISPLAY), before, hasFlash = false, hasNfc = false
+            )
+        )
+    }
+
+    @Test
+    fun anUntouchedPickIsSavedAsItWas() {
+        val every = FeedCard.newTogglesCard("t")
+        assertNull(CardToggles.storedFor(every, CardToggles.ALL))
+        assertEquals(listOf("WIFI"), CardToggles.storedFor(every, listOf(QuickToggle.WIFI)))
+        // Names a newer version wrote stay while the pick is unchanged.
+        val newer = every.copy(toggles = listOf("WIFI", "HOTSPOT"))
+        assertEquals(listOf("WIFI", "HOTSPOT"), CardToggles.storedFor(newer, listOf(QuickToggle.WIFI)))
+        assertEquals(listOf("WIFI", "NFC"), CardToggles.storedFor(newer, listOf(QuickToggle.WIFI, QuickToggle.NFC)))
+    }
+
+    @Test
     fun eachButtonOpensItsPanelFromAndroid10ElseItsSettingsScreen() {
         assertEquals(emptyList<String>(), CardToggles.settingsActions(QuickToggle.TORCH, 34))
         assertEquals(

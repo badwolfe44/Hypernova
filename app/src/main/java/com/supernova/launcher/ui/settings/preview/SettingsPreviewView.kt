@@ -697,11 +697,13 @@ class SettingsPreviewView @JvmOverloads constructor(
     private var bindGeneration = 0
 
     // A home item's name as the home screen shows it (LauncherActivity's
-    // viewForItem): its own name, empty when its label is hidden.
+    // viewForItem): its own name, or a folder cover's (#127), empty when
+    // its label is hidden.
     private fun homeLabel(item: LauncherItem, viewModel: LauncherViewModel): String {
         val edit = viewModel.overrideFor(item)
         if (edit?.hideLabel == true) return ""
-        return edit?.customLabel ?: item.label
+        val face = viewModel.folderFace(item)
+        return face?.let { viewModel.overrideFor(it)?.customLabel ?: it.label } ?: edit?.customLabel ?: item.label
     }
 
     // An item's icon as the home screen draws it, badge included: from the
@@ -748,7 +750,12 @@ class SettingsPreviewView @JvmOverloads constructor(
             null
         }
         return when (item.itemType) {
-            ItemType.FOLDER -> homeFolderIcon(item, viewModel, icons, onLate, pendingAsNull)
+            // A folder cover (#127) wears its cover app's icon, as on the
+            // home screen; the cover is never a folder.
+            ItemType.FOLDER -> when (val face = viewModel.folderFace(item)) {
+                null -> homeFolderIcon(item, viewModel, icons, onLate, pendingAsNull)
+                else -> homeItemIcon(face, viewModel, icons, onLate, pendingAsNull)
+            }
             ItemType.WIDGET -> null
             ItemType.APP -> app?.let(::appIcon)
             ItemType.SHORTCUT -> icons.shortcutLook(item, onLate)?.let { look -> look.icon ?: app?.let(::appIcon) }

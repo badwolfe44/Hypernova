@@ -55,10 +55,20 @@ class FolderCoverTest {
     }
 
     @Test
-    fun aFolderInsideHasNoFaceToLendAndIsNoChoice() {
-        val inner = listOf(member("x", 0, ItemType.FOLDER), member("a", 1))
+    fun aFolderInsideIsNoChoiceAndFirstAppPassesItOver() {
+        val inner = listOf(member("x", 0, ItemType.FOLDER), member("a", 1), member("b", 2))
+        assertEquals(listOf("a", "b"), FolderCover.choices(inner).map { it.id })
+        assertEquals("a", FolderCover.cover(folder, inner)?.id)
+        assertEquals("a", FolderCover.face(folder.copy(showCover = true), inner)?.id)
+        // A pick that is a folder (never offered) is passed over too.
+        assertEquals("a", FolderCover.cover(folder.copy(coverId = "x"), inner)?.id)
+    }
+
+    @Test
+    fun aFolderOfFoldersOpensItsFirstAndHasNoFace() {
+        val inner = listOf(member("x", 0, ItemType.FOLDER), member("y", 1, ItemType.FOLDER))
+        assertEquals("x", FolderCover.cover(folder, inner)?.id)
         assertNull(FolderCover.face(folder.copy(showCover = true), inner))
-        assertEquals(listOf("a"), FolderCover.choices(inner).map { it.id })
     }
 
     @Test

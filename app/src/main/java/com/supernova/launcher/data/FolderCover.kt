@@ -12,9 +12,12 @@ object FolderCover {
         model.items.filter { it.container == ContainerType.FOLDER && it.folderId == folderId }.sortedBy { it.rank }
 
     // The member a tap opens: the picked one while it is still in the
-    // folder, else the first.
-    fun cover(folder: LauncherItem, members: List<LauncherItem>): LauncherItem? =
-        members.firstOrNull { it.id == folder.coverId } ?: members.firstOrNull()
+    // folder, else its first app or shortcut (First app), a folder inside it
+    // passed over. Only a folder holding nothing but folders opens its first.
+    fun cover(folder: LauncherItem, members: List<LauncherItem>): LauncherItem? {
+        val choices = choices(members)
+        return choices.firstOrNull { it.id == folder.coverId } ?: choices.firstOrNull() ?: members.firstOrNull()
+    }
 
     // What the cover can be picked from: the apps and shortcuts, as a folder
     // inside it has no single icon to lend.
@@ -23,7 +26,7 @@ object FolderCover {
 
     // The member whose icon and name the folder shows, or null for its own
     // preview: Show cover app is off, the folder doesn't open on a swipe,
-    // or its cover is a folder (or it has none).
+    // or it holds no app or shortcut.
     fun face(folder: LauncherItem, members: List<LauncherItem>): LauncherItem? {
         if (folder.itemType != ItemType.FOLDER || !folder.swipeToOpen || !folder.showCover) return null
         return cover(folder, members)?.takeUnless { it.itemType == ItemType.FOLDER }

@@ -3,9 +3,11 @@ package com.supernova.launcher.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.text.TextUtils
+import android.text.format.DateUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -50,15 +52,50 @@ class GlanceHeaderView @JvmOverloads constructor(
     // shadow, at the header's own sizes.
     fun applyStyle(prefs: LauncherPrefs) {
         listOf(date, event, alarm, battery, song).forEach { view ->
-            LabelStyler.apply(view, prefs, onWallpaper = true, inGrid = false)
-            LabelStyler.capLines(view, 1)
-            view.setTextSize(
-                TypedValue.COMPLEX_UNIT_SP,
-                if (view === date) GlanceHeader.DATE_SP else GlanceHeader.DETAIL_SP
-            )
-            TextViewCompat.setCompoundDrawableTintList(view, ColorStateList.valueOf(view.currentTextColor))
+            style(view, prefs, if (view === date) GlanceHeader.DATE_SP else GlanceHeader.DETAIL_SP)
         }
     }
+
+    private fun style(view: TextView, prefs: LauncherPrefs, sp: Float) {
+        LabelStyler.apply(view, prefs, onWallpaper = true, inGrid = false)
+        LabelStyler.capLines(view, 1)
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        TextViewCompat.setCompoundDrawableTintList(view, ColorStateList.valueOf(view.currentTextColor))
+    }
+
+    // The height the date line and a details line take in the label style
+    // of [prefs], measured with today's date in the phone's language, so a
+    // tall font, or a script that falls back to a taller one, is counted
+    // (GlanceHeader.heightPx). Measured on spare views: the shown ones keep
+    // their text.
+    fun linesHeight(prefs: LauncherPrefs): Int {
+        val sample = DateUtils.formatDateTime(context, System.currentTimeMillis(), GlanceHeader.DATE_FLAGS)
+        val unbounded = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        return listOf(
+            line(GlanceHeader.DATE_SP) to GlanceHeader.DATE_SP,
+            detail(R.drawable.ic_search_event) to GlanceHeader.DETAIL_SP
+        ).sumOf { (probe, sp) ->
+            style(probe, prefs, sp)
+            probe.text = sample
+            probe.measure(unbounded, unbounded)
+            probe.measuredHeight
+        }
+    }
+
+    // Edit mode fades the header out: faded, its items take no taps (a tap
+    // there would open the calendar or the clock unseen) and are out of a
+    // screen reader's reach. The band's own accessibility is the home
+    // screen's (hidden under the search window), so its lines are set here.
+    var inert = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val mode = if (value) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            date.importantForAccessibility = mode
+            details.importantForAccessibility = mode
+        }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (inert) false else super.dispatchTouchEvent(ev)
 
     // Shows [view] with [text], or hides it for null.
     fun show(view: TextView, text: CharSequence?) {

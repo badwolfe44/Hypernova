@@ -35,6 +35,13 @@ class ApplyIconPackActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Guest mode (#133) changes no settings: an icon pack app's Apply
+        // waits for it to end.
+        if (com.supernova.launcher.data.GuestModeStore.get(this).state.value.active) {
+            Toast.makeText(this, R.string.guest_mode_settings_blocked, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         // The accent overlay is what sets colorAccent, which the dialog's
         // colours resolve through: without it MaterialAlertDialogBuilder
         // found no theme colours and this screen crashed on open.

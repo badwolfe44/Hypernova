@@ -47,6 +47,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.supernova.launcher.ui.ShortcutItem
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.showTracked
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -230,9 +231,16 @@ class LauncherActivity :
                 override fun showDesktopPreviews() = desktopPreviews.show()
                 override fun openFeed() = feed.open()
                 override fun openPrivateSpace(anchor: View?) = privateSpaceCard.open(anchor)
+                override fun startGuestMode() = this@LauncherActivity.startGuestMode()
             }
         )
     }
+
+    // Guest mode (#133): whether it is on, and the apps it shows, kept on
+    // this phone alone; its screen, made the first time it shows.
+    private val guestStore by lazy { com.supernova.launcher.data.GuestModeStore.get(this) }
+    private var guestScreen: com.supernova.launcher.ui.GuestModeScreen? = null
+    private val guestShowing: Boolean get() = guestScreen?.isShowing == true
 
     // Home screen's At a glance header (#128): it listens only while the
     // launcher is started and the header is on.
@@ -860,6 +868,8 @@ class LauncherActivity :
         // close the drawer. A launcher always consumes back itself.
         onBackPressedDispatcher.addCallback(this) {
             when {
+                // Guest mode (#133): Back opens and closes nothing.
+                guestShowing -> Unit
                 // A long-press menu first: it is not focusable, so back
                 // reaches here, and closing the drawer under it left the
                 // menu floating over the home screen.
@@ -891,6 +901,7 @@ class LauncherActivity :
         drag = LiveDragController(binding, viewModel, host = this, drops = workspaceDrops)
         setupEditMode()
         observeState()
+        observeGuestMode()
         maybeShowOnboarding()
         // Settings' Add card > Widget can start the launcher, when it isn't
         // running (not the home app yet): the hand-off was then lost (B136).
@@ -1423,6 +1434,77 @@ class LauncherActivity :
         if (::search.isInitialized && viewModel.state.value.prefs.searchHiddenApps) search.refresh()
     }
 
+    // Guest mode (#133) follows its store: its screen goes up over the home
+    // screen while it is on, with the picked apps as they are installed
+    // now, and comes down when it ends. Collected from creation, so a start
+    // in guest mode covers the home screen before its first frame; its
+    // icons are drawn again once the catalog is set up (iconsReady).
+    private fun observeGuestMode() {
+        lifecycleScope.launch {
+            combine(
+                guestStore.state,
+                viewModel.state.map { (it.loaded && it.iconsReady) to it.apps }.distinctUntilChanged()
+            ) { guest, (loaded, apps) ->
+                if (!guest.active) null else loaded to com.supernova.launcher.data.GuestMode.shown(apps, guest.apps, packageName)
+            }.distinctUntilChanged().collect { shown ->
+                if (shown == null) {
+                    guestScreen?.hide()
+                } else {
+                    showGuestScreen(shown.second, loading = !shown.first)
+                }
+            }
+        }
+    }
+
+    private fun showGuestScreen(apps: List<LaunchableApp>, loading: Boolean) {
+        val screen = guestScreen ?: com.supernova.launcher.ui.GuestModeScreen(
+            this, binding.root,
+            object : com.supernova.launcher.ui.GuestModeScreen.Host {
+                override fun iconFor(app: LaunchableApp) = viewModel.appCatalog().iconFor(app)
+                override fun launch(app: LaunchableApp, anchor: View) = launchApp(app, anchor)
+                override fun requestExit() = exitGuestMode()
+            }
+        ).also { guestScreen = it }
+        // Going up: whatever stands over the home screen closes first, a
+        // drag in flight included, so nothing is left open under it.
+        if (!screen.isShowing) {
+            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            drag.cancel()
+            resetToHome(animate = false, keepDrawer = false, keepPage = true)
+        }
+        screen.show(apps, loading)
+    }
+
+    // The Start guest mode action: on when there is a screen lock to leave
+    // it with and a picked app to show, else a toast says what is missing.
+    private fun startGuestMode() {
+        val shown = com.supernova.launcher.data.GuestMode.shown(
+            viewModel.state.value.apps, guestStore.state.value.apps, packageName
+        )
+        val check = com.supernova.launcher.data.GuestMode.canStart(
+            com.supernova.launcher.ui.HiddenAppsGate.deviceSecure(this), shown.size
+        )
+        when (check) {
+            com.supernova.launcher.data.GuestMode.Start.NO_SCREEN_LOCK ->
+                Toast.makeText(this, R.string.guest_mode_no_screen_lock, Toast.LENGTH_LONG).show()
+            com.supernova.launcher.data.GuestMode.Start.NO_APPS ->
+                Toast.makeText(this, R.string.guest_mode_pick_in_settings, Toast.LENGTH_LONG).show()
+            com.supernova.launcher.data.GuestMode.Start.OK -> {
+                guestStore.setActive(true)
+                Toast.makeText(this, R.string.guest_mode_started, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // Exit guest mode, or a long-press on an empty spot: the phone's screen
+    // lock first, through the same confirm screen as the hidden apps (#117).
+    private fun exitGuestMode() {
+        hiddenGate.confirm(R.string.guest_mode_exit, R.string.guest_mode_exit_message) {
+            guestStore.setActive(false)
+            Toast.makeText(this, R.string.guest_mode_ended, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onStop() {
         // The launched app covers the launcher now: its circle can go, and
         // the lifted icon comes back.
@@ -1467,7 +1549,9 @@ class LauncherActivity :
         // dialog) is resumed and paused at once, with that dialog's answer
         // still to come; only a resume that lasts counts.
         binding.root.post {
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            // Guest mode (#133) offers no Finish adding: that edits the home
+            // screen. It waits for guest mode to end.
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !guestStore.state.value.active) {
                 widgets.onResumed()
                 shortcutPlacer.onResumed()
             }
@@ -1497,6 +1581,9 @@ class LauncherActivity :
             MotionEvent.ACTION_DOWN -> fingerDown = true
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> fingerDown = false
         }
+        // Guest mode's screen (#133) takes every touch: no home gesture,
+        // drawer pull or feed swipe reaches what is under it.
+        if (guestShowing) return super.dispatchTouchEvent(ev)
         // A press on the page indicator, when it takes touches (#78): the
         // stream is its tap, scrub or long-press. The feed's pull, the
         // sideways home swipes, a double tap and the dock's page flick leave
@@ -3813,6 +3900,12 @@ class LauncherActivity :
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Guest mode (#133): Home runs no action and opens nothing; a
+        // dialog left over the guest screen goes.
+        if (guestShowing || guestStore.state.value.active) {
+            com.supernova.launcher.ui.OpenDialogs.dismissAll(this)
+            return
+        }
         // Settings' Add card chose a widget: the feed opens and the picker
         // comes up over it (only the launcher can bind one).
         if (handleAddFeedWidget(intent)) return

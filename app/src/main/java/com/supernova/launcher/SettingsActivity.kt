@@ -865,6 +865,8 @@ class SettingsActivity : AppCompatActivity() {
             nextWallpaperNow = ::nextWallpaperNow,
             homeProfileShowing = { homeProfileShowing },
             showHomeProfiles = ::showHomeProfiles,
+            guestModeApps = { guestModeApps().size },
+            showGuestMode = ::showGuestMode,
             resetToDefaults = ::confirmResetToDefaults,
             quickStart = {
                 // Re-run mode: the wizard skips its gate writes and just
@@ -1319,6 +1321,13 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Guest mode (#133) keeps Settings shut, reached from Recents or
+        // its drawer entry alike.
+        if (guestStore.state.value.active) {
+            Toast.makeText(this, R.string.guest_mode_settings_blocked, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         // Data and privacy is measured again: a crash, a share or a search
         // may have added to it meanwhile.
         localDataMeasured = false
@@ -2823,6 +2832,83 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // Home screen > Guest mode (#133): kept on this phone alone, outside
+    // the settings store.
+    private val guestStore by lazy { com.supernova.launcher.data.GuestModeStore.get(this) }
+
+    // The picked apps guest mode would show now.
+    private fun guestModeApps(): List<LaunchableApp> = com.supernova.launcher.data.GuestMode.shown(
+        viewModel.state.value.apps, guestStore.state.value.apps, packageName
+    )
+
+    // What guest mode does, how it is left and what it doesn't stop, with
+    // Start guest mode and Pick apps.
+    private fun showGuestMode() {
+        val count = guestModeApps().size
+        val picked = if (count == 0) {
+            getString(R.string.guest_mode_no_apps_picked)
+        } else {
+            resources.getQuantityString(R.plurals.guest_mode_apps_picked, count, count)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.guest_mode)
+            .setMessage(getString(R.string.guest_mode_about) + "\n\n" + picked)
+            .setPositiveButton(R.string.guest_mode_start) { _, _ -> startGuestMode() }
+            .setNeutralButton(R.string.guest_mode_pick_apps) { _, _ -> showGuestAppsPicker() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // On only with a screen lock to leave it by and an app to show; then
+    // the home screen comes up in guest mode and Settings closes.
+    private fun startGuestMode() {
+        val check = com.supernova.launcher.data.GuestMode.canStart(
+            com.supernova.launcher.ui.HiddenAppsGate.deviceSecure(this), guestModeApps().size
+        )
+        when (check) {
+            com.supernova.launcher.data.GuestMode.Start.NO_SCREEN_LOCK -> MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.hidden_apps_lock_no_screen_lock_title)
+                .setMessage(R.string.guest_mode_no_screen_lock)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+            com.supernova.launcher.data.GuestMode.Start.NO_APPS -> {
+                Toast.makeText(this, R.string.guest_mode_pick_first, Toast.LENGTH_LONG).show()
+                showGuestAppsPicker()
+            }
+            com.supernova.launcher.data.GuestMode.Start.OK -> {
+                guestStore.setActive(true)
+                runLogged("open the home screen in guest mode") {
+                    startActivity(
+                        Intent(this, LauncherActivity::class.java)
+                            .setAction(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_HOME)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                finish()
+            }
+        }
+    }
+
+    // The apps guest mode shows: those the drawer shows, ticked for those
+    // picked.
+    private fun showGuestAppsPicker() {
+        val apps = com.supernova.launcher.data.GuestMode.pickable(viewModel.visibleApps(), packageName)
+        if (apps.isEmpty()) return
+        val picked = guestStore.state.value.apps
+        showAppChecklist(
+            kind = CHECKLIST_GUEST,
+            title = getString(R.string.guest_mode_apps_title),
+            apps = apps,
+            checked = { com.supernova.launcher.data.GuestMode.key(it) in picked },
+            onSave = { changes ->
+                val byKey = changes.mapKeys { (app, _) -> com.supernova.launcher.data.GuestMode.key(app) }
+                guestStore.setApps(com.supernova.launcher.data.GuestMode.withChanges(guestStore.state.value.apps, byKey))
+                render()
+            }
+        )
+    }
+
     // Save current layout as profile… heads the list; each profile below
     // offers Switch to, Rename, Update from current and Delete.
     private fun showHomeProfiles() {
@@ -4084,6 +4170,7 @@ class SettingsActivity : AppCompatActivity() {
             }
             CHECKLIST_BADGED -> showBadgedAppsPicker()
             CHECKLIST_PAUSED -> showPausedAppsPicker()
+            CHECKLIST_GUEST -> showGuestAppsPicker()
             CHECKLIST_CALENDARS -> showSearchCalendarsEditor()
             CHECKLIST_PHOTO_ALBUMS -> showFeedPhotoAlbums()
             CHECKLIST_SECTION_ORDER -> showSearchSectionOrder()
@@ -4491,6 +4578,7 @@ class SettingsActivity : AppCompatActivity() {
         private const val CHECKLIST_HIDDEN = "hidden_apps"
         private const val CHECKLIST_BADGED = "badged_apps"
         private const val CHECKLIST_PAUSED = "paused_apps"
+        private const val CHECKLIST_GUEST = "guest_mode_apps"
         private const val CHECKLIST_CALENDARS = "search_calendars"
         private const val CHECKLIST_PHOTO_ALBUMS = "feed_photo_albums"
         private const val CHECKLIST_SECTION_ORDER = "search_section_order"

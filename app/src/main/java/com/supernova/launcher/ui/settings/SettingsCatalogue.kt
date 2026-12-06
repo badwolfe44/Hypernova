@@ -176,6 +176,10 @@ object SettingsCatalogue {
         // read (null: none, or not read yet), and the list of profiles.
         val homeProfileShowing: () -> String? = { null },
         val showHomeProfiles: () -> Unit = {},
+        // Home screen > Guest mode (#133): how many apps are picked, and its
+        // page (start it, pick its apps). Kept in a file of its own.
+        val guestModeApps: () -> Int = { 0 },
+        val showGuestMode: () -> Unit = {},
         val resetToDefaults: () -> Unit = {},
         val quickStart: () -> Unit = {},
         val restartLauncher: () -> Unit = {},
@@ -1031,6 +1035,20 @@ object SettingsCatalogue {
                     },
                     onClick = actions.showHomeProfiles
                 ).describedBy(R.string.home_profiles_summary).searchableBy(R.string.home_profiles_keywords),
+                // A plain, locked home screen of picked apps (#133), kept in a
+                // file of its own: no setting.
+                SettingItem.Row(
+                    R.string.guest_mode,
+                    subtitle = { _ ->
+                        val count = actions.guestModeApps()
+                        if (count == 0) {
+                            context.getString(R.string.guest_mode_summary)
+                        } else {
+                            context.resources.getQuantityString(R.plurals.guest_mode_apps_picked, count, count)
+                        }
+                    },
+                    onClick = actions.showGuestMode
+                ).describedBy(R.string.guest_mode_summary).searchableBy(R.string.guest_mode_keywords),
                 SettingItem.Slider(
                     R.string.desktop_padding_h,
                     min = 0, max = 48,

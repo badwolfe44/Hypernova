@@ -532,10 +532,15 @@ class SettingsActivity : AppCompatActivity() {
     // page differs for a row a setting on another page hides.
     private var changedGroup = 0
 
-    // The settings and the scheduled export state the Changed settings list
-    // on show was worked out from; a change to either while it is on screen
-    // (an Undo of a page reset, a write landing after Back) works it out again.
-    private var changedFrom: Pair<LauncherPrefs, com.supernova.launcher.data.ScheduledExport>? = null
+    // The settings, the scheduled export state and the wallpaper rotation
+    // state the Changed settings list on show was worked out from; a change
+    // to any of them while it is on screen (an Undo of a page reset or of a
+    // row's reset, a write landing after Back) works it out again.
+    private var changedFrom: Triple<
+        LauncherPrefs,
+        com.supernova.launcher.data.ScheduledExport,
+        com.supernova.launcher.data.WallpaperRotation
+        >? = null
 
     private fun landedFromDrawer(): Boolean =
         cameFromDrawer && onGroupsPage() && groupsPane?.editing == drawerLanding
@@ -1114,7 +1119,10 @@ class SettingsActivity : AppCompatActivity() {
         // picture set (or the folder found gone) while the page is open.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                rotator.flow.collect { adapter.updatePrefs(viewModel.state.value.prefs) }
+                rotator.flow.collect {
+                    adapter.updatePrefs(viewModel.state.value.prefs)
+                    followChanged()
+                }
             }
         }
 
@@ -1665,9 +1673,9 @@ class SettingsActivity : AppCompatActivity() {
     private fun changedSection(): SettingsSection {
         val prefs = viewModel.state.value.prefs
         val export = exporter.latest
-        changedFrom = prefs to export
-        val freshExport = com.supernova.launcher.data.ScheduledExport()
         val rotation = rotator.latest
+        changedFrom = Triple(prefs, export, rotation)
+        val freshExport = com.supernova.launcher.data.ScheduledExport()
         val freshRotation = com.supernova.launcher.data.WallpaperRotation()
         val changes = ChangedSettings.of(
             sections + styleSection,
@@ -1734,12 +1742,12 @@ class SettingsActivity : AppCompatActivity() {
         navigateTo(page, hidden?.setting ?: change.row.title)
     }
 
-    // The Changed settings list on show, worked out again when the settings
-    // or the scheduled export it came from changed since; it stays where it
-    // was scrolled.
+    // The Changed settings list on show, worked out again when the settings,
+    // the scheduled export or the wallpaper rotation it came from changed
+    // since; it stays where it was scrolled.
     private fun followChanged() {
         if (currentSection?.title != R.string.changed_settings) return
-        if (changedFrom == viewModel.state.value.prefs to exporter.latest) return
+        if (changedFrom == Triple(viewModel.state.value.prefs, exporter.latest, rotator.latest)) return
         currentSection = changedSection()
         if (!searchActive) render()
     }

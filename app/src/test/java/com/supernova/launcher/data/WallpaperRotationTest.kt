@@ -125,6 +125,58 @@ class WallpaperRotationTest {
     }
 
     @Test
+    fun `a folder just picked is owed its first picture at once, whatever the schedule`() {
+        val now = 100 * day
+        val values = mutablePreferencesOf(booleanPreferencesKey("wallpaper_rotation_enabled") to true)
+        WallpaperRotation.writeFrequency(values, RotationFrequency.SCREEN_ON)
+        WallpaperRotation.writeFolder(values, folder, "Pictures")
+        WallpaperRotation.writeOutcome(values, now - 1000L, RotationOutcome.OK, "a.jpg")
+        assertFalse(WallpaperRotation.read(values).isDue(now))
+        // Another folder picked: due now, not only as the screen goes off.
+        WallpaperRotation.writeFolder(values, "$folder%2FOther", "Other")
+        assertTrue(WallpaperRotation.read(values).isDue(now))
+        // A first try that failed still waits its hour.
+        WallpaperRotation.writeOutcome(values, now - 1000L, RotationOutcome.NO_IMAGES)
+        assertFalse(WallpaperRotation.read(values).isDue(now))
+        assertFalse(WallpaperRotation.read(values).isDue(now, screenOff = true))
+    }
+
+    @Test
+    fun `in order goes on beyond unreadable files a try passed over`() {
+        val names = listOf("a.jpg") + (1..10).map { "b%02d.jpg".format(it) } + listOf("c.jpg", "d.jpg")
+        // From the last picture set: the ten that won't open come first.
+        val first = WallpaperRotation.candidates(names, RotationOrder.IN_ORDER, "a.jpg").take(WallpaperRotation.MAX_TRIES)
+        assertEquals((1..10).map { "b%02d.jpg".format(it) }, first)
+
+        val values = mutablePreferencesOf(booleanPreferencesKey("wallpaper_rotation_enabled") to true)
+        WallpaperRotation.writeFolder(values, folder, "Pictures")
+        WallpaperRotation.writeOutcome(values, 1_000L, RotationOutcome.OK, "a.jpg")
+        WallpaperRotation.writeOutcome(values, 2_000L, RotationOutcome.NO_IMAGES, passed = first.last())
+        val stuck = WallpaperRotation.read(values)
+        assertEquals("a.jpg", stuck.lastFile)
+        assertEquals("b10.jpg", stuck.passedTo)
+        // The next try goes on from there, the picture on show still last.
+        assertEquals(
+            listOf("c.jpg", "d.jpg") + (1..10).map { "b%02d.jpg".format(it) } + "a.jpg",
+            WallpaperRotation.candidates(names, RotationOrder.IN_ORDER, stuck.lastFile, from = stuck.passedTo)
+        )
+        // A picture set forgets the place; so does another folder.
+        WallpaperRotation.writeOutcome(values, 3_000L, RotationOutcome.OK, "c.jpg")
+        assertEquals("", WallpaperRotation.read(values).passedTo)
+        WallpaperRotation.writeOutcome(values, 4_000L, RotationOutcome.NO_IMAGES, passed = "d.jpg")
+        WallpaperRotation.writeFolder(values, "$folder%2FOther", "Other")
+        assertEquals("", WallpaperRotation.read(values).passedTo)
+        // A store from before the place was kept reads as none.
+        val older = mutablePreferencesOf(
+            booleanPreferencesKey("wallpaper_rotation_enabled") to true,
+            stringPreferencesKey("wallpaper_rotation_folder") to folder,
+            stringPreferencesKey("wallpaper_rotation_last_file") to "a.jpg"
+        )
+        assertEquals("", WallpaperRotation.read(older).passedTo)
+        assertEquals("a.jpg", WallpaperRotation.read(older).lastFile)
+    }
+
+    @Test
     fun `a failed try waits an hour before the next`() {
         val now = 100 * day
         val failed = on(RotationFrequency.SCREEN_ON).copy(
@@ -209,5 +261,30 @@ class WallpaperRotationTest {
         assertEquals(WallpaperRotation.Crop(0, 400, 1080, 2400), WallpaperRotation.coverCrop(1080, 3200, 1080, 2400))
         // The same shape: all of it.
         assertEquals(WallpaperRotation.Crop(0, 0, 540, 1200), WallpaperRotation.coverCrop(540, 1200, 1080, 2400))
+    }
+
+    @Test
+    fun `a scrolling home screen gets the picture beyond the framed part`() {
+        // A wide picture framed in its middle, the home page in the middle
+        // of three: half the framed width again on either side.
+        val framed = WallpaperRotation.coverCrop(4000, 2400, 1080, 2400)
+        assertEquals(
+            WallpaperRotation.Crop(920, 0, 2160, 2400),
+            WallpaperRotation.widenForScrolling(framed, 4000, 2400, 0.5f)
+        )
+        // The home page first: all the extra on the right.
+        assertEquals(
+            WallpaperRotation.Crop(1460, 0, 2160, 2400),
+            WallpaperRotation.widenForScrolling(framed, 4000, 2400, 0f)
+        )
+        // Only as far as the picture reaches.
+        val narrow = WallpaperRotation.coverCrop(1600, 2400, 1080, 2400)
+        assertEquals(
+            WallpaperRotation.Crop(0, 0, 1600, 2400),
+            WallpaperRotation.widenForScrolling(narrow, 1600, 2400, 0.5f)
+        )
+        // A picture of the screen's shape has nothing beyond it.
+        val exact = WallpaperRotation.coverCrop(1080, 2400, 1080, 2400)
+        assertEquals(exact, WallpaperRotation.widenForScrolling(exact, 1080, 2400, 0.5f))
     }
 }

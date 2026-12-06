@@ -29,7 +29,7 @@ class AppGraph(val application: Application) {
     val scheduledExporter: ScheduledExporter by lazy { ScheduledExporter(application, repository, preferences) }
     // Settings > Home screen > Rotate wallpaper (#126), asked after as the
     // launcher comes to the front and as the screen goes off.
-    val wallpaperRotator: WallpaperRotator by lazy { WallpaperRotator(application) }
+    val wallpaperRotator: WallpaperRotator by lazy { WallpaperRotator(application, repository, preferences) }
 }
 
 val Context.appGraph: AppGraph

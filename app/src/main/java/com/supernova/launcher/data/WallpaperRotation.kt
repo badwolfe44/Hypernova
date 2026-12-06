@@ -49,6 +49,10 @@ data class WallpaperRotation(
     // The name of the picture set last: In order goes on from it, and
     // Shuffle doesn't pick it twice in a row.
     val lastFile: String = "",
+    // In order only: the last name a try passed over without finding a
+    // picture that opens, so the next goes on beyond it rather than trying
+    // the same unreadable files again; empty once a picture is set.
+    val passedTo: String = "",
     // When a picture was last set, 0 for never.
     val lastChangedAt: Long = 0L,
     // When the last try ran, whatever came of it, 0 for never.
@@ -68,8 +72,11 @@ data class WallpaperRotation(
     fun isDue(now: Long, screenOff: Boolean = false): Boolean {
         if (!active) return false
         if (lastAttemptAt in (now - RETRY_MS + 1)..now && outcome != RotationOutcome.OK) return false
+        // A folder with no picture set from it yet (one just picked) is owed
+        // its first at once, whatever the schedule.
+        if (lastChangedAt == 0L) return true
         if (frequency == RotationFrequency.SCREEN_ON) return screenOff
-        if (lastChangedAt == 0L || lastChangedAt > now) return true
+        if (lastChangedAt > now) return true
         return now - lastChangedAt >= frequency.intervalMs - frequency.intervalMs / EARLY_PARTS
     }
 
@@ -97,15 +104,23 @@ data class WallpaperRotation(
         // by name from the last one set, around to the first; Shuffle takes
         // them at random. The last one set comes last either way, so a
         // folder of one picture still has it, and one that won't open is
-        // passed over for the next.
-        fun candidates(names: List<String>, order: RotationOrder, last: String, random: Random = Random): List<String> {
+        // passed over for the next. In order starts beyond `from` instead
+        // where a try has passed unreadable files over since (passedTo).
+        fun candidates(
+            names: List<String>,
+            order: RotationOrder,
+            last: String,
+            random: Random = Random,
+            from: String = ""
+        ): List<String> {
             val distinct = names.distinct()
             val others = distinct.filter { it != last }
+            val start = from.ifEmpty { last }
             val ordered = when (order) {
                 RotationOrder.IN_ORDER -> {
                     val sorted = others.sortedWith(NAME_ORDER)
-                    if (last.isEmpty()) sorted else {
-                        val after = sorted.filter { NAME_ORDER.compare(it, last) > 0 }
+                    if (start.isEmpty()) sorted else {
+                        val after = sorted.filter { NAME_ORDER.compare(it, start) > 0 }
                         after + (sorted - after.toSet())
                     }
                 }
@@ -150,6 +165,25 @@ data class WallpaperRotation(
             }
         }
 
+        // A home screen that scrolls its wallpaper gets the picture beyond
+        // the framed part to scroll across, as Image from files gives it
+        // (WallpaperCrop.widenForScrolling): `framed` (coverCrop's) widened
+        // within a width by height picture for a home page at homeOffset
+        // (0..1) across the wallpaper, up to WallpaperCrop.PARALLAX_SPAN of
+        // its width. The framed part as it is where the picture has nothing
+        // beyond it.
+        fun widenForScrolling(framed: Crop, width: Int, height: Int, homeOffset: Float): Crop {
+            val w = width.coerceAtLeast(1).toFloat()
+            val h = height.coerceAtLeast(1).toFloat()
+            val box = com.supernova.launcher.ui.WallpaperCrop.Box(
+                framed.left / w, framed.top / h, (framed.left + framed.width) / w, (framed.top + framed.height) / h
+            )
+            val wide = com.supernova.launcher.ui.WallpaperCrop.widenForScrolling(box, homeOffset)
+            val left = (wide.left * w).roundToInt().coerceIn(0, framed.left)
+            val right = (wide.right * w).roundToInt().coerceIn(framed.left + framed.width, width.coerceAtLeast(1))
+            return framed.copy(left = left, width = right - left)
+        }
+
         // What the store holds, on the defaults above: a missing or unknown
         // value keeps its default.
         fun read(values: Preferences): WallpaperRotation = WallpaperRotation(
@@ -160,6 +194,7 @@ data class WallpaperRotation(
             order = enumOr(values[Keys.order], RotationOrder.SHUFFLE),
             target = enumOr(values[Keys.target], RotationTarget.HOME),
             lastFile = values[Keys.lastFile].orEmpty(),
+            passedTo = values[Keys.passedTo].orEmpty(),
             lastChangedAt = values[Keys.lastChangedAt] ?: 0L,
             lastAttemptAt = values[Keys.lastAttemptAt] ?: 0L,
             outcome = enumOr(values[Keys.outcome], RotationOutcome.NONE),
@@ -178,6 +213,7 @@ data class WallpaperRotation(
             target[Keys.folderName] = name
             // A new folder starts afresh: its first picture is owed now.
             target.remove(Keys.lastFile)
+            target.remove(Keys.passedTo)
             target.remove(Keys.lastChangedAt)
             target.remove(Keys.lastAttemptAt)
             target.remove(Keys.outcome)
@@ -196,14 +232,26 @@ data class WallpaperRotation(
             target[Keys.target] = value.name
         }
 
-        // A try's outcome; `file` is the picture set, for OK.
-        fun writeOutcome(target: MutablePreferences, at: Long, outcome: RotationOutcome, file: String = "", error: String = "") {
+        // A try's outcome; `file` is the picture set, for OK, and `passed`
+        // the last name an In order try passed over, for NO_IMAGES.
+        @Suppress("LongParameterList")
+        fun writeOutcome(
+            target: MutablePreferences,
+            at: Long,
+            outcome: RotationOutcome,
+            file: String = "",
+            error: String = "",
+            passed: String = ""
+        ) {
             target[Keys.lastAttemptAt] = at
             target[Keys.outcome] = outcome.name
             target[Keys.error] = error
             if (outcome == RotationOutcome.OK) {
                 target[Keys.lastChangedAt] = at
                 target[Keys.lastFile] = file
+                target.remove(Keys.passedTo)
+            } else if (outcome == RotationOutcome.NO_IMAGES && passed.isNotEmpty()) {
+                target[Keys.passedTo] = passed
             }
         }
     }
@@ -219,6 +267,7 @@ data class WallpaperRotation(
         val order: Preferences.Key<String> = stringPreferencesKey("wallpaper_rotation_order")
         val target: Preferences.Key<String> = stringPreferencesKey("wallpaper_rotation_target")
         val lastFile: Preferences.Key<String> = stringPreferencesKey("wallpaper_rotation_last_file")
+        val passedTo: Preferences.Key<String> = stringPreferencesKey("wallpaper_rotation_passed_to")
         val lastChangedAt: Preferences.Key<Long> = longPreferencesKey("wallpaper_rotation_last_changed")
         val lastAttemptAt: Preferences.Key<Long> = longPreferencesKey("wallpaper_rotation_last_attempt")
         val outcome: Preferences.Key<String> = stringPreferencesKey("wallpaper_rotation_outcome")

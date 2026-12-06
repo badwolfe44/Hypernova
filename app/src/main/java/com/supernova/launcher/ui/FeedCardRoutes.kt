@@ -37,11 +37,13 @@ class FeedCardRoutes(
         newPlaces: Boolean = false,
         newCountdowns: Boolean = false,
         newNotes: Boolean = false,
-        newToggles: Boolean = false
+        newToggles: Boolean = false,
+        newWeek: Boolean = false
     ) {
         CustomCardEditorSheet.show(
             activity, viewModel, card, widgetFlow = widgetFlow,
-            newPlaces = newPlaces, newCountdowns = newCountdowns, newNotes = newNotes, newToggles = newToggles
+            newPlaces = newPlaces, newCountdowns = newCountdowns, newNotes = newNotes, newToggles = newToggles,
+            newWeek = newWeek
         )
     }
 
@@ -55,6 +57,7 @@ class FeedCardRoutes(
             onCountdowns = { edit(null, newCountdowns = true) },
             onNotes = { edit(null, newNotes = true) },
             onToggles = { edit(null, newToggles = true) },
+            onWeek = { edit(null, newWeek = true) },
             requestCalendar = requestCalendar,
             requestContacts = requestContacts,
             requestPictures = requestPictures
@@ -72,7 +75,7 @@ class FeedCardRoutes(
             FeaturedType.APP -> actions().launchApp(target)
             FeaturedType.SHORTCUT -> actions().launchShortcut(target)
             FeaturedType.WIDGET, FeaturedType.PLACES, FeaturedType.COUNTDOWNS, FeaturedType.NOTES,
-            FeaturedType.TOGGLES -> Unit
+            FeaturedType.TOGGLES, FeaturedType.WEEK -> Unit
         }
     }
 
@@ -229,7 +232,8 @@ class FeedCardRoutes(
                 onCountdown = ::editCountdown,
                 onNote = ::editNote,
                 onNoteTick = ::tickNote,
-                onToggle = { toggle, _ -> if (openToggle(toggle)) afterLaunch?.invoke() }
+                onToggle = { toggle, _ -> if (openToggle(toggle)) afterLaunch?.invoke() },
+                yourWeek = viewModel::yourWeek
             ),
             longPressMenu = !inFeed
         )

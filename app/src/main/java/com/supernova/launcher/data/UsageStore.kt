@@ -93,6 +93,12 @@ object UsageKeys {
     val launchesToday: Preferences.Key<Set<String>> = stringSetPreferencesKey("launches_today")
     val launchesTodayDay: Preferences.Key<Long> = longPreferencesKey("launches_today_day")
 
+    // Opens per app per day for the last 14 days (#131, LaunchHistory), for
+    // the feed's Your week card and the Recently used order's sections:
+    // "key=day:count,day:count" entries. History like the launch counts,
+    // cleared with them; never in the main store, so not in `all`.
+    val launchDays: Preferences.Key<Set<String>> = stringSetPreferencesKey("launch_days")
+
     val all: List<Preferences.Key<*>> = listOf(launchCounts, recentLaunches, dockPageState, searchRecents)
 }
 

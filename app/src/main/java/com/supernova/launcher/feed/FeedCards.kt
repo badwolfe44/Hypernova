@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 //   COUNTDOWNS -> no target: the card's countdowns list is its content.
 //   NOTES    -> no target: the card's note is its content.
 //   TOGGLES  -> no target: the card's buttons are its content.
+//   WEEK     -> no target: the launcher's own launch history is its content.
 @Serializable
 data class FeedCard(
     val id: String,
@@ -100,6 +101,9 @@ data class FeedCard(
 
         // A quick toggles card with its buttons as they come: all of them.
         fun newTogglesCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.TOGGLES.name)
+
+        // A Your week card (#131): nothing to fill, it reads the launch history.
+        fun newWeekCard(id: String): FeedCard = FeedCard(id = id, featuredType = FeaturedType.WEEK.name)
     }
 }
 
@@ -115,7 +119,10 @@ enum class FeaturedType {
     NOTES,
     // Flashlight and shortcuts to the phone's own panels (FeedCard.toggles),
     // never an action.
-    TOGGLES;
+    TOGGLES,
+    // Your week (#131): the launcher's own launch history summed up
+    // (YourWeek), never an action.
+    WEEK;
 
     companion object {
         fun fromName(name: String?): FeaturedType? =

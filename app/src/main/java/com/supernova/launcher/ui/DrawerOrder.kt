@@ -3,11 +3,13 @@ package com.supernova.launcher.ui
 import com.supernova.launcher.data.LabelOrder
 import com.supernova.launcher.data.LaunchableApp
 
-// What the drawer knows about how its apps get used: launch counts and the
-// recently opened apps (newest first), both by app key.
+// What the drawer knows about how its apps get used: launch counts, the
+// recently opened apps (newest first), and the day each app was last opened
+// on within the last 14 days (#131, days since 1970), all by app key.
 class AppUsage(
     val launchCounts: Map<String, Int>,
     val recent: List<String>,
+    val lastOpenedDay: Map<String, Long> = emptyMap(),
     val keyOf: (LaunchableApp) -> String
 ) {
     fun count(app: LaunchableApp): Int = launchCounts[keyOf(app)] ?: 0

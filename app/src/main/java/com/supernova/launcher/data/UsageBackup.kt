@@ -4,9 +4,10 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.serialization.Serializable
 
-// Settings > Backup > Include usage data (#111): the launch counts and the
-// recent apps and searches, carried in an exported backup so Most used and
-// the frequent rows survive a move to a new phone. An optional block of the
+// Settings > Backup > Include usage data (#111): the launch counts (with the
+// opens by day, #131) and the recent apps and searches, carried in an
+// exported backup so Most used, the frequent rows and Your week survive a
+// move to a new phone. An optional block of the
 // file (BackupPayload.usage): absent unless the tick was on, and absent from
 // every older backup and every automatic backup, which then restore as they
 // always did.
@@ -25,16 +26,23 @@ data class BackupUsage(
     // with none.
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val pinnedSearches: List<SearchPin> = emptyList()
+    val pinnedSearches: List<SearchPin> = emptyList(),
+    // Opens per app per day, the last 14 days (#131): app key to day (days
+    // since 1970) to opens, for the Your week card. Left out of the file
+    // when there are none; a block from before them decodes with none.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val launchDays: Map<String, Map<Long, Int>> = emptyMap()
 ) {
     val isEmpty: Boolean
-        get() = launchCounts.isEmpty() && recentApps.isEmpty() && recentSearches.isEmpty() && pinnedSearches.isEmpty()
+        get() = launchCounts.isEmpty() && recentApps.isEmpty() && recentSearches.isEmpty() &&
+            pinnedSearches.isEmpty() && launchDays.isEmpty()
 }
 
 internal object UsageBackup {
 
     // What the usage store holds, as the backup carries it.
-    fun read(values: Preferences): BackupUsage = BackupUsage(
+    fun read(values: Preferences, today: Long = java.time.LocalDate.now().toEpochDay()): BackupUsage = BackupUsage(
         launchCounts = values[UsageKeys.launchCounts].orEmpty().mapNotNull { entry ->
             val count = entry.substringAfterLast('=', "").toIntOrNull() ?: return@mapNotNull null
             entry.substringBeforeLast('=') to count
@@ -44,7 +52,8 @@ internal object UsageBackup {
             entry.substringBeforeLast('=') to at
         }.toMap(),
         recentSearches = values[UsageKeys.searchRecents].orEmpty().split('\n').filter { it.isNotBlank() },
-        pinnedSearches = SearchPins.decode(values[UsageKeys.searchPins])
+        pinnedSearches = SearchPins.decode(values[UsageKeys.searchPins]),
+        launchDays = LaunchHistory.read(values, today)
     )
 
     // What of a restored file's usage comes back: it goes with the settings,
@@ -63,7 +72,12 @@ internal object UsageBackup {
                 .mapValues { (_, counts) -> counts.max() },
             recentApps = usage.recentApps.entries.groupBy({ moved(it.key) }, { it.value })
                 .mapValues { (_, times) -> times.max() },
-            pinnedSearches = SearchPins.onOwnUser(usage.pinnedSearches, ownSerial)
+            pinnedSearches = SearchPins.onOwnUser(usage.pinnedSearches, ownSerial),
+            launchDays = usage.launchDays.entries.groupBy({ moved(it.key) }, { it.value })
+                .mapValues { (_, histories) ->
+                    histories.flatMap { it.entries }.groupBy({ it.key }, { it.value })
+                        .mapValues { (_, counts) -> counts.max() }
+                }
         )
     }
 
@@ -73,15 +87,18 @@ internal object UsageBackup {
     // file twice changes nothing more. Entries `drop` picks (the private
     // space's, and the hidden apps' while Keep hidden apps out of history is
     // on, #105) are left out, as are the searches when `searches` is off
-    // (the restored settings keep no search history).
+    // (the restored settings keep no search history). The opens by day
+    // (#131) keep the larger count of each app's day, and only the days
+    // still in the window ending `today`.
     fun merge(
         values: MutablePreferences,
         usage: BackupUsage,
         searches: Boolean,
+        today: Long = java.time.LocalDate.now().toEpochDay(),
         drop: (String) -> Boolean
     ) {
         fun valid(key: String) = key.isNotBlank() && !key.contains('\n') && !drop(key)
-        val held = read(values)
+        val held = read(values, today)
 
         val counts = held.launchCounts.toMutableMap()
         usage.launchCounts.forEach { (key, count) ->
@@ -100,6 +117,9 @@ internal object UsageBackup {
                 .map { "${it.key}=${it.value}" }
                 .toSet()
         }
+
+        val days = LaunchHistory.merged(held.launchDays, usage.launchDays, today, drop)
+        if (days.isNotEmpty()) values[UsageKeys.launchDays] = LaunchHistory.encode(days)
 
         if (searches) {
             val merged = (held.recentSearches + usage.recentSearches.map { it.trim() })

@@ -425,7 +425,7 @@ class LauncherPreferences(private val context: Context) {
 
     // A restored backup's usage history merged into this phone's (#111).
     suspend fun mergeUsage(usage: BackupUsage, searches: Boolean, drop: (String) -> Boolean) {
-        context.supernovaUsageStore.edit { UsageBackup.merge(it, usage, searches, drop) }
+        context.supernovaUsageStore.edit { UsageBackup.merge(it, usage, searches, today(), drop) }
     }
 
     // The app keys the launch counts and recent apps hold.
@@ -485,9 +485,17 @@ class LauncherPreferences(private val context: Context) {
                 .sortedByDescending { it.substringAfterLast('=').toLongOrNull() ?: 0L }
                 .take(RECENT_LAUNCHES_MAX)
                 .toSet()
-            DailyLaunches.record(prefs, key, today())
+            val day = today()
+            DailyLaunches.record(prefs, key, day)
+            LaunchHistory.record(prefs, key, day)
         }
     }
+
+    // Opens per app per day, the last 14 days (#131): the Your week card and
+    // the Recently used order's sections. A store from before it has none.
+    val launchHistoryFlow: Flow<Map<String, Map<Long, Int>>> = context.supernovaUsageStore.data
+        .map { LaunchHistory.read(it, today()) }
+        .distinctUntilChanged()
 
     // The pause before opening's "opened N times today" (#123).
     suspend fun launchesToday(key: String): Int =

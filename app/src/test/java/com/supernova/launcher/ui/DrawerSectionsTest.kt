@@ -134,4 +134,43 @@ class DrawerSectionsTest {
             sectionsBy(later)
         )
     }
+
+    // Recently used by the day each recent app was last opened on (#131):
+    // Today, This week (the 6 days before), Earlier (no day kept).
+    @Test
+    fun recentlyUsedIsByTheDayEachWasLastOpened() {
+        val today = 20_000L
+        val maps = app("Maps")
+        val bank = app("Bank")
+        val camera = app("Camera")
+        val clock = app("Clock")
+        val zoom = app("Zoom")
+        val apps = listOf(maps, bank, camera, clock, zoom)
+        val usage = AppUsage(
+            mapOf("pkg.Maps" to 3, "pkg.Bank" to 4, "pkg.Camera" to 2, "pkg.Clock" to 9, "pkg.Zoom" to 60),
+            listOf("pkg.Maps", "pkg.Bank", "pkg.Camera", "pkg.Clock"),
+            lastOpenedDay = mapOf("pkg.Maps" to today, "pkg.Bank" to today - 1, "pkg.Camera" to today - 6)
+        ) { it.packageName }
+        val byDay = DrawerSections.Labels(
+            labels.month, labels.launches, "Recent", labels.letter,
+            today = "Today", thisWeek = "This week", earlier = "Earlier"
+        )
+        val sorted = DrawerOrder.sorted(apps, DrawerSort.RECENTLY_USED, usage)
+        val labelOf = DrawerSections.labeler(DrawerSort.RECENTLY_USED, usage, byDay, today)!!
+        assertEquals(
+            listOf(Section("Today", 0), Section("This week", 1), Section("Earlier", 3), Section("50+", 4)),
+            FastScrollMath.sections(sorted.mapIndexed { index, app -> index to labelOf(app) })
+        )
+    }
+
+    @Test
+    fun recencyByDay() {
+        val today = 20_000L
+        assertEquals(DrawerSections.Recency.TODAY, DrawerSections.recency(today, today))
+        assertEquals(DrawerSections.Recency.TODAY, DrawerSections.recency(today + 1, today))
+        assertEquals(DrawerSections.Recency.THIS_WEEK, DrawerSections.recency(today - 1, today))
+        assertEquals(DrawerSections.Recency.THIS_WEEK, DrawerSections.recency(today - 6, today))
+        assertEquals(DrawerSections.Recency.EARLIER, DrawerSections.recency(today - 7, today))
+        assertEquals(DrawerSections.Recency.EARLIER, DrawerSections.recency(null, today))
+    }
 }

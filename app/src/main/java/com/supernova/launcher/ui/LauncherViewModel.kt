@@ -109,6 +109,10 @@ class LauncherViewModel(
     // Launch counts for most-used sort; device-local, collected eagerly.
     private var launchCounts: Map<String, Int> = emptyMap()
     private var recentLaunches: List<String> = emptyList()
+    // Opens per app per day, the last 14 days (#131): the Your week card and
+    // the Recently used order's sections.
+    private var launchHistory: Map<String, Map<Long, Int>> = emptyMap()
+    private var lastOpenedDays: Map<String, Long> = emptyMap()
     // Bumped whenever either of those moves. Launches stay out of state (each
     // would re-render every screen), so the rows that list them - the
     // drawer's frequent row, the feed's - watch this to catch up while open.
@@ -411,6 +415,13 @@ class LauncherViewModel(
         viewModelScope.launch {
             preferences.recentLaunchesFlow.distinctUntilChanged().collect {
                 recentLaunches = it
+                launches.value += 1
+            }
+        }
+        viewModelScope.launch {
+            preferences.launchHistoryFlow.collect {
+                launchHistory = it
+                lastOpenedDays = com.supernova.launcher.data.LaunchHistory.lastDays(it)
                 launches.value += 1
             }
         }
@@ -2030,7 +2041,8 @@ class LauncherViewModel(
     private fun sortedApps(apps: List<LaunchableApp>): List<LaunchableApp> =
         DrawerOrder.sorted(apps, state.value.prefs.drawerSort, usage())
 
-    private fun usage(): AppUsage = AppUsage(launchCounts, recentLaunches, ::hiddenKey)
+    private fun usage(): AppUsage =
+        AppUsage(launchCounts, recentLaunches, lastOpenedDay = lastOpenedDays, keyOf = ::hiddenKey)
 
     // What the usage orders were sorted by, for the drawer's fast scroll
     // sections (DrawerSections).
@@ -2040,6 +2052,17 @@ class LauncherViewModel(
     // top row). Until there is any recency to go on, the most-launched stand
     // in.
     fun recentApps(limit: Int): List<LaunchableApp> = DrawerOrder.recentRow(visibleApps(), usage(), limit)
+
+    // The feed's Your week card (#131): this week's opens from the launcher,
+    // against last week's, the busiest day, and the apps opened most. Only
+    // apps the drawer shows are named: a hidden or uninstalled one is
+    // counted, never listed.
+    fun yourWeek(): com.supernova.launcher.feed.YourWeek.Summary {
+        val listed = visibleAppKeys().second.toHashSet()
+        return com.supernova.launcher.feed.YourWeek.summary(
+            launchHistory, java.time.LocalDate.now().toEpochDay(), listed = { it in listed }
+        )
+    }
 
     // The most launched apps, the most first: the feed's Frequently used apps row.
     fun mostUsedApps(limit: Int): List<LaunchableApp> = DrawerOrder.mostUsed(visibleApps(), usage(), limit)

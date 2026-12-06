@@ -863,6 +863,8 @@ class SettingsActivity : AppCompatActivity() {
             setRotationOrder = { value -> lifecycleScope.launch { rotator.setOrder(value) } },
             setRotationTarget = { value -> lifecycleScope.launch { rotator.setTarget(value) } },
             nextWallpaperNow = ::nextWallpaperNow,
+            homeProfileShowing = { homeProfileShowing },
+            showHomeProfiles = ::showHomeProfiles,
             resetToDefaults = ::confirmResetToDefaults,
             quickStart = {
                 // Re-run mode: the wizard skips its gate writes and just
@@ -1322,6 +1324,8 @@ class SettingsActivity : AppCompatActivity() {
         localDataMeasured = false
         // Problems and performance is read again for the same reason.
         problemsRead = false
+        // The profile on show may have changed by gesture meanwhile (#132).
+        readHomeProfileShowing()
         // The default-home row depends on role state that can change while
         // the activity is backgrounded.
         render()
@@ -2805,6 +2809,161 @@ class SettingsActivity : AppCompatActivity() {
         runLogged("ask for device admin") { deviceAdminLauncher.launch(intent) }
     }
 
+    // Home screen > Home profiles (#132): the profile on show, read off the
+    // main thread for the row's subtitle (null: none, or not read yet).
+    private var homeProfileShowing: String? = null
+
+    private fun readHomeProfileShowing() {
+        lifecycleScope.launch {
+            val state = runLogged("read home profiles") { viewModel.homeProfiles() }.getOrNull()
+            val showing = state?.active?.name
+            if (showing == homeProfileShowing || isFinishing || isDestroyed) return@launch
+            homeProfileShowing = showing
+            render()
+        }
+    }
+
+    // Save current layout as profile… heads the list; each profile below
+    // offers Switch to, Rename, Update from current and Delete.
+    private fun showHomeProfiles() {
+        lifecycleScope.launch {
+            val state = runLogged("read home profiles") { viewModel.homeProfiles() }.getOrNull()
+            if (isFinishing || isDestroyed) return@launch
+            if (state == null) {
+                Toast.makeText(this@SettingsActivity, R.string.home_profiles_unreadable, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (homeProfileShowing != state.active?.name) {
+                homeProfileShowing = state.active?.name
+                render()
+            }
+            val labels = state.profiles.map { profile ->
+                if (profile.id == state.activeId) getString(R.string.home_profile_active_label, profile.name) else profile.name
+            }
+            showChoice(R.string.home_profiles, listOf(getString(R.string.home_profile_save_current)) + labels, -1) { picked ->
+                if (picked == 0) {
+                    promptHomeProfileName(null, state.profiles.size + 1)
+                } else {
+                    showHomeProfileActions(state.profiles[picked - 1], state.activeId)
+                }
+            }
+        }
+    }
+
+    private fun showHomeProfileActions(profile: com.supernova.launcher.data.HomeProfile, activeId: String?) {
+        val showing = profile.id == activeId
+        val choices = listOfNotNull(
+            (R.string.home_profile_switch_to to { confirmSwitchHomeProfile(profile, activeId) }).takeUnless { showing },
+            R.string.home_profile_rename to { promptHomeProfileName(profile, 0) },
+            R.string.home_profile_update to { confirmUpdateHomeProfile(profile) },
+            R.string.home_profile_delete to { confirmDeleteHomeProfile(profile) }
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(profile.name)
+            .setItems(choices.map { getString(it.first) }.toTypedArray()) { _, which -> choices[which].second() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // A new profile's name (existing null, numbered `number` by default), or
+    // a rename. A blank name keeps the field open with why.
+    private fun promptHomeProfileName(existing: com.supernova.launcher.data.HomeProfile?, number: Int) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.home_profile_name)
+            setText(existing?.name ?: getString(R.string.home_profile_default_name, number))
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(com.supernova.launcher.data.HomeProfiles.NAME_MAX))
+            selectAll()
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) R.string.home_profile_new_title else R.string.home_profile_rename_title)
+            .setView(com.supernova.launcher.ui.DialogField.wrap(input))
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val name = com.supernova.launcher.data.HomeProfiles.cleanName(input.text?.toString().orEmpty())
+            if (name == null) {
+                com.supernova.launcher.ui.DialogField.error(input, getString(R.string.home_profile_name_empty))
+                return@setOnClickListener
+            }
+            dialog.dismiss()
+            if (existing == null) {
+                runHomeProfileChange(getString(R.string.home_profile_saved, name)) { viewModel.saveHomeProfile(name) }
+            } else {
+                runHomeProfileChange(null) { viewModel.renameHomeProfile(existing.id, name) }
+            }
+        }
+    }
+
+    // Switching from a layout no profile holds asks first: it is then kept
+    // only in Automatic backups.
+    private fun confirmSwitchHomeProfile(profile: com.supernova.launcher.data.HomeProfile, activeId: String?) {
+        if (activeId != null) {
+            switchHomeProfile(profile)
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.home_profile_switch_q, profile.name))
+            .setMessage(R.string.home_profile_switch_unsaved)
+            .setPositiveButton(R.string.home_profile_switch) { _, _ -> switchHomeProfile(profile) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun switchHomeProfile(profile: com.supernova.launcher.data.HomeProfile) {
+        runHomeProfileChange(getString(R.string.home_profile_switched, profile.name)) {
+            viewModel.switchHomeProfile(profile.id)
+        }
+    }
+
+    private fun confirmUpdateHomeProfile(profile: com.supernova.launcher.data.HomeProfile) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.home_profile_update_q, profile.name))
+            .setMessage(R.string.home_profile_update_message)
+            .setPositiveButton(R.string.home_profile_update) { _, _ ->
+                runHomeProfileChange(getString(R.string.home_profile_updated, profile.name)) {
+                    viewModel.updateHomeProfile(profile.id)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmDeleteHomeProfile(profile: com.supernova.launcher.data.HomeProfile) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.home_profile_delete_q, profile.name))
+            .setMessage(R.string.home_profile_delete_message)
+            .setPositiveButton(R.string.home_profile_delete) { _, _ ->
+                runHomeProfileChange(getString(R.string.home_profile_deleted, profile.name)) {
+                    viewModel.deleteHomeProfile(profile.id)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // A profile change seen through across a recreate, then said (done, or
+    // why not), and the row's subtitle read again.
+    private fun runHomeProfileChange(done: String?, change: suspend () -> Unit) {
+        lifecycleScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                runLogged("change home profiles") { change() }
+            }
+            if (isFinishing || isDestroyed) return@launch
+            result
+                .onSuccess { done?.let { Toast.makeText(this@SettingsActivity, it, Toast.LENGTH_SHORT).show() } }
+                .onFailure {
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        getString(R.string.home_profiles_failed, it.message ?: "unknown"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            readHomeProfileShowing()
+        }
+    }
+
     // afterDelete: reopened once an entry was deleted, so the list shows
     // what is left; an emptied list just closes, the toast said why. With
     // none yet the list still opens, on Create restore point now alone.
@@ -3605,8 +3764,11 @@ class SettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.reset) { _, _ ->
                 lifecycleScope.launch {
                     // Capture the doomed widget ids before the model goes away.
+                    // The saved home profiles (#132) stay, and keep theirs.
                     val widgetIds = runLogged("read widget ids before reset") {
-                        viewModel.persistedWidgetIds()
+                        val held = viewModel.homeProfileWidgetIds()
+                        val all = viewModel.persistedWidgetIds()
+                        if (held == null || all == null) emptySet() else all - held
                     }.getOrNull().orEmpty()
                     // Seen through across a recreate, widget ids included (B100).
                     kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {

@@ -162,6 +162,10 @@ class ActionRunner(
                 host.openPrivateSpace(anchor)
                 true
             }
+            GestureAction.SWITCH_HOME_PROFILE -> {
+                switchHomeProfile()
+                true
+            }
             // Only an app icon's swipe runs it, with the icon's app
             // (LauncherActivity.launchSwipeAction): nothing to show here.
             GestureAction.SHOW_WIDGET -> false
@@ -184,6 +188,20 @@ class ActionRunner(
         val shortcutId = body.substringAfter('|', "")
         if (pkg.isEmpty() || shortcutId.isEmpty()) return
         host.launchShortcut(pkg, shortcutId, serial)
+    }
+
+    // Switch home profile (#132): the next saved layout, and a toast that
+    // names it; with none to go to, where to save one.
+    private fun switchHomeProfile() {
+        val app = activity.applicationContext
+        viewModel.switchToNextHomeProfile { name, failed ->
+            val text = when {
+                failed -> app.getString(R.string.home_profile_switch_failed)
+                name == null -> app.getString(R.string.home_profile_none_next)
+                else -> app.getString(R.string.home_profile_switched, name)
+            }
+            Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+        }
     }
 
     // Fire-and-forget voice search: web voice search, else the voice command

@@ -86,6 +86,7 @@ object EnumLabels {
         GestureAction.VOICE_SEARCH -> R.string.action_voice_search
         GestureAction.WEB_SEARCH -> R.string.action_web_search
         GestureAction.PRIVATE_SPACE -> R.string.action_private_space
+        GestureAction.SWITCH_HOME_PROFILE -> R.string.action_switch_home_profile
         GestureAction.LAUNCH_INTENT -> R.string.action_launch_shortcut
         GestureAction.SHOW_WIDGET -> R.string.action_show_widget
     }

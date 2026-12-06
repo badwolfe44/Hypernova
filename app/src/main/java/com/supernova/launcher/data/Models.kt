@@ -925,7 +925,16 @@ data class BackupPayload(
     // without the key, any older one, decodes to null.
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val usage: BackupUsage? = null
+    val usage: BackupUsage? = null,
+    // Home profiles (#132): the saved layouts, and which of them the layout
+    // above is, written only when there are any. A file without the keys,
+    // any older one, decodes to none, and its restore keeps this phone's.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val homeProfiles: List<HomeProfile>? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val activeHomeProfile: String? = null
 )
 
 // Serializable for AppListCache, the drawer's list kept between runs.

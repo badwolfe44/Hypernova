@@ -1187,6 +1187,34 @@
     <string name="load_all_pages">Load all home pages at start</string>
     <string name="load_all_pages_summary">Every page\'s icons are made ready just after the home screen first shows, so your first swipe finds them drawn. Uses a little more memory</string>
     <string name="load_all_pages_keywords">preload prepare warm icons pages swipe pop in startup cache memory</string>
+    <!-- Home screen > Pages: named home layouts to switch between (#132). -->
+    <string name="home_profiles">Home profiles</string>
+    <string name="home_profiles_summary">Save the home screen as a named profile, like Work or Weekend, and switch between them. Settings stay as they are</string>
+    <string name="home_profiles_active">Showing %1$s</string>
+    <string name="home_profiles_keywords">profiles layouts work weekend switch swap save several home screens sets</string>
+    <string name="home_profile_save_current">Save current layout as profile…</string>
+    <string name="home_profile_active_label">%1$s (showing)</string>
+    <string name="home_profile_name">Profile name</string>
+    <string name="home_profile_default_name">Profile %1$d</string>
+    <string name="home_profile_new_title">Save as profile</string>
+    <string name="home_profile_rename_title">Rename profile</string>
+    <string name="home_profile_switch_to">Switch to</string>
+    <string name="home_profile_rename">Rename</string>
+    <string name="home_profile_update">Update from current</string>
+    <string name="home_profile_delete">Delete</string>
+    <string name="home_profile_name_empty">Enter a name</string>
+    <string name="home_profile_saved">Saved %1$s</string>
+    <string name="home_profile_updated">%1$s now holds the current layout</string>
+    <string name="home_profile_deleted">Deleted %1$s</string>
+    <string name="home_profile_switch_q">Switch to %1$s?</string>
+    <string name="home_profile_switch_unsaved">The home screen as it is now isn\'t saved in a profile. It will be kept only in Automatic backups. Save it as a profile first to switch back to it later</string>
+    <string name="home_profile_switch">Switch</string>
+    <string name="home_profile_update_q">Update %1$s?</string>
+    <string name="home_profile_update_message">Its saved layout is replaced with the home screen as it is now</string>
+    <string name="home_profile_delete_q">Delete %1$s?</string>
+    <string name="home_profile_delete_message">Its saved layout goes. The home screen stays as it is</string>
+    <string name="home_profiles_unreadable">Couldn\'t read the saved home profiles</string>
+    <string name="home_profiles_failed">Couldn\'t save home profiles: %1$s</string>
     <!-- Home screen > Layout: a band at the top of the home screen (#128). -->
     <string name="glance_header">At a glance</string>
     <string name="glance_header_summary">The date, your next event and alarm, the battery while it charges and the song playing, in a band at the top of the home screen. Events need calendar access; the song needs notification access</string>
@@ -1595,6 +1623,11 @@
     <string name="action_voice_search">Voice search</string>
     <string name="action_web_search">Open web search</string>
     <string name="action_private_space">Private space</string>
+    <!-- Home profiles (#132): the action that goes to the next saved home layout. -->
+    <string name="action_switch_home_profile">Switch home profile</string>
+    <string name="home_profile_switched">Home profile: %1$s</string>
+    <string name="home_profile_none_next">No other home profile to switch to. Save one in Settings, Home screen, Home profiles</string>
+    <string name="home_profile_switch_failed">Couldn\'t switch home profile</string>
     <!-- An app icon's swipe action (#129): the app's widget pops up over the icon. -->
     <string name="action_show_widget">Show widget</string>
     <string name="widget_popup_none">This app has no widgets</string>

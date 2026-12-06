@@ -27,6 +27,7 @@ object ActionIcons {
         GestureAction.VOICE_SEARCH -> R.drawable.ic_action_voice
         GestureAction.WEB_SEARCH -> R.drawable.ic_action_web_search
         GestureAction.PRIVATE_SPACE -> R.drawable.ic_action_private_space
+        GestureAction.SWITCH_HOME_PROFILE -> R.drawable.ic_action_home_profile
         GestureAction.SEARCH_QUERY -> R.drawable.ic_action_search
         GestureAction.SHOW_WIDGET -> R.drawable.ic_action_widget
         // Not offered as standalone home icons (they need a specific gesture

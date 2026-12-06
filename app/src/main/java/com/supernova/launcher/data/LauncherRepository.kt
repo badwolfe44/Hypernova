@@ -1069,6 +1069,20 @@ class LauncherRepository(private val context: Context) {
     ): Boolean {
         if (!modelReadable()) return false
         mutate { current -> RestoredWidgets.withRemappedIds(current, oldToNew, widgetBound) }
+        // The saved home profiles' widgets (#132) follow the map as well.
+        if (oldToNew.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                lock.withLock {
+                    val list = profileStore.read() ?: return@withLock
+                    val mapped = list.copy(
+                        profiles = HomeProfiles.mapLayouts(list.profiles) {
+                            RestoredWidgets.withRemappedIds(it, oldToNew, widgetBound)
+                        }
+                    )
+                    if (mapped != list) profileStore.write(mapped)
+                }
+            }
+        }
         return true
     }
 
@@ -1107,6 +1121,113 @@ class LauncherRepository(private val context: Context) {
                 }
             })
         }
+    }
+
+    // Home profiles (#132): named home layouts kept in a file of their own
+    // (HomeProfileStore), which one is on show beside the layout in the
+    // store. Every change runs under the layout's lock, off the main thread.
+    private val profileStore = HomeProfileStore(context.filesDir)
+
+    private fun readProfiles(): HomeProfileList =
+        checkNotNull(profileStore.read()) { "couldn't read the saved home profiles" }
+
+    private fun readLayout(values: androidx.datastore.preferences.core.Preferences): LauncherModel =
+        checkNotNull(decode(values[StoreKeys.model])) { "couldn't read the layout" }
+
+    private suspend fun <T> underProfileLock(block: suspend () -> T): T =
+        withContext(Dispatchers.IO) { lock.withLock { block() } }
+
+    // The profiles and which one is on show; null while the file can't be read.
+    suspend fun homeProfiles(): HomeProfilesState? = withContext(Dispatchers.IO) {
+        val list = profileStore.read() ?: return@withContext null
+        val active = context.supernovaStore.data.first()[StoreKeys.activeHomeProfile]
+        HomeProfilesState(list.profiles, HomeProfiles.activeIn(list, active))
+    }
+
+    // Every widget host id a saved profile holds, kept bound while it is
+    // not on show; null while the file can't be read (then nobody knows).
+    suspend fun homeProfileWidgetIds(): Set<Int>? = withContext(Dispatchers.IO) {
+        profileStore.read()?.let { HomeProfiles.widgetIds(it.profiles) }
+    }
+
+    // Save current layout as profile: the layout on show is that profile
+    // from now on, so a switch saves its later changes back into it.
+    suspend fun saveHomeProfile(name: String): Unit = underProfileLock {
+        val current = readLayout(context.supernovaStore.data.first())
+        val id = id()
+        profileStore.write(HomeProfiles.added(readProfiles(), id, name, current, System.currentTimeMillis()))
+        context.supernovaStore.edit { it[StoreKeys.activeHomeProfile] = id }
+    }
+
+    suspend fun renameHomeProfile(id: String, name: String) = underProfileLock {
+        profileStore.write(HomeProfiles.renamed(readProfiles(), id, name))
+    }
+
+    // Update from current: the layout on show saved into that profile.
+    suspend fun updateHomeProfile(id: String) = underProfileLock {
+        val current = readLayout(context.supernovaStore.data.first())
+        profileStore.write(HomeProfiles.updated(readProfiles(), id, current, System.currentTimeMillis()))
+    }
+
+    // The widget ids the deleted profile held, for the caller to give back
+    // those nothing else holds. The layout on show stays as it is.
+    suspend fun deleteHomeProfile(id: String): Set<Int> = underProfileLock {
+        val list = readProfiles()
+        val gone = HomeProfiles.widgetIds(list.profiles.filter { it.id == id })
+        profileStore.write(HomeProfiles.removed(list, id))
+        context.supernovaStore.edit { prefs ->
+            if (prefs[StoreKeys.activeHomeProfile] == id) prefs.remove(StoreKeys.activeHomeProfile)
+        }
+        gone
+    }
+
+    // Switch to a profile: the layout on show is saved back into its own
+    // profile first, then the target's pages, dock, folders and widgets
+    // take its place. Settings, feed cards and per-app looks stay. The
+    // first switch, and one from a layout no profile holds, takes an
+    // automatic backup first; no backup, no switch. Widget ids are never
+    // given back here: a profile not on show keeps its widgets bound, and
+    // one no longer bound (its app gone) waits for a new one, as a restored
+    // widget does. An app gone since keeps its icon, greyed (#103).
+    // The layout now on show, or null when the target already was.
+    suspend fun switchHomeProfile(
+        targetId: String,
+        prefs: LauncherPrefs,
+        installed: (packageName: String, userSerial: Long) -> Boolean,
+        widgetBound: (appWidgetId: Int, provider: String?) -> Boolean
+    ): LauncherModel? {
+        val before = withContext(Dispatchers.IO) { readProfiles() }
+        val activeBefore = HomeProfiles.activeIn(before, context.supernovaStore.data.first()[StoreKeys.activeHomeProfile])
+        if (activeBefore == targetId) return null
+        if (!before.switched || activeBefore == null) {
+            check(writeAutoBackup(prefs, skipIfUnchanged = true)) { "couldn't save a backup first" }
+        }
+        val shown = underProfileLock {
+            val values = context.supernovaStore.data.first()
+            val current = readLayout(values)
+            val (saved, next) = checkNotNull(
+                HomeProfiles.switched(
+                    readProfiles(), values[StoreKeys.activeHomeProfile], current, targetId, System.currentTimeMillis()
+                )
+            ) { "that home profile is gone" }
+            val items = RestoredWidgets.withStaleCleared(
+                LauncherModel(items = Placeholders.settled(next.items, installed)), widgetBound
+            ).items
+            val settled = next.copy(items = items)
+            // The profiles first: cut short here, the layout on show and the
+            // profile it belongs to still agree.
+            profileStore.write(saved)
+            val raw = json.encodeToString(settled)
+            context.supernovaStore.edit { store ->
+                store[StoreKeys.model] = raw
+                store[StoreKeys.activeHomeProfile] = targetId
+            }
+            lastDecoded = raw to settled
+            settled
+        }
+        // Its app shortcuts pinned again where a pin went missing.
+        withContext(Dispatchers.IO) { ShortcutPins.repin(context, shown.items) }
+        return shown
     }
 
     // Rolling local snapshots so a bad layout edit is recoverable without the
@@ -1168,13 +1289,20 @@ class LauncherRepository(private val context: Context) {
 
     // usage: the usage history, for an export taken with Include usage data
     // on (#111); automatic backups never carry it.
+    // The saved home profiles (#132) go with it, and which of them the
+    // layout is; a file that can't be read is left out rather than failing
+    // the backup.
     suspend fun exportBackup(prefs: LauncherPrefs, usage: BackupUsage? = null): String {
         val model = modelFlow.first()
+        val profiles = withContext(Dispatchers.IO) { profileStore.read() }?.takeIf { it.profiles.isNotEmpty() }
+        val active = context.supernovaStore.data.first()[StoreKeys.activeHomeProfile]
         val payload = BackupPayload(
             exportedAtEpochMs = System.currentTimeMillis(),
             model = model,
             prefs = prefs,
-            usage = usage
+            usage = usage,
+            homeProfiles = profiles?.profiles,
+            activeHomeProfile = profiles?.let { HomeProfiles.activeIn(it, active) }
         )
         return json.encodeToString(payload)
     }
@@ -1345,6 +1473,21 @@ class LauncherRepository(private val context: Context) {
             widgetBound
         )
 
+        // The backup's home profiles (#132), read as its layout is. A file
+        // without any, an older one or another launcher's, keeps this
+        // phone's profiles; its layout is then none of them.
+        val restoredProfiles = payload.homeProfiles?.let { profiles ->
+            HomeProfiles.mapLayouts(profiles) { layout ->
+                val read = ModelBounds.clamped(ModelMigrations.migrate(layout)).let(::onOwnUser)
+                RestoredWidgets.withStaleCleared(
+                    read.copy(items = StoredIntents.withoutDirectCalls(read.items)), widgetBound
+                )
+            }
+        }
+        val restoredActive = restoredProfiles?.let { profiles ->
+            payload.activeHomeProfile?.takeIf { id -> profiles.any { it.id == id } }
+        }
+
         // What is being replaced stays recoverable from Automatic backups, as
         // Reset's does: without that snapshot, no import. Written under the
         // lock, so no layout edit lands in between and is lost.
@@ -1352,10 +1495,21 @@ class LauncherRepository(private val context: Context) {
             check(writeAutoBackup(currentPrefs)) { "couldn't save a backup of the current layout first" }
         }
         lock.withLock {
+            if (restoredProfiles != null) {
+                withContext(Dispatchers.IO) {
+                    val kept = profileStore.read() ?: HomeProfileList()
+                    profileStore.write(kept.copy(profiles = restoredProfiles))
+                }
+            }
             context.supernovaStore.edit { prefs ->
                 prefs[StoreKeys.model] = json.encodeToString(validated)
                 LauncherPreferences.writeAll(prefs, restoredPrefs)
                 prefs.remove(StoreKeys.retiredFolderSortAz)
+                if (restoredActive != null) {
+                    prefs[StoreKeys.activeHomeProfile] = restoredActive
+                } else {
+                    prefs.remove(StoreKeys.activeHomeProfile)
+                }
             }
         }
         // A backup from another install comes without its shortcut pins.
@@ -1381,6 +1535,9 @@ class LauncherRepository(private val context: Context) {
         lock.withLock {
             context.supernovaStore.edit { target ->
                 target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
+                // The empty layout is no home profile (#132): a switch
+                // mustn't save it over the one that was on show.
+                target.remove(StoreKeys.activeHomeProfile)
             }
         }
         return saved
@@ -1419,6 +1576,9 @@ class LauncherRepository(private val context: Context) {
             context.supernovaStore.edit { target ->
                 target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
                 LauncherPreferences.writeAll(target, fresh)
+                // The saved home profiles stay (#132), but the empty layout
+                // is none of them.
+                target.remove(StoreKeys.activeHomeProfile)
             }
         }
     }
@@ -2000,4 +2160,5 @@ internal fun deleteAutoBackupIn(dir: File, file: File): Boolean {
 
 // Two snapshots of the same layout and settings, whenever each was taken.
 internal fun sameSnapshot(a: BackupPayload, b: BackupPayload): Boolean =
-    a.model == b.model && a.prefs == b.prefs
+    a.model == b.model && a.prefs == b.prefs &&
+        a.homeProfiles == b.homeProfiles && a.activeHomeProfile == b.activeHomeProfile

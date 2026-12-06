@@ -172,6 +172,10 @@ object SettingsCatalogue {
         val setRotationOrder: (com.supernova.launcher.data.RotationOrder) -> Unit = {},
         val setRotationTarget: (com.supernova.launcher.data.RotationTarget) -> Unit = {},
         val nextWallpaperNow: () -> Unit = {},
+        // Home screen > Home profiles (#132): the profile on show as last
+        // read (null: none, or not read yet), and the list of profiles.
+        val homeProfileShowing: () -> String? = { null },
+        val showHomeProfiles: () -> Unit = {},
         val resetToDefaults: () -> Unit = {},
         val quickStart: () -> Unit = {},
         val restartLauncher: () -> Unit = {},
@@ -1017,6 +1021,16 @@ object SettingsCatalogue {
                     },
                     subtitle = R.string.load_all_pages_summary
                 ).searchableBy(R.string.load_all_pages_keywords),
+                // Named home layouts to switch between (#132), kept in a
+                // file of their own: no setting.
+                SettingItem.Row(
+                    R.string.home_profiles,
+                    subtitle = { _ ->
+                        actions.homeProfileShowing()?.let { context.getString(R.string.home_profiles_active, it) }
+                            ?: context.getString(R.string.home_profiles_summary)
+                    },
+                    onClick = actions.showHomeProfiles
+                ).describedBy(R.string.home_profiles_summary).searchableBy(R.string.home_profiles_keywords),
                 SettingItem.Slider(
                     R.string.desktop_padding_h,
                     min = 0, max = 48,

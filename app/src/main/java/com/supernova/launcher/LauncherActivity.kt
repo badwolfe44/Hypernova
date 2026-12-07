@@ -2908,8 +2908,10 @@ class LauncherActivity :
                     // Search lists what the apps, the hidden set, app edits
                     // and the drawer's groups made; a change to any of them
                     // (Hide, Edit or Rename from one of its own menus, an
-                    // install) runs a showing query again.
+                    // install) runs a showing query again. So does App
+                    // shortcuts in Search settings: its rows come or go.
                     if (last != null && (last.apps !== state.apps ||
+                            last.prefs.searchShortcuts != state.prefs.searchShortcuts ||
                             last.prefs.hiddenApps != state.prefs.hiddenApps ||
                             last.prefs.drawerGroups != state.prefs.drawerGroups ||
                             last.model.appOverrides != state.model.appOverrides)

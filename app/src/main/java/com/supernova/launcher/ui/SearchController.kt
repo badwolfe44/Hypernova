@@ -129,6 +129,7 @@ class SearchController(
 
         var lastResults: List<SearchResult> = emptyList()
         var appliedStyle: List<Any?>? = null
+        val topHitShortcuts = TopHitShortcuts(scope) { app -> readTopHitShortcuts(app) }
         val orchestrator: SearchOrchestrator = buildOrchestrator(cards != null)
         val adapter: SearchResultsAdapter =
             SearchResultsAdapter(viewModel.appCatalog(), adapterCallbacks(this)) {
@@ -377,15 +378,10 @@ class SearchController(
         }
     }
 
-    // The top hit's shortcuts by app, for as long as the window is open.
-    private val topHitShortcuts = HashMap<String, List<SearchResult.Shortcut>>()
-    // Apps whose top-hit shortcuts are being read.
-    private val topHitLoading = HashSet<String>()
-
     fun hide() {
         if (!isOpen) return
         isOpen = false
-        topHitShortcuts.clear()
+        overlaySurface?.topHitShortcuts?.clear()
         onHidden()
         val ui = overlay ?: return
         overlaySurface?.orchestrator?.cancel()
@@ -435,7 +431,8 @@ class SearchController(
     // as they were, a renamed folder's row opened nothing (it goes by name).
     fun refresh() {
         // Apps or settings changed: a top hit's shortcuts may have too.
-        topHitShortcuts.clear()
+        overlaySurface?.topHitShortcuts?.clear()
+        drawerSurface?.topHitShortcuts?.clear()
         overlaySurface?.let { surface ->
             if (isOpen) onQueryChanged(surface, surface.input.text?.toString().orEmpty())
         }
@@ -589,8 +586,9 @@ class SearchController(
         if (query.isBlank()) {
             surface.orchestrator.cancel()
             // A new search asks for the top hit's shortcuts afresh: the drawer's
-            // search box is never hidden, so hide() alone left them stale.
-            topHitShortcuts.clear()
+            // search box is never hidden, so hide() alone left them stale. A
+            // read still running for the old query is dropped with them.
+            surface.topHitShortcuts.clear()
             surface.lastResults = emptyList()
             surface.ghost.text = null
             surface.onEmptyQuery(surface)
@@ -663,47 +661,41 @@ class SearchController(
     // Top hit: once the query is a few letters and the best match
     // starts with it, that app becomes a card carrying its own shortcuts.
     private fun topHit(surface: Surface, results: List<SearchResult>, query: String): SearchResultsAdapter.TopHit? {
-        if (query.length < TOP_HIT_MIN_CHARS) return null
-        val app = (results.firstOrNull { it is SearchResult.App } as? SearchResult.App)?.app ?: return null
-        if (!app.label.startsWith(query, ignoreCase = true)) return null
+        val app = (results.firstOrNull { it is SearchResult.App } as? SearchResult.App)?.app
+            ?.takeIf { query.length >= TOP_HIT_MIN_CHARS && it.label.startsWith(query, ignoreCase = true) }
         // Asked once per app per search, off the main thread: reading an
         // app's shortcuts and their icons is a binder call each, and used to
         // land on the keystroke that made the app the top hit. The card shows
-        // at once and its shortcuts join it when they arrive.
-        val key = "${app.userSerial}/${app.packageName}"
-        val shortcuts = topHitShortcuts[key]
-        if (shortcuts == null && topHitLoading.add(key)) {
-            val catalog = viewModel.appCatalog()
-            scope.launch {
-                val loaded = withContext(Dispatchers.Default) {
-                    runCatching {
-                        catalog.appShortcuts(app.packageName, app.userSerial)
-                            .take(TOP_HIT_MAX_SHORTCUTS)
-                            .map { shortcut ->
-                                SearchResult.Shortcut(
-                                    packageName = app.packageName,
-                                    shortcutId = shortcut.id,
-                                    label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id).toString(),
-                                    userSerial = app.userSerial,
-                                    icon = catalog.shortcutIcon(shortcut)
-                                )
-                            }
-                    }.getOrDefault(emptyList())
-                }
-                topHitLoading.remove(key)
-                topHitShortcuts[key] = loaded
-                // Still the same search: the card again, with them.
-                val now = surface.input.text?.toString().orEmpty().trim()
-                if (loaded.isNotEmpty() && now == query) {
-                    surface.adapter.submitResults(
-                        surface.lastResults, now, topHit(surface, surface.lastResults, now),
-                        viewModel.state.value.prefs.searchAppsOneRow,
-                        sectionOrder()
-                    )
-                }
+        // at once and its shortcuts join it when they arrive. No top hit (or
+        // another one) drops a read still running for the last.
+        val shortcuts = surface.topHitShortcuts.forApp(app) { loaded ->
+            // Still the same search: the card again, with them.
+            val now = surface.input.text?.toString().orEmpty().trim()
+            if (loaded.isNotEmpty() && now == query) {
+                surface.adapter.submitResults(
+                    surface.lastResults, now, topHit(surface, surface.lastResults, now),
+                    viewModel.state.value.prefs.searchAppsOneRow,
+                    sectionOrder()
+                )
             }
         }
-        return SearchResultsAdapter.TopHit(app, shortcuts.orEmpty())
+        return app?.let { SearchResultsAdapter.TopHit(it, shortcuts) }
+    }
+
+    // Runs on a worker thread (TopHitShortcuts).
+    private fun readTopHitShortcuts(app: LaunchableApp): List<SearchResult.Shortcut> {
+        val catalog = viewModel.appCatalog()
+        return catalog.appShortcuts(app.packageName, app.userSerial)
+            .take(TopHitShortcuts.MAX_SHORTCUTS)
+            .map { shortcut ->
+                SearchResult.Shortcut(
+                    packageName = app.packageName,
+                    shortcutId = shortcut.id,
+                    label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id).toString(),
+                    userSerial = app.userSerial,
+                    icon = catalog.shortcutIcon(shortcut)
+                )
+            }
     }
 
     // The results' groups in the order the Search settings put them (#73).
@@ -1060,6 +1052,5 @@ class SearchController(
         const val OPAQUE = 255
         const val BAR_SHADOW_DP = 4f
         const val TOP_HIT_MIN_CHARS = 3
-        const val TOP_HIT_MAX_SHORTCUTS = 6
     }
 }

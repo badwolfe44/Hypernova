@@ -1590,7 +1590,43 @@ class LauncherViewModel(
 
     fun setDesktopPadding(horizontal: Int, vertical: Int) = persist { preferences.setDesktopPadding(horizontal, vertical) }
 
-    fun setSearchBarWidget(id: Int, provider: String) = persist { preferences.setSearchBarWidget(id, provider) }
+    // Ids this run has put in the search bar: the start-up sweep may have
+    // read the store before their save landed, and must not free them.
+    private val searchBarWidgetCommitIds = mutableSetOf<Int>()
+
+    internal fun isSearchBarWidgetCommittedHere(id: Int): Boolean = id in searchBarWidgetCommitIds
+
+    // The search bar's widget, or 0 for the built-in bar. The id it held is
+    // given back to the host only once the new one is saved, and a new id
+    // that couldn't be saved is given back instead: either way the bar is
+    // never left pointing at a freed widget. expectedId: see
+    // LauncherPreferences.setSearchBarWidget.
+    fun setSearchBarWidget(id: Int, provider: String, expectedId: Int? = null) {
+        if (id != 0) searchBarWidgetCommitIds += id
+        viewModelScope.launch {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val saved = com.supernova.launcher.runLogged("save search bar widget") {
+                    preferences.setSearchBarWidget(id, provider, expectedId)
+                }
+                releaseWidgetIds(
+                    listOfNotNull(
+                        com.supernova.launcher.data.SearchBarWidgetSave.unusedId(
+                            id, saved, state.value.prefs.searchBarWidgetId
+                        )
+                    )
+                )
+                if (saved.isFailure) {
+                    if (id != 0) {
+                        android.widget.Toast.makeText(
+                            getApplication(), R.string.widget_bind_failed, android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        tellSaveFailed()
+                    }
+                }
+            }
+        }
+    }
 
     // Rewrites one context's slice of the labelConfig document. The transform
     // sees the stored override (values kept while switched off); an all-null

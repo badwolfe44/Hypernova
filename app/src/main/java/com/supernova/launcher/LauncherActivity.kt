@@ -101,6 +101,7 @@ import com.supernova.launcher.ui.PopupExtraRow
 import com.supernova.launcher.ui.PopupRows
 import com.supernova.launcher.ui.HomeOrientation
 import com.supernova.launcher.ui.WallpaperScrollMode
+import com.supernova.launcher.ui.MenuPlace
 import com.supernova.launcher.ui.SupernovaPopupMenu
 import com.supernova.launcher.ui.snapToHalfCell
 import com.supernova.launcher.ui.BadgeDiff
@@ -4764,9 +4765,10 @@ class LauncherActivity :
             viewModel.state.value.prefs.popupItemsDrawer, PopupRows.drawerDefaults
         )
 
-        // Drawer menu: Add to home, Add to dock, App info, Uninstall, Edit
-        // (+ Hide). Placement on a chosen dock slot, opening, and widgets are
-        // all drag/tap gestures, so they leave the menu. Extra rows stay opt-in.
+        // Drawer menu: Add to home, Add to dock, Edit (+ Hide), then App info
+        // and Uninstall last (MenuPlace). Placement on a chosen dock slot,
+        // opening, and widgets are all drag/tap gestures, so they leave the
+        // menu. Extra rows stay opt-in.
         // Nothing of a private space app goes home (longPressNewApp).
         val homeClosed = desktopLocked || app.privateSpace
         if (!homeClosed) {
@@ -4796,7 +4798,7 @@ class LauncherActivity :
                 }
             }
         }
-        menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
+        menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
         if (PopupExtraRow.UNINSTALL in extras) {
@@ -4805,7 +4807,7 @@ class LauncherActivity :
             val catalog = viewModel.appCatalog()
             val user = catalog.userForSerial(app.userSerial) ?: Process.myUserHandle()
             val system = SystemApps.isSystem(this, app.packageName, user) == true
-            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, dimmed = system) {
+            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, MenuPlace.REMOVE, dimmed = system) {
                 if (system) {
                     Toast.makeText(this, R.string.uninstall_system_app, Toast.LENGTH_SHORT).show()
                 } else {
@@ -4948,7 +4950,7 @@ class LauncherActivity :
             }
         }
         installedApp(shortcut.packageName, shortcut.userSerial)?.let { app ->
-            menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
+            menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
                 viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
             }
         }
@@ -5083,10 +5085,10 @@ class LauncherActivity :
 
         when (item.itemType) {
             ItemType.FOLDER -> {
-                // Remove, Select apps, Sort, Edit. The icon is changed in
+                // Select apps, Sort, Edit, Remove. The icon is changed in
                 // Edit, as an app's is.
                 if (!locked) {
-                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
+                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item, MenuPlace.REMOVE) {
                         removeItemWithUndo(item)
                     }
                     addMoveToRow(menu, item)
@@ -5157,14 +5159,14 @@ class LauncherActivity :
                             viewModel.restackItem(item.id, toFront = false)
                         }
                     }
-                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
+                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item, MenuPlace.REMOVE) {
                         removeItemWithUndo(item)
                     }
                 }
                 // The widget menu has the provider's App info, locked or not,
                 // as an app's menu does.
                 item.widgetProvider?.let(ComponentName::unflattenFromString)?.let { provider ->
-                    menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
+                    menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
                         // The provider names the package and, through the
                         // user, the profile its details open in.
                         viewModel.appCatalog().openAppInfo(provider.packageName, provider.className, item.userSerial)
@@ -5182,11 +5184,11 @@ class LauncherActivity :
             }
             ItemType.APP,
             ItemType.SHORTCUT -> {
-                // Four rows: Remove, Widgets, App info, Edit. Everything
+                // Four rows: Widgets, Edit, App info, Remove. Everything
                 // configurable (swipe gestures, label, icon) lives in Edit; the
                 // per-context "extra" rows are opt-in through settings.
                 if (!locked) {
-                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
+                    menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item, MenuPlace.REMOVE) {
                         removeItemWithUndo(item)
                     }
                     addMoveToRow(menu, item)
@@ -5202,7 +5204,7 @@ class LauncherActivity :
                 // A launcher action or a picked activity has no package, and
                 // the row did nothing for it.
                 item.packageName?.let { pkg ->
-                    menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
+                    menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
                         viewModel.appCatalog().openAppInfo(pkg, item.className, item.userSerial)
                     }
                 }
@@ -5841,7 +5843,7 @@ class LauncherActivity :
         }
         addNotificationRows(menu, member.packageName, member.userSerial)
         if (!locked) {
-            menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) { remove() }
+            menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item, MenuPlace.REMOVE) { remove() }
         }
         member.packageName?.let { pkg ->
             if (member.itemType == ItemType.APP && !locked &&
@@ -5852,7 +5854,7 @@ class LauncherActivity :
                     widgets.showPickerFor(pkg)
                 }
             }
-            menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
+            menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info, MenuPlace.APP_INFO) {
                 viewModel.appCatalog().openAppInfo(pkg, member.className, member.userSerial)
             }
         }

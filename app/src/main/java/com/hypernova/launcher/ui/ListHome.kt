@@ -19,7 +19,7 @@ import java.text.Collator
 // The style, the icons switch and the favourites are kept in the style
 // settings (StyleConfig), as LauncherPrefs has no room for another field (a
 // JVM method takes at most 255 arguments); they go in backups with them.
-enum class HomeStyle { GRID, LIST, TILES }
+enum class HomeStyle { GRID, LIST, TILES, MOSAIC }
 
 object ListHome {
 
@@ -29,6 +29,7 @@ object ListHome {
 
     fun style(styleConfig: String): HomeStyle = StyleConfig.decode(styleConfig).let {
         when {
+            it.extras.mosaicHome -> HomeStyle.MOSAIC
             it.extras.tileHome -> HomeStyle.TILES
             it.listHome -> HomeStyle.LIST
             else -> HomeStyle.GRID
@@ -42,6 +43,8 @@ object ListHome {
 
     fun tiles(prefs: LauncherPrefs): Boolean = style(prefs) == HomeStyle.TILES
 
+    fun mosaic(prefs: LauncherPrefs): Boolean = style(prefs) == HomeStyle.MOSAIC
+
     fun icons(styleConfig: String): Boolean = StyleConfig.decode(styleConfig).listHomeIcons
 
     fun icons(prefs: LauncherPrefs): Boolean = icons(prefs.styleConfig)
@@ -52,7 +55,10 @@ object ListHome {
 
     // The style set, the rest of the style settings kept.
     fun styleInto(styleConfig: String, style: HomeStyle): String = StyleConfig.decode(styleConfig).let {
-        it.copy(listHome = style == HomeStyle.LIST, extras = it.extras.copy(tileHome = style == HomeStyle.TILES)).encode()
+        it.copy(
+            listHome = style == HomeStyle.LIST,
+            extras = it.extras.copy(tileHome = style == HomeStyle.TILES, mosaicHome = style == HomeStyle.MOSAIC)
+        ).encode()
     }
 
     fun iconsInto(styleConfig: String, on: Boolean): String =

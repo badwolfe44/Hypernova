@@ -47,11 +47,14 @@ data class StyleExtras(
     // Home screen's Style, Tiles (ui/ListHome, HomeStyle.TILES): the
     // favourites as a Start screen of coloured tiles. Missing = off: the
     // style is Grid or List, as listHome says.
-    val tileHome: Boolean = false
+    val tileHome: Boolean = false,
+    // Home screen's Style, Mosaic (ui/Mosaic, HomeStyle.MOSAIC): every app
+    // in category cards. Missing = off.
+    val mosaicHome: Boolean = false
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a
     // change to it rebinds no page.
     // Tiles, like List, draws on no page: it stands in their place.
-    fun drawn(): StyleExtras = copy(lowSpec = false, barsFollowDrawer = true, tileHome = false)
+    fun drawn(): StyleExtras = copy(lowSpec = false, barsFollowDrawer = true, tileHome = false, mosaicHome = false)
 }

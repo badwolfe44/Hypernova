@@ -48,6 +48,12 @@ import kotlin.math.abs
 // square tiles in the accent colour, three to a row, every fifth one wide,
 // the app's icon in the middle and its name along the bottom. No letters;
 // edit mode is the list's, a tile dragged any way to reorder.
+//
+// Mosaic (HomeStyle.MOSAIC) draws every app instead, in category cards two
+// to a row (Mosaic groups them): a card holds up to four icons, or three
+// and, in the fourth corner, the next four small, which opens the whole
+// category in the cards' place; Back or Home goes back to the cards. It
+// has no edit mode, as there is nothing to pick.
 class ListHomeView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -99,7 +105,12 @@ class ListHomeView @JvmOverloads constructor(
     private val emptyText = TextView(context)
     private val emptyAdd = MaterialButton(context)
     private var textColor = context.getColor(R.color.onWallpaper)
-    private var tiles = false
+    // How the favourites are drawn: rows, tiles, or Mosaic's cards.
+    private enum class Look { ROWS, TILES, MOSAIC }
+    private var look = Look.ROWS
+    private val tiles: Boolean get() = look == Look.TILES
+    private val mosaic = MosaicCards()
+    private var mosaicKey: List<Any?>? = null
     private var tileColor = 0
     private var tileText = 0
     private var prefs: LauncherPrefs? = null
@@ -172,14 +183,16 @@ class ListHomeView @JvmOverloads constructor(
             apps, showIcons, iconGeneration, prefs.labelColor, prefs.labelFont, prefs.labelConfig, prefs.labelShadow,
             tiles, prefs.accentColor, prefs.styleConfig.takeIf { tiles }
         )
-        if (key == boundKey) return
+        if (key == boundKey && look != Look.MOSAIC) return
+        mosaicKey = null
         // The rows' own edit coming back from the store: they show it already.
         val sameLook = boundKey?.drop(1) == key.drop(1)
         boundKey = key
         if (sameLook && apps == rows.apps) return
         this.prefs = prefs
         textColor = LabelStyler.wallpaperText(context, prefs)
-        setTiles(tiles, prefs)
+        tileColors(prefs)
+        setLook(if (tiles) Look.TILES else Look.ROWS)
         rows.apps = apps.toMutableList()
         rows.showIcons = showIcons
         rows.notifyDataSetChanged()
@@ -188,9 +201,73 @@ class ListHomeView @JvmOverloads constructor(
         syncChrome()
     }
 
-    // The list's shape for the style: a column of rows, or the tiles' grid
-    // of six spans, a medium tile taking two and every fifth a wide four.
-    private fun setTiles(on: Boolean, prefs: LauncherPrefs) {
+    // Mosaic's cards, drawn from every app the drawer shows.
+    @SuppressLint("NotifyDataSetChanged")
+    fun bindMosaic(groups: List<MosaicGroup>, prefs: LauncherPrefs, iconGeneration: Int) {
+        val key = listOf(groups, iconGeneration, prefs.labelColor, prefs.labelFont, prefs.labelConfig, prefs.labelShadow, prefs.styleConfig)
+        if (key == mosaicKey && look == Look.MOSAIC) return
+        mosaicKey = key
+        boundKey = null
+        if (isEditing) exitEdit()
+        this.prefs = prefs
+        textColor = LabelStyler.wallpaperText(context, prefs)
+        setLook(Look.MOSAIC)
+        mosaic.groups = groups
+        // An opened category that is gone shuts.
+        if (mosaic.open != null && groups.none { it.key == mosaic.open }) mosaic.open = null
+        mosaic.notifyDataSetChanged()
+        syncChrome()
+    }
+
+    // A Mosaic category opened in the cards' place.
+    val isExpanded: Boolean get() = look == Look.MOSAIC && mosaic.open != null
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun collapse() {
+        if (!isExpanded) return
+        val was = mosaic.open
+        mosaic.open = null
+        mosaic.notifyDataSetChanged()
+        // Back at the card it was opened from.
+        val at = mosaic.groups.indexOfFirst { it.key == was }
+        if (at >= 0) list.scrollToPosition(at)
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    private fun expand(group: MosaicGroup) {
+        mosaic.open = group.key
+        mosaic.notifyDataSetChanged()
+        list.scrollToPosition(0)
+        announceForAccessibility(group.title)
+    }
+
+    // The list's shape for the style: a column of rows; the tiles' grid of
+    // six spans, a medium tile taking two and every fifth a wide four; or
+    // Mosaic's four, a card taking two and an opened category's app one.
+    private fun setLook(next: Look) {
+        if (next == look && list.adapter != null) return
+        look = next
+        list.layoutManager = when (next) {
+            Look.ROWS -> LinearLayoutManager(context)
+            Look.TILES -> GridLayoutManager(context, TILE_SPANS).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int = if (wideTile(position)) WIDE_SPAN else MEDIUM_SPAN
+                }
+            }
+            Look.MOSAIC -> GridLayoutManager(context, MOSAIC_SPANS).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int = mosaic.spanAt(position)
+                }
+            }
+        }
+        val side = if (next == Look.ROWS) 0 else dp(TILE_EDGE_DP)
+        list.setPadding(side, dp(PAD_V_DP), side, dp(PAD_V_DP))
+        (list.parent as? View)?.updateEnd(if (next == Look.ROWS) dp(STRIP_WIDTH_DP) else 0)
+        list.adapter = if (next == Look.MOSAIC) mosaic else rows
+    }
+
+    // The tiles' colour, and their text's.
+    private fun tileColors(prefs: LauncherPrefs) {
         tileColor = if (LauncherModes.eink(prefs)) android.graphics.Color.BLACK
         else com.hypernova.launcher.ui.theme.ThemeEngine.accentColor(context, prefs.accentColor)
         tileText = if (androidx.core.graphics.ColorUtils.calculateLuminance(tileColor) > LIGHT_TILE) {
@@ -198,21 +275,6 @@ class ListHomeView @JvmOverloads constructor(
         } else {
             android.graphics.Color.WHITE
         }
-        if (on == tiles && list.layoutManager != null) return
-        tiles = on
-        list.layoutManager = if (on) {
-            GridLayoutManager(context, TILE_SPANS).apply {
-                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int = if (wideTile(position)) WIDE_SPAN else MEDIUM_SPAN
-                }
-            }
-        } else {
-            LinearLayoutManager(context)
-        }
-        val side = if (on) dp(TILE_EDGE_DP) else 0
-        list.setPadding(side, dp(PAD_V_DP), side, dp(PAD_V_DP))
-        (list.parent as? View)?.updateEnd(if (on) 0 else dp(STRIP_WIDTH_DP))
-        list.adapter = rows
     }
 
     private fun View.updateEnd(margin: Int) {
@@ -223,7 +285,7 @@ class ListHomeView @JvmOverloads constructor(
     }
 
     fun enterEdit() {
-        if (isEditing) return
+        if (isEditing || look == Look.MOSAIC) return
         isEditing = true
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         announceForAccessibility(context.getString(R.string.list_home_editing))
@@ -242,8 +304,9 @@ class ListHomeView @JvmOverloads constructor(
     // Home pressed on the list: edit mode ends and the list goes back to
     // its top.
     fun onHome(): Boolean {
-        val wasEditing = isEditing
+        val wasEditing = isEditing || isExpanded
         exitEdit()
+        collapse()
         list.scrollToPosition(0)
         return wasEditing
     }
@@ -252,13 +315,13 @@ class ListHomeView @JvmOverloads constructor(
     private fun refreshRows() = rows.notifyDataSetChanged()
 
     private fun syncChrome() {
-        val none = rows.apps.isEmpty()
+        val none = if (look == Look.MOSAIC) false else rows.apps.isEmpty()
         editBar.visibility = if (isEditing) View.VISIBLE else View.GONE
         // Edit mode's own Add apps stands in the bar.
         empty.visibility = if (none) View.VISIBLE else View.GONE
         emptyAdd.visibility = if (isEditing) View.GONE else View.VISIBLE
         strip.visibility = when {
-            tiles -> View.GONE
+            look != Look.ROWS -> View.GONE
             isEditing -> View.INVISIBLE
             else -> View.VISIBLE
         }
@@ -541,6 +604,241 @@ class ListHomeView @JvmOverloads constructor(
         }
     }
 
+    // Mosaic's cards, or one opened category: its title and back arrow
+    // across the top, then its apps four to a row.
+    private inner class MosaicCards : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        var groups: List<MosaicGroup> = emptyList()
+        var open: String? = null
+
+        private val opened: MosaicGroup? get() = open?.let { key -> groups.firstOrNull { it.key == key } }
+
+        override fun getItemCount(): Int = opened?.let { it.apps.size + 1 } ?: groups.size
+
+        override fun getItemViewType(position: Int): Int = when {
+            opened == null -> CARD
+            position == 0 -> HEADER
+            else -> APP
+        }
+
+        fun spanAt(position: Int): Int = when (getItemViewType(position)) {
+            CARD -> MOSAIC_SPANS / 2
+            HEADER -> MOSAIC_SPANS
+            else -> 1
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder = when (viewType) {
+            CARD -> Card(parent.context)
+            HEADER -> Header(parent.context)
+            else -> AppCell(parent.context)
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val prefs = prefs ?: return
+            when (holder) {
+                is Card -> holder.bind(groups[position], prefs)
+                is Header -> opened?.let { holder.bind(it, prefs) }
+                is AppCell -> opened?.apps?.getOrNull(position - 1)?.let { holder.bind(it, prefs) }
+            }
+        }
+    }
+
+    private fun mosaicLabel(view: TextView, prefs: LauncherPrefs, sp: Float) {
+        LabelStyler.apply(view, prefs, onWallpaper = true, inGrid = false)
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        view.maxLines = 1
+        view.ellipsize = TextUtils.TruncateAt.END
+        view.setTextColor(textColor)
+    }
+
+    // A card: a square plate of four corners, the category's name under it.
+    private inner class Card(context: Context) : RecyclerView.ViewHolder(LinearLayout(context)) {
+        private val corners = List(CORNERS) { Corner(context) }
+        private val plate = Square(context)
+        private val title = TextView(context).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        init {
+            val column = itemView as LinearLayout
+            column.orientation = LinearLayout.VERTICAL
+            column.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val pad = dp(CARD_PAD_DP)
+            column.setPadding(pad, pad, pad, pad)
+            val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            corners.chunked(2).forEach { pair ->
+                val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                pair.forEach { line.addView(it.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+                grid.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            }
+            val inset = dp(PLATE_INSET_DP)
+            plate.setPadding(inset, inset, inset, inset)
+            plate.addView(grid, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            column.addView(plate, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            column.addView(
+                title,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(6) }
+            )
+        }
+
+        fun bind(group: MosaicGroup, prefs: LauncherPrefs) {
+            val look = com.hypernova.launcher.ui.theme.Styles.resolve(itemView.context, prefs).of(com.hypernova.launcher.ui.theme.SurfaceId.FOLDER)
+            plate.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(look.surface)
+                cornerRadius = dp(PLATE_CORNER_DP).toFloat()
+            }
+            title.text = group.title
+            mosaicLabel(title, prefs, CARD_TITLE_SP)
+            // Four apps or fewer, one to a corner; more, three and the rest
+            // behind the fourth.
+            val cluster = group.apps.size > CORNERS
+            corners.forEachIndexed { index, corner ->
+                when {
+                    cluster && index == CORNERS - 1 -> corner.showCluster(group, group.apps.drop(CORNERS - 1))
+                    else -> corner.showApp(group.apps.getOrNull(index))
+                }
+            }
+        }
+    }
+
+    // One corner of a card: an app's icon, or the next few small.
+    private inner class Corner(context: Context) {
+        val view = FrameLayout(context)
+        private val icon = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            isFocusable = true
+            background = ripple(context, borderless = true)
+        }
+        private val small = List(CORNERS) {
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        }
+        private val cluster = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            isFocusable = true
+            background = ripple(context, borderless = true)
+        }
+
+        init {
+            val pad = dp(CORNER_PAD_DP)
+            view.addView(icon, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            icon.setPadding(pad, pad, pad, pad)
+            small.chunked(2).forEach { pair ->
+                val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                pair.forEach {
+                    it.setPadding(dp(SMALL_PAD_DP), dp(SMALL_PAD_DP), dp(SMALL_PAD_DP), dp(SMALL_PAD_DP))
+                    line.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                }
+                cluster.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            }
+            cluster.setPadding(pad, pad, pad, pad)
+            view.addView(cluster, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+
+        fun showApp(app: LaunchableApp?) {
+            cluster.visibility = View.GONE
+            if (app == null) {
+                icon.visibility = View.INVISIBLE
+                icon.setOnClickListener(null)
+                return
+            }
+            icon.visibility = View.VISIBLE
+            bindIcon(icon, app)
+            icon.contentDescription = app.label
+            icon.setOnClickListener { host?.launch(app, icon) }
+        }
+
+        fun showCluster(group: MosaicGroup, rest: List<LaunchableApp>) {
+            icon.visibility = View.GONE
+            icon.setOnClickListener(null)
+            cluster.visibility = View.VISIBLE
+            small.forEachIndexed { index, view ->
+                val app = rest.getOrNull(index)
+                if (app == null) {
+                    view.setTag(R.id.tag_icon_app, null)
+                    view.setImageDrawable(null)
+                } else {
+                    bindIcon(view, app)
+                }
+            }
+            cluster.contentDescription = context.getString(R.string.mosaic_show_all, group.title)
+            cluster.setOnClickListener { expand(group) }
+        }
+    }
+
+    // An opened category's top: the way back, and its name.
+    private inner class Header(context: Context) : RecyclerView.ViewHolder(LinearLayout(context)) {
+        private val back = ImageView(context).apply {
+            setImageResource(R.drawable.ic_back)
+            scaleType = ImageView.ScaleType.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val title = TextView(context)
+
+        init {
+            val row = itemView as LinearLayout
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.minimumHeight = dp(ROW_MIN_DP)
+            row.isFocusable = true
+            row.background = ripple(context, borderless = false)
+            row.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            row.addView(back, LinearLayout.LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP)))
+            row.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+            row.setOnClickListener { collapse() }
+        }
+
+        fun bind(group: MosaicGroup, prefs: LauncherPrefs) {
+            title.text = group.title
+            mosaicLabel(title, prefs, HEADER_SP)
+            back.imageTintList = ColorStateList.valueOf(textColor)
+            itemView.contentDescription = context.getString(R.string.mosaic_back, group.title)
+        }
+    }
+
+    // An opened category's app: its icon and name.
+    private inner class AppCell(context: Context) : RecyclerView.ViewHolder(LinearLayout(context)) {
+        private val icon = ImageView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        private val label = TextView(context).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        init {
+            val cell = itemView as LinearLayout
+            cell.orientation = LinearLayout.VERTICAL
+            cell.gravity = Gravity.CENTER_HORIZONTAL
+            cell.isFocusable = true
+            cell.background = ripple(context, borderless = false)
+            cell.setPadding(0, dp(10), 0, dp(10))
+            cell.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            cell.addView(icon, LinearLayout.LayoutParams(dp(APP_ICON_DP), dp(APP_ICON_DP)))
+            cell.addView(
+                label,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(4) }
+            )
+        }
+
+        fun bind(app: LaunchableApp, prefs: LauncherPrefs) {
+            bindIcon(icon, app)
+            label.text = app.label
+            mosaicLabel(label, prefs, APP_LABEL_SP)
+            itemView.contentDescription = app.label
+            itemView.setOnClickListener { host?.launch(app, icon) }
+        }
+    }
+
+    // As tall as it is wide.
+    private class Square(context: Context) : FrameLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY))
+        }
+    }
+
     // Every fifth tile, from the first, is wide: a wide and a medium make one
     // row, three mediums the next.
     private fun wideTile(position: Int): Boolean = position % TILES_PER_PATTERN == 0
@@ -566,7 +864,7 @@ class ListHomeView @JvmOverloads constructor(
     // one shows at once, a missing one renders on the icon thread and lands
     // if the row still shows that app.
     private fun bindIcon(view: ImageView, app: LaunchableApp) {
-        if (!rows.showIcons) {
+        if (!rows.showIcons && look != Look.MOSAIC) {
             view.setTag(R.id.tag_icon_app, null)
             view.setImageDrawable(null)
             return
@@ -770,6 +1068,20 @@ class ListHomeView @JvmOverloads constructor(
         private const val LABEL_SP = 26f
         private const val ROW = 0
         private const val TILE = 1
+        private const val CARD = 2
+        private const val HEADER = 3
+        private const val APP = 4
+        private const val MOSAIC_SPANS = 4
+        private const val CORNERS = 4
+        private const val CARD_PAD_DP = 6
+        private const val PLATE_INSET_DP = 8
+        private const val PLATE_CORNER_DP = 22
+        private const val CORNER_PAD_DP = 6
+        private const val SMALL_PAD_DP = 2
+        private const val CARD_TITLE_SP = 13f
+        private const val HEADER_SP = 22f
+        private const val APP_ICON_DP = 52
+        private const val APP_LABEL_SP = 12f
         private const val TILE_SPANS = 6
         private const val MEDIUM_SPAN = 2
         private const val WIDE_SPAN = 4

@@ -1301,8 +1301,13 @@
     <string name="home_style_grid">Grid</string>
     <string name="home_style_list">List</string>
     <string name="home_style_tiles">Tiles</string>
-    <string name="home_style_summary">Grid shows your pages of icons. List shows your favourite apps by name, with letters along the edge that open the app drawer at that letter. Tiles shows the same favourites as a Start screen of coloured tiles. Long-press the list or a tile to add, reorder or remove favourites. Your grid is kept as it is and comes back when you switch to Grid</string>
-    <string name="home_style_keywords">list minimal text names favourites favorites simple plain layout grid look tiles tile mode start screen metro windows phone</string>
+    <string name="home_style_mosaic">Mosaic</string>
+    <string name="mosaic_recent">Recently installed</string>
+    <string name="mosaic_other">Other</string>
+    <string name="mosaic_show_all">Show all of %1$s</string>
+    <string name="mosaic_back">Back to all categories from %1$s</string>
+    <string name="home_style_summary">Grid shows your pages of icons. List shows your favourite apps by name, with letters along the edge that open the app drawer at that letter. Tiles shows the same favourites as a Start screen of coloured tiles. Mosaic shows every app in cards by category; tap the small icons in a card\'s corner to see all of its apps. Long-press the list or a tile to add, reorder or remove favourites. Your grid is kept as it is and comes back when you switch to Grid</string>
+    <string name="home_style_keywords">list minimal text names favourites favorites simple plain layout grid look tiles tile mode start screen metro windows phone mosaic categories category app library</string>
     <string name="list_home_icons">Icons in the list</string>
     <string name="list_home_icons_summary">A small app icon beside each name</string>
     <!-- The list-style home screen (#134). -->

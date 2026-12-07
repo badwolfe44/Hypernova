@@ -102,6 +102,7 @@ object EnumLabels {
         com.hypernova.launcher.ui.HomeStyle.GRID -> R.string.home_style_grid
         com.hypernova.launcher.ui.HomeStyle.LIST -> R.string.home_style_list
         com.hypernova.launcher.ui.HomeStyle.TILES -> R.string.home_style_tiles
+        com.hypernova.launcher.ui.HomeStyle.MOSAIC -> R.string.home_style_mosaic
     }
 
     @StringRes

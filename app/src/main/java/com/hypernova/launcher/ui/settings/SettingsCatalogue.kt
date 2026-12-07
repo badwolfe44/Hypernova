@@ -1584,6 +1584,15 @@ object SettingsCatalogue {
                     needsOn(R.string.drawer_labels, !it.drawerLabels && it.drawerStyle != DrawerStyle.VERTICAL_LIST)
                 }.toTypedArray(),
                 evenRowsItem(viewModel, LabelContext.DRAWER) { needsOn(R.string.drawer_labels, !it.drawerLabels) },
+                SettingItem.Slider(
+                    R.string.drawer_reach,
+                    min = 0, max = 50,
+                    step = 5,
+                    get = { com.hypernova.launcher.ui.LauncherModes.extras(it).drawerReach },
+                    set = { reach -> editExtras(viewModel) { it.copy(drawerReach = reach) } },
+                    display = { if (it == 0) context.getString(R.string.drawer_reach_off) else context.getString(R.string.opacity_percent, it) }
+                ).hiddenWhen { dependsOn(R.string.drawer_style, it.drawerStyle == DrawerStyle.PAGED_GRID) }
+                    .searchableBy(R.string.one_handed_keywords),
                 SettingItem.Toggle(
                     R.string.drawer_fast_scroller,
                     get = { it.drawerFastScroller },
@@ -1596,6 +1605,14 @@ object SettingsCatalogue {
                     dependsOn(R.string.drawer_style, it.drawerStyle == DrawerStyle.PAGED_GRID)
                         ?: needsOn(R.string.drawer_fast_scroller, !it.drawerFastScroller)
                 }.nested(),
+                SettingItem.Toggle(
+                    R.string.scroller_left,
+                    get = { com.hypernova.launcher.ui.LauncherModes.extras(it).scrollerLeft },
+                    set = { on -> editExtras(viewModel) { it.copy(scrollerLeft = on) } }
+                ).hiddenWhen {
+                    dependsOn(R.string.drawer_style, it.drawerStyle == DrawerStyle.PAGED_GRID)
+                        ?: needsOn(R.string.drawer_fast_scroller, !it.drawerFastScroller)
+                }.nested().searchableBy(R.string.one_handed_keywords),
                 SettingItem.Toggle(
                     R.string.drawer_pull_to_search,
                     get = { it.drawerPullToSearch },

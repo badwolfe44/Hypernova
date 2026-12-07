@@ -190,7 +190,10 @@ object PageDefaults {
 
     // App drawer's All tab name and place, and the tab text size (AllTab).
     private val allTab = extras { mine, theirs ->
-        mine.copy(allTabName = theirs.allTabName, allTabLast = theirs.allTabLast, tabTextSize = theirs.tabTextSize)
+        mine.copy(
+            allTabName = theirs.allTabName, allTabLast = theirs.allTabLast, tabTextSize = theirs.tabTextSize,
+            drawerReach = theirs.drawerReach, scrollerLeft = theirs.scrollerLeft
+        )
     }
 
     // Modes (ui/LauncherModes): each mode's switch.

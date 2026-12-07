@@ -2338,6 +2338,10 @@ class LauncherActivity :
         drawer.onOpenStateChanged = { open ->
             animateWallpaperZoom(if (open) 1f else 0f)
         }
+        drawer.onCoversBars = { text ->
+            barsOverDrawer = text
+            applySystemChrome(viewModel.state.value.prefs)
+        }
     }
 
     // Search's private space row (PrivateSpaceSearchProvider): offered
@@ -3042,11 +3046,19 @@ class LauncherActivity :
         binding.workspacePager.setPageTransformer(PageTransformers.forEffect(effect))
     }
 
+    // The open drawer's text colour while it covers the bars (DrawerController
+    // .onCoversBars), else null.
+    private var barsOverDrawer: Int? = null
+
     // Status bar visibility/icon tint, nav bar transparency and rotation
     // (Part E). Guarded so repeat emissions don't touch the window.
     private fun applySystemChrome(prefs: LauncherPrefs) {
-        val lightBars = com.hypernova.launcher.ui.SystemBarIcons.lightStatusBar(this, prefs)
-        val lightNav = com.hypernova.launcher.ui.SystemBarIcons.lightNavBar(this, prefs)
+        // Over the open drawer, its text colour decides (dark text, dark
+        // icons), unless Bar icons follow the drawer is off.
+        val overDrawer = barsOverDrawer?.takeIf { com.hypernova.launcher.ui.LauncherModes.extras(prefs).barsFollowDrawer }
+            ?.let { androidx.core.graphics.ColorUtils.calculateLuminance(it) < DARK_TEXT_LUMINANCE }
+        val lightBars = overDrawer ?: com.hypernova.launcher.ui.SystemBarIcons.lightStatusBar(this, prefs)
+        val lightNav = overDrawer ?: com.hypernova.launcher.ui.SystemBarIcons.lightNavBar(this, prefs)
         val key = listOf(
             prefs.hideStatusBar, lightBars, lightNav, prefs.transparentNav,
             prefs.transparentStatus, prefs.homeRotation,
@@ -7623,6 +7635,9 @@ class LauncherActivity :
     }
 
     companion object {
+        // Below this a drawer's text reads as dark, so the bars get dark icons.
+        private const val DARK_TEXT_LUMINANCE = 0.5
+
         private const val LISTENER_REBIND_CHECK_MS = 5000L
 
         // This process's mark on a saved place (#106): a saved state handed

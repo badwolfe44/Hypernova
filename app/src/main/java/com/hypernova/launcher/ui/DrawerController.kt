@@ -146,6 +146,20 @@ class DrawerController(
     // programmatic open/hide; the activity drives the wallpaper zoom from it.
     var onOpenStateChanged: ((Boolean) -> Unit)? = null
 
+    // The drawer's text colour once it covers more than half the screen,
+    // null below that: the system bars' icons follow it (LauncherActivity
+    // .applySystemChrome). Called only when it changes.
+    var onCoversBars: ((Int?) -> Unit)? = null
+    private var coversBars: Int? = null
+    private var drawerTextColor: Int = 0
+
+    private fun reportBars() {
+        val covering = drawerTextColor.takeIf { progress >= BARS_AT }
+        if (covering == coversBars) return
+        coversBars = covering
+        onCoversBars?.invoke(covering)
+    }
+
     private var populated = false
     private var needsRefresh = false
     // The sort and the launch counts and recents the list was last sorted
@@ -1718,6 +1732,7 @@ class DrawerController(
         if (translate) binding.drawerSheet.translationY = (1f - p) * sheetHeight()
         if (content) applyContentAlpha(DrawerOpenCurve.contentAlpha(p))
         applyHome(p)
+        reportBars()
     }
 
     private fun animateProgress(
@@ -3298,6 +3313,8 @@ class DrawerController(
         // reproduces the legacy drawerBgColor/drawerBgOpacity pair when no
         // style override exists.
         val resolvedDrawer = Styles.resolve(context, prefs).of(SurfaceId.DRAWER)
+        drawerTextColor = resolvedDrawer.text
+        reportBars()
         // Fast scrollbar: the thumb and its letter bubble follow the accent
         // (or a fixed color from the pref, "Scroll accent color"), the
         // track the drawer text at Launcher3's 30/255.
@@ -3731,6 +3748,8 @@ class DrawerController(
     private val context: Context get() = binding.root.context
 
     private companion object {
+        // How far open the drawer is when the bars' icons turn to it.
+        const val BARS_AT = 0.5f
         // A group tab's Move left and Move right actions: toward the left,
         // the action's id, its label.
         val TAB_MOVE_ACTIONS = listOf(

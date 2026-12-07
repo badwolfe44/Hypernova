@@ -990,6 +990,12 @@ object SettingsCatalogue {
                 ) { viewModel.set(Pref.darkStatusIcons, it) }.hiddenWhen {
                     needsOff(R.string.hide_status_bar, it.hideStatusBar)
                 },
+                SettingItem.Toggle(
+                    R.string.bars_follow_drawer,
+                    subtitle = R.string.bars_follow_drawer_summary,
+                    get = { com.hypernova.launcher.ui.LauncherModes.extras(it).barsFollowDrawer },
+                    set = { on -> editExtras(viewModel) { it.copy(barsFollowDrawer = on) } }
+                ),
                 rows.choice(
                     R.string.nav_bar_buttons, NavBarButtons.entries,
                     { it.navBarButtons }, { EnumLabels.of(it) }

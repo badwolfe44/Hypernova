@@ -7089,7 +7089,7 @@ class LauncherActivity :
                         swiped = true
                         if (up && opensOnSwipe && openFolder != null) {
                             cancelIconPress(v, event)
-                            openFolder(item)
+                            nudgeIcon(v, up = true, atRest = true, inFolder = true) { openFolder(item) }
                         } else {
                             runIconSwipe(v, event, item, up, inFolder)
                         }
@@ -7179,17 +7179,40 @@ class LauncherActivity :
         // A side dock's icon swiped along the column ran its own swipe: the
         // lift is not also a page turn.
         dockTouchDownX = Float.NaN
-        // The icon's bounds for a pop-up widget (#129), read before an open
-        // folder's close on launch detaches its tile.
+        // The icon's bounds for a pop-up widget (#129), read at rest, before
+        // the nudge moves it and before an open folder's close on launch
+        // detaches its tile.
         val where = v.screenRect()
-        inFolder?.invoke()
-        // A folder's Open first app launches from its icon, unless that sat
-        // in a folder card that has just closed.
-        val from = v.takeIf { inFolder == null }
-        when {
-            up && opensOnSwipe -> showFolderPopup(v, item)
-            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from)
-            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from)
+        nudgeIcon(v, up, atRest = up && opensOnSwipe, inFolder = inFolder != null) {
+            inFolder?.invoke()
+            // A folder's Open first app launches from its icon, unless that
+            // sat in a folder card that has just closed, or the icon has
+            // gone from the screen while it nudged.
+            val from = v.takeIf { inFolder == null && it.isAttachedToWindow }
+            when {
+                up && opensOnSwipe -> showFolderPopup(v, item)
+                up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from)
+                else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from)
+            }
+        }
+    }
+
+    // The swiped icon moves the way the finger went and the action runs as
+    // it gets there (IconSwipeNudge), at once with animations off. Ported
+    // from upstream #455. The action runs at most once, and not at all once
+    // the launcher has gone, or, for an app in an open folder, once that
+    // folder has closed under it while it nudged.
+    private fun nudgeIcon(
+        v: View,
+        up: Boolean,
+        atRest: Boolean = false,
+        inFolder: Boolean = false,
+        action: () -> Unit
+    ) {
+        com.supernova.launcher.ui.IconSwipeNudge.play(v, up, viewModel.state.value.prefs, atRest) {
+            if (isFinishing || isDestroyed) return@play
+            if (inFolder && !v.isAttachedToWindow) return@play
+            action()
         }
     }
 

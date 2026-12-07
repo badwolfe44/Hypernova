@@ -187,11 +187,12 @@ class LauncherRepository(private val context: Context) {
     }
 
     // A drawer folder placed on the home screen: a new folder with the
-    // group's name and icon, holding its apps in the order given. The copy
-    // is the home screen's own; the drawer group stays as it is.
+    // group's name and icon, holding the apps and folders given, in their
+    // order. The copy is the home screen's own; the drawer group stays as
+    // it is.
     suspend fun addFolderToWorkspace(
         group: DrawerGroup,
-        apps: List<LaunchableApp>,
+        contents: List<FolderCopy>,
         page: Int,
         cellX: Int,
         cellY: Int,
@@ -201,7 +202,7 @@ class LauncherRepository(private val context: Context) {
         workspaceY: Float? = null,
         displace: List<WorkspaceGeometry.ReorderMove> = emptyList()
     ) {
-        if (apps.isEmpty()) return
+        if (contents.isEmpty()) return
         val folder = group.withIconOn(
             LauncherItem(
                 id = id(),
@@ -215,24 +216,9 @@ class LauncherRepository(private val context: Context) {
                 label = group.name
             )
         )
-        val members = folderMembers(folder.id, apps)
+        val members = FolderFromDrawer.items(folder.id, contents, ::id)
         mutateFitted(cols, rows) { withNewFolder(it, folder, members, displace, cols, rows) }
     }
-
-    private fun folderMembers(folderId: String, apps: List<LaunchableApp>): List<LauncherItem> =
-        apps.mapIndexed { rank, app ->
-            LauncherItem(
-                id = id(),
-                itemType = ItemType.APP,
-                container = ContainerType.FOLDER,
-                folderId = folderId,
-                rank = rank,
-                label = app.label,
-                packageName = app.packageName,
-                className = app.className,
-                userSerial = app.userSerial
-            )
-        }
 
     // A launcher action, an activity, or a legacy created shortcut: a SHORTCUT
     // item carrying an intentUri (and an optional snapshot icon) rather than an
@@ -335,19 +321,21 @@ class LauncherRepository(private val context: Context) {
 
     suspend fun addFolderToDock(
         group: DrawerGroup,
-        apps: List<LaunchableApp>,
+        contents: List<FolderCopy>,
         rank: Int,
         cols: Int,
         rows: Int,
         preferredPage: Int = 0
     ) {
-        if (apps.isEmpty()) return
+        if (contents.isEmpty()) return
         val folder = group.withIconOn(
             LauncherItem(
                 id = id(), itemType = ItemType.FOLDER, container = ContainerType.DOCK, rank = rank, label = group.name
             )
         )
-        addNewItemToDock(folder, folderMembers(folder.id, apps), rank, cols, rows, preferredPage)
+        addNewItemToDock(
+            folder, FolderFromDrawer.items(folder.id, contents, ::id), rank, cols, rows, preferredPage
+        )
     }
 
     // A new item into a dock slot, with its folder members if it is a folder.
@@ -496,13 +484,33 @@ class LauncherRepository(private val context: Context) {
         mutateFitted(cols, rows) { current -> restored(current, items, cols, rows, dockSlots) }
     }
 
-    // A folder moved into the drawer leaves the home screen (FolderToDrawer).
-    suspend fun removeMovedFolder(folderId: String) {
-        mutate { current -> FolderToDrawer.homeAfterMove(current, folderId) }
+    // A home or dock folder moved into the drawer (FolderToDrawer): it leaves
+    // the home screen and its groups come in with one write, so neither side
+    // is ever saved without the other. Null, and nothing changed, when it
+    // holds no app a drawer group can.
+    suspend fun moveFolderToDrawer(folderId: String, target: DrawerTarget, cols: Int, rows: Int): FolderMove? {
+        var moved: MovedFolder? = null
+        mutateFitted(
+            cols, rows,
+            groups = { stored -> moved?.let { FolderToDrawer.withGroupsAdded(stored, it.groups, target) } ?: stored }
+        ) { current ->
+            moved = FolderToDrawer.moved(current, folderId, target, DrawerGroup::newId)
+            moved?.home ?: current
+        }
+        return moved?.move
     }
 
-    // Undo of that move: what stayed behind (a shortcut that took the
-    // folder's place) gives way, and the folder comes back as it was.
+    // Undo of that move, with one write too: its groups go, and the home
+    // screen gets back what it took away or changed, as it was.
+    suspend fun undoFolderMove(move: FolderMove, cols: Int, rows: Int, dockSlots: Int) {
+        mutateFitted(
+            cols, rows,
+            groups = { stored -> FolderToDrawer.withGroupsRemoved(stored, move.groupIds) }
+        ) { current -> ItemRemoval.replaced(current, move.items, cols, rows, dockSlots) }
+    }
+
+    // Undo of a removal that dissolved the folder: what took the folder's
+    // place gives way, and the folder comes back as it was.
     suspend fun replaceItems(items: List<LauncherItem>, cols: Int, rows: Int, dockSlots: Int) {
         mutateFitted(cols, rows) { current -> ItemRemoval.replaced(current, items, cols, rows, dockSlots) }
     }
@@ -916,7 +924,7 @@ class LauncherRepository(private val context: Context) {
 
     // Remove missing apps (#103): every placeholder goes.
     suspend fun removePlaceholders() {
-        mutate(Placeholders::removed)
+        mutate(block = Placeholders::removed)
     }
 
     // Clean up leftovers (#108): the dead icons and widgets found, and the
@@ -1742,7 +1750,12 @@ class LauncherRepository(private val context: Context) {
     // Off the main thread: callers launch on the view model's (main) scope,
     // and DataStore runs the edit in the caller's context, so every drop,
     // resize and edit encoded the whole layout there.
-    private suspend fun mutate(block: (LauncherModel) -> LauncherModel) {
+    // groups: the drawer groups' side of an edit that changes both, saved
+    // with the layout or, when the layout doesn't change, not at all.
+    private suspend fun mutate(
+        groups: ((List<DrawerGroup>) -> List<DrawerGroup>)? = null,
+        block: (LauncherModel) -> LauncherModel
+    ) {
         withContext(Dispatchers.Default) {
             lock.withLock {
                 // Never over a layout this build couldn't read: an edit to the
@@ -1758,6 +1771,7 @@ class LauncherRepository(private val context: Context) {
                 val raw = json.encodeToString(next)
                 context.supernovaStore.edit { prefs ->
                     prefs[StoreKeys.model] = raw
+                    if (groups != null) LauncherPreferences.editDrawerGroups(prefs, groups)
                 }
                 // The document it just wrote, already decoded: the store's
                 // emission of it is a cache hit, where every edit used to be
@@ -1770,8 +1784,13 @@ class LauncherRepository(private val context: Context) {
     // A layout edit on the grid in use: it starts from the layout as shown
     // (WorkspaceGeometry.fitted), and saves the fitted spots only once
     // something changes.
-    private suspend fun mutateFitted(cols: Int, rows: Int, block: (LauncherModel) -> LauncherModel) {
-        mutate { current ->
+    private suspend fun mutateFitted(
+        cols: Int,
+        rows: Int,
+        groups: ((List<DrawerGroup>) -> List<DrawerGroup>)? = null,
+        block: (LauncherModel) -> LauncherModel
+    ) {
+        mutate(groups) { current ->
             val shown = WorkspaceGeometry.fitted(current, cols, rows)
             val next = block(shown)
             if (next == shown) current else next

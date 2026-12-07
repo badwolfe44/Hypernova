@@ -105,6 +105,20 @@ enum class PopupMenuStyle {
     }
 }
 
+// Where an action goes among a menu's actions, whatever order they are
+// added in: what takes the item away (Remove, Uninstall) always ends them,
+// with App info right before it.
+enum class MenuPlace {
+    ACTION, APP_INFO, REMOVE;
+
+    companion object {
+        // Where an action of this place goes among actions already placed
+        // in order: after every one of its own place or an earlier one.
+        fun insertAt(placed: List<MenuPlace>, place: MenuPlace): Int =
+            placed.indexOfFirst { it > place }.takeIf { it >= 0 } ?: placed.size
+    }
+}
+
 class SupernovaPopupMenu(
     private val context: Context,
     surface: ResolvedSurface,
@@ -276,19 +290,35 @@ class SupernovaPopupMenu(
     }
 
     // dimmed: greyed, for an action this item can't have (upstream #402). It
-    // still takes a tap, for onClick to say why.
-    fun addRow(label: CharSequence, @DrawableRes icon: Int, dimmed: Boolean = false, onClick: () -> Unit) {
+    // still takes a tap, for onClick to say why. place: where it goes among
+    // the actions (App info, then Remove or Uninstall, end them).
+    fun addRow(
+        label: CharSequence,
+        @DrawableRes icon: Int,
+        place: MenuPlace = MenuPlace.ACTION,
+        dimmed: Boolean = false,
+        onClick: () -> Unit
+    ) {
         beginGroup(Group.MAIN)
+        val at = MenuPlace.insertAt(actions.map { it.second }, place)
         if (actionIcons) {
+            // The strips take it in its place when they are balanced.
             val button = addActionIcon(label, icon, onClick)
             if (dimmed) dim(button, listOf(button))
+            actions.add(at, button to place)
         } else {
             val row = buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick)
             if (dimmed) dim(row, row.children.toList())
-            content.addView(row)
+            // At the end, unless rows that go after it are in already.
+            val next = actions.getOrNull(at)?.first
+            content.addView(row, next?.let(content::indexOfChild) ?: -1)
+            actions.add(at, row to place)
         }
         rowCount++
     }
+
+    // The actions' rows or icons and their places, in the order shown.
+    private val actions = mutableListOf<Pair<View, MenuPlace>>()
 
     // Only what the action draws fades, not its pill; a screen reader says
     // it is disabled.
@@ -307,11 +337,12 @@ class SupernovaPopupMenu(
     private var actionStrip: LinearLayout? = null
     private val actionStrips = mutableListOf<LinearLayout>()
 
-    // The icons shared out evenly over the rows they fill, so six actions
-    // sit three and three rather than five over a lone one (#237).
+    // The icons in their places, shared out evenly over the rows they fill,
+    // so six actions sit three and three rather than five over a lone one
+    // (#237).
     private fun balanceActionStrips() {
-        if (actionStrips.size < 2) return
-        val buttons = actionStrips.flatMap { strip -> List(strip.childCount) { strip.getChildAt(it) } }
+        if (actionStrips.isEmpty()) return
+        val buttons = actions.map { it.first }
         val perRow = (buttons.size + actionStrips.size - 1) / actionStrips.size
         actionStrips.forEach { it.removeAllViews() }
         buttons.forEachIndexed { index, button -> actionStrips[index / perRow].addView(button) }

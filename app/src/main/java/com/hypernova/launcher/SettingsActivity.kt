@@ -255,6 +255,114 @@ class SettingsActivity : AppCompatActivity() {
             if (!granted) Toast.makeText(this, R.string.update_notifications_off, Toast.LENGTH_LONG).show()
         }
 
+    // Settings > Modes > Try-out mode. On: the settings now are kept (with
+    // the notification asked for, which keeps the way back at hand); off:
+    // keep the changes or go back, asked first.
+    private val tryOut get() = appGraph.tryOut
+
+    private fun setTryOut(on: Boolean) {
+        if (!on) {
+            askEndTryOut()
+            return
+        }
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                runLogged("start try-out mode") { viewModel.startTryOut() }
+            }.onSuccess {
+                Toast.makeText(this@SettingsActivity, R.string.try_out_started, Toast.LENGTH_LONG).show()
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestTryOutNotification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }.onFailure {
+                Toast.makeText(
+                    this@SettingsActivity, getString(R.string.try_out_start_failed, it.reason(this@SettingsActivity)),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            render()
+        }
+    }
+
+    // Granted, the notification goes up now; refused, the card in Settings
+    // still says the mode is on.
+    private val requestTryOutNotification =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+            val started = tryOut.flow.value
+            if (granted && started != null) {
+                com.hypernova.launcher.notification.TryOutNotification.post(this, started)
+            }
+        }
+
+    // What changed since the mode went on, then Keep changes, Go back or
+    // Keep trying. Going back when the grid size changed brings the layout
+    // from then too, and says so.
+    private fun askEndTryOut() {
+        lifecycleScope.launch {
+            val started = tryOut.flow.value
+            val before = viewModel.tryOutBaseline()
+            if (started == null || before == null) {
+                // Its record is gone or unreadable: nothing to go back to.
+                viewModel.endTryOut(goBack = false)
+                render()
+                return@launch
+            }
+            val prefs = viewModel.state.value.prefs
+            val changes = ChangedSettings.of(
+                sections + styleSection, prefs, before,
+                onOff = { on -> getString(if (on) R.string.mode_on else R.string.mode_off) }
+            ).filter { it.row.title != R.string.try_out_mode }
+            val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(started))
+            val message = buildString {
+                if (changes.isEmpty()) {
+                    append(getString(R.string.try_out_end_none, time))
+                } else {
+                    append(getString(R.string.try_out_end_changes, time))
+                    changes.take(TRY_OUT_LISTED).forEach { change ->
+                        append("\n\u2022 ")
+                        append(getString(change.row.title))
+                        if (change.page != 0) append(" (").append(getString(change.page)).append(')')
+                    }
+                    if (changes.size > TRY_OUT_LISTED) append("\n\u2022 \u2026")
+                }
+                if (com.hypernova.launcher.data.RestoreParts.withGrid(prefs, before) != prefs) {
+                    append("\n\n").append(getString(R.string.try_out_end_grid))
+                }
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this@SettingsActivity)
+                .setTitle(R.string.try_out_end_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.try_out_keep) { _, _ -> endTryOut(goBack = false) }
+                .setNegativeButton(R.string.try_out_go_back) { _, _ -> endTryOut(goBack = true) }
+                .setNeutralButton(R.string.try_out_continue, null)
+                // The switch springs back on unless it ended.
+                .setOnDismissListener { render() }
+                .show()
+        }
+    }
+
+    private fun endTryOut(goBack: Boolean) {
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                runLogged("end try-out mode") { viewModel.endTryOut(goBack) }
+            }.onSuccess {
+                Toast.makeText(
+                    this@SettingsActivity,
+                    if (goBack) R.string.try_out_reverted else R.string.try_out_kept,
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure {
+                Toast.makeText(
+                    this@SettingsActivity, getString(R.string.try_out_end_failed, it.reason(this@SettingsActivity)),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            render()
+        }
+    }
+
     private fun setUpdateCheck(on: Boolean) {
         lifecycleScope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { updater.setEnabled(on) }
@@ -829,6 +937,8 @@ class SettingsActivity : AppCompatActivity() {
             // library and its bundled license text.
             showLicense = { com.hypernova.launcher.ui.settings.OpenSourceLicenses.show(this) },
             showForkCredits = { com.hypernova.launcher.ui.settings.ForkCredits.show(this) },
+            tryOutActive = { tryOut.active },
+            setTryOut = ::setTryOut,
             showWhatsNew = {
                 MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.about_whats_new_title, HypernovaApp.versionLabel(this).orEmpty()))
@@ -1165,6 +1275,17 @@ class SettingsActivity : AppCompatActivity() {
                 rotator.flow.collect {
                     adapter.updatePrefs(viewModel.state.value.prefs)
                     followChanged()
+                }
+            }
+        }
+
+        // Try-out mode lives beside the settings: its switch and the card at
+        // the top follow it.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                tryOut.flow.collect {
+                    adapter.updatePrefs(viewModel.state.value.prefs)
+                    if (!searchActive) render()
                 }
             }
         }
@@ -1675,6 +1796,23 @@ class SettingsActivity : AppCompatActivity() {
                     }
                 )
             )
+            // While Try-out mode is on, its way back heads the list.
+            add(
+                SettingItem.SectionLink(
+                    R.string.try_out_card,
+                    icon = R.drawable.ic_settings_modes,
+                    subtitle = {
+                        tryOut.flow.value?.let { started ->
+                            getString(
+                                R.string.try_out_card_summary,
+                                java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(started))
+                            )
+                        }
+                    },
+                    onClick = { askEndTryOut() },
+                    visibleIf = { tryOut.active }
+                )
+            )
             groups.forEachIndexed { index, (label, titles) ->
                 val members = titles.mapNotNull { title -> shown.firstOrNull { it.title == title } } +
                     if (index == groups.lastIndex) unplaced else emptyList()
@@ -2099,6 +2237,13 @@ class SettingsActivity : AppCompatActivity() {
     // Deep link from the global search overlay: land on the section and flash
     // the matched row.
     private fun handleDeepLink(intent: Intent) {
+        // Try-out mode's notification: Modes, asking to keep or go back.
+        if (intent.getBooleanExtra(EXTRA_END_TRY_OUT, false)) {
+            intent.removeExtra(EXTRA_END_TRY_OUT)
+            navigateTo(R.string.modes, R.string.try_out_mode)
+            askEndTryOut()
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_OPEN_SEARCH_BAR, false)) {
             navigateTo(R.string.desktop_search_bar, 0)
             return
@@ -4700,6 +4845,8 @@ class SettingsActivity : AppCompatActivity() {
         // The home search bar's "Search bar settings" row opens the bar's
         // own page, not just the Search page that leads to it.
         const val EXTRA_OPEN_SEARCH_BAR = "extra_open_search_bar"
+        const val EXTRA_END_TRY_OUT = "extra_end_try_out"
+        private const val TRY_OUT_LISTED = 12
         const val EXTRA_SECTION_TITLE_RES = "extra_section_title_res"
         const val EXTRA_HIGHLIGHT_TITLE_RES = "extra_highlight_title_res"
         private const val SHOW_ROW = "show_row"

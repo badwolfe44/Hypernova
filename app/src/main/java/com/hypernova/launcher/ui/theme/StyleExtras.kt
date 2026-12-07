@@ -34,7 +34,10 @@ data class StyleExtras(
     // top), and the fast scroller on the left. Missing = 0, the right: as
     // the drawer always was.
     val drawerReach: Int = 0,
-    val scrollerLeft: Boolean = false
+    val scrollerLeft: Boolean = false,
+    // Icons' Notification text in labels (ui/NotificationLabels). Missing =
+    // off: labels are the apps' names, as always.
+    val notificationLabels: Boolean = false
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a

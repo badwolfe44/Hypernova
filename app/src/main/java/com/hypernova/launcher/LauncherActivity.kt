@@ -1149,7 +1149,8 @@ class LauncherActivity :
                     // return-home animation.
                     if (previous == badges) return@collect
                     val prefs = viewModel.state.value.prefs
-                    if (!prefs.badges) return@collect
+                    val labels = com.hypernova.launcher.ui.NotificationLabels.on(prefs)
+                    if (!prefs.badges && !labels) return@collect
                     val changed = BadgeDiff.changedKeys(previous?.counts.orEmpty(), badges.counts).toMutableSet()
                     // One chat read as another gets a message: the app's
                     // count is the same, its shortcuts' aren't (#388).
@@ -1157,7 +1158,8 @@ class LauncherActivity :
                         .mapTo(changed) { it.appKey }
                     // A new notification can change a Dynamic badge's
                     // picture without changing its count.
-                    if (BadgeStyle.effective(prefs) == BadgeStyle.DYNAMIC) {
+                    // And the label's text, when the labels show it.
+                    if (labels || BadgeStyle.effective(prefs) == BadgeStyle.DYNAMIC) {
                         changed += BadgeDiff.changedValues(previous?.faces.orEmpty(), badges.faces)
                         BadgeDiff.changedValues(previous?.shortcutFaces.orEmpty(), badges.shortcutFaces)
                             .mapTo(changed) { it.appKey }
@@ -1179,7 +1181,9 @@ class LauncherActivity :
             val pkg = item.packageName ?: return false
             // Per-app badge filter: an item excluded there never shows one,
             // so its count moving changes nothing on screen.
-            if (prefs.badgeApps.isNotEmpty() &&
+            // Notification text in labels follows every app.
+            if (prefs.badges && !com.hypernova.launcher.ui.NotificationLabels.on(prefs) &&
+                prefs.badgeApps.isNotEmpty() &&
                 "${item.userSerial}/$pkg/${item.className.orEmpty()}" !in prefs.badgeApps
             ) {
                 return false
@@ -6865,7 +6869,14 @@ class LauncherActivity :
         val icon = runCatching { ItemIconBinding.bind(view) }.getOrNull() ?: return
         if (icon.root.getTag(R.id.tag_item_id) != item.id) return
         icon.icon.setImageDrawable(itemIcon(item) { redrawItemIcon(icon, item) })
+        com.hypernova.launcher.ui.NotificationLabels.apply(
+            icon.label, item, viewModel.state.value.prefs, notificationUserHash(item)
+        )
     }
+
+    // The item's user as the notification listener keys it.
+    private fun notificationUserHash(item: LauncherItem): Int =
+        (viewModel.appCatalog().userForSerial(item.userSerial) ?: Process.myUserHandle()).hashCode()
 
     // The dock's views for these items redrawn in place; false when one of
     // them isn't found, for the caller to build the dock again.
@@ -6954,7 +6965,9 @@ class LauncherActivity :
             ?: override?.customLabel ?: item.label
         // A folder's Hide label leaves its line blank, the name kept for
         // screen readers below.
-        iconBinding.label.text = if (item.hideLabel) "" else displayLabel
+        com.hypernova.launcher.ui.NotificationLabels.bind(
+            iconBinding.label, if (item.hideLabel) "" else displayLabel, item, prefs, notificationUserHash(item)
+        )
         LabelStyler.apply(
             iconBinding.label, prefs, onWallpaper = true,
             context = if (inDock) com.hypernova.launcher.ui.LabelContext.DOCK

@@ -317,6 +317,9 @@
     <string name="all_tab_place_last">After the other tabs</string>
     <string name="tab_text_size">Tab text size</string>
     <string name="rename">Rename</string>
+    <string name="notification_labels">Notification text in labels</string>
+    <string name="notification_labels_summary">While an app on the home screen or dock has a notification, its label shows who it is from</string>
+    <string name="notification_labels_need_access">Labels can only show notifications with notification access</string>
     <string name="scroller_left">Fast scroller on the left</string>
     <string name="drawer_reach">List starts lower</string>
     <string name="drawer_reach_off">Off</string>

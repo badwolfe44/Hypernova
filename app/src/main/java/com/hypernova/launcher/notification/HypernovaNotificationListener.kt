@@ -156,6 +156,20 @@ class HypernovaNotificationListener : NotificationListenerService() {
         // the counts read just before going stale for good (B140).
         if (!connected) return
         refreshedAt = android.os.SystemClock.elapsedRealtime()
+        // Latest title/text per app for the popup menu's preview lines; kept
+        // small (as many per app as the menu can be set to show, #32) and
+        // rebuilt wholesale so removals never leak.
+        // The same notifications as the badge: the preview shows the content
+        // of an app "with a badge". Kept before the badge state, so a
+        // redraw it sets off reads these (Notification text in labels).
+        previews = badged
+            .groupBy(::appKey)
+            .mapValues { (_, group) ->
+                group.sortedByDescending { it.postTime }
+                    .mapNotNull(::previewOf)
+                    .take(PREVIEWS_PER_APP)
+            }
+            .filterValues { it.isNotEmpty() }
         // Counts and faces land together, so one redraw sees both.
         state.value = BadgeState(
             counts = BadgeCounting.counts(candidates),
@@ -168,19 +182,6 @@ class HypernovaNotificationListener : NotificationListenerService() {
                 .groupBy { BadgeTarget(appKey(it), it.notification.shortcutId) }
                 .mapValues { (_, group) -> faceOf(group.maxBy { it.postTime }) }
         )
-        // Latest title/text per app for the popup menu's preview lines; kept
-        // small (as many per app as the menu can be set to show, #32) and
-        // rebuilt wholesale so removals never leak.
-        // The same notifications as the badge: the preview shows the content
-        // of an app "with a badge".
-        previews = badged
-            .groupBy(::appKey)
-            .mapValues { (_, group) ->
-                group.sortedByDescending { it.postTime }
-                    .mapNotNull(::previewOf)
-                    .take(PREVIEWS_PER_APP)
-            }
-            .filterValues { it.isNotEmpty() }
     }
 
     private fun appKey(sbn: StatusBarNotification): String = "${sbn.user.hashCode()}/${sbn.packageName}"

@@ -1534,6 +1534,21 @@ class DrawerController(
         if (binding.drawerPager.currentItem != target) binding.drawerPager.setCurrentItem(target, false)
     }
 
+    // E-ink mode's volume keys: the drawer a screen on or back, at once (an
+    // e-paper screen can't follow a scroll). The paged style turns a page.
+    fun turnPage(forward: Boolean) {
+        val step = if (forward) 1 else -1
+        if (currentStyle == DrawerStyle.PAGED_GRID) {
+            val pager = binding.drawerPager
+            val last = (pager.adapter?.itemCount ?: 1) - 1
+            pager.setCurrentItem((pager.currentItem + step).coerceIn(0, last), false)
+            return
+        }
+        val recycler = binding.drawerRecycler
+        val screen = recycler.height - recycler.paddingTop - recycler.paddingBottom
+        if (screen > 0) recycler.scrollBy(0, step * screen * PAGE_TURN_PERCENT / 100)
+    }
+
     // The list's top, and the paged style's first page: its pages are a
     // pager of their own, which kept the page it was left on (#395).
     private fun scrollToStart() {
@@ -3785,6 +3800,8 @@ class DrawerController(
     private val context: Context get() = binding.root.context
 
     private companion object {
+        // A volume-key turn keeps a little of the last screen in view.
+        const val PAGE_TURN_PERCENT = 90
         // How far open the drawer is when the bars' icons turn to it.
         const val BARS_AT = 0.5f
         const val PERCENT = 100

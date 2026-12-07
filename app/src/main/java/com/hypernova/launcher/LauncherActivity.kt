@@ -1417,6 +1417,54 @@ class LauncherActivity :
         }
     }
 
+    // E-ink mode: the volume keys turn pages, as an e-reader's buttons do:
+    // down for the next home page (or the drawer a screen on), up for the
+    // last. Only while home or the drawer is all that shows; elsewhere, and
+    // with the mode off, they change the volume as ever.
+    private var volumeTurned = false
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val forward = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> true
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> false
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        if (!LauncherModes.eink(viewModel.state.value.prefs) || !turnPage(forward)) {
+            return super.onKeyDown(keyCode, event)
+        }
+        volumeTurned = true
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val volume = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
+        if (volume && volumeTurned) {
+            volumeTurned = false
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    // A page on or back, with no slide; false where there is nothing to turn.
+    private fun turnPage(forward: Boolean): Boolean {
+        if (!::drawer.isInitialized) return false
+        if (drawer.isVisible) {
+            if (drawer.isClosing || search.isOpen) return false
+            drawer.turnPage(forward)
+            return true
+        }
+        val homeClear = !search.isOpen && !feed.isOpen && !desktopPreviews.isShowing &&
+            activeFolderPopup == null && drag.activeItemPopup == null && homeMenuDialog == null &&
+            !(::editMode.isInitialized && editMode.isOpen)
+        // One page: nothing to turn, so the keys keep the volume.
+        if (!homeClear || workspaceAdapter.realPageCount <= 1) return false
+        val pager = binding.workspacePager
+        val last = (pager.adapter?.itemCount ?: 1) - 1
+        pager.setCurrentItem((pager.currentItem + if (forward) 1 else -1).coerceIn(0, last), false)
+        return true
+    }
+
     override fun onStart() {
         super.onStart()
         // Started without a recreate: the saved place's rewrite is not needed.

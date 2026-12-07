@@ -4464,7 +4464,10 @@ class LauncherActivity :
             return
         }
         val style = prefs.launchAnimation
-        val snapshot = if (style == LaunchAnimation.CIRCLE || style == LaunchAnimation.ADAPTIVE_ICON) {
+        // An icon sized but waiting on a layout pass (a Mosaic card's corner
+        // icon, just rebound) can't be drawn yet: it opens with the plain
+        // zoom from its bounds instead.
+        val snapshot = if (anchor.isLaidOut && (style == LaunchAnimation.CIRCLE || style == LaunchAnimation.ADAPTIVE_ICON)) {
             runLogged("draw launch icon") { anchor.drawToBitmap() }.getOrNull()
         } else {
             null

@@ -113,6 +113,9 @@ object SettingsCatalogue {
         val editThemeLocation: () -> Unit = {},
         val showLicense: () -> Unit = {},
         val showForkCredits: () -> Unit = {},
+        // Modes' Try-out mode (data/TryOut): kept beside the settings.
+        val tryOutActive: () -> Boolean = { false },
+        val setTryOut: (Boolean) -> Unit = {},
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
         val editHomeButton: () -> Unit = {},
@@ -811,7 +814,7 @@ object SettingsCatalogue {
                 }.nested(),
                 rows.choice(
                     R.string.wallpaper_scroll, com.hypernova.launcher.ui.WallpaperScrollMode.entries,
-                    { com.hypernova.launcher.ui.WallpaperScrollMode.fromPrefs(it) }, { EnumLabels.of(it) }
+                    { com.hypernova.launcher.ui.WallpaperScrollMode.stored(it) }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.wallpaperScrollMode, it.name) },
                 // Left out, not hidden, where the phone blocks the zoom call:
                 // that never changes, so search shouldn't find it either.
@@ -967,7 +970,8 @@ object SettingsCatalogue {
                     .blockedWhen(lowSpecHolds),
                 rows.choice(
                     R.string.press_effect, com.hypernova.launcher.ui.PressEffect.entries,
-                    { com.hypernova.launcher.ui.IconPress.of(it) },
+                    // As chosen: E-ink mode's none is drawn, not stored.
+                    { com.hypernova.launcher.ui.LauncherModes.extras(it).pressEffect },
                     {
                         when (it) {
                             com.hypernova.launcher.ui.PressEffect.RIPPLE -> R.string.press_effect_ripple
@@ -3280,7 +3284,7 @@ object SettingsCatalogue {
             )
         ),
         problemsSection(context, actions),
-        modesSection(context, viewModel),
+        modesSection(context, viewModel, actions),
         // Labs: switches for unusual setups and icon theme makers.
         SettingsSection(
             R.string.labs,
@@ -3486,7 +3490,7 @@ object SettingsCatalogue {
     // override other settings while they are on, without changing them.
     // Kept in the style settings' extras (StyleExtras), as LauncherPrefs has
     // no room left.
-    private fun modesSection(context: Context, viewModel: LauncherViewModel): SettingsSection {
+    private fun modesSection(context: Context, viewModel: LauncherViewModel, actions: Actions): SettingsSection {
         val setExtras = { change: (com.hypernova.launcher.ui.theme.StyleExtras) -> com.hypernova.launcher.ui.theme.StyleExtras ->
             viewModel.set(
                 Pref.styleConfig,
@@ -3503,6 +3507,12 @@ object SettingsCatalogue {
                     titleText = context.getString(R.string.modes_note),
                     look = SettingItem.RowLook(end = 0, tappable = false, status = true)
                 ),
+                SettingItem.Toggle(
+                    R.string.try_out_mode,
+                    get = { actions.tryOutActive() },
+                    set = actions.setTryOut,
+                    subtitle = R.string.try_out_mode_summary
+                ).keptOutside(false).searchableBy(R.string.try_out_mode_keywords),
                 SettingItem.Toggle(
                     R.string.low_spec_mode,
                     get = { com.hypernova.launcher.ui.LauncherModes.lowSpec(it) },

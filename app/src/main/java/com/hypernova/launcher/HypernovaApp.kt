@@ -29,6 +29,21 @@ class HypernovaApp : Application() {
         // Require unlock to show hidden apps (#117): an unlock lasts until
         // the launcher goes to the background.
         com.hypernova.launcher.ui.HiddenAppsGate.install(this)
+        showTryOut()
+    }
+
+    // Try-out mode's notification follows the mode: up while it is on (put
+    // back when the process starts again), gone as it ends.
+    private fun showTryOut() {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).launch {
+            appGraph.tryOut.flow.collect { startedAt ->
+                if (startedAt != null) {
+                    com.hypernova.launcher.notification.TryOutNotification.post(this@HypernovaApp, startedAt)
+                } else {
+                    com.hypernova.launcher.notification.TryOutNotification.cancel(this@HypernovaApp)
+                }
+            }
+        }
     }
 
     // In the background with memory short: let the icons go (AppCatalog

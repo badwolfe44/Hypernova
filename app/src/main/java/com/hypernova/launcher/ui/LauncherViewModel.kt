@@ -1,6 +1,7 @@
 package com.hypernova.launcher.ui
 
 import android.app.Application
+import com.hypernova.launcher.appGraph
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -2988,6 +2989,38 @@ class LauncherViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             com.hypernova.launcher.data.ShortcutPins.repin(getApplication(), items)
         }
+    }
+
+    // Settings > Modes > Try-out mode (TryOut). On: the settings and layout
+    // now, kept to go back to.
+    private val tryOut get() = getApplication<Application>().appGraph.tryOut
+
+    suspend fun startTryOut() = tryOut.start(repository.exportBackup())
+
+    // The settings Try-out mode started from; null when it is off.
+    suspend fun tryOutBaseline(): LauncherPrefs? = tryOut.snapshot()?.let(repository::backupPrefs)
+
+    // Off. Going back restores the settings from then, the way an automatic
+    // backup's Settings only does, with an automatic backup of these first,
+    // so going back can itself be undone. Where the grid size changed
+    // meanwhile the layout comes back too: it was laid out on that grid.
+    // Keeping them just forgets the record.
+    suspend fun endTryOut(goBack: Boolean): LauncherRepository.ImportResult? {
+        if (!goBack) {
+            tryOut.clear()
+            return null
+        }
+        val raw = checkNotNull(tryOut.snapshot()) { "the settings from before are gone" }
+        val before = checkNotNull(repository.backupPrefs(raw)) { "the settings from before can't be read" }
+        val now = preferences.snapshot()
+        val parts = if (com.hypernova.launcher.data.RestoreParts.withGrid(now, before) == now) {
+            com.hypernova.launcher.data.RestoreParts.SETTINGS
+        } else {
+            com.hypernova.launcher.data.RestoreParts.BOTH
+        }
+        val result = importBackup(raw, parts)
+        tryOut.clear()
+        return result
     }
 
     // The prefs for the snapshot come from the store: onboarding can import

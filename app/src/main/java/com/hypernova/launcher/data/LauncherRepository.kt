@@ -1493,6 +1493,12 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
+    // A backup's settings, or null for text that isn't one: Try-out mode's
+    // record of the settings it started from (TryOut).
+    fun backupPrefs(raw: String): LauncherPrefs? = runCatching {
+        json.decodeFromString<BackupPayload>(LegacyBrand.adopt(raw, context.packageName)).prefs
+    }.getOrNull()
+
     // currentPrefs are the prefs being replaced, which keep what the parts
     // chosen leave out (#110). The snapshot taken first reads the store.
     suspend fun importBackup(

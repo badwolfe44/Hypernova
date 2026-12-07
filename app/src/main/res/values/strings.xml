@@ -136,6 +136,15 @@
     </plurals>
     <string name="backup_export_failed">Export failed: %1$s</string>
     <string name="backup_import_failed">Import failed: %1$s</string>
+    <!-- Each reason ends "Import failed: %1$s", so no capital and no full stop. -->
+    <string name="import_not_a_backup">not a launcher backup</string>
+    <string name="import_nothing_to_bring">nothing in the backup to bring over</string>
+    <string name="import_cant_open">can\'t open the file; a copy of it in Downloads may open</string>
+    <string name="import_no_layout">no home screen layout in the file</string>
+    <string name="import_too_many_files">too many files in the backup</string>
+    <string name="import_too_big">the file is too big for a backup</string>
+    <!-- Ends any "... failed: %1$s" message the phone gives no reason for. -->
+    <string name="failure_unknown">unknown</string>
     <string name="shortcut_failed">Unable to launch shortcut</string>
     <string name="shortcut_gone">This shortcut no longer exists. Add it again from %1$s.</string>
     <string name="unable_to_launch">Unable to launch %1$s</string>

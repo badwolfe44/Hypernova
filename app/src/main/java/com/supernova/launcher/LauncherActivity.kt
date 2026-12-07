@@ -46,6 +46,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.supernova.launcher.ui.ShortcutItem
 import com.supernova.launcher.ui.dp
+import com.supernova.launcher.ui.reason
 import com.supernova.launcher.ui.showTracked
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -633,7 +634,7 @@ class LauncherActivity :
             }.onFailure {
                 Toast.makeText(
                     this@LauncherActivity,
-                    getString(R.string.export_png_failed, it.message ?: "unknown"),
+                    getString(R.string.export_png_failed, it.reason(this@LauncherActivity)),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -5479,7 +5480,7 @@ class LauncherActivity :
         // An app in two of its folders counts once.
         val apps = movable.distinctBy(FolderToDrawer::memberKey).size
         val stays = members.size - movable.size
-        val name = FolderToDrawer.groupName(folder.label)
+        val name = FolderToDrawer.groupName(folder.label, getString(R.string.folder))
         val view = DialogMoveToDrawerBinding.inflate(layoutInflater)
         val iconSize = resources.getDimensionPixelSize(R.dimen.move_folder_icon)
         val icon = itemIcons.folderPreviewDrawable(folder)?.apply { setBounds(0, 0, iconSize, iconSize) }

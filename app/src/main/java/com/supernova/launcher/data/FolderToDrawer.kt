@@ -8,8 +8,6 @@ package com.supernova.launcher.data
 // home screen, in its own folder while two or more are left, else in that
 // folder's place.
 object FolderToDrawer {
-    private const val FALLBACK_NAME = "Folder"
-
     // The items a drawer group can hold as apps: launchable apps, keyed as
     // the drawer keys them ("serial/package/class").
     fun movable(items: List<LauncherItem>): List<LauncherItem> =
@@ -18,8 +16,9 @@ object FolderToDrawer {
     fun memberKey(item: LauncherItem): String = "${item.userSerial}/${item.packageName}/${item.className}"
 
     // The group's name: the folder's own, never blank and never a '|' (the
-    // storage separator). Another group may have it too.
-    fun groupName(label: String): String = label.trim().replace('|', '/').ifEmpty { FALLBACK_NAME }
+    // storage separator); an unnamed folder's is [unnamed], the word for a
+    // folder in strings.xml. Another group may have it too.
+    fun groupName(label: String, unnamed: String): String = label.trim().replace('|', '/').ifEmpty { unnamed }
 
     // The whole move on the home screen's side: its layout afterwards, the
     // groups for the drawer, and what its Undo needs. Null when the folder is
@@ -28,11 +27,12 @@ object FolderToDrawer {
         current: LauncherModel,
         folderId: String,
         target: DrawerTarget,
-        newId: () -> String
+        newId: () -> String,
+        unnamed: String
     ): MovedFolder? {
         val type = if (target == DrawerTarget.OwnTab) DrawerGroupType.TAB else DrawerGroupType.FOLDER
         val groups = current.items.firstOrNull { it.id == folderId && it.itemType == ItemType.FOLDER }
-            ?.let { Groups(current.items, newId).of(it, type) }
+            ?.let { Groups(current.items, newId, unnamed).of(it, type) }
         if (groups.isNullOrEmpty()) return null
         val after = homeAfterMove(current, folderId)
         val kept = after.items.associateBy { it.id }
@@ -47,7 +47,8 @@ object FolderToDrawer {
 
     private class Groups(
         private val items: List<LauncherItem>,
-        private val newId: () -> String
+        private val newId: () -> String,
+        private val unnamed: String
     ) {
         // The folder as a group, then the folders inside it as drawer
         // folders. A folder with no app at any level makes no group, as the
@@ -71,7 +72,7 @@ object FolderToDrawer {
             val asFolder = type == DrawerGroupType.FOLDER
             val packIcon = asFolder && folder.customIconPack != null && folder.customIconName != null
             return DrawerGroup(
-                name = groupName(folder.label),
+                name = groupName(folder.label, unnamed),
                 members = keys,
                 type = type,
                 // As New tab and New folder start: the apps leave the main list.

@@ -64,6 +64,7 @@ import com.supernova.launcher.ui.LauncherViewModel
 import com.supernova.launcher.ui.Steppers
 import com.supernova.launcher.ui.dp
 import com.supernova.launcher.ui.followLauncherAnimations
+import com.supernova.launcher.ui.reason
 import com.supernova.launcher.ui.settings.ChangedSettings
 import com.supernova.launcher.ui.settings.scheduledExportValue
 import com.supernova.launcher.ui.settings.wallpaperRotationValue
@@ -412,7 +413,7 @@ class SettingsActivity : AppCompatActivity() {
             }.onFailure {
                 Toast.makeText(
                     this@SettingsActivity,
-                    getString(R.string.labs_export_icons_failed, it.message ?: "unknown"),
+                    getString(R.string.labs_export_icons_failed, it.reason(this@SettingsActivity)),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -3062,7 +3063,7 @@ class SettingsActivity : AppCompatActivity() {
                 .onFailure {
                     Toast.makeText(
                         this@SettingsActivity,
-                        getString(R.string.home_profiles_failed, it.message ?: "unknown"),
+                        getString(R.string.home_profiles_failed, it.reason(this@SettingsActivity)),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -3172,7 +3173,7 @@ class SettingsActivity : AppCompatActivity() {
                         .onFailure {
                             Toast.makeText(
                                 this@SettingsActivity,
-                                getString(R.string.backup_import_failed, it.message ?: "unknown"),
+                                getString(R.string.backup_import_failed, it.reason(this@SettingsActivity)),
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -3197,7 +3198,7 @@ class SettingsActivity : AppCompatActivity() {
             }.onFailure {
                 Toast.makeText(
                     this@SettingsActivity,
-                    getString(R.string.backup_export_failed, it.message ?: "unknown"),
+                    getString(R.string.backup_export_failed, it.reason(this@SettingsActivity)),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -3242,7 +3243,7 @@ class SettingsActivity : AppCompatActivity() {
             }.onFailure {
                 Toast.makeText(
                     this@SettingsActivity,
-                    getString(R.string.backup_export_failed, it.message ?: "unknown"),
+                    getString(R.string.backup_export_failed, it.reason(this@SettingsActivity)),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -3307,7 +3308,7 @@ class SettingsActivity : AppCompatActivity() {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(send, getString(R.string.crash_log_share)))
         }.onFailure {
-            Toast.makeText(this, getString(R.string.crash_log_share_failed, it.message ?: "unknown"), Toast.LENGTH_LONG)
+            Toast.makeText(this, getString(R.string.crash_log_share_failed, it.reason(this)), Toast.LENGTH_LONG)
                 .show()
         }
     }
@@ -3895,7 +3896,7 @@ class SettingsActivity : AppCompatActivity() {
                         .onFailure {
                             Toast.makeText(
                                 this@SettingsActivity,
-                                getString(R.string.reset_failed, it.message ?: "unknown"),
+                                getString(R.string.reset_failed, it.reason(this@SettingsActivity)),
                                 Toast.LENGTH_LONG
                             ).show()
                         }

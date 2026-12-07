@@ -1774,6 +1774,7 @@
     <string name="action_guest_mode">Start guest mode</string>
     <string name="action_screenshot">Take screenshot</string>
     <string name="action_power_menu">Power menu</string>
+    <string name="action_refused">This phone does not allow that action</string>
     <string name="action_split_screen">Split screen</string>
     <!-- An app icon's swipe action (#129): the app's widget pops up over the icon. -->
     <string name="action_show_widget">Show widget</string>

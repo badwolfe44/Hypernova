@@ -147,7 +147,8 @@ class FeedController(
             onLaunchApp = { app, view -> host.launchApp(app, view) },
             appIcon = { app ->
                 GreyIcons.of(
-                    viewModel.appCatalog().cachedIcon(app), app.userSerial in viewModel.state.value.pausedWorkProfiles
+                    viewModel.appCatalog().cachedIcon(app),
+                    viewModel.state.value.pausedApps.isPaused(app.userSerial, app.packageName)
                 )
             },
             onFeedSettings = { host.openFeedSettings() },
@@ -572,7 +573,7 @@ class FeedController(
             }
             launch {
                 // The app rows show what the apps are now: an app hidden,
-                // renamed or uninstalled, work apps paused, or the icons
+                // renamed or uninstalled, apps paused or suspended, or the icons
                 // redrawn while the pane is open (from Settings on top, the
                 // shade) reach the Frequently used apps row, the Games card
                 // and the shortcut pills without closing it; a shortcut told
@@ -581,7 +582,7 @@ class FeedController(
                     old.apps === new.apps && old.prefs.hiddenApps == new.prefs.hiddenApps &&
                         old.prefs.frequentShortcutsHidden == new.prefs.frequentShortcutsHidden &&
                         old.model.appOverrides == new.model.appOverrides &&
-                        old.pausedWorkProfiles == new.pausedWorkProfiles &&
+                        old.pausedApps == new.pausedApps &&
                         old.iconGeneration == new.iconGeneration
                 }.drop(1).collect {
                     val prefs = it.prefs

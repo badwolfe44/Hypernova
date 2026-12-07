@@ -43,6 +43,13 @@ class PackageBroadcastsTest {
     }
 
     @Test
+    fun suspensionsNeedNoPackage() {
+        // These name their apps in an extra, never in the data.
+        assertEquals(AppChange.Suspension, change(Intent.ACTION_PACKAGES_SUSPENDED, packageName = null))
+        assertEquals(AppChange.Suspension, change(Intent.ACTION_PACKAGES_UNSUSPENDED, packageName = null))
+    }
+
+    @Test
     fun anythingElseIsLeftAlone() {
         assertNull(change(Intent.ACTION_PACKAGE_ADDED, packageName = null))
         assertNull(change(Intent.ACTION_PACKAGE_RESTARTED))

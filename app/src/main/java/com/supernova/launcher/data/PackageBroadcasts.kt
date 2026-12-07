@@ -32,13 +32,21 @@ class PackageBroadcasts(
             }
         }
         receiver = created
-        val filter = IntentFilter().apply {
+        val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         }
-        ContextCompat.registerReceiver(context, created, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // These name their apps in an extra, so a filter with a data scheme
+        // would never match them.
+        val suspensions = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGES_SUSPENDED)
+            addAction(Intent.ACTION_PACKAGES_UNSUSPENDED)
+        }
+        listOf(packages, suspensions).forEach { filter ->
+            ContextCompat.registerReceiver(context, created, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
     }
 
     fun unregister() {
@@ -60,8 +68,19 @@ class PackageBroadcasts(
             replacing: Boolean,
             archival: Boolean,
             serial: Long
+        ): AppChange? = when (action) {
+            // Apps suspended or let go again: only their icons' look changes.
+            Intent.ACTION_PACKAGES_SUSPENDED, Intent.ACTION_PACKAGES_UNSUSPENDED -> AppChange.Suspension
+            else -> packageName?.let { packageChange(action, it, replacing, archival, serial) }
+        }
+
+        private fun packageChange(
+            action: String?,
+            packageName: String,
+            replacing: Boolean,
+            archival: Boolean,
+            serial: Long
         ): AppChange? {
-            if (packageName == null) return null
             val updated = AppChange.Updated(serial, listOf(packageName))
             return when (action) {
                 Intent.ACTION_PACKAGE_ADDED -> if (replacing) updated else AppChange.Added(packageName, serial)

@@ -42,6 +42,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPreferences
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.PausedApps
 import com.supernova.launcher.data.Placeholders
 import com.supernova.launcher.data.Pref
 import com.supernova.launcher.data.PrefSpec
@@ -106,7 +107,7 @@ class LauncherViewModel(
 
     private val appsFlow = MutableStateFlow(emptyList<LaunchableApp>())
     private val privateSpaceFlow = MutableStateFlow<PrivateSpace?>(null)
-    private val pausedWorkFlow = MutableStateFlow(emptySet<Long>())
+    private val pausedAppsFlow = MutableStateFlow(PausedApps())
     private val currentPageFlow = MutableStateFlow(0)
     // Launch counts for most-used sort; device-local, collected eagerly.
     private var launchCounts: Map<String, Int> = emptyMap()
@@ -162,16 +163,16 @@ class LauncherViewModel(
         preferences.flow
             .onEach { CustomLabelFont.warm(application, LabelConfig.decode(it.labelConfig).customFont) }
             .flowOn(Dispatchers.IO),
-        combine(appsFlow, privateSpaceFlow, pausedWorkFlow, ::Triple),
+        combine(appsFlow, privateSpaceFlow, pausedAppsFlow, ::Triple),
         currentPageFlow,
         iconGeneration
-    ) { model, prefs, (apps, privateSpace, pausedWork), page, generation ->
+    ) { model, prefs, (apps, privateSpace, pausedApps), page, generation ->
         LauncherUiState(
             model = model,
             prefs = prefs,
             apps = apps,
             privateSpace = privateSpace,
-            pausedWorkProfiles = pausedWork,
+            pausedApps = pausedApps,
             currentPage = page,
             iconGeneration = generation,
             loaded = true,
@@ -517,6 +518,8 @@ class LauncherViewModel(
                         requestRefresh(immediate = false)
                     }
                 }
+                // Only how its icons look: the rescan above finds it.
+                AppChange.Suspension -> Unit
             }
         }
         catalog.registerAppChangeListener(appChangeListener)
@@ -632,7 +635,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
-        pausedWorkFlow.value = catalog.pausedWorkProfiles()
+        pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         viewModelScope.launch(Dispatchers.IO) { forgetUnkeptUsage() }
         // Before the list is saved: a layout restored to this phone is told
@@ -921,7 +924,7 @@ class LauncherViewModel(
         val apps = catalog.listLaunchableApps()
         repository.followApps(appsFlow.value, apps, ::mainActivityOf)
         privateSpaceFlow.value = catalog.privateSpace()
-        pausedWorkFlow.value = catalog.pausedWorkProfiles()
+        pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
         pruneUninstalled(apps)
         appListCache.save(apps)

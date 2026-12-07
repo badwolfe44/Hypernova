@@ -24,6 +24,9 @@ sealed interface AppChange {
     data class Removed(val packageName: String, val userSerial: Long) : AppChange
     data class Added(val packageName: String, val userSerial: Long) : AppChange
     data class Updated(val userSerial: Long, val packageNames: List<String> = emptyList()) : AppChange
+    // Apps suspended or let go again (upstream #402): only how their icons
+    // look changes, which the rescan every change asks for finds.
+    data object Suspension : AppChange
 }
 
 class AppCatalog(
@@ -1131,6 +1134,10 @@ class AppCatalog(
     fun setPrivateSpaceLocked(locked: Boolean): Boolean = profiles.setPrivateSpaceLocked(locked)
 
     fun pausedWorkProfiles(): Set<Long> = profiles.pausedWorkProfiles()
+
+    // The paused work profiles and the suspended apps, as the last
+    // listLaunchableApps found them.
+    fun pausedApps(): PausedApps = PausedApps.of(profiles.pausedWorkProfiles(), activityInfoByKey)
 
     fun setWorkPaused(paused: Boolean) = profiles.setWorkPaused(paused)
 

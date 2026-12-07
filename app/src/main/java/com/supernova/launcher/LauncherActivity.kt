@@ -78,6 +78,7 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.launchFollowing
 import com.supernova.launcher.data.isLargeIcon
 import com.supernova.launcher.data.LauncherRepository
+import com.supernova.launcher.data.SystemApps
 import com.supernova.launcher.data.WorkspaceGeometry
 import com.supernova.launcher.databinding.ActivityLauncherBinding
 import com.supernova.launcher.databinding.DialogMoveToDrawerBinding
@@ -2917,19 +2918,24 @@ class LauncherActivity :
                             last.model.appOverrides != state.model.appOverrides)
                     ) {
                         search.refresh()
-                    } else if (last != null && (last.pausedWorkProfiles != state.pausedWorkProfiles ||
+                    } else if (last != null && (last.pausedApps != state.pausedApps ||
                             last.iconGeneration != state.iconGeneration)
                     ) {
-                        // Work apps pausing or turning back on greys or
-                        // restores their icons in the results, as do
-                        // icons drawn anew: Greyscale icons' hours starting
-                        // or ending while results show (#121), say.
+                        // Apps pausing (work apps) or being suspended, or
+                        // turning back on, greys or restores their icons in
+                        // the results, as do icons drawn anew: Greyscale
+                        // icons' hours starting or ending while results
+                        // show (#121), say.
                         search.refresh()
                     }
                     // An open folder card's icons bind again with the rest:
                     // the card stays open as Greyscale icons' hours start or
                     // end (#121), and turns grey or back with the home screen.
-                    if (last != null && last.iconGeneration != state.iconGeneration) {
+                    // And as an app is suspended or let go again, which the
+                    // card would otherwise only show once closed.
+                    if (last != null && (last.iconGeneration != state.iconGeneration ||
+                            last.pausedApps != state.pausedApps)
+                    ) {
                         activeFolderAdapter?.refreshIcons()
                     }
                     // A new page count or looping gives the pager's position
@@ -4785,8 +4791,17 @@ class LauncherActivity :
             viewModel.appCatalog().openAppInfo(app.packageName, app.className, app.userSerial)
         }
         if (PopupExtraRow.UNINSTALL in extras) {
-            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall) {
-                startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
+            // A system app can't go: its row shows greyed, and a tap says why
+            // (upstream #402). Asked in the app's own profile (B34).
+            val catalog = viewModel.appCatalog()
+            val user = catalog.userForSerial(app.userSerial) ?: Process.myUserHandle()
+            val system = SystemApps.isSystem(this, app.packageName, user) == true
+            menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall, dimmed = system) {
+                if (system) {
+                    Toast.makeText(this, R.string.uninstall_system_app, Toast.LENGTH_SHORT).show()
+                } else {
+                    startActivity(catalog.uninstallIntent(app.packageName, app.userSerial))
+                }
             }
         }
         menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {

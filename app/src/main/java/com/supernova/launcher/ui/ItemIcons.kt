@@ -44,9 +44,10 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
     fun withBadge(icon: Drawable?, item: LauncherItem): Drawable? =
         withBadge(icon, item.packageName, item.className, item.userSerial, item.shortcutId, item.placeholder)
 
-    // The badge, over the icon greyed first when its work profile is paused
-    // or it is a placeholder (PausedIcon), or Greyscale icons is on
-    // (GreyIcons): every caller (home, dock, drawer, folders) gets both.
+    // The badge, over the icon greyed first when the app is paused (its work
+    // profile paused, or it suspended) or it is a placeholder (PausedIcon),
+    // or Greyscale icons is on (GreyIcons): every caller (home, dock,
+    // drawer, folders) gets both.
     // The badge keeps its colour.
     fun withBadge(
         icon: Drawable?,
@@ -56,7 +57,9 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         shortcutId: String? = null,
         placeholder: Boolean = false
     ): Drawable? {
-        val shown = GreyIcons.of(icon, placeholder || userSerial in viewModel.state.value.pausedWorkProfiles)
+        val shown = GreyIcons.of(
+            icon, placeholder || viewModel.state.value.pausedApps.isPaused(userSerial, packageName)
+        )
         val prefs = viewModel.state.value.prefs
         val badges = SupernovaNotificationListener.badgeState.value
         val target = packageName
@@ -267,7 +270,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
         // folder of its own order (#76) shows them in.
         val key = "${group.hashCode()}|${group.members.toList().hashCode()}|${members.hashCode()}|$nested|" +
             "${state.iconGeneration}|" +
-            "${state.prefs.hashCode()}|${state.pausedWorkProfiles.hashCode()}|" +
+            "${state.prefs.hashCode()}|${state.pausedApps.hashCode()}|" +
             "${viewModel.drawerGroups().hashCode()}|${folderLook.surface}|${folderLook.accent}"
         drawerFolderIcons.get(key)?.let { return it }
         val late = onLate?.let { LateIcons() }
@@ -299,7 +302,7 @@ class ItemIcons(private val context: Context, private val viewModel: LauncherVie
                             } else {
                                 cachedOrLater(pick.app, late = late) ?: emptySlot()
                             },
-                            viewModel.state.value, pick.app.userSerial
+                            viewModel.state.value, pick.app.userSerial, pick.app.packageName
                         )
                         is GroupPick.Folder ->
                             drawerFolderIcon(pick.group, viewModel.drawerFolderApps(pick.group), false, late)

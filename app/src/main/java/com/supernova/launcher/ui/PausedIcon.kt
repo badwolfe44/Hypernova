@@ -9,32 +9,32 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import com.supernova.launcher.data.LauncherItem
 
-// A paused work app's icon: grey, lifted halfway to white and a little see
-// through, the way the system launcher shows apps it can't open until work
-// apps are turned back on. Drawn through a layer, so it works on any icon
-// (adaptive, pack, folder plate, monogram) without touching the shared,
-// cached drawable underneath.
+// A paused app's icon (PausedApps: a paused work app, or a suspended one):
+// grey, lifted halfway to white and a little see through, the way the system
+// launcher shows apps it can't open until they are turned back on. Drawn
+// through a layer, so it works on any icon (adaptive, pack, folder plate,
+// monogram) without touching the shared, cached drawable underneath.
 object PausedIcon {
 
     fun of(icon: Drawable?, paused: Boolean): Drawable? =
         if (icon == null || !paused) icon else PausedIconDrawable(icon)
 
-    fun of(icon: Drawable?, state: LauncherUiState, userSerial: Long): Drawable? =
-        of(icon, userSerial in state.pausedWorkProfiles)
+    fun of(icon: Drawable?, state: LauncherUiState, userSerial: Long, packageName: String?): Drawable? =
+        of(icon, state.pausedApps.isPaused(userSerial, packageName))
 
     // A home, dock or folder item's: a placeholder (#103), whose app is not
     // installed yet, is greyed the same way.
     fun of(icon: Drawable?, state: LauncherUiState, item: LauncherItem): Drawable? =
-        of(icon, item.placeholder || item.userSerial in state.pausedWorkProfiles)
+        of(icon, item.placeholder || isPaused(state, item))
+
+    private fun isPaused(state: LauncherUiState, item: LauncherItem): Boolean =
+        state.pausedApps.isPaused(item.userSerial, item.packageName)
 
     // An item's part of a bind signature (home pages, the dock): pausing or
-    // turning work apps back on changes only how their icons look.
-    fun mark(state: LauncherUiState, userSerial: Long): String =
-        if (userSerial in state.pausedWorkProfiles) ":paused" else ""
-
-    // As above, and a placeholder coming alive (#103) too.
+    // turning an app back on changes only how its icons look, as does a
+    // placeholder coming alive (#103).
     fun mark(state: LauncherUiState, item: LauncherItem): String =
-        mark(state, item.userSerial) + if (item.placeholder) ":placeholder" else ""
+        (if (isPaused(state, item)) ":paused" else "") + if (item.placeholder) ":placeholder" else ""
 
     // Grey first, then each channel halfway to white, then the alpha.
     internal fun matrix(): ColorMatrix {

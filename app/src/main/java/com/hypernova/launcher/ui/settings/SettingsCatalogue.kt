@@ -3125,6 +3125,12 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.about_source_url).removePrefix("https://") },
                     onClick = { AboutLinks.open(context, context.getString(R.string.about_source_url)) }
                 ),
+                // The project Hypernova is based on, credited with a link.
+                SettingItem.Row(
+                    R.string.about_based_on,
+                    subtitle = { context.getString(R.string.about_based_on_summary) },
+                    onClick = { AboutLinks.open(context, context.getString(R.string.about_based_on_url)) }
+                ).describedBy(R.string.about_based_on_summary),
                 SettingItem.Row(
                     R.string.about_privacy,
                     subtitle = { context.getString(R.string.about_privacy_summary) },

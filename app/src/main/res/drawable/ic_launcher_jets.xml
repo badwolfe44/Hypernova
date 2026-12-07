@@ -4,7 +4,7 @@
      behind them at the top and in front at the bottom, on a navy sky with a
      cyan glow. The white core holds the home, with a chimney and an arched
      door, in the sky's colour so it reads as cut out. The background is
-     @color/launcherIconJetsBackground. -->
+     @color/launcherIconBackground. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"

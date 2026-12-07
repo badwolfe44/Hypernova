@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Launcher-action icon for Switch home profile (#132), built as the other
-     action icons are: the icon paper behind a glyph of two home screens, one
+     action icons are: the icon navy behind a glyph of two home screens, one
      behind the other, painted blue with its top half laid over in red. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
@@ -18,12 +18,12 @@
                     android:translateX="27"
                     android:translateY="27">
                     <path
-                        android:fillColor="#3F72AF"
+                        android:fillColor="#3D8BFF"
                         android:pathData="M9,3h11v14h-11z M4,7h3v12h9v2h-12z" />
                     <group>
                         <clip-path android:pathData="M0,0H24V12H0Z" />
                         <path
-                            android:fillColor="#D4574B"
+                            android:fillColor="#FF4D3A"
                             android:pathData="M9,3h11v14h-11z M4,7h3v12h9v2h-12z" />
                     </group>
                 </group>

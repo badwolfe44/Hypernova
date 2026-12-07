@@ -76,10 +76,8 @@
     <color name="onAccentCustom">#FFFFFFFF</color>
     <!-- A hairline around unfocused text fields; reads on both surfaces. -->
     <color name="textInputStroke">#4D808080</color>
-    <!-- Settings' icon background, the logo's warm paper. -->
-    <color name="launcherIconBackground">#F4F0E9</color>
-    <!-- The app icon's background, the navy sky behind its beams. -->
-    <color name="launcherIconJetsBackground">#0B1020</color>
+    <!-- The app icons' background, the navy sky behind the logo's beams. -->
+    <color name="launcherIconBackground">#0B1020</color>
     <!-- First run: the page (the wallpaper shows only in the preview), its
          text, the progress segments' track, and the summaries. -->
     <color name="onboardingBackground">#0E1014</color>

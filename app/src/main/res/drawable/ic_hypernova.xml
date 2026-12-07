@@ -1,24 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What an icon shows until its real one has loaded: the app icon's
+     design on its navy square, filling the box (it isn't masked to the
+     launcher icon's 72dp). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#F4F0E9" android:pathData="M0,0h108v108h-108z" />
+    <path android:fillColor="@color/launcherIconBackground" android:pathData="M0,0h108v108h-108z" />
+    <path android:pathData="M17.28,54 A36.72,36.72 0 1,1 90.72,54 A36.72,36.72 0 1,1 17.28,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="36.72"
+                android:type="radial">
+                <item android:color="#F2FFFFFF" android:offset="0" />
+                <item android:color="#739BE7FF" android:offset="0.4" />
+                <item android:color="#0022D3EE" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <group
-        android:pivotX="60"
-        android:pivotY="60"
-        android:scaleX="0.8365"
-        android:scaleY="0.8365"
-        android:translateX="-6"
-        android:translateY="-6">
+        android:scaleX="1.08"
+        android:scaleY="1.08"
+        android:translateX="0"
+        android:translateY="0">
+        <group
+            android:pivotX="50"
+            android:pivotY="50"
+            android:rotation="-20">
+            <path
+                android:pathData="M10,50 A40,10 0 0,1 90,50"
+                android:strokeAlpha="0.55"
+                android:strokeColor="#22D3EE"
+                android:strokeLineCap="round"
+                android:strokeWidth="3.5" />
+            <path
+                android:fillColor="#FF4D3A"
+                android:pathData="M43,47 L50,-4 L57,47 Z" />
+            <path
+                android:fillColor="#3D8BFF"
+                android:pathData="M43,53 L50,104 L57,53 Z" />
+            <path
+                android:fillAlpha="0.8"
+                android:fillColor="#FFFFFF"
+                android:pathData="M48.8,46 L50,4 L51.2,46 Z" />
+            <path
+                android:fillAlpha="0.8"
+                android:fillColor="#FFFFFF"
+                android:pathData="M48.8,54 L50,96 L51.2,54 Z" />
+            <path
+                android:pathData="M90,50 A40,10 0 0,1 10,50"
+                android:strokeColor="#22D3EE"
+                android:strokeLineCap="round"
+                android:strokeWidth="3.5" />
+        </group>
         <path
-            android:fillColor="#3F72AF"
-            android:pathData="M8,60Q54,54 60,8Q66,54 112,60Q66,66 60,112Q54,66 8,60Z" />
+            android:fillColor="#FFFFFF"
+            android:pathData="M36.5,50 A13.5,13.5 0 1,1 63.5,50 A13.5,13.5 0 1,1 36.5,50 Z" />
         <path
-            android:fillColor="#D4574B"
-            android:pathData="M8,60Q54,54 60,8Q66,54 112,60Z" />
-        <path
-            android:fillColor="#F4F0E9"
-            android:pathData="M58.5,50.25Q60,49 61.5,50.25L69.69,57.07Q71,58.17 71,59.88L71,69.29Q71,71 69.29,71L63.18,71Q62.44,71 62.44,70.27L62.44,64.64Q62.44,63.67 61.47,63.67L58.53,63.67Q57.56,63.67 57.56,64.64L57.56,70.27Q57.56,71 56.82,71L50.71,71Q49,71 49,69.29L49,59.88Q49,58.17 50.31,57.07Z" />
+            android:fillColor="@color/launcherIconBackground"
+            android:pathData="M50,40.975 L54.275,44.538 V42.4 Q54.275,41.925 54.75,41.925 H56.175 Q56.65,41.925 56.65,42.4 V46.513 L58.55,48.1 Q59.025,48.575 59.025,49.335 V57.6 Q59.025,59.025 57.6,59.025 H52.09 V54.37 A2.09,2.09 0 0,0 47.91,54.37 V59.025 H42.4 Q40.975,59.025 40.975,57.6 V49.335 Q40.975,48.575 41.45,48.1 Z" />
     </group>
 </vector>

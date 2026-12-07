@@ -24,6 +24,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.isEmpty
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.widget.TextViewCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -42,6 +43,11 @@ import kotlin.math.abs
 // picker and Done ends it. TalkBack reaches all of it: each letter is a
 // button, a row's long-press is named Edit favourites, and in edit mode a
 // row offers Move up, Move down and Remove.
+//
+// Tiles (HomeStyle.TILES) draws the same favourites as a Start screen:
+// square tiles in the accent colour, three to a row, every fifth one wide,
+// the app's icon in the middle and its name along the bottom. No letters;
+// edit mode is the list's, a tile dragged any way to reorder.
 class ListHomeView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -93,6 +99,9 @@ class ListHomeView @JvmOverloads constructor(
     private val emptyText = TextView(context)
     private val emptyAdd = MaterialButton(context)
     private var textColor = context.getColor(R.color.onWallpaper)
+    private var tiles = false
+    private var tileColor = 0
+    private var tileText = 0
     private var prefs: LauncherPrefs? = null
     private var boundKey: List<Any?>? = null
 
@@ -156,9 +165,12 @@ class ListHomeView @JvmOverloads constructor(
             deferredBind = { bind(apps, prefs, iconGeneration) }
             return
         }
-        val showIcons = ListHome.icons(prefs)
+        val tiles = ListHome.tiles(prefs)
+        // Tiles always show their icons.
+        val showIcons = tiles || ListHome.icons(prefs)
         val key = listOf(
-            apps, showIcons, iconGeneration, prefs.labelColor, prefs.labelFont, prefs.labelConfig, prefs.labelShadow
+            apps, showIcons, iconGeneration, prefs.labelColor, prefs.labelFont, prefs.labelConfig, prefs.labelShadow,
+            tiles, prefs.accentColor, prefs.styleConfig.takeIf { tiles }
         )
         if (key == boundKey) return
         // The rows' own edit coming back from the store: they show it already.
@@ -167,12 +179,47 @@ class ListHomeView @JvmOverloads constructor(
         if (sameLook && apps == rows.apps) return
         this.prefs = prefs
         textColor = LabelStyler.wallpaperText(context, prefs)
+        setTiles(tiles, prefs)
         rows.apps = apps.toMutableList()
         rows.showIcons = showIcons
         rows.notifyDataSetChanged()
         strip.setColor(textColor)
         emptyText.setTextColor(textColor)
         syncChrome()
+    }
+
+    // The list's shape for the style: a column of rows, or the tiles' grid
+    // of six spans, a medium tile taking two and every fifth a wide four.
+    private fun setTiles(on: Boolean, prefs: LauncherPrefs) {
+        tileColor = if (LauncherModes.eink(prefs)) android.graphics.Color.BLACK
+        else com.hypernova.launcher.ui.theme.ThemeEngine.accentColor(context, prefs.accentColor)
+        tileText = if (androidx.core.graphics.ColorUtils.calculateLuminance(tileColor) > LIGHT_TILE) {
+            android.graphics.Color.BLACK
+        } else {
+            android.graphics.Color.WHITE
+        }
+        if (on == tiles && list.layoutManager != null) return
+        tiles = on
+        list.layoutManager = if (on) {
+            GridLayoutManager(context, TILE_SPANS).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int = if (wideTile(position)) WIDE_SPAN else MEDIUM_SPAN
+                }
+            }
+        } else {
+            LinearLayoutManager(context)
+        }
+        val side = if (on) dp(TILE_EDGE_DP) else 0
+        list.setPadding(side, dp(PAD_V_DP), side, dp(PAD_V_DP))
+        (list.parent as? View)?.updateEnd(if (on) 0 else dp(STRIP_WIDTH_DP))
+        list.adapter = rows
+    }
+
+    private fun View.updateEnd(margin: Int) {
+        val params = layoutParams as? MarginLayoutParams ?: return
+        if (params.marginEnd == margin) return
+        params.marginEnd = margin
+        layoutParams = params
     }
 
     fun enterEdit() {
@@ -210,7 +257,11 @@ class ListHomeView @JvmOverloads constructor(
         // Edit mode's own Add apps stands in the bar.
         empty.visibility = if (none) View.VISIBLE else View.GONE
         emptyAdd.visibility = if (isEditing) View.GONE else View.VISIBLE
-        strip.visibility = if (isEditing) View.INVISIBLE else View.VISIBLE
+        strip.visibility = when {
+            tiles -> View.GONE
+            isEditing -> View.INVISIBLE
+            else -> View.VISIBLE
+        }
     }
 
     // The list's part in a touch on the home screen, asked for every event
@@ -323,7 +374,7 @@ class ListHomeView @JvmOverloads constructor(
         var showIcons = false
 
         inner class Holder(
-            val row: LinearLayout,
+            val row: ViewGroup,
             val remove: ImageView,
             val icon: ImageView,
             val label: TextView,
@@ -332,9 +383,12 @@ class ListHomeView @JvmOverloads constructor(
 
         override fun getItemCount(): Int = apps.size
 
+        override fun getItemViewType(position: Int): Int = if (tiles) TILE else ROW
+
         @SuppressLint("ClickableViewAccessibility")
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val context = parent.context
+            if (viewType == TILE) return tileHolder(context)
             val remove = ImageView(context).apply {
                 setImageResource(R.drawable.ic_menu_remove)
                 scaleType = ImageView.ScaleType.CENTER
@@ -379,9 +433,50 @@ class ListHomeView @JvmOverloads constructor(
             return holder
         }
 
+        // A tile: the accent square, the icon in its middle, the name along
+        // its bottom and edit mode's cross in its corner.
+        private fun tileHolder(context: Context): Holder {
+            val remove = ImageView(context).apply {
+                setImageResource(R.drawable.ic_menu_remove)
+                scaleType = ImageView.ScaleType.CENTER
+                contentDescription = context.getString(R.string.list_home_remove)
+                isClickable = true
+                isFocusable = true
+                background = ripple(context, borderless = true)
+            }
+            val icon = ImageView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            val label = TextView(context).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val tile = Tile(context).apply {
+                isFocusable = true
+                foreground = ripple(context, borderless = false)
+                addView(icon, LayoutParams(dp(TILE_ICON_DP), dp(TILE_ICON_DP), Gravity.CENTER))
+                addView(
+                    label,
+                    LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+                        .apply { setMargins(dp(TILE_TEXT_DP), 0, dp(TILE_TEXT_DP), dp(TILE_TEXT_DP)) }
+                )
+                addView(remove, LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP), Gravity.TOP or Gravity.END))
+            }
+            tile.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { val gap = dp(TILE_GAP_DP); setMargins(gap, gap, gap, gap) }
+            val holder = Holder(tile, remove, icon, label, ImageView(context))
+            remove.setOnClickListener {
+                holder.bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let(::removeRow)
+            }
+            return holder
+        }
+
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val app = apps[position]
             val prefs = prefs
+            if (holder.row is Tile) {
+                bindTile(holder, holder.row, app, position)
+                return
+            }
             holder.label.text = app.label
             if (prefs != null) LabelStyler.apply(holder.label, prefs, onWallpaper = true, inGrid = false)
             // Large, whatever the labels' size: the list is the names.
@@ -410,6 +505,60 @@ class ListHomeView @JvmOverloads constructor(
                 }
             }
             ViewCompat.setAccessibilityDelegate(row, RowActions(holder))
+        }
+
+        private fun bindTile(holder: Holder, tile: Tile, app: LaunchableApp, position: Int) {
+            tile.wide = wideTile(position)
+            tile.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(tileColor)
+                cornerRadius = dp(TILE_CORNER_DP).toFloat()
+            }
+            val prefs = prefs
+            holder.label.text = app.label
+            if (prefs != null) LabelStyler.apply(holder.label, prefs, onWallpaper = true, inGrid = false)
+            holder.label.setTextSize(TypedValue.COMPLEX_UNIT_SP, TILE_LABEL_SP)
+            holder.label.maxLines = 1
+            holder.label.setTextColor(tileText)
+            holder.label.setShadowLayer(0f, 0f, 0f, 0)
+            holder.remove.imageTintList = ColorStateList.valueOf(tileText)
+            holder.remove.visibility = if (isEditing) View.VISIBLE else View.GONE
+            holder.icon.visibility = View.VISIBLE
+            bindIcon(holder.icon, app)
+            tile.contentDescription = app.label
+            if (isEditing) {
+                tile.setOnClickListener(null)
+                tile.setOnLongClickListener(null)
+                tile.isClickable = false
+                tile.isLongClickable = false
+            } else {
+                tile.setOnClickListener { host?.launch(app, holder.icon) }
+                tile.setOnLongClickListener {
+                    enterEdit()
+                    true
+                }
+            }
+            ViewCompat.setAccessibilityDelegate(tile, RowActions(holder))
+        }
+    }
+
+    // Every fifth tile, from the first, is wide: a wide and a medium make one
+    // row, three mediums the next.
+    private fun wideTile(position: Int): Boolean = position % TILES_PER_PATTERN == 0
+
+    // A tile as tall as a medium tile is wide; a wide one, twice as wide,
+    // the same height.
+    private inner class Tile(context: Context) : FrameLayout(context) {
+        var wide = false
+            set(value) {
+                if (field == value) return
+                field = value
+                requestLayout()
+            }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val height = if (wide) (width - dp(TILE_GAP_DP) * 2) / 2 else width
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         }
     }
 
@@ -489,7 +638,14 @@ class ListHomeView @JvmOverloads constructor(
         }
 
         override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
-            if (isEditing) makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) else 0
+            when {
+                !isEditing -> 0
+                // Tiles stand in rows: dragged any way.
+                tiles -> makeMovementFlags(
+                    ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.START or ItemTouchHelper.END, 0
+                )
+                else -> makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+            }
 
         override fun isLongPressDragEnabled(): Boolean = isEditing
 
@@ -612,6 +768,20 @@ class ListHomeView @JvmOverloads constructor(
 
     companion object {
         private const val LABEL_SP = 26f
+        private const val ROW = 0
+        private const val TILE = 1
+        private const val TILE_SPANS = 6
+        private const val MEDIUM_SPAN = 2
+        private const val WIDE_SPAN = 4
+        private const val TILES_PER_PATTERN = 5
+        private const val TILE_GAP_DP = 3
+        private const val TILE_EDGE_DP = 9
+        private const val TILE_ICON_DP = 44
+        private const val TILE_TEXT_DP = 8
+        private const val TILE_CORNER_DP = 2
+        private const val TILE_LABEL_SP = 13f
+        // A tile colour this light takes black text.
+        private const val LIGHT_TILE = 0.55
         private const val EMPTY_SP = 18f
         private const val ROW_MIN_DP = 56
         private const val ICON_DP = 32

@@ -1300,8 +1300,9 @@
     <string name="home_style">Style</string>
     <string name="home_style_grid">Grid</string>
     <string name="home_style_list">List</string>
-    <string name="home_style_summary">Grid shows your pages of icons. List shows your favourite apps by name, with letters along the edge that open the app drawer at that letter. Long-press the list to add, reorder or remove favourites. Your grid is kept as it is and comes back when you switch to Grid</string>
-    <string name="home_style_keywords">list minimal text names favourites favorites simple plain layout grid look</string>
+    <string name="home_style_tiles">Tiles</string>
+    <string name="home_style_summary">Grid shows your pages of icons. List shows your favourite apps by name, with letters along the edge that open the app drawer at that letter. Tiles shows the same favourites as a Start screen of coloured tiles. Long-press the list or a tile to add, reorder or remove favourites. Your grid is kept as it is and comes back when you switch to Grid</string>
+    <string name="home_style_keywords">list minimal text names favourites favorites simple plain layout grid look tiles tile mode start screen metro windows phone</string>
     <string name="list_home_icons">Icons in the list</string>
     <string name="list_home_icons_summary">A small app icon beside each name</string>
     <!-- The list-style home screen (#134). -->

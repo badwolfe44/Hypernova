@@ -43,10 +43,15 @@ data class StyleExtras(
     val scrollerLeft: Boolean = false,
     // Icons' Notification text in labels (ui/NotificationLabels). Missing =
     // off: labels are the apps' names, as always.
-    val notificationLabels: Boolean = false
+    val notificationLabels: Boolean = false,
+    // Home screen's Style, Tiles (ui/ListHome, HomeStyle.TILES): the
+    // favourites as a Start screen of coloured tiles. Missing = off: the
+    // style is Grid or List, as listHome says.
+    val tileHome: Boolean = false
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a
     // change to it rebinds no page.
-    fun drawn(): StyleExtras = copy(lowSpec = false, barsFollowDrawer = true)
+    // Tiles, like List, draws on no page: it stands in their place.
+    fun drawn(): StyleExtras = copy(lowSpec = false, barsFollowDrawer = true, tileHome = false)
 }

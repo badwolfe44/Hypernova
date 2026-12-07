@@ -101,6 +101,7 @@ object EnumLabels {
     fun of(style: com.hypernova.launcher.ui.HomeStyle): Int = when (style) {
         com.hypernova.launcher.ui.HomeStyle.GRID -> R.string.home_style_grid
         com.hypernova.launcher.ui.HomeStyle.LIST -> R.string.home_style_list
+        com.hypernova.launcher.ui.HomeStyle.TILES -> R.string.home_style_tiles
     }
 
     @StringRes

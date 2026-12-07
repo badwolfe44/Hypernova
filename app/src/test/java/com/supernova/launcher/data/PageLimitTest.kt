@@ -21,15 +21,40 @@ class PageLimitTest {
         assertTrue(LauncherRepository.MAX_PAGES > 20)
     }
 
+    // A hundred, as upstream's #453.
+    @Test
+    fun theLimitIsAHundred() {
+        assertEquals(100, LauncherRepository.MAX_PAGES)
+    }
+
     // The page indicator's 8dp dots, 12dp apart, run past the narrowest phone
-    // width (320dp) at the limit: they shrink to fit, a 16dp margin each end,
-    // and stay big enough to be drawn as dots rather than the line.
+    // width (320dp) at 40 pages, the limit before: they shrink to fit, a 16dp
+    // margin each end, and stay big enough to be drawn as dots rather than
+    // the line.
     @Test
     fun theIndicatorStillFitsANarrowPhone() {
-        val scale = PageIndicatorMath.dotScale(LauncherRepository.MAX_PAGES, 320f, 4f, 12f, 16f)
-        val rowDp = (LauncherRepository.MAX_PAGES - 1) * 12 * scale + 8 * scale
+        val scale = PageIndicatorMath.dotScale(40, 320f, 4f, 12f, 16f)
+        val rowDp = (40 - 1) * 12 * scale + 8 * scale
         assertTrue("indicator row is ${rowDp}dp wide", rowDp <= 320 - 2 * 16 + 0.001f)
         assertTrue("dots drawn at $scale of their size", scale >= PageIndicatorMath.MIN_DOT_SCALE)
+    }
+
+    // At the limit the dots would be too small to tell apart on a phone, so
+    // the indicator draws the line instead, and a touch on the line (#78)
+    // still picks each of the pages from its share of the width.
+    @Test
+    fun atTheLimitTheIndicatorFallsBackToTheLine() {
+        val max = LauncherRepository.MAX_PAGES
+        for (width in listOf(320f, 411f)) {
+            assertTrue(PageIndicatorMath.dotScale(max, width, 4f, 12f, 16f) < PageIndicatorMath.MIN_DOT_SCALE)
+            val line = width - 2 * 16f
+            for (page in 0 until max) {
+                val x = (page + 0.5f) * line / max
+                assertEquals(page, PageIndicatorMath.pageAt(x, line, max, 0f, rtl = false))
+            }
+            assertEquals(0f, PageIndicatorMath.lineLeft(0f, max, line), 0.001f)
+            assertEquals(line - line / max, PageIndicatorMath.lineLeft(max - 1f, max, line), 0.001f)
+        }
     }
 
     // A layout at the new limit, as a backup holds it, loads whole.

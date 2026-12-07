@@ -30,7 +30,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <com.supernova.launcher.ui.FadingTextView
+        <com.hypernova.launcher.ui.FadingTextView
             android:id="@+id/headerLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -1,0 +1,49 @@
+package com.hypernova.launcher.ui
+
+import com.hypernova.launcher.data.ContainerType
+import com.hypernova.launcher.data.ItemType
+import com.hypernova.launcher.data.LauncherItem
+import com.hypernova.launcher.data.PausedApps
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PausedIconTest {
+
+    @Test
+    fun onlyAPausedProfileMarksTheSignature() {
+        val state = LauncherUiState(pausedApps = PausedApps(workProfiles = setOf(10L)))
+        assertNotEquals("", PausedIcon.mark(state, item("a.b", 10L)))
+        assertEquals("", PausedIcon.mark(state, item("a.b", 0L)))
+        assertEquals("", PausedIcon.mark(LauncherUiState(), item("a.b", 10L)))
+    }
+
+    @Test
+    fun onlyASuspendedAppMarksTheSignature() {
+        val state = LauncherUiState(pausedApps = PausedApps(suspended = setOf("0/a.b")))
+        assertNotEquals("", PausedIcon.mark(state, item("a.b", 0L)))
+        assertEquals("", PausedIcon.mark(state, item("a.c", 0L)))
+        // The same app in another profile is its own app.
+        assertEquals("", PausedIcon.mark(state, item("a.b", 10L)))
+        assertEquals("", PausedIcon.mark(state, item(null, 0L)))
+    }
+
+    @Test
+    fun aPlaceholderMarksTheSignatureApartFromPausing() {
+        val placeholder = item("a.b", 0L).copy(placeholder = true)
+        assertNotEquals("", PausedIcon.mark(LauncherUiState(), placeholder))
+        val suspended = LauncherUiState(pausedApps = PausedApps(suspended = setOf("0/a.b")))
+        assertNotEquals(PausedIcon.mark(suspended, placeholder), PausedIcon.mark(LauncherUiState(), placeholder))
+    }
+
+    @Test
+    fun noIconStaysNone() {
+        assertNull(PausedIcon.of(null, paused = true))
+    }
+
+    private fun item(packageName: String?, userSerial: Long) = LauncherItem(
+        id = "1", itemType = ItemType.APP, container = ContainerType.WORKSPACE,
+        packageName = packageName, userSerial = userSerial
+    )
+}

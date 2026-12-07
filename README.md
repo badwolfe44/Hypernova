@@ -1,42 +1,19 @@
-# Supernova Launcher 📱
+# Hypernova Launcher
 
-> **Fork notice:** this is an unofficial personal fork of [tanujnotes/Supernova](https://github.com/tanujnotes/Supernova), aiming for feature parity with Nova Launcher. It is not affiliated with the upstream project. Licensed under AGPL-3.0, same as upstream.
-
-#### Infinitely Customizable Android Homescreen.
+#### An infinitely customizable Android home screen.
 
 All the features you love from other launchers, without the things you hate.
 
-**No ads. No tracking. Free and open source, forever.**
+**No ads. No tracking. Fully offline. Free and open source, forever.**
 
 Import your settings from Lawnchair, Nova or Smart Launcher to get started quickly.
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-    alt="Get it on F-Droid"
-    height="80" align="middle">](https://f-droid.org/packages/com.supernova.launcher)
-
 ### Install
-* [F-Droid](https://f-droid.org/packages/com.supernova.launcher)
-* [Download APK](https://github.com/tanujnotes/Supernova/releases)
-* Play Store: Coming soon!
+* [Download APK](https://github.com/badwolfe44/Hypernova/releases)
 
-### Follow
-* X/Twitter [@SupernovaLaunch](https://x.com/supernovalaunch)
-* Reddit [r/SupernovaLauncher](https://www.reddit.com/r/SupernovaLauncher)
+### Privacy
+Hypernova has no internet permission and collects no data. See [PRIVACY.md](PRIVACY.md).
 
 ### License
 * AGPL-3.0
 * See [LICENSE](LICENSE).
-
-### Developer
-* X/Twitter [@tanujnotes](https://x.com/tanujnotes)
-* Website [tanujnotes.com](https://tanujnotes.github.io)
-
-##
-
-Please ⭐️ if you can.
-
-Thank you!
-
-##
-
-*P.S. Xiaomi doesn't allow navigation gestures with third-party launchers. To fix that, try our free and [open-source](https://github.com/tanujnotes/Ogesture) app called [Ogesture](https://play.google.com/store/apps/details?id=com.ogesture).*

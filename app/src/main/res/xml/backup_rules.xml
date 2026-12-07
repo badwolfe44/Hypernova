@@ -7,9 +7,9 @@
          unreadable layout. The live layout and settings still go (B151).
          These rules serve Android 11 and older. -->
     <exclude domain="file" path="auto_backups/" />
-    <exclude domain="file" path="supernova_crash.log" />
+    <exclude domain="file" path="hypernova_crash.log" />
     <exclude domain="file" path="unreadable_model.json" />
-    <exclude domain="file" path="datastore/supernova_store.unreadable" />
+    <exclude domain="file" path="datastore/hypernova_store.unreadable" />
     <!-- The label font file (#122): the setting goes, the font does not. -->
     <exclude domain="file" path="label_fonts/" />
 </full-backup-content>

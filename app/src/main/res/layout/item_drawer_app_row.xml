@@ -20,9 +20,9 @@
         android:layout_width="40dp"
         android:layout_height="40dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/ic_supernova" />
+        android:src="@drawable/ic_hypernova" />
 
-    <com.supernova.launcher.ui.FadingTextView
+    <com.hypernova.launcher.ui.FadingTextView
         android:id="@+id/appLabel"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

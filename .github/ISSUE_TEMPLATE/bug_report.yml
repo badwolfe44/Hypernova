@@ -9,12 +9,12 @@ body:
       options:
         - label: This is a bug, not a feature request or enhancement.
           required: true
-        - label: I'm on the latest version from [Github releases](https://github.com/badwolfe44/Supernova/releases) and searched existing issues.
+        - label: I'm on the latest version from [Github releases](https://github.com/badwolfe44/Hypernova/releases) and searched existing issues.
           required: true
   - type: input
     id: version
     attributes:
-      label: Supernova version
+      label: Hypernova version
       description: Shown in Settings > About. Long-press it there to copy your version and device details.
       placeholder: v0.2.8 (28)
     validations:

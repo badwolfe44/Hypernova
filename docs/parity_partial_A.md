@@ -1,8 +1,8 @@
-# Parity table, area A: Home screen and Dock (Nova 9.0.3 vs Supernova)
+# Parity table, area A: Home screen and Dock (Nova 9.0.3 vs Hypernova)
 
-Evidence conventions: paths are under `app/src/main/java/com/supernova/launcher/`. `Cat:N` = `ui/settings/SettingsCatalogue.kt` line N (settings row registry). Every Present/Partial cite below was opened or grepped in the code (not copied from the inventory). Missing rows list the grep terms tried (searched under `app/src/main`, case-insensitive).
+Evidence conventions: paths are under `app/src/main/java/com/hypernova/launcher/`. `Cat:N` = `ui/settings/SettingsCatalogue.kt` line N (settings row registry). Every Present/Partial cite below was opened or grepped in the code (not copied from the inventory). Missing rows list the grep terms tried (searched under `app/src/main`, case-insensitive).
 
-| Area | Feature | Nova behavior | Supernova status | Evidence | Difficulty | Recommended model / effort | Reason |
+| Area | Feature | Nova behavior | Hypernova status | Evidence | Difficulty | Recommended model / effort | Reason |
 |---|---|---|---|---|---|---|---|
 | Grid | Desktop grid (rows x columns) | Desktop grid dialog sets rows and columns, default 6 x 5. | Present | Cat:436-440; SettingsActivity.kt:1633-1675 (steppers rows/cols 2..12); data/GridLimits.kt:7-12 (24 with Labs Big grid) | n/a | n/a | Same dialog pattern as Nova. |
 | Grid | Subgrid positioning | Checkbox in the grid dialog that allows half-cell placement of icons and widgets. | Present | SettingsActivity.kt:1661-1671 (checkbox, Pref.subgrid); ui/WorkspaceDrops.kt:240,366 (half-cell snap); ui/WorkspacePagerAdapter.kt:56-84; data/WorkspaceGeometry.kt:41-45 (halfCells widgets) | n/a | n/a | Half-cell icons and widgets both handled. |
@@ -25,12 +25,12 @@ Evidence conventions: paths are under `app/src/main/java/com/supernova/launcher/
 | Scroll | Infinite scroll (home) | Switch: last page wraps to first. | Present | Cat:543-548; ui/WorkspacePagerAdapter.kt:213; LauncherActivity.kt:1350,2130 | n/a | n/a | Turns off swipe-left/right gestures (as Nova needs for feed). |
 | Scroll | Page indicator style | Choice None, Circle, Dot, Line, default Line. | Present | Cat:527-530; ui/PageIndicatorView.kt:19-23 (NONE, DOTS, CIRCLE, LINE) | n/a | n/a | |
 | Scroll | Page indicator colour | Colour set under Style in Nova. | Present | Cat:532-536; LauncherActivity.kt:1990 (falls back to label colour) | n/a | n/a | |
-| New apps | Auto-add new apps to home | Switch (off by default) placing newly installed apps on the home screen. | Present | Cat:461-465; ui/LauncherViewModel.kt:490; data/AutoAdd.kt:42 | n/a | n/a | Default is on in Supernova, off in Nova. |
+| New apps | Auto-add new apps to home | Switch (off by default) placing newly installed apps on the home screen. | Present | Cat:461-465; ui/LauncherViewModel.kt:490; data/AutoAdd.kt:42 | n/a | n/a | Default is on in Hypernova, off in Nova. |
 | Lock | Lock layout | Advanced switch preventing home layout changes. | Present | Cat:583-587; ui/DesktopLock.kt:14 | n/a | n/a | Also hides editing menu rows. |
 | System | Status and bottom shadow | Advanced switch placing shadows at top and bottom of screen for contrast. | Present | Cat:455-460; LauncherActivity.kt:2455-2456 (scrimTop and scrimBottom) | n/a | n/a | One switch for both edges. No separate dock-shadow toggle. |
 | Search bar | Desktop search bar placement | Choice None, Widget, Dock above icons, Dock below icons, Persistent. | Present | Cat:372-381 (None, Dock above, Dock below, Persistent, plus Top); ui/SearchBarConfig.kt:13; widget swap via bar long-press Replace LauncherActivity.kt:3073-3092 | n/a | n/a | WIDGET exists only through the Replace menu, not in the picker. |
 | Search bar | Desktop search bar appearance | Style page: corner radius, shadow, transparency and colours for the desktop bar. | Present | ui/SearchBarConfig.kt:35-62 (radius, alpha, wireframe, shadow, chips, hint, glass); Cat:1169,1193-1210 | n/a | n/a | More options than Nova (glass, buttons). |
-| Search bar | Weather in search bar | Optional weather icon and temperature inside the search bar. | Missing | grep terms: weather (no matches in any .kt file); manifest has no INTERNET permission | large | Opus 5.5, high effort | needs an alternative design: weather needs a data source and location or network access Supernova deliberately lacks. Only older third-party Nova sources mention it. |
+| Search bar | Weather in search bar | Optional weather icon and temperature inside the search bar. | Missing | grep terms: weather (no matches in any .kt file); manifest has no INTERNET permission | large | Opus 5.5, high effort | needs an alternative design: weather needs a data source and location or network access Hypernova deliberately lacks. Only older third-party Nova sources mention it. |
 | Widgets | Global widget padding | Padding for widget frames, per widget or global. | Present | Cat:599-605 (0..24 dp) | n/a | n/a | |
 | Widgets | Per-widget padding | Long-press widget menu item to thicken or thin its border. | Present | LauncherActivity.kt:3553-3600 (Padding row); ui/WidgetController.kt:495 | n/a | n/a | |
 | Widgets | Widget corner radius | Slider for rounding widget corners, default 16 dp. | Present | Cat:606-613 (0..32); ui/WidgetController.kt:695-701 | n/a | n/a | Default 16 matches. |
@@ -72,7 +72,7 @@ Evidence conventions: paths are under `app/src/main/java/com/supernova/launcher/
 
 ## Notes
 
-Supernova strengths (in this area, not in the Nova lists):
+Hypernova strengths (in this area, not in the Nova lists):
 - Large icon: home icons and folders can be 2 x 2 cells (LauncherActivity.kt:3697, data/LargeIcons.kt).
 - Widget stacking menu: Bring to front and Send to back (LauncherActivity.kt:3602).
 - Remove empty pages (Cat:549-554; data/LauncherRepository.kt:661) and auto-hiding page indicator (Cat:537-542).
@@ -83,8 +83,8 @@ Supernova strengths (in this area, not in the Nova lists):
 - Wallpaper cropper that targets home, lock or both (WallpaperCropActivity.kt:103-105).
 
 Other notes:
-- Defaults differ: Supernova auto-adds new apps by default (on; Nova off), starts with page indicator Line like Nova, scroll effect NONE (Nova default is not recorded in the dump).
-- Nova's Home screen desktop and dock padding use presets; Supernova uses dp sliders (counted Present).
+- Defaults differ: Hypernova auto-adds new apps by default (on; Nova off), starts with page indicator Line like Nova, scroll effect NONE (Nova default is not recorded in the dump).
+- Nova's Home screen desktop and dock padding use presets; Hypernova uses dp sliders (counted Present).
 - Nova's Style tab owns the home, dock and search-bar colours; the equivalent here is Style (Cat:2015-2018); colours belong to the style reviewer, not this table.
 - Free versus Prime was not marked for any row in the live dump; Prime hints from the web file: dock swipes, icon swipes and extended scroll effects are Prime in Nova and are already present here.
 - Nova's page-count and dock-widget claims come only from old changelog lines in nova_features_web.md; confirm on a live Nova before spending effort.

@@ -29,7 +29,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <com.supernova.launcher.ui.FadingTextView
+        <com.hypernova.launcher.ui.FadingTextView
             android:id="@+id/resultLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -39,7 +39,7 @@
 
         <!-- A shortcut's app (#361), an event's time, or the package name
              an app was found by; gone on every other row. -->
-        <com.supernova.launcher.ui.FadingTextView
+        <com.hypernova.launcher.ui.FadingTextView
             android:id="@+id/resultApp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -1,0 +1,65 @@
+package com.hypernova.launcher.ui
+
+import com.hypernova.launcher.data.LabelOrder
+import com.hypernova.launcher.data.LaunchableApp
+
+// What the drawer knows about how its apps get used: launch counts, the
+// recently opened apps (newest first), and the day each app was last opened
+// on within the last 14 days (#131, days since 1970), all by app key. The
+// recent apps' own days, from the exact time each keeps, cover a recent app
+// the opens by day don't (opened before they were kept, or since Clear
+// launch counts took them).
+class AppUsage(
+    val launchCounts: Map<String, Int>,
+    val recent: List<String>,
+    val lastOpenedDay: Map<String, Long> = emptyMap(),
+    val recentDay: Map<String, Long> = emptyMap(),
+    val keyOf: (LaunchableApp) -> String
+) {
+    fun count(app: LaunchableApp): Int = launchCounts[keyOf(app)] ?: 0
+}
+
+// The drawer's orders: the app list by DrawerSort, the top row by how
+// recently its apps were opened. Apps level on the measure keep name order (LabelOrder), so a
+// list never shuffles between two opens.
+object DrawerOrder {
+
+    fun sorted(apps: List<LaunchableApp>, sort: DrawerSort, usage: AppUsage): List<LaunchableApp> =
+        when (sort) {
+            DrawerSort.ALPHA -> byName(apps)
+            DrawerSort.ALPHA_REVERSE -> LabelOrder.sorted(apps, descending = true) { it.label }
+            DrawerSort.INSTALL_DATE -> byName(apps).sortedByDescending { it.installTime }
+            DrawerSort.MOST_USED -> byName(apps).sortedByDescending(usage::count)
+            DrawerSort.RECENTLY_USED -> recentlyUsed(apps, usage)
+        }
+
+    // Up to `limit` apps for the row over the list: the apps opened most
+    // recently. Until there is any recency to go on, the most launched
+    // stand in.
+    fun recentRow(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> {
+        if (usage.recent.isNotEmpty()) {
+            val byKey = apps.associateBy(usage.keyOf)
+            val recent = usage.recent.mapNotNull { byKey[it] }
+            if (recent.isNotEmpty()) return recent.take(limit)
+        }
+        return mostUsed(apps, usage, limit)
+    }
+
+    // Up to `limit` of the most launched apps (the feed's top row, and the
+    // drawer row's stand-in). Only apps opened at least once: a never-opened
+    // app is not "most used".
+    fun mostUsed(apps: List<LaunchableApp>, usage: AppUsage, limit: Int): List<LaunchableApp> =
+        byName(apps.filter { usage.count(it) > 0 }).sortedByDescending(usage::count).take(limit)
+
+    // The recently opened apps newest first, then the rest by how often they
+    // were opened (the recents only go back so far), then by name.
+    private fun recentlyUsed(apps: List<LaunchableApp>, usage: AppUsage): List<LaunchableApp> {
+        val rank = usage.recent.withIndex().associate { (index, key) -> key to index }
+        return byName(apps).sortedWith(
+            compareBy<LaunchableApp> { rank[usage.keyOf(it)] ?: Int.MAX_VALUE }
+                .thenByDescending(usage::count)
+        )
+    }
+
+    private fun byName(apps: List<LaunchableApp>): List<LaunchableApp> = LabelOrder.sorted(apps) { it.label }
+}

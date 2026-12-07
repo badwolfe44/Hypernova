@@ -2,7 +2,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
-    <!-- The Activities picker (widget sheet > Supernova > Activities) lists
+    <!-- The Activities picker (widget sheet > Hypernova > Activities) lists
          every installed package, as a launcher's does: the activity people
          pick is often in one with no drawer icon (a system settings screen),
          which no <queries> entry can name ahead of time. -->
@@ -34,7 +34,7 @@
          silently unless the caller holds this (install-time) permission. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Only for Settings > Icons & labels > Test notification badge, which
-         posts one notification from Supernova itself; asked for from that
+         posts one notification from Hypernova itself; asked for from that
          row. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Feed page (Phase 7). Runtime-gated and requested contextually (feed
@@ -101,7 +101,7 @@
     </queries>
 
     <application
-        android:name=".SupernovaApp"
+        android:name=".HypernovaApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -109,7 +109,7 @@
         android:label="@string/app_label"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Supernova">
+        android:theme="@style/Theme.Hypernova">
 
         <!-- Its own task: a distinct
              taskAffinity plus singleTask puts Settings in a separate recents
@@ -123,7 +123,7 @@
             android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.settings" />
 
-        <!-- Puts a "Supernova Settings" entry in every launcher's drawer;
+        <!-- Puts a "Hypernova Settings" entry in every launcher's drawer;
              hideable via Hide apps. The target
              activity stays non-exported - the alias carries its own export. -->
         <activity-alias
@@ -161,7 +161,7 @@
         </provider>
 
         <service
-            android:name=".notification.SupernovaNotificationListener"
+            android:name=".notification.HypernovaNotificationListener"
             android:exported="true"
             android:label="@string/app_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -171,7 +171,7 @@
         </service>
 
         <service
-            android:name=".SupernovaAccessibilityService"
+            android:name=".HypernovaAccessibilityService"
             android:exported="true"
             android:label="@string/app_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -236,7 +236,7 @@
         <!-- Device admin (force-lock only) backing the device-admin screen
              lock method, as an alternative to the accessibility service. -->
         <receiver
-            android:name=".SupernovaDeviceAdmin"
+            android:name=".HypernovaDeviceAdmin"
             android:description="@string/lock_admin_explanation"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
@@ -260,9 +260,9 @@
             android:launchMode="singleTop"
             android:noHistory="true"
             android:taskAffinity="${applicationId}.applyiconpack"
-            android:theme="@style/Theme.Supernova.Transparent">
+            android:theme="@style/Theme.Hypernova.Transparent">
             <intent-filter>
-                <action android:name="com.supernova.launcher.APPLY_ICON_THEME" />
+                <action android:name="com.hypernova.launcher.APPLY_ICON_THEME" />
                 <action android:name="com.anddoes.launcher.SET_THEME" />
                 <action android:name="org.adw.launcher.SET_THEME" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -278,7 +278,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Supernova.WallpaperCrop" />
+            android:theme="@style/Theme.Hypernova.WallpaperCrop" />
 
         <!-- Lets other apps ask to pin a shortcut or widget to the home screen;
              the system only delivers these to the default launcher. -->
@@ -287,7 +287,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Supernova.Transparent">
+            android:theme="@style/Theme.Hypernova.Transparent">
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIRM_PIN" />

@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.supernova.launcher.ui.WallpaperCropView
+    <com.hypernova.launcher.ui.WallpaperCropView
         android:id="@+id/cropView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

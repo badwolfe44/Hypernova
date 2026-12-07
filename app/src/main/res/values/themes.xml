@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Supernova" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Hypernova" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent</item>
         <item name="colorControlHighlight">@color/rippleHighlight</item>
         <item name="android:colorControlHighlight">@color/rippleHighlight</item>
@@ -9,16 +9,16 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Supernova.Dialog</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.Supernova.Dialog</item>
-        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Supernova.BottomSheet</item>
-        <item name="materialTimePickerTheme">@style/ThemeOverlay.Supernova.TimePicker</item>
-        <item name="materialButtonStyle">@style/Widget.Supernova.Button</item>
-        <item name="borderlessButtonStyle">@style/Widget.Supernova.Button.Text</item>
-        <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
-        <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
-        <item name="switchStyle">@style/Widget.Supernova.Switch</item>
-        <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Hypernova.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Hypernova.Dialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Hypernova.BottomSheet</item>
+        <item name="materialTimePickerTheme">@style/ThemeOverlay.Hypernova.TimePicker</item>
+        <item name="materialButtonStyle">@style/Widget.Hypernova.Button</item>
+        <item name="borderlessButtonStyle">@style/Widget.Hypernova.Button.Text</item>
+        <item name="checkboxStyle">@style/Widget.Hypernova.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.Hypernova.RadioButton</item>
+        <item name="switchStyle">@style/Widget.Hypernova.Switch</item>
+        <item name="textInputStyle">@style/Widget.Hypernova.TextInput</item>
         <item name="android:textColorPrimary">@color/textPrimary</item>
         <item name="android:textColorSecondary">@color/textSecondary</item>
         <item name="colorOnSurface">@color/textPrimary</item>
@@ -30,35 +30,35 @@
 
     <!-- The wallpaper crop screen: black behind the image while it loads,
          and no wallpaper drawn under a screen the image covers. -->
-    <style name="Theme.Supernova.WallpaperCrop">
+    <style name="Theme.Hypernova.WallpaperCrop">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowShowWallpaper">false</item>
     </style>
 
     <!-- The pause before opening an app (#123): a full-screen window in the
          theme's plain surface colour, over the home screen. -->
-    <style name="Theme.Supernova.LaunchPause">
+    <style name="Theme.Hypernova.LaunchPause">
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:windowShowWallpaper">false</item>
     </style>
 
-    <style name="Theme.Supernova.Transparent" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+    <style name="Theme.Hypernova.Transparent" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
         <item name="colorPrimary">@color/accent</item>
         <item name="colorControlHighlight">@color/rippleHighlight</item>
         <item name="android:colorControlHighlight">@color/rippleHighlight</item>
         <item name="colorAccentOnRaised">@color/accentBlueText</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">true</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Supernova.Dialog</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.Supernova.Dialog</item>
-        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Supernova.BottomSheet</item>
-        <item name="materialTimePickerTheme">@style/ThemeOverlay.Supernova.TimePicker</item>
-        <item name="materialButtonStyle">@style/Widget.Supernova.Button</item>
-        <item name="borderlessButtonStyle">@style/Widget.Supernova.Button.Text</item>
-        <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
-        <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
-        <item name="switchStyle">@style/Widget.Supernova.Switch</item>
-        <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Hypernova.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Hypernova.Dialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Hypernova.BottomSheet</item>
+        <item name="materialTimePickerTheme">@style/ThemeOverlay.Hypernova.TimePicker</item>
+        <item name="materialButtonStyle">@style/Widget.Hypernova.Button</item>
+        <item name="borderlessButtonStyle">@style/Widget.Hypernova.Button.Text</item>
+        <item name="checkboxStyle">@style/Widget.Hypernova.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.Hypernova.RadioButton</item>
+        <item name="switchStyle">@style/Widget.Hypernova.Switch</item>
+        <item name="textInputStyle">@style/Widget.Hypernova.TextInput</item>
         <item name="android:textColorPrimary">@color/textPrimary</item>
         <item name="android:textColorSecondary">@color/textSecondary</item>
         <item name="colorOnSurface">@color/textPrimary</item>
@@ -77,7 +77,7 @@
 
     <!-- Drawer group tabs: title case at label weight, not Material's
          all-caps micro-type. -->
-    <style name="TextAppearance.Supernova.DrawerTab" parent="TextAppearance.MaterialComponents.Button">
+    <style name="TextAppearance.Hypernova.DrawerTab" parent="TextAppearance.MaterialComponents.Button">
         <item name="android:textSize">@dimen/text_secondary</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:fontFamily">sans-serif-medium</item>
@@ -91,75 +91,75 @@
         <item name="android:gravity">center</item>
         <item name="android:paddingHorizontal">@dimen/space_ms</item>
         <item name="android:background">?attr/selectableItemBackground</item>
-        <item name="android:textAppearance">@style/TextAppearance.Supernova.DrawerTab</item>
+        <item name="android:textAppearance">@style/TextAppearance.Hypernova.DrawerTab</item>
         <item name="android:textColor">@color/textPrimary</item>
     </style>
 
 
-    <style name="ThemeOverlay.Supernova.Blue" parent="">
+    <style name="ThemeOverlay.Hypernova.Blue" parent="">
         <item name="colorPrimary">@color/accentBlue</item>
         <item name="colorSecondary">@color/accentBlue</item>
         <item name="colorAccent">@color/accentBlue</item>
         <item name="colorAccentOnRaised">@color/accentBlueText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Indigo" parent="">
+    <style name="ThemeOverlay.Hypernova.Indigo" parent="">
         <item name="colorPrimary">@color/accentIndigo</item>
         <item name="colorSecondary">@color/accentIndigo</item>
         <item name="colorAccent">@color/accentIndigo</item>
         <item name="colorAccentOnRaised">@color/accentIndigoText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Purple" parent="">
+    <style name="ThemeOverlay.Hypernova.Purple" parent="">
         <item name="colorPrimary">@color/accentPurple</item>
         <item name="colorSecondary">@color/accentPurple</item>
         <item name="colorAccent">@color/accentPurple</item>
         <item name="colorAccentOnRaised">@color/accentPurpleText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Pink" parent="">
+    <style name="ThemeOverlay.Hypernova.Pink" parent="">
         <item name="colorPrimary">@color/accentPink</item>
         <item name="colorSecondary">@color/accentPink</item>
         <item name="colorAccent">@color/accentPink</item>
         <item name="colorAccentOnRaised">@color/accentPinkText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Red" parent="">
+    <style name="ThemeOverlay.Hypernova.Red" parent="">
         <item name="colorPrimary">@color/accentRed</item>
         <item name="colorSecondary">@color/accentRed</item>
         <item name="colorAccent">@color/accentRed</item>
         <item name="colorAccentOnRaised">@color/accentRedText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Orange" parent="">
+    <style name="ThemeOverlay.Hypernova.Orange" parent="">
         <item name="colorPrimary">@color/accentOrange</item>
         <item name="colorSecondary">@color/accentOrange</item>
         <item name="colorAccent">@color/accentOrange</item>
         <item name="colorAccentOnRaised">@color/accentOrangeText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Amber" parent="">
+    <style name="ThemeOverlay.Hypernova.Amber" parent="">
         <item name="colorPrimary">@color/accentAmber</item>
         <item name="colorSecondary">@color/accentAmber</item>
         <item name="colorAccent">@color/accentAmber</item>
         <item name="colorAccentOnRaised">@color/accentAmberText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Green" parent="">
+    <style name="ThemeOverlay.Hypernova.Green" parent="">
         <item name="colorPrimary">@color/accentGreen</item>
         <item name="colorSecondary">@color/accentGreen</item>
         <item name="colorAccent">@color/accentGreen</item>
         <item name="colorAccentOnRaised">@color/accentGreenText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Teal" parent="">
+    <style name="ThemeOverlay.Hypernova.Teal" parent="">
         <item name="colorPrimary">@color/accentTeal</item>
         <item name="colorSecondary">@color/accentTeal</item>
         <item name="colorAccent">@color/accentTeal</item>
         <item name="colorAccentOnRaised">@color/accentTealText</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Cyan" parent="">
+    <style name="ThemeOverlay.Hypernova.Cyan" parent="">
         <item name="colorPrimary">@color/accentCyan</item>
         <item name="colorSecondary">@color/accentCyan</item>
         <item name="colorAccent">@color/accentCyan</item>
@@ -168,7 +168,7 @@
 
     <!-- Any colour (the Settings style's Accent): placeholders that
          ThemeEngine.applySettingsAccent rewrites at runtime on Android 11+. -->
-    <style name="ThemeOverlay.Supernova.Custom" parent="">
+    <style name="ThemeOverlay.Hypernova.Custom" parent="">
         <item name="colorPrimary">@color/accentCustom</item>
         <item name="colorSecondary">@color/accentCustom</item>
         <item name="colorAccent">@color/accentCustom</item>
@@ -189,7 +189,7 @@
     <!-- per-call styling.                                            -->
     <!-- ============================================================ -->
 
-    <style name="ThemeOverlay.Supernova.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+    <style name="ThemeOverlay.Hypernova.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="colorSurface">@color/raised</item>
         <item name="colorOnSurface">@color/textPrimary</item>
         <item name="colorPrimary">?attr/colorAccent</item>
@@ -201,12 +201,12 @@
         <item name="android:textColorAlertDialogListItem">@color/textPrimary</item>
         <item name="elevationOverlayEnabled">false</item>
         <!-- 28dp corners, the same radius the popup and the sheets use. -->
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Supernova.Dialog</item>
-        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.Supernova.DialogTitle</item>
-        <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.Supernova.DialogBody</item>
-        <item name="buttonBarPositiveButtonStyle">@style/Widget.Supernova.Button.Dialog</item>
-        <item name="buttonBarNegativeButtonStyle">@style/Widget.Supernova.Button.Dialog</item>
-        <item name="buttonBarNeutralButtonStyle">@style/Widget.Supernova.Button.Dialog</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Hypernova.Dialog</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.Hypernova.DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.Hypernova.DialogBody</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Hypernova.Button.Dialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Hypernova.Button.Dialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Hypernova.Button.Dialog</item>
         <!-- The stock AppCompat dialog window, for the few paths that
              still resolve alertDialogTheme (e.g. a builder on a plain
              ContextThemeWrapper): same plate, same corners. -->
@@ -214,37 +214,37 @@
         <item name="android:backgroundDimAmount">0.5</item>
         <item name="listPreferredItemPaddingLeft">24dp</item>
         <item name="listPreferredItemPaddingRight">24dp</item>
-        <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
-        <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
-        <item name="materialButtonStyle">@style/Widget.Supernova.Button</item>
-        <item name="borderlessButtonStyle">@style/Widget.Supernova.Button.Text</item>
-        <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
+        <item name="checkboxStyle">@style/Widget.Hypernova.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.Hypernova.RadioButton</item>
+        <item name="materialButtonStyle">@style/Widget.Hypernova.Button</item>
+        <item name="borderlessButtonStyle">@style/Widget.Hypernova.Button.Text</item>
+        <item name="textInputStyle">@style/Widget.Hypernova.TextInput</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.TimePicker" parent="ThemeOverlay.MaterialComponents.TimePicker">
+    <style name="ThemeOverlay.Hypernova.TimePicker" parent="ThemeOverlay.MaterialComponents.TimePicker">
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/textPrimary</item>
         <item name="colorPrimary">?attr/colorAccent</item>
         <item name="colorOnPrimary">@color/onAccent</item>
         <item name="colorSecondary">?attr/colorAccent</item>
         <item name="elevationOverlayEnabled">false</item>
-        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearanceOverlay.Supernova.Dialog</item>
-        <item name="materialButtonStyle">@style/Widget.Supernova.Button</item>
-        <item name="borderlessButtonStyle">@style/Widget.Supernova.Button.Text</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearanceOverlay.Hypernova.Dialog</item>
+        <item name="materialButtonStyle">@style/Widget.Hypernova.Button</item>
+        <item name="borderlessButtonStyle">@style/Widget.Hypernova.Button.Text</item>
     </style>
 
-    <style name="ShapeAppearanceOverlay.Supernova.Dialog" parent="">
+    <style name="ShapeAppearanceOverlay.Hypernova.Dialog" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">28dp</item>
     </style>
 
-    <style name="TextAppearance.Supernova.DialogTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+    <style name="TextAppearance.Hypernova.DialogTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
         <item name="android:textColor">@color/textPrimary</item>
         <item name="android:textSize">@dimen/text_headline</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
-    <style name="TextAppearance.Supernova.DialogBody" parent="MaterialAlertDialog.MaterialComponents.Body.Text">
+    <style name="TextAppearance.Hypernova.DialogBody" parent="MaterialAlertDialog.MaterialComponents.Body.Text">
         <item name="android:textColor">@color/textSecondary</item>
         <item name="android:textSize">@dimen/text_body</item>
         <item name="android:lineSpacingMultiplier">1.15</item>
@@ -253,8 +253,8 @@
     <!-- Bottom sheets: the plate, its top corners, and a navigation bar
          painted to match so the sheet runs under it instead of stopping at
          a black strip. -->
-    <style name="ThemeOverlay.Supernova.BottomSheet" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
-        <item name="bottomSheetStyle">@style/Widget.Supernova.BottomSheet</item>
+    <style name="ThemeOverlay.Hypernova.BottomSheet" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Hypernova.BottomSheet</item>
         <item name="colorSurface">@color/raised</item>
         <item name="colorOnSurface">@color/textPrimary</item>
         <item name="colorPrimary">?attr/colorAccent</item>
@@ -266,17 +266,17 @@
         <item name="android:navigationBarColor">@color/raised</item>
         <item name="android:windowLightNavigationBar">@bool/lightSystemBars</item>
         <item name="android:backgroundDimAmount">0.5</item>
-        <item name="materialButtonStyle">@style/Widget.Supernova.Button</item>
-        <item name="borderlessButtonStyle">@style/Widget.Supernova.Button.Text</item>
-        <item name="checkboxStyle">@style/Widget.Supernova.CheckBox</item>
-        <item name="radioButtonStyle">@style/Widget.Supernova.RadioButton</item>
-        <item name="switchStyle">@style/Widget.Supernova.Switch</item>
-        <item name="textInputStyle">@style/Widget.Supernova.TextInput</item>
+        <item name="materialButtonStyle">@style/Widget.Hypernova.Button</item>
+        <item name="borderlessButtonStyle">@style/Widget.Hypernova.Button.Text</item>
+        <item name="checkboxStyle">@style/Widget.Hypernova.CheckBox</item>
+        <item name="radioButtonStyle">@style/Widget.Hypernova.RadioButton</item>
+        <item name="switchStyle">@style/Widget.Hypernova.Switch</item>
+        <item name="textInputStyle">@style/Widget.Hypernova.TextInput</item>
     </style>
 
-    <style name="Widget.Supernova.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+    <style name="Widget.Hypernova.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
         <item name="backgroundTint">@color/raised</item>
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Supernova.BottomSheet</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Hypernova.BottomSheet</item>
         <item name="android:elevation">0dp</item>
         <!-- Sheets open fully; a sheet that peeks at half height and needs a
              second drag to read is a step, not a shortcut. -->
@@ -290,34 +290,34 @@
     <!-- Pure black (PureBlack): laid over a dark activity's theme when the
          switch is on, so dialogs, sheets and the time picker take a black
          plate instead of the raised grey. Everything else they wear stays. -->
-    <style name="ThemeOverlay.Supernova.PureBlack" parent="">
+    <style name="ThemeOverlay.Hypernova.PureBlack" parent="">
         <item name="colorSurface">@android:color/black</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Supernova.Dialog.PureBlack</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.Supernova.Dialog.PureBlack</item>
-        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Supernova.BottomSheet.PureBlack</item>
-        <item name="materialTimePickerTheme">@style/ThemeOverlay.Supernova.TimePicker.PureBlack</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Hypernova.Dialog.PureBlack</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Hypernova.Dialog.PureBlack</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Hypernova.BottomSheet.PureBlack</item>
+        <item name="materialTimePickerTheme">@style/ThemeOverlay.Hypernova.TimePicker.PureBlack</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.Dialog.PureBlack">
+    <style name="ThemeOverlay.Hypernova.Dialog.PureBlack">
         <item name="colorSurface">@android:color/black</item>
         <item name="android:windowBackground">@drawable/bg_dialog_window_black</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.BottomSheet.PureBlack">
-        <item name="bottomSheetStyle">@style/Widget.Supernova.BottomSheet.PureBlack</item>
+    <style name="ThemeOverlay.Hypernova.BottomSheet.PureBlack">
+        <item name="bottomSheetStyle">@style/Widget.Hypernova.BottomSheet.PureBlack</item>
         <item name="colorSurface">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
     </style>
 
-    <style name="Widget.Supernova.BottomSheet.PureBlack">
+    <style name="Widget.Hypernova.BottomSheet.PureBlack">
         <item name="backgroundTint">@android:color/black</item>
     </style>
 
-    <style name="ThemeOverlay.Supernova.TimePicker.PureBlack">
+    <style name="ThemeOverlay.Hypernova.TimePicker.PureBlack">
         <item name="colorSurface">@android:color/black</item>
     </style>
 
-    <style name="ShapeAppearanceOverlay.Supernova.BottomSheet" parent="">
+    <style name="ShapeAppearanceOverlay.Hypernova.BottomSheet" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSizeTopLeft">28dp</item>
         <item name="cornerSizeTopRight">28dp</item>
@@ -328,7 +328,7 @@
     <!-- Buttons: pills in the accent, and text buttons in the accent, in
          sentence case. Material's all-caps default reads as shouting next
          to sentence-case rows. -->
-    <style name="Widget.Supernova.Button" parent="Widget.MaterialComponents.Button">
+    <style name="Widget.Hypernova.Button" parent="Widget.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">@dimen/text_body</item>
         <item name="android:fontFamily">sans-serif-medium</item>
@@ -341,7 +341,7 @@
         <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <style name="Widget.Supernova.Button.Text" parent="Widget.MaterialComponents.Button.TextButton">
+    <style name="Widget.Hypernova.Button.Text" parent="Widget.MaterialComponents.Button.TextButton">
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">@dimen/text_body</item>
         <item name="android:fontFamily">sans-serif-medium</item>
@@ -354,7 +354,7 @@
 
     <!-- A quiet tonal button: the surface tint with the text in the accent.
          For secondary actions that still deserve a shape (Reset, Delete). -->
-    <style name="Widget.Supernova.Button.Tonal" parent="Widget.Supernova.Button">
+    <style name="Widget.Hypernova.Button.Tonal" parent="Widget.Hypernova.Button">
         <item name="backgroundTint">@color/settingsPillBg</item>
         <item name="android:textColor">@color/textPrimary</item>
         <item name="iconTint">@color/textPrimary</item>
@@ -362,7 +362,7 @@
 
     <!-- One segment of a toggle group: a hairline pill that fills with a
          tint of the accent when chosen. -->
-    <style name="Widget.Supernova.Button.Segment" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <style name="Widget.Hypernova.Button.Segment" parent="Widget.MaterialComponents.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">@dimen/text_secondary</item>
         <item name="android:fontFamily">sans-serif-medium</item>
@@ -382,7 +382,7 @@
 
     <!-- A single-choice chip: the segment's look (hairline pill, accent tint
          and outline when chosen), for choices that wrap onto more lines. -->
-    <style name="Widget.Supernova.Chip.Choice" parent="Widget.MaterialComponents.Chip.Choice">
+    <style name="Widget.Hypernova.Chip.Choice" parent="Widget.MaterialComponents.Chip.Choice">
         <item name="chipSurfaceColor">@android:color/transparent</item>
         <item name="chipBackgroundColor">@color/segment_background</item>
         <item name="chipStrokeColor">@color/chip_choice_stroke</item>
@@ -390,17 +390,17 @@
         <item name="chipMinHeight">36dp</item>
         <item name="checkedIconVisible">false</item>
         <item name="rippleColor">@color/rippleHighlight</item>
-        <item name="android:textAppearance">@style/TextAppearance.Supernova.Chip</item>
+        <item name="android:textAppearance">@style/TextAppearance.Hypernova.Chip</item>
         <item name="android:textColor">@color/segment_text</item>
     </style>
 
-    <style name="TextAppearance.Supernova.Chip" parent="TextAppearance.MaterialComponents.Chip">
+    <style name="TextAppearance.Hypernova.Chip" parent="TextAppearance.MaterialComponents.Chip">
         <item name="android:textSize">@dimen/text_secondary</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/segment_text</item>
     </style>
 
-    <style name="Widget.Supernova.Button.Dialog" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+    <style name="Widget.Hypernova.Button.Dialog" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">?attr/colorAccentOnRaised</item>
         <item name="android:textSize">@dimen/text_body</item>
@@ -414,7 +414,7 @@
          state, so the checked one is the one that stands out. -->
     <!-- A rounded box (checkbox_box) that carries its own colours, so
          nothing tints over it. -->
-    <style name="Widget.Supernova.CheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox">
+    <style name="Widget.Hypernova.CheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox">
         <item name="android:button">@drawable/checkbox_box</item>
         <item name="buttonCompat">@drawable/checkbox_box</item>
         <item name="buttonIcon">@null</item>
@@ -423,7 +423,7 @@
         <item name="android:textColor">@color/textPrimary</item>
     </style>
 
-    <style name="Widget.Supernova.RadioButton" parent="Widget.MaterialComponents.CompoundButton.RadioButton">
+    <style name="Widget.Hypernova.RadioButton" parent="Widget.MaterialComponents.CompoundButton.RadioButton">
         <item name="buttonTint">@color/selection_control_tint</item>
         <item name="android:textColor">@color/textPrimary</item>
     </style>
@@ -431,7 +431,7 @@
     <!-- The settings pages' lists and bars: the Settings style's Text drives
          the theme's text, control and ripple colours there (#281). Equal to
          the theme's own until Text is set. -->
-    <style name="ThemeOverlay.Supernova.SettingsPage" parent="">
+    <style name="ThemeOverlay.Hypernova.SettingsPage" parent="">
         <item name="android:textColorPrimary">@color/settingsText</item>
         <item name="android:textColorSecondary">@color/settingsTextSecondary</item>
         <item name="colorOnSurface">@color/settingsText</item>
@@ -442,12 +442,12 @@
         <item name="android:colorControlHighlight">@color/settingsPageHighlight</item>
     </style>
 
-    <style name="Widget.Supernova.Switch" parent="Widget.MaterialComponents.CompoundButton.Switch">
+    <style name="Widget.Hypernova.Switch" parent="Widget.MaterialComponents.CompoundButton.Switch">
         <item name="android:textColor">@color/textPrimary</item>
     </style>
 
     <!-- Text fields: outlined, rounded to match the plates they sit on. -->
-    <style name="Widget.Supernova.TextInput" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+    <style name="Widget.Hypernova.TextInput" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
         <item name="boxCornerRadiusTopStart">14dp</item>
         <item name="boxCornerRadiusTopEnd">14dp</item>
         <item name="boxCornerRadiusBottomStart">14dp</item>
@@ -459,7 +459,7 @@
 
     <!-- A settings tab: its icon and label side by side, on an accent pill
          while it is the current one. -->
-    <style name="Widget.Supernova.SettingsTab" parent="">
+    <style name="Widget.Hypernova.SettingsTab" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">40dp</item>
         <item name="android:background">@drawable/bg_settings_tab</item>

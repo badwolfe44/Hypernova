@@ -78,7 +78,7 @@
 
                 <Button
                     android:id="@+id/cardWidgetChange"
-                    style="@style/Widget.Supernova.Button.Text"
+                    style="@style/Widget.Hypernova.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/card_widget_change" />
@@ -127,7 +127,7 @@
                     android:textSize="@dimen/text_secondary" />
             </LinearLayout>
 
-            <com.supernova.launcher.ui.FlowLayout
+            <com.hypernova.launcher.ui.FlowLayout
                 android:id="@+id/cardItems"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -253,14 +253,14 @@
 
                     <Button
                         android:id="@+id/cardDrawerFrom"
-                        style="@style/Widget.Supernova.Button.Text"
+                        style="@style/Widget.Hypernova.Button.Text"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1" />
 
                     <Button
                         android:id="@+id/cardDrawerUntil"
-                        style="@style/Widget.Supernova.Button.Text"
+                        style="@style/Widget.Hypernova.Button.Text"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1" />
@@ -321,14 +321,14 @@
 
                     <Button
                         android:id="@+id/cardFeedFrom"
-                        style="@style/Widget.Supernova.Button.Text"
+                        style="@style/Widget.Hypernova.Button.Text"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1" />
 
                     <Button
                         android:id="@+id/cardFeedUntil"
-                        style="@style/Widget.Supernova.Button.Text"
+                        style="@style/Widget.Hypernova.Button.Text"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1" />
@@ -355,7 +355,7 @@
 
         <Button
             android:id="@+id/cardRemove"
-            style="@style/Widget.Supernova.Button.Text"
+            style="@style/Widget.Hypernova.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/card_menu_remove" />
@@ -367,7 +367,7 @@
 
         <Button
             android:id="@+id/cardCancel"
-            style="@style/Widget.Supernova.Button.Text"
+            style="@style/Widget.Hypernova.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/cancel" />

@@ -3506,7 +3506,13 @@ object SettingsCatalogue {
                     get = { com.hypernova.launcher.ui.LauncherModes.eink(it) },
                     set = { on -> setExtras { it.copy(eink = on) } },
                     subtitle = R.string.eink_mode_summary
-                ).searchableBy(R.string.eink_mode_keywords)
+                ).searchableBy(R.string.eink_mode_keywords),
+                SettingItem.Toggle(
+                    R.string.easy_mode,
+                    get = { com.hypernova.launcher.ui.LauncherModes.easy(it) },
+                    set = { on -> setExtras { it.copy(easy = on) } },
+                    subtitle = R.string.easy_mode_summary
+                ).searchableBy(R.string.easy_mode_keywords)
             )
         )
     }

@@ -12,8 +12,11 @@ object DesktopLock {
 
     // True, with the "locked" message, when the layout is locked.
     fun refused(context: Context, viewModel: LauncherViewModel): Boolean {
-        if (!viewModel.state.value.prefs.desktopLocked) return false
-        Toast.makeText(context, R.string.desktop_locked_toast, Toast.LENGTH_SHORT).show()
+        val prefs = viewModel.state.value.prefs
+        if (!LauncherModes.locked(prefs)) return false
+        // Easy mode locks it too, and says so where Lock layout is off.
+        val why = if (prefs.desktopLocked) R.string.desktop_locked_toast else R.string.easy_mode_locked_toast
+        Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
         return true
     }
 }

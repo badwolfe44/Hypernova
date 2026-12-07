@@ -97,7 +97,7 @@ object LabelStyler {
             onWallpaper -> view.context.getColor(R.color.onWallpaper)
             else -> view.context.getColor(R.color.textPrimary)
         }
-        val size = (override.size ?: prefs.labelSize).coerceIn(9, 18)
+        val size = LauncherModes.labelSize(prefs, (override.size ?: prefs.labelSize).coerceIn(9, 18))
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size.toFloat())
         // A text color picked for the surface (its Style tab) is the more
         // particular choice: with Label color first, it never reached the labels.
@@ -108,9 +108,11 @@ object LabelStyler {
                 else -> parseColor(prefs.labelColor, fallback)
             }
         )
-        view.typeface = typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont, view, config.customFont)
+        view.typeface = if (LauncherModes.easy(prefs)) typefaceFor(LabelFont.BOLD)
+        else typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont, view, config.customFont)
         applyLines(view, prefs, context, inGrid)
-        if (!LauncherModes.eink(prefs) && (override.shadow ?: prefs.labelShadow)) {
+        val shadow = LauncherModes.easy(prefs) || (override.shadow ?: prefs.labelShadow)
+        if (!LauncherModes.eink(prefs) && shadow) {
             view.setShadowLayer(3f, 0f, 1f, 0xB3000000.toInt())
         } else {
             view.setShadowLayer(0f, 0f, 0f, 0)

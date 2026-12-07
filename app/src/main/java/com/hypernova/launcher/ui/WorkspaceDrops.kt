@@ -89,7 +89,7 @@ class WorkspaceDrops(
     ): Boolean {
         cancelReorderPreview(animate = false)
         droppedElsewhere = false
-        if (viewModel.state.value.prefs.desktopLocked) return false
+        if (com.hypernova.launcher.ui.LauncherModes.locked(viewModel.state.value.prefs)) return false
         val model = viewModel.state.value.model
         val prefs = viewModel.state.value.prefs
         when (payload) {
@@ -429,7 +429,7 @@ class WorkspaceDrops(
     // put the dragged item into: the drop's own rule (folderHover), less a
     // folder's app over its own folder, whose drop flies back.
     override fun springFolderAt(payload: DragPayload, page: Int, rawCellX: Float, rawCellY: Float): String? {
-        if (viewModel.state.value.prefs.desktopLocked) return null
+        if (com.hypernova.launcher.ui.LauncherModes.locked(viewModel.state.value.prefs)) return null
         if (!folderHover(payload, page, rawCellX, rawCellY)) return null
         val items = viewModel.state.value.model.items
         val moving = (payload as? DragPayload.ExistingItem)?.let { p -> items.firstOrNull { it.id == p.itemId } }
@@ -511,7 +511,7 @@ class WorkspaceDrops(
         rawCellX: Float,
         rawCellY: Float
     ) {
-        if (viewModel.state.value.prefs.desktopLocked) return
+        if (com.hypernova.launcher.ui.LauncherModes.locked(viewModel.state.value.prefs)) return
         val (target, exclude) = hoverTargetRect(payload, cellX, cellY, rawCellX, rawCellY) ?: return
         // A widget over one it would stack onto (#130) leaves it still, as
         // an icon over a folder target does.

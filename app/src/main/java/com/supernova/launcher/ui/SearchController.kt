@@ -562,6 +562,7 @@ class SearchController(
                 userForSerial = { viewModel.appCatalog().userForSerial(it) },
                 searchableApps = { viewModel.searchableApps() },
                 otherSmsApps = { com.supernova.launcher.search.SmsApps.others(context.applicationContext) },
+                otherPhoneApps = { com.supernova.launcher.search.PhoneApps.others(context.applicationContext) },
                 shortcutIcon = { viewModel.appCatalog().badgedShortcutIcon(it) }
             ),
             ContactSearchProvider(context.applicationContext) {

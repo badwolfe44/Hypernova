@@ -128,7 +128,7 @@ class AppCatalog(
     // shared and mutated during render, and pre-warm runs off the main thread.
     private val renderLock = Any()
     private val waiters = IconWaiters()
-    private val appChanges = AppChanges(launcherApps, ::serialFor)
+    private val appChanges = AppChanges(context, launcherApps, ::serialFor)
     private val profiles = ProfileState(launcherApps, userManager, ::serialFor)
     private val diskIcons = IconDiskCache(context)
 

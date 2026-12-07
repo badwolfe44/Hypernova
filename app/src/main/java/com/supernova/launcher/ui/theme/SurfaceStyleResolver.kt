@@ -16,7 +16,10 @@ class ResolvedSurface(
     val cornerRadiiDp: FloatArray?,
     // The tint of the icons drawn on it: the popup menu's Icons colour
     // (#33), else the text colour, as the icons always were.
-    val icon: Int = text
+    val icon: Int = text,
+    // Whether the style picks the text colour, rather than leaving it
+    // default: a picked one wins over the global Label colour.
+    val textPicked: Boolean = false
 )
 
 class ResolvedStyles(private val surfaces: Map<SurfaceId, ResolvedSurface>) {
@@ -99,6 +102,13 @@ object Styles {
     fun drawerText(surfaceBase: Int, alpha: Float, onWallpaper: Int): Int =
         if (isSeeThrough(alpha)) onWallpaper else Contrast.readableOn(surfaceBase, DARK_TEXT, onWallpaper)
 
+    // The folder's text with no text color set: read off the folder's own
+    // color, as the drawer's is, so a dark folder in light mode gets light
+    // text (the theme's alone left it dark on dark). A see-through folder
+    // keeps the theme's: its color says little about what the text is read on.
+    fun folderText(surfaceBase: Int, alpha: Float, themeText: Int, onWallpaper: Int): Int =
+        if (isSeeThrough(alpha)) themeText else Contrast.readableOn(surfaceBase, DARK_TEXT, onWallpaper)
+
     // A surface's default text from its color and effective alpha (`auto`),
     // when it has one and the style sets no text color; null otherwise. It
     // keeps the style's minimum contrast from the surface, except when it is
@@ -168,7 +178,8 @@ object Styles {
                 text = text,
                 accent = colorFor(style.accent, palette) ?: defaultAccent,
                 cornerRadiiDp = radiiFor(id, style.cornerRadii),
-                icon = iconsFor(id, colorFor(style.icons, palette)) ?: text
+                icon = iconsFor(id, colorFor(style.icons, palette)) ?: text,
+                textPicked = styledText != null
             )
         }
 
@@ -211,7 +222,8 @@ object Styles {
                     SurfaceId.DOCK, (0xFF shl 24) or DOCK_BASE_RGB, onWallpaper, prefs.dockBgOpacity
                 ),
                 SurfaceId.FOLDER to resolved(
-                    SurfaceId.FOLDER, folderLegacy, themeText, null
+                    SurfaceId.FOLDER, folderLegacy, themeText, null,
+                    textFor = { base, alpha -> folderText(base, alpha, themeText, onWallpaper) }
                 ),
                 SurfaceId.POPUP to popup,
                 SurfaceId.CARDS to cards,

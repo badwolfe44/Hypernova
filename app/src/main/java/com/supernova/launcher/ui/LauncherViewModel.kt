@@ -260,8 +260,8 @@ class LauncherViewModel(
     // before applyIconPack / applyIconShape / applyOverrides is thrown away
     // by their evictAll, and the workspace would draw the stock icons it
     // produced only to replace them a moment later.
-    private var prefsApplied = false
-    private var overridesApplied = false
+    @Volatile private var prefsApplied = false
+    @Volatile private var overridesApplied = false
     private val configApplied = CompletableDeferred<Unit>()
     // Held so onCleared can remove exactly this view model's listener from
     // the shared catalog.
@@ -316,8 +316,17 @@ class LauncherViewModel(
                 iconGeneration.value += 1
             }
         }
-        viewModelScope.launch {
-            preferences.flow.collect { prefs ->
+        // The icon configuration's two collectors and the startup scan they
+        // release run off the main thread from the start. On a cold start the
+        // main thread is busy building the activity and its first frames; a
+        // collector resumed there waited for all of it before the first-frame
+        // warm could even begin, so the home screen came up empty and its
+        // icons arrived late. Off it, the warm runs while the activity is
+        // built.
+        viewModelScope.launch(Dispatchers.Default) {
+            // Under the look lock: refreshThemedIcons applies the look too,
+            // from the main thread, and writes the same applied* fields.
+            preferences.flow.collect { prefs -> lookRefresh.withLock {
                 WorkspaceGeometry.allowWidgetOverlap = prefs.widgetOverlap
                 WorkspaceGeometry.subgridPositions = prefs.subgrid
                 WorkspaceGeometry.allowPlacementOverlap = prefs.overlapWhenPlacing
@@ -349,7 +358,7 @@ class LauncherViewModel(
                     glassChanged, themedChanged, resolutionChanged, largeResolutionChanged, nightChanged,
                     workBadgeChanged, legacyIconsChanged, originalIconsChanged
                 )
-                if (changes.none { it }) return@collect
+                if (changes.none { it }) return@withLock
                 appliedResolution = resolution
                 appliedLargeResolution = largeResolution
                 appliedIconPack = prefs.iconPack
@@ -366,7 +375,7 @@ class LauncherViewModel(
                 appliedNight = night
                 // A themed-color change that dropped no icon (Themed icons
                 // off) has nothing to redraw.
-                val redraw = withContext(Dispatchers.Default) {
+                val redraw = run {
                     // Before the pack: a pack loads in the mode and palette
                     // it is set to.
                     val lookChanged = applyLook(prefs)
@@ -406,11 +415,11 @@ class LauncherViewModel(
                     // What the home screen shows draws before it rebinds, so
                     // it changes at once rather than icon by icon; the rest
                     // follows in the refresh's warm (#288).
-                    withContext(Dispatchers.Default) { warmHomeFirst() }
+                    warmHomeFirst()
                     requestRefresh(immediate = true)
-                    iconGeneration.value += 1
+                    iconGeneration.update { it + 1 }
                 }
-            }
+            } }
         }
         // Both flows re-emit on every store write; only a real move counts.
         viewModelScope.launch {
@@ -460,9 +469,9 @@ class LauncherViewModel(
             }
         }
         watchPopupWidgetIds()
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             repository.modelFlow.map(::iconOverrides).distinctUntilChanged().collect { overrides ->
-                withContext(Dispatchers.Default) { catalog.applyOverrides(overrides) }
+                catalog.applyOverrides(overrides)
                 // A name the user gave is found by its Latin form too.
                 launch(Dispatchers.Default) {
                     warmLatin(overrides.values.mapNotNull { it.customLabel })
@@ -471,7 +480,7 @@ class LauncherViewModel(
                 val firstConfig = !overridesApplied
                 overridesApplied = true
                 signalConfigAppliedIfReady()
-                if (!firstConfig) iconGeneration.value += 1
+                if (!firstConfig) iconGeneration.update { it + 1 }
             }
         }
         appChangeListener = { change ->
@@ -527,9 +536,9 @@ class LauncherViewModel(
         // collectors have applied their first emission. This is the only
         // thing that moves the generation off 0, so it is also what lets the
         // workspace bind at all.
-        launchWrite {
+        launchWrite(Dispatchers.Default) {
             configApplied.await()
-            withContext(Dispatchers.Default) { runStartupScan() }
+            runStartupScan()
         }
         // Safety valve for a warm that takes too long (a big icon pack, a
         // large work profile): let the workspace draw anyway.

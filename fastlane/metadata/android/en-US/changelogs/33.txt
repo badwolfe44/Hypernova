@@ -1,0 +1,7 @@
+New looks and modes.
+
+- Home screen styles: Tiles (a Start screen of coloured tiles) and Mosaic (every app in category cards)
+- Modes: E-ink mode, Easy mode and Low-spec mode
+- Device status widget: battery, storage and memory
+- One-handed drawer, notification text in labels, press effects, seven new page effects, more gestures, All tab options
+- About > Ideas from other forks credits their authors

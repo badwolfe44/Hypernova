@@ -85,6 +85,38 @@ class ActionShortcutTest {
         assert(GestureAction.PRIVATE_SPACE in GestureDefaults.pickerActions)
     }
 
+    // The home shortcut list offers Jump to page right after Go to home
+    // page; its page rides in the uri, so the placed icon keeps it through a
+    // backup, and icons placed before it still decode as they were.
+    @Test
+    fun homeListAddsJumpToPage() {
+        val list = ActionShortcut.homeChoices
+        assertEquals(ActionShortcut.choices, list - GestureAction.JUMP_TO_PAGE)
+        assertEquals(GestureAction.DEFAULT_PAGE, list[list.indexOf(GestureAction.JUMP_TO_PAGE) - 1])
+        assertFalse(GestureAction.JUMP_TO_PAGE in ActionShortcut.choices)
+        val placed = ActionShortcut.decode(ActionShortcut.encode(GestureAction.JUMP_TO_PAGE, "3"))
+        assertEquals(GestureAction.JUMP_TO_PAGE, placed?.action)
+        assertEquals("3", placed?.payload)
+        val older = ActionShortcut.decode("supernova://action/DEFAULT_PAGE")
+        assertEquals(GestureAction.DEFAULT_PAGE, older?.action)
+        assertNull(older?.payload)
+    }
+
+    // A page removed since the icon was placed (fewer pages, another home
+    // profile) lands on the last page; a payload that is no page, or a
+    // layout with no pages, goes nowhere rather than failing.
+    @Test
+    fun jumpToPageLandsOnAPageThatExists() {
+        assertEquals(2, ActionShortcut.pageFor("2", pageCount = 5))
+        assertEquals(0, ActionShortcut.pageFor("0", pageCount = 1))
+        assertEquals(2, ActionShortcut.pageFor("7", pageCount = 3))
+        assertEquals(99, ActionShortcut.pageFor("150", pageCount = 100))
+        assertEquals(0, ActionShortcut.pageFor("-4", pageCount = 3))
+        assertNull(ActionShortcut.pageFor("page", pageCount = 3))
+        assertNull(ActionShortcut.pageFor(null, pageCount = 3))
+        assertNull(ActionShortcut.pageFor("1", pageCount = 0))
+    }
+
     @Test
     fun choicesAreAllRenderableAndPayloadless() {
         // Everything offered as a standalone icon must be launchable with no

@@ -265,8 +265,16 @@ class ActionRunner(
     // Recents and quick settings both need the accessibility service, same as
     // lock; say why and offer the way there, rather than fail silently or
     // throw the user out of the home screen.
+    // Not done: the service is off, and the prompt says how to turn it on;
+    // or it is on and the system turned the action down (some phones refuse
+    // split screen this way), which no setting here can change.
     private fun globalAction(performed: Boolean): Boolean {
-        if (!performed) PermissionPrompts.explainAccessibility(activity)
+        if (performed) return true
+        if (com.hypernova.launcher.HypernovaAccessibilityService.isEnabled(activity)) {
+            android.widget.Toast.makeText(activity, R.string.action_refused, android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            PermissionPrompts.explainAccessibility(activity)
+        }
         return true
     }
 

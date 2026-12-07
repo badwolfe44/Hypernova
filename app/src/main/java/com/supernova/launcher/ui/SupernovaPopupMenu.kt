@@ -18,6 +18,10 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.children
 import com.supernova.launcher.R
 import com.supernova.launcher.data.SettingEnumSerializer
 import com.supernova.launcher.ui.theme.ResolvedSurface
@@ -271,14 +275,31 @@ class SupernovaPopupMenu(
         rowCount++
     }
 
-    fun addRow(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
+    // dimmed: greyed, for an action this item can't have (upstream #402). It
+    // still takes a tap, for onClick to say why.
+    fun addRow(label: CharSequence, @DrawableRes icon: Int, dimmed: Boolean = false, onClick: () -> Unit) {
         beginGroup(Group.MAIN)
         if (actionIcons) {
-            addActionIcon(label, icon, onClick)
+            val button = addActionIcon(label, icon, onClick)
+            if (dimmed) dim(button, listOf(button))
         } else {
-            content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick))
+            val row = buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick)
+            if (dimmed) dim(row, row.children.toList())
+            content.addView(row)
         }
         rowCount++
+    }
+
+    // Only what the action draws fades, not its pill; a screen reader says
+    // it is disabled.
+    private fun dim(action: View, drawn: List<View>) {
+        drawn.forEach { it.alpha = DIMMED_ALPHA }
+        ViewCompat.setAccessibilityDelegate(action, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.isEnabled = false
+            }
+        })
     }
 
     // The icon row a menu's actions go into with popupActionIcons on. Past
@@ -298,7 +319,7 @@ class SupernovaPopupMenu(
 
     // An action as an icon alone: its name is its tooltip (held) and what a
     // screen reader says.
-    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
+    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit): View {
         val strip = actionStrip?.takeIf { it.childCount < ACTION_ICONS_PER_ROW } ?: LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -333,6 +354,7 @@ class SupernovaPopupMenu(
             layoutParams = LinearLayout.LayoutParams(context.dp(ACTION_ICON_DP), context.dp(ACTION_ICON_DP))
         }
         strip.addView(button)
+        return button
     }
 
     // App shortcuts render with their own badged icon, untinted. A held
@@ -599,7 +621,7 @@ class SupernovaPopupMenu(
         icon: ImageView,
         sub: Boolean,
         onClick: () -> Unit
-    ): View {
+    ): LinearLayout {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -686,5 +708,7 @@ class SupernovaPopupMenu(
         private const val ICON_CENTER_DP = 28
         private const val LABEL_START_DP = 61
         private const val GROUP_INSET_DP = 8
+        // A dimmed action's glyph and label (dim).
+        private const val DIMMED_ALPHA = 0.38f
     }
 }

@@ -47,6 +47,16 @@ class AppChanges(
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
                 dispatch(AppChange.Updated(serialFor(user)))
             }
+
+            // Frozen, out of time in Digital Wellbeing, or blocked by the
+            // admin, and back again: its icons grey or come back.
+            override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) {
+                dispatch(AppChange.Suspension)
+            }
+
+            override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) {
+                dispatch(AppChange.Suspension)
+            }
         }
         callback = created
         launcherApps.registerCallback(created, Handler(Looper.getMainLooper()))

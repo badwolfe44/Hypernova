@@ -198,6 +198,7 @@ object PageDefaults {
 
     // Modes (ui/LauncherModes): each mode's switch.
     private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec) }
+    private val notificationLabels = extras { mine, theirs -> mine.copy(notificationLabels = theirs.notificationLabels) }
     private val pressEffect = extras { mine, theirs ->
         mine.copy(pressEffect = theirs.pressEffect, barsFollowDrawer = theirs.barsFollowDrawer)
     }
@@ -380,7 +381,10 @@ object PageDefaults {
                 Pref.popupItemsDrawer, Pref.popupActionIcons, Pref.popupNotifications, Pref.popupStyle,
                 Pref.popupGroupShortcuts, Pref.popupCardBg
             ),
-            listOf(iconsGlass, style(SurfaceId.POPUP, radius), greyIcons, popupNotificationLines, originalIcons),
+            listOf(
+                iconsGlass, style(SurfaceId.POPUP, radius), greyIcons, popupNotificationLines, originalIcons,
+                notificationLabels
+            ),
             customGlass + Pref.styleConfig
         ),
         R.string.gestures to Page(

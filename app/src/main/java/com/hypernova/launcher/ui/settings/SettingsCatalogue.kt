@@ -2731,6 +2731,15 @@ object SettingsCatalogue {
                     },
                     onClick = actions.resetHiddenLabels
                 ),
+                SettingItem.Toggle(
+                    R.string.notification_labels,
+                    subtitle = R.string.notification_labels_summary,
+                    get = { com.hypernova.launcher.ui.NotificationLabels.on(it) },
+                    set = { on -> editExtras(viewModel) { it.copy(notificationLabels = on) } }
+                ),
+                rows.needsNotificationAccess(R.string.notification_labels_need_access) {
+                    com.hypernova.launcher.ui.NotificationLabels.on(it)
+                },
                 SettingItem.Header(R.string.group_badges),
                 SettingItem.Toggle(
                     R.string.badges,

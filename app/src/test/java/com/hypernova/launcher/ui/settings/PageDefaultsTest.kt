@@ -68,7 +68,8 @@ class PageDefaultsTest {
                 extras = com.hypernova.launcher.ui.theme.StyleExtras(
                     lowSpec = true, allTabName = "Apps", allTabLast = true, tabTextSize = 18,
                     pressEffect = com.hypernova.launcher.ui.PressEffect.SHRINK,
-                    barsFollowDrawer = false, drawerReach = 30, scrollerLeft = true
+                    barsFollowDrawer = false, drawerReach = 30, scrollerLeft = true,
+                    notificationLabels = true
                 )
             )
                 .with(SurfaceId.DOCK, SurfaceStyle(alpha = 0.5f))

@@ -1,5 +1,8 @@
 package com.supernova.launcher.ui.theme
 
+import com.supernova.launcher.ui.DesktopSearchBarConfig
+import com.supernova.launcher.ui.DrawerSearchBarConfig
+import com.supernova.launcher.ui.SearchBarConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -13,6 +16,28 @@ class ThemedBarStyleTest {
             assertEquals(ThemedColors.glyph(night).spec, bar.text)
             assertEquals(ThemedColors.glyph(night).spec, bar.accent)
         }
+    }
+
+    // Only a bar with a plate takes the glyph's colour: a glass one and the
+    // drawer's outlined field are see-through, so they keep their own.
+    @Test
+    fun onlyBarsWithAPlateAreThemed() {
+        assertEquals(
+            listOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR),
+            Styles.themedBars(SearchBarConfig())
+        )
+        assertEquals(
+            listOf(SurfaceId.SEARCH_BAR),
+            Styles.themedBars(SearchBarConfig(drawer = DrawerSearchBarConfig(filled = false)))
+        )
+        assertEquals(
+            listOf(SurfaceId.SEARCH_BAR),
+            Styles.themedBars(SearchBarConfig(drawer = DrawerSearchBarConfig(glass = "FROSTED")))
+        )
+        assertEquals(
+            listOf(SurfaceId.DRAWER_SEARCH_BAR),
+            Styles.themedBars(SearchBarConfig(desktop = DesktopSearchBarConfig(glass = "FROSTED")))
+        )
     }
 
     @Test

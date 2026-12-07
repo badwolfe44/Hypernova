@@ -254,20 +254,25 @@ object Styles {
     }
 
     // The search bars match the themed icons until coloured themselves; the
-    // feed's bar follows the home bar's as ever. Not a glass one: it has no
-    // plate for the glyph's colour to be read on. As the icons, Android 13
+    // feed's bar follows the home bar's as ever. As the icons, Android 13
     // and up.
     private fun withThemedBars(config: StyleConfig, prefs: LauncherPrefs, night: Boolean): StyleConfig {
         if (!prefs.themedIcons || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return config
-        val bars = SearchBarConfig.decode(prefs.searchBarConfig)
-        return listOf(
-            SurfaceId.SEARCH_BAR to bars.desktop.glass,
-            SurfaceId.DRAWER_SEARCH_BAR to bars.drawer.glass
-        ).filter { (_, glass) -> IconGlass.fromName(glass) == IconGlass.OFF }
-            .fold(config) { styles, (bar, _) ->
-                styles.with(bar, ThemedColors.barStyle(styles.styleFor(bar), themedIcons = true, night))
-            }
+        return themedBars(SearchBarConfig.decode(prefs.searchBarConfig)).fold(config) { styles, bar ->
+            styles.with(bar, ThemedColors.barStyle(styles.styleFor(bar), themedIcons = true, night))
+        }
     }
+
+    // The bars that take the themed colours: only those drawn on a plate for
+    // the glyph's colour to be read on. Not a glass one, and not the drawer's
+    // outlined field: it is see-through, so its outline and text keep the
+    // drawer's text colour, which follows the wallpaper on a clear drawer.
+    internal fun themedBars(bars: SearchBarConfig): List<SurfaceId> = listOfNotNull(
+        SurfaceId.SEARCH_BAR.takeIf { IconGlass.fromName(bars.desktop.glass) == IconGlass.OFF },
+        SurfaceId.DRAWER_SEARCH_BAR.takeIf {
+            IconGlass.fromName(bars.drawer.glass) == IconGlass.OFF && bars.drawer.filled
+        }
+    )
 
     // Cards wear the popup's colours until styled themselves. Once their
     // color or opacity is set, the text follows the plate (dark on a light

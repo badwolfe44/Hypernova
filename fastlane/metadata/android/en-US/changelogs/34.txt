@@ -1,0 +1,4 @@
+Preview mode, and a fix.
+
+- Preview changes, at the top of Settings: try any settings and look at the result, then keep them or restore your previous settings (and, if you like, your previous home screen layout). A reminder comes once a day while a preview runs
+- List, Tiles and Mosaic icons now go grey with Greyscale icons and E-ink mode

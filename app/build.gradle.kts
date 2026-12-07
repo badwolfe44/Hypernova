@@ -86,8 +86,9 @@ android {
     }
 
     lint {
-        // Everything lint found on 2026-09-24 is parked in the baseline; anything
-        // new fails the build. Regenerate by deleting the file and running lintDebug.
+        // Everything lint found on 2026-09-24 is parked in the baseline (last
+        // refreshed 2026-12-07, dropping what has been fixed since); anything
+        // new fails the build. Refresh with :app:updateLintBaseline.
         baseline = file("lint-baseline.xml")
         warningsAsErrors = true
         abortOnError = true

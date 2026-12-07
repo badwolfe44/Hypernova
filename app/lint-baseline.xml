@@ -8,7 +8,7 @@
         errorLine2="              ~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/LauncherViewModel.kt"
-            line="554"
+            line="920"
             column="15"/>
     </issue>
 
@@ -19,7 +19,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="43"
+            line="49"
             column="9"/>
     </issue>
 
@@ -30,7 +30,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="43"
+            line="49"
             column="46"/>
     </issue>
 
@@ -41,7 +41,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="44"
+            line="50"
             column="45"/>
     </issue>
 
@@ -52,7 +52,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="44"
+            line="50"
             column="9"/>
     </issue>
 
@@ -63,7 +63,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="45"
+            line="51"
             column="45"/>
     </issue>
 
@@ -74,7 +74,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="45"
+            line="51"
             column="9"/>
     </issue>
 
@@ -85,7 +85,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="46"
+            line="52"
             column="45"/>
     </issue>
 
@@ -96,7 +96,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="46"
+            line="52"
             column="9"/>
     </issue>
 
@@ -107,7 +107,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="47"
+            line="53"
             column="45"/>
     </issue>
 
@@ -118,7 +118,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="47"
+            line="53"
             column="9"/>
     </issue>
 
@@ -129,7 +129,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="48"
+            line="54"
             column="44"/>
     </issue>
 
@@ -140,7 +140,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="48"
+            line="54"
             column="9"/>
     </issue>
 
@@ -151,7 +151,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="49"
+            line="55"
             column="9"/>
     </issue>
 
@@ -162,7 +162,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="52"
+            line="58"
             column="9"/>
     </issue>
 
@@ -173,7 +173,7 @@
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="52"
+            line="58"
             column="47"/>
     </issue>
 
@@ -184,7 +184,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="53"
+            line="59"
             column="46"/>
     </issue>
 
@@ -195,7 +195,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="53"
+            line="59"
             column="9"/>
     </issue>
 
@@ -206,7 +206,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="54"
+            line="60"
             column="46"/>
     </issue>
 
@@ -217,7 +217,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="54"
+            line="60"
             column="9"/>
     </issue>
 
@@ -228,7 +228,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="55"
+            line="61"
             column="46"/>
     </issue>
 
@@ -239,7 +239,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="55"
+            line="61"
             column="9"/>
     </issue>
 
@@ -250,7 +250,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="56"
+            line="62"
             column="46"/>
     </issue>
 
@@ -261,7 +261,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="56"
+            line="62"
             column="9"/>
     </issue>
 
@@ -272,7 +272,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="57"
+            line="63"
             column="45"/>
     </issue>
 
@@ -283,7 +283,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="57"
+            line="63"
             column="9"/>
     </issue>
 
@@ -294,7 +294,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="58"
+            line="64"
             column="9"/>
     </issue>
 
@@ -305,7 +305,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="61"
+            line="67"
             column="9"/>
     </issue>
 
@@ -316,7 +316,7 @@
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="61"
+            line="67"
             column="47"/>
     </issue>
 
@@ -327,7 +327,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="62"
+            line="68"
             column="46"/>
     </issue>
 
@@ -338,7 +338,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="62"
+            line="68"
             column="9"/>
     </issue>
 
@@ -349,7 +349,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="63"
+            line="69"
             column="46"/>
     </issue>
 
@@ -360,7 +360,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="63"
+            line="69"
             column="9"/>
     </issue>
 
@@ -371,7 +371,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="64"
+            line="70"
             column="46"/>
     </issue>
 
@@ -382,7 +382,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="64"
+            line="70"
             column="9"/>
     </issue>
 
@@ -393,7 +393,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="65"
+            line="71"
             column="46"/>
     </issue>
 
@@ -404,7 +404,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="65"
+            line="71"
             column="9"/>
     </issue>
 
@@ -415,7 +415,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="66"
+            line="72"
             column="45"/>
     </issue>
 
@@ -426,7 +426,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="66"
+            line="72"
             column="9"/>
     </issue>
 
@@ -437,7 +437,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/PaletteSource.kt"
-            line="67"
+            line="73"
             column="9"/>
     </issue>
 
@@ -459,7 +459,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="224"
+            line="280"
             column="13"/>
     </issue>
 
@@ -470,7 +470,7 @@
         errorLine2="                ~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/DrawerController.kt"
-            line="968"
+            line="1166"
             column="17"/>
     </issue>
 
@@ -481,7 +481,7 @@
         errorLine2="                              ~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconPackRepository.kt"
-            line="462"
+            line="671"
             column="31"/>
     </issue>
 
@@ -492,7 +492,7 @@
         errorLine2="                              ~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconPackRepository.kt"
-            line="473"
+            line="682"
             column="31"/>
     </issue>
 
@@ -503,7 +503,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/CardViewBinder.kt"
-            line="174"
+            line="254"
             column="38"/>
     </issue>
 
@@ -514,7 +514,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/CardViewBinder.kt"
-            line="174"
+            line="254"
             column="38"/>
     </issue>
 
@@ -525,7 +525,7 @@
         errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/CardViewBinder.kt"
-            line="282"
+            line="884"
             column="31"/>
     </issue>
 
@@ -536,7 +536,7 @@
         errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/CardViewBinder.kt"
-            line="282"
+            line="884"
             column="31"/>
     </issue>
 
@@ -547,7 +547,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/CardViewBinder.kt"
-            line="284"
+            line="886"
             column="30"/>
     </issue>
 
@@ -558,7 +558,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/CardViewBinder.kt"
-            line="284"
+            line="886"
             column="30"/>
     </issue>
 
@@ -569,7 +569,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/FolderMemberAdapter.kt"
-            line="129"
+            line="153"
             column="24"/>
     </issue>
 
@@ -620,45 +620,45 @@
     <issue
         id="UseCompatLoadingForDrawables"
         message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="        return if (value.resourceId != 0) context.getDrawable(value.resourceId) else null"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
+            line="719"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
         errorLine1="            ItemType.WIDGET -> getDrawable(R.drawable.ic_widget)"
         errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="4762"
+            line="6870"
             column="32"/>
     </issue>
 
     <issue
         id="UseCompatLoadingForDrawables"
         message="Use `AppCompatResources.getDrawable()`"
-        errorLine1="            ItemType.APP -> if (app == null) getDrawable(R.drawable.ic_hypernova) else appItemIcon(item, app, onLate)"
-        errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                app == null -> getDrawable(R.drawable.ic_hypernova)"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="4763"
-            column="46"/>
+            line="6874"
+            column="32"/>
     </issue>
 
     <issue
         id="UseCompatLoadingForDrawables"
         message="Use `AppCompatResources.getDrawable()`"
-        errorLine1="                else -> look.icon ?: app?.let { appItemIcon(item, it, onLate) } ?: getDrawable(R.drawable.ic_hypernova)"
-        errorLine2="                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                    ?: app?.let { appItemIcon(item, it, onLate, large) } ?: getDrawable(R.drawable.ic_hypernova)"
+        errorLine2="                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="4766"
-            column="84"/>
-    </issue>
-
-    <issue
-        id="UseCompatLoadingForDrawables"
-        message="Use `AppCompatResources.getDrawable()`"
-        errorLine1="        return if (value.resourceId != 0) context.getDrawable(value.resourceId) else null"
-        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
-            line="623"
-            column="43"/>
+            line="6881"
+            column="77"/>
     </issue>
 
     <issue
@@ -668,7 +668,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WidgetPickerGroups.kt"
-            line="273"
+            line="303"
             column="20"/>
     </issue>
 
@@ -679,7 +679,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WidgetPickerGroups.kt"
-            line="281"
+            line="311"
             column="28"/>
     </issue>
 
@@ -690,7 +690,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WidgetPickerGroups.kt"
-            line="288"
+            line="318"
             column="24"/>
     </issue>
 
@@ -701,7 +701,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="425"
+            line="454"
             column="13"/>
     </issue>
 
@@ -712,7 +712,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="427"
+            line="456"
             column="13"/>
     </issue>
 
@@ -723,7 +723,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="441"
+            line="488"
             column="13"/>
     </issue>
 
@@ -734,7 +734,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="443"
+            line="490"
             column="13"/>
     </issue>
 
@@ -745,7 +745,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="457"
+            line="505"
             column="13"/>
     </issue>
 
@@ -756,7 +756,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="459"
+            line="507"
             column="13"/>
     </issue>
 
@@ -767,7 +767,7 @@
         errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/AppDrawerAdapter.kt"
-            line="282"
+            line="288"
             column="40"/>
     </issue>
 
@@ -778,7 +778,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/AppDrawerAdapter.kt"
-            line="312"
+            line="318"
             column="9"/>
     </issue>
 
@@ -789,7 +789,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/AppDrawerAdapter.kt"
-            line="355"
+            line="364"
             column="13"/>
     </issue>
 
@@ -800,7 +800,7 @@
         errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/DrawerController.kt"
-            line="1827"
+            line="2226"
             column="31"/>
     </issue>
 
@@ -811,7 +811,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/DrawerController.kt"
-            line="1911"
+            line="2310"
             column="9"/>
     </issue>
 
@@ -822,7 +822,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/DrawerController.kt"
-            line="2662"
+            line="3329"
             column="9"/>
     </issue>
 
@@ -833,7 +833,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/DrawerController.kt"
-            line="2958"
+            line="3668"
             column="13"/>
     </issue>
 
@@ -844,7 +844,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/FolderMemberAdapter.kt"
-            line="54"
+            line="69"
             column="9"/>
     </issue>
 
@@ -855,7 +855,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/SearchResultsAdapter.kt"
-            line="144"
+            line="162"
             column="9"/>
     </issue>
 
@@ -866,7 +866,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/settings/SettingsAdapter.kt"
-            line="208"
+            line="217"
             column="9"/>
     </issue>
 
@@ -877,7 +877,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WidgetPickerAdapter.kt"
-            line="146"
+            line="156"
             column="9"/>
     </issue>
 
@@ -888,7 +888,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspacePagerAdapter.kt"
-            line="202"
+            line="231"
             column="9"/>
     </issue>
 
@@ -899,7 +899,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspacePagerAdapter.kt"
-            line="228"
+            line="260"
             column="13"/>
     </issue>
 
@@ -910,7 +910,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspacePagerAdapter.kt"
-            line="281"
+            line="314"
             column="9"/>
     </issue>
 
@@ -921,7 +921,7 @@
         errorLine2="         ~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="502"
+            line="550"
             column="10"/>
     </issue>
 
@@ -943,7 +943,7 @@
         errorLine2="         ~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="135"
+            line="156"
             column="10"/>
     </issue>
 
@@ -954,7 +954,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="173"
+            line="194"
             column="21"/>
     </issue>
 
@@ -976,7 +976,7 @@
         errorLine2="             ~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_launcher.xml"
-            line="149"
+            line="170"
             column="14"/>
     </issue>
 
@@ -1020,7 +1020,7 @@
         errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/AppCatalog.kt"
-            line="349"
+            line="493"
             column="50"/>
     </issue>
 
@@ -1031,7 +1031,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/AppCatalog.kt"
-            line="823"
+            line="1092"
             column="28"/>
     </issue>
 
@@ -1042,7 +1042,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/AppCatalog.kt"
-            line="823"
+            line="1092"
             column="28"/>
     </issue>
 
@@ -1053,7 +1053,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/AppCatalog.kt"
-            line="832"
+            line="1101"
             column="20"/>
     </issue>
 
@@ -1064,7 +1064,7 @@
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/AppCatalog.kt"
-            line="832"
+            line="1101"
             column="20"/>
     </issue>
 
@@ -1075,7 +1075,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/ChoiceMenu.kt"
-            line="151"
+            line="166"
             column="35"/>
     </issue>
 
@@ -1086,19 +1086,8 @@
         errorLine2="                                                    ~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/search/ContactSearchProvider.kt"
-            line="97"
+            line="136"
             column="53"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX function `createBitmap` instead?"
-        errorLine1="        val bitmap = Bitmap.createBitmap("
-        errorLine2="                     ^">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/DesktopPreviewsOverlay.kt"
-            line="241"
-            column="22"/>
     </issue>
 
     <issue
@@ -1119,7 +1108,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/DrawerController.kt"
-            line="2845"
+            line="3546"
             column="17"/>
     </issue>
 
@@ -1152,7 +1141,7 @@
         errorLine2="            ~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/FolderIconDrawable.kt"
-            line="263"
+            line="266"
             column="13"/>
     </issue>
 
@@ -1163,7 +1152,7 @@
         errorLine2="                                  ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/FolderPopup.kt"
-            line="206"
+            line="281"
             column="35"/>
     </issue>
 
@@ -1191,12 +1180,67 @@
 
     <issue
         id="UseKtx"
+        message="Use the KTX extension function `Int.toDrawable` instead?"
+        errorLine1="        setBackgroundDrawable(ColorDrawable(0))"
+        errorLine2="                              ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
+            line="223"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="            topMargin = if (content.childCount > 0) context.dp(6) else 0"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
+            line="446"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="            topMargin = if (content.childCount > 0) context.dp(6) else 0"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
+            line="446"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
+        errorLine1="        (row.layoutParams as LinearLayout.LayoutParams).topMargin = if (tiles.childCount > 0) context.dp(2) else 0"
+        errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
+            line="466"
+            column="73"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isVisible` instead?"
+        errorLine1="            child.visibility == View.VISIBLE &amp;&amp; scrollsVertically(child)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/widget/HypernovaWidgetHost.kt"
+            line="406"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
         message="Use the KTX function `createBitmap` instead?"
         errorLine1="        Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888).also { bitmap ->"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconExporter.kt"
-            line="77"
+            line="146"
             column="9"/>
     </issue>
 
@@ -1207,7 +1251,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="133"
+            line="216"
             column="22"/>
     </issue>
 
@@ -1218,19 +1262,8 @@
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="153"
+            line="226"
             column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Canvas.withClip` instead?"
-        errorLine1="            canvas.save()"
-        errorLine2="            ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="371"
-            column="13"/>
     </issue>
 
     <issue
@@ -1240,7 +1273,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="400"
+            line="512"
             column="22"/>
     </issue>
 
@@ -1251,7 +1284,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="448"
+            line="560"
             column="22"/>
     </issue>
 
@@ -1262,7 +1295,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="496"
+            line="608"
             column="22"/>
     </issue>
 
@@ -1273,7 +1306,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/data/IconRenderer.kt"
-            line="557"
+            line="665"
             column="22"/>
     </issue>
 
@@ -1284,7 +1317,7 @@
         errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/LabelStyler.kt"
-            line="154"
+            line="194"
             column="56"/>
     </issue>
 
@@ -1301,23 +1334,12 @@
 
     <issue
         id="UseKtx"
-        message="Use the KTX extension property `View.isVisible` instead?"
-        errorLine1="        val dockTop = if (binding.dockBar.visibility == View.VISIBLE) binding.dockBar.top else binding.root.height"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="1346"
-            column="27"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
         message="Use the KTX extension function `String.toUri` instead?"
         errorLine1="            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target))) }.isSuccess"
         errorLine2="                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="1799"
+            line="2841"
             column="68"/>
     </issue>
 
@@ -1328,7 +1350,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="2955"
+            line="4437"
             column="44"/>
     </issue>
 
@@ -1339,7 +1361,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="2955"
+            line="4437"
             column="44"/>
     </issue>
 
@@ -1350,7 +1372,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="3801"
+            line="5500"
             column="38"/>
     </issue>
 
@@ -1361,7 +1383,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="4033"
+            line="5812"
             column="44"/>
     </issue>
 
@@ -1372,7 +1394,7 @@
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/LiveDragController.kt"
-            line="913"
+            line="998"
             column="19"/>
     </issue>
 
@@ -1383,7 +1405,7 @@
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/feed/MediaCardSource.kt"
-            line="166"
+            line="337"
             column="46"/>
     </issue>
 
@@ -1394,7 +1416,7 @@
         errorLine2="               ^">
         <location
             file="src/main/java/com/hypernova/launcher/feed/MediaCardSource.kt"
-            line="177"
+            line="348"
             column="16"/>
     </issue>
 
@@ -1405,7 +1427,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/PageIndicatorView.kt"
-            line="107"
+            line="176"
             column="25"/>
     </issue>
 
@@ -1416,7 +1438,7 @@
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/PageIndicatorView.kt"
-            line="135"
+            line="204"
             column="36"/>
     </issue>
 
@@ -1427,40 +1449,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/SearchController.kt"
-            line="287"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                    Intent(Intent.ACTION_DIAL, android.net.Uri.parse(&quot;tel:$number&quot;))"
-        errorLine2="                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/SearchController.kt"
-            line="612"
-            column="48"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="                    Intent(Intent.ACTION_SENDTO, android.net.Uri.parse(&quot;smsto:$number&quot;))"
-        errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/SearchController.kt"
-            line="620"
-            column="50"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension property `View.isGone` instead?"
-        errorLine1="            if (child.visibility == View.GONE) continue"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/SearchGridView.kt"
-            line="32"
+            line="406"
             column="17"/>
     </issue>
 
@@ -1471,7 +1460,18 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/SearchGridView.kt"
-            line="57"
+            line="36"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension property `View.isGone` instead?"
+        errorLine1="            if (child.visibility == View.GONE) continue"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/ui/SearchGridView.kt"
+            line="63"
             column="17"/>
     </issue>
 
@@ -1522,67 +1522,12 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `String.toColorInt` instead?"
-        errorLine1="                    swatch(context, Color.parseColor(hex), isSelected(spec), hex) { onPick(spec) },"
-        errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                val color = Color.parseColor(hex)"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/settings/StylePickerSheet.kt"
-            line="407"
-            column="37"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="        setBackgroundDrawable(ColorDrawable(0))"
-        errorLine2="                              ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
-            line="199"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
-        errorLine1="            topMargin = if (content.childCount > 0) context.dp(6) else 0"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
-            line="386"
+            line="561"
             column="29"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
-        errorLine1="            topMargin = if (content.childCount > 0) context.dp(6) else 0"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
-            line="386"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
-        errorLine1="        (row.layoutParams as LinearLayout.LayoutParams).topMargin = if (tiles.childCount > 0) context.dp(2) else 0"
-        errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/HypernovaPopupMenu.kt"
-            line="406"
-            column="73"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension property `View.isVisible` instead?"
-        errorLine1="            child.visibility == View.VISIBLE &amp;&amp; scrollsVertically(child)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/widget/HypernovaWidgetHost.kt"
-            line="223"
-            column="13"/>
     </issue>
 
     <issue
@@ -1592,7 +1537,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/theme/SurfaceStyleResolver.kt"
-            line="207"
+            line="300"
             column="45"/>
     </issue>
 
@@ -1614,18 +1559,18 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WidgetController.kt"
-            line="412"
+            line="483"
             column="17"/>
     </issue>
 
     <issue
         id="UseKtx"
         message="Use the KTX extension function `ViewGroup.isNotEmpty` instead?"
-        errorLine1="        if (hostedSearchWidgetId == id &amp;&amp; slot.childCount > 0) return slot.getChildAt(0)"
+        errorLine1="        if (hostedSearchWidgetId == id &amp;&amp; slot.childCount > 0) return slot.getChildAt(0).also(::applyWidgetColors)"
         errorLine2="                                          ~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WidgetController.kt"
-            line="416"
+            line="487"
             column="43"/>
     </issue>
 
@@ -1636,7 +1581,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspaceCanvas.kt"
-            line="190"
+            line="204"
             column="37"/>
     </issue>
 
@@ -1647,41 +1592,8 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspaceCanvas.kt"
-            line="239"
+            line="268"
             column="17"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="            window.setTouchInterceptor { _, ev ->"
-        errorLine2="                                       ^">
-        <location
-            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="4349"
-            column="40"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="        popup?.let { window -> window.setTouchInterceptor { _, ev -> drag.routeGesture(ev, window) } }"
-        errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="4545"
-            column="59"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="        view.setOnTouchListener { v, event ->"
-        errorLine2="                                ^">
-        <location
-            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
-            line="5000"
-            column="33"/>
     </issue>
 
     <issue
@@ -1691,8 +1603,41 @@
         errorLine2="                 ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/widget/HypernovaWidgetHost.kt"
-            line="171"
+            line="308"
             column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        popup.setTouchInterceptor { _, ev ->"
+        errorLine2="                                  ^">
+        <location
+            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
+            line="6274"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        popup.setTouchInterceptor { _, ev -> drag.routeGesture(ev, popup) }"
+        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
+            line="6506"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        view.setOnTouchListener { v, event ->"
+        errorLine2="                                ^">
+        <location
+            file="src/main/java/com/hypernova/launcher/LauncherActivity.kt"
+            line="7207"
+            column="33"/>
     </issue>
 
     <issue
@@ -1702,7 +1647,7 @@
         errorLine2="            ^">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspacePagerAdapter.kt"
-            line="587"
+            line="629"
             column="13"/>
     </issue>
 
@@ -1713,7 +1658,7 @@
         errorLine2="                                      ^">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspacePagerAdapter.kt"
-            line="587"
+            line="629"
             column="39"/>
     </issue>
 
@@ -1724,30 +1669,8 @@
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/AppEditSheet.kt"
-            line="74"
+            line="77"
             column="42"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="                    text = (page + 1).toString()"
-        errorLine2="                            ~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/DesktopPreviewsOverlay.kt"
-            line="170"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Number formatting does not take into account locale settings. Consider using `String.format` instead."
-        errorLine1="                    text = (page + 1).toString()"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/hypernova/launcher/ui/DesktopPreviewsOverlay.kt"
-            line="170"
-            column="28"/>
     </issue>
 
     <issue
@@ -1757,7 +1680,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/SettingsActivity.kt"
-            line="1626"
+            line="2801"
             column="44"/>
     </issue>
 
@@ -1768,7 +1691,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/SettingsActivity.kt"
-            line="1627"
+            line="2802"
             column="44"/>
     </issue>
 
@@ -1779,7 +1702,7 @@
         errorLine2="                                                                                                         ~~~~">
         <location
             file="src/main/java/com/hypernova/launcher/ui/WorkspaceCanvas.kt"
-            line="164"
+            line="178"
             column="106"/>
     </issue>
 

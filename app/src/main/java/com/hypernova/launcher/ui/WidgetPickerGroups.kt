@@ -272,6 +272,17 @@ object WidgetPickerGroups {
         )
     }.sortedWith(com.hypernova.launcher.data.LabelOrder.by { it.label })
 
+    // The launcher's own row with the apps' rows after it. The launcher's own
+    // widgets (Device status) come in the apps' rows under its package, the
+    // same key as its own row, where they would be lost: they join its row.
+    fun withOwn(own: WidgetPickerGroup, apps: List<WidgetPickerGroup>): List<WidgetPickerGroup> {
+        val mine = apps.firstOrNull { it.key == own.key } ?: return listOf(own) + apps
+        val merged = WidgetPickerGroup(own.key, own.label, own.icon, mine.widgetCount, own.shortcutCount) {
+            WidgetPickerContents(mine.load().widgets, own.load().shortcuts)
+        }
+        return listOf(merged) + apps.filter { it !== mine }
+    }
+
     // The launcher's own row, listed first: every launcher action plus the Activities picker, as shortcuts.
     fun launcherGroup(context: Context, icons: WidgetPickerIcons): WidgetPickerGroup {
         val renderTile = icons.render

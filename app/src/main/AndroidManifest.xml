@@ -240,6 +240,20 @@
             </intent-filter>
         </receiver>
 
+        <!-- Device status, the launcher's own home screen widget: battery,
+             storage and memory, read with no permission. -->
+        <receiver
+            android:name=".widget.DeviceStatusWidget"
+            android:exported="true"
+            android:label="@string/device_status">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/device_status_widget_info" />
+        </receiver>
+
         <!-- Device admin (force-lock only) backing the device-admin screen
              lock method, as an alternative to the accessibility service. -->
         <receiver

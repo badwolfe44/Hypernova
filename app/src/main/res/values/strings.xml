@@ -1774,6 +1774,14 @@
     <string name="action_guest_mode">Start guest mode</string>
     <string name="action_screenshot">Take screenshot</string>
     <string name="action_power_menu">Power menu</string>
+    <string name="device_status">Device status</string>
+    <string name="device_status_description">Battery, storage and memory at a glance</string>
+    <string name="status_battery">Battery</string>
+    <string name="status_storage">Storage</string>
+    <string name="status_memory">Memory</string>
+    <string name="status_percent">%1$d%%</string>
+    <string name="status_charging">%1$s, charging</string>
+    <string name="status_usage">%1$s of %2$s</string>
     <string name="action_refused">This phone does not allow that action</string>
     <string name="action_split_screen">Split screen</string>
     <!-- An app icon's swipe action (#129): the app's widget pops up over the icon. -->

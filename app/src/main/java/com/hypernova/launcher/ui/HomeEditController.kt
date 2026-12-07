@@ -300,7 +300,7 @@ class HomeEditController(
             val apps = withContext(Dispatchers.Default) {
                 WidgetPickerGroups.build(activity, cellWidth, cellHeight, cols, rows, icons = icons)
             }
-            if (isOpen) adapter.submit(listOf(own) + apps, expandAll = false)
+            if (isOpen) adapter.submit(WidgetPickerGroups.withOwn(own, apps), expandAll = false)
         }
     }
 

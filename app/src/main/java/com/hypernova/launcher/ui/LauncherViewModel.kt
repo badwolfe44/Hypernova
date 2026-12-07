@@ -2991,35 +2991,37 @@ class LauncherViewModel(
         }
     }
 
-    // Settings > Modes > Try-out mode (TryOut). On: the settings and layout
-    // now, kept to go back to.
-    private val tryOut get() = getApplication<Application>().appGraph.tryOut
+    // Preview mode (ChangePreview), from the top of Settings. Started: the
+    // settings and layout now, kept to restore.
+    private val changePreview get() = getApplication<Application>().appGraph.changePreview
 
-    suspend fun startTryOut() = tryOut.start(repository.exportBackup())
+    suspend fun startChangePreview() = changePreview.start(repository.exportBackup())
 
-    // The settings Try-out mode started from; null when it is off.
-    suspend fun tryOutBaseline(): LauncherPrefs? = tryOut.snapshot()?.let(repository::backupPrefs)
+    // The settings the preview started from; null when none runs.
+    suspend fun previewBaseline(): LauncherPrefs? = changePreview.snapshot()?.let(repository::backupPrefs)
 
-    // Off. Going back restores the settings from then, the way an automatic
-    // backup's Settings only does, with an automatic backup of these first,
-    // so going back can itself be undone. Where the grid size changed
-    // meanwhile the layout comes back too: it was laid out on that grid.
-    // Keeping them just forgets the record.
-    suspend fun endTryOut(goBack: Boolean): LauncherRepository.ImportResult? {
-        if (!goBack) {
-            tryOut.clear()
+    // Ended. Restoring brings the settings from then back the way an
+    // automatic backup's restore does, with an automatic backup of these
+    // first, so the restore can itself be undone; withLayout brings the
+    // home screen layout back too, and so does a grid size changed since,
+    // as the layout was laid out on that grid. Keeping just forgets the
+    // record.
+    suspend fun endChangePreview(restore: Boolean, withLayout: Boolean): LauncherRepository.ImportResult? {
+        if (!restore) {
+            changePreview.clear()
             return null
         }
-        val raw = checkNotNull(tryOut.snapshot()) { "the settings from before are gone" }
-        val before = checkNotNull(repository.backupPrefs(raw)) { "the settings from before can't be read" }
+        val raw = checkNotNull(changePreview.snapshot()) { "the previous settings are gone" }
+        val before = checkNotNull(repository.backupPrefs(raw)) { "the previous settings can't be read" }
         val now = preferences.snapshot()
-        val parts = if (com.hypernova.launcher.data.RestoreParts.withGrid(now, before) == now) {
-            com.hypernova.launcher.data.RestoreParts.SETTINGS
-        } else {
+        val gridChanged = com.hypernova.launcher.data.RestoreParts.withGrid(now, before) != now
+        val parts = if (withLayout || gridChanged) {
             com.hypernova.launcher.data.RestoreParts.BOTH
+        } else {
+            com.hypernova.launcher.data.RestoreParts.SETTINGS
         }
         val result = importBackup(raw, parts)
-        tryOut.clear()
+        changePreview.clear()
         return result
     }
 

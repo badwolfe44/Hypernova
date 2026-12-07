@@ -34,7 +34,7 @@ class AppGraph(val application: Application) {
     // Settings > About > Check for updates, asked after as the launcher
     // comes to the front; the only thing in Hypernova that goes online.
     val updater: Updater by lazy { Updater(application) }
-    val tryOut: com.hypernova.launcher.data.TryOut by lazy { com.hypernova.launcher.data.TryOut(application) }
+    val changePreview: com.hypernova.launcher.data.ChangePreview by lazy { com.hypernova.launcher.data.ChangePreview(application) }
 }
 
 val Context.appGraph: AppGraph

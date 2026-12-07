@@ -255,30 +255,42 @@ class SettingsActivity : AppCompatActivity() {
             if (!granted) Toast.makeText(this, R.string.update_notifications_off, Toast.LENGTH_LONG).show()
         }
 
-    // Settings > Modes > Try-out mode. On: the settings now are kept (with
-    // the notification asked for, which keeps the way back at hand); off:
-    // keep the changes or go back, asked first.
-    private val tryOut get() = appGraph.tryOut
+    // Preview mode (data/ChangePreview), from the card heading the Settings
+    // list. Started: the settings and layout now are kept, and the
+    // notification asked for, which keeps the way out at hand. Ended: keep
+    // the new settings or restore the previous ones, asked first.
+    private val changePreview get() = appGraph.changePreview
 
-    private fun setTryOut(on: Boolean) {
-        if (!on) {
-            askEndTryOut()
+    // The card, a search hit or the notification: start a preview (said
+    // first, what it does), or end the one running.
+    private fun openPreview() {
+        if (changePreview.active) {
+            askEndPreview()
             return
         }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.preview_start_title)
+            .setMessage(R.string.preview_start_message)
+            .setPositiveButton(R.string.preview_start) { _, _ -> startPreview() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startPreview() {
         lifecycleScope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                runLogged("start try-out mode") { viewModel.startTryOut() }
+                runLogged("start preview mode") { viewModel.startChangePreview() }
             }.onSuccess {
-                Toast.makeText(this@SettingsActivity, R.string.try_out_started, Toast.LENGTH_LONG).show()
+                Toast.makeText(this@SettingsActivity, R.string.preview_started, Toast.LENGTH_LONG).show()
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
                     checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) {
-                    requestTryOutNotification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    requestChangePreviewNotification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 }
             }.onFailure {
                 Toast.makeText(
-                    this@SettingsActivity, getString(R.string.try_out_start_failed, it.reason(this@SettingsActivity)),
+                    this@SettingsActivity, getString(R.string.preview_start_failed, it.reason(this@SettingsActivity)),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -287,25 +299,27 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     // Granted, the notification goes up now; refused, the card in Settings
-    // still says the mode is on.
-    private val requestTryOutNotification =
+    // still says a preview is running.
+    private val requestChangePreviewNotification =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-            val started = tryOut.flow.value
+            val started = changePreview.flow.value
             if (granted && started != null) {
-                com.hypernova.launcher.notification.TryOutNotification.post(this, started)
+                com.hypernova.launcher.notification.ChangePreviewNotification.post(this, started)
             }
         }
 
-    // What changed since the mode went on, then Keep changes, Go back or
-    // Keep trying. Going back when the grid size changed brings the layout
-    // from then too, and says so.
-    private fun askEndTryOut() {
+    // What changed since the preview started, then Keep new settings,
+    // Restore previous settings or Keep previewing, with a tick box to
+    // restore the home screen layout too. Where the grid size changed the
+    // layout has to come back with the settings: the box is ticked and
+    // fixed, and says why.
+    private fun askEndPreview() {
         lifecycleScope.launch {
-            val started = tryOut.flow.value
-            val before = viewModel.tryOutBaseline()
+            val started = changePreview.flow.value
+            val before = viewModel.previewBaseline()
             if (started == null || before == null) {
-                // Its record is gone or unreadable: nothing to go back to.
-                viewModel.endTryOut(goBack = false)
+                // Its record is gone or unreadable: nothing to restore.
+                viewModel.endChangePreview(restore = false, withLayout = false)
                 render()
                 return@launch
             }
@@ -313,54 +327,93 @@ class SettingsActivity : AppCompatActivity() {
             val changes = ChangedSettings.of(
                 sections + styleSection, prefs, before,
                 onOff = { on -> getString(if (on) R.string.mode_on else R.string.mode_off) }
-            ).filter { it.row.title != R.string.try_out_mode }
+            )
             val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(started))
             val message = buildString {
                 if (changes.isEmpty()) {
-                    append(getString(R.string.try_out_end_none, time))
+                    append(getString(R.string.preview_end_none, time))
                 } else {
-                    append(getString(R.string.try_out_end_changes, time))
-                    changes.take(TRY_OUT_LISTED).forEach { change ->
+                    append(getString(R.string.preview_end_changes, time))
+                    changes.take(PREVIEW_LISTED).forEach { change ->
                         append("\n\u2022 ")
                         append(getString(change.row.title))
                         if (change.page != 0) append(" (").append(getString(change.page)).append(')')
                     }
-                    if (changes.size > TRY_OUT_LISTED) append("\n\u2022 \u2026")
-                }
-                if (com.hypernova.launcher.data.RestoreParts.withGrid(prefs, before) != prefs) {
-                    append("\n\n").append(getString(R.string.try_out_end_grid))
+                    if (changes.size > PREVIEW_LISTED) append("\n\u2022 \u2026")
                 }
             }
+            val gridChanged = com.hypernova.launcher.data.RestoreParts.withGrid(prefs, before) != prefs
+            val layout = com.google.android.material.checkbox.MaterialCheckBox(this@SettingsActivity).apply {
+                setText(if (gridChanged) R.string.preview_end_layout_grid else R.string.preview_end_layout)
+                isChecked = gridChanged
+                isEnabled = !gridChanged
+            }
+            val box = android.widget.FrameLayout(this@SettingsActivity).apply {
+                val side = (resources.displayMetrics.density * PREVIEW_BOX_INSET_DP).toInt()
+                setPadding(side, side / 2, side, 0)
+                addView(layout)
+            }
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this@SettingsActivity)
-                .setTitle(R.string.try_out_end_title)
+                .setTitle(R.string.preview_end_title)
                 .setMessage(message)
-                .setPositiveButton(R.string.try_out_keep) { _, _ -> endTryOut(goBack = false) }
-                .setNegativeButton(R.string.try_out_go_back) { _, _ -> endTryOut(goBack = true) }
-                .setNeutralButton(R.string.try_out_continue, null)
-                // The switch springs back on unless it ended.
+                .setView(box)
+                .setPositiveButton(R.string.preview_keep) { _, _ -> endPreview(restore = false, withLayout = false) }
+                .setNegativeButton(R.string.preview_restore) { _, _ -> endPreview(restore = true, withLayout = layout.isChecked) }
+                .setNeutralButton(R.string.preview_continue, null)
                 .setOnDismissListener { render() }
                 .show()
         }
     }
 
-    private fun endTryOut(goBack: Boolean) {
+    private fun endPreview(restore: Boolean, withLayout: Boolean) {
         lifecycleScope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                runLogged("end try-out mode") { viewModel.endTryOut(goBack) }
+                runLogged("end preview mode") { viewModel.endChangePreview(restore, withLayout) }
             }.onSuccess {
                 Toast.makeText(
                     this@SettingsActivity,
-                    if (goBack) R.string.try_out_reverted else R.string.try_out_kept,
+                    if (restore) R.string.preview_restored else R.string.preview_kept,
                     Toast.LENGTH_LONG
                 ).show()
             }.onFailure {
                 Toast.makeText(
-                    this@SettingsActivity, getString(R.string.try_out_end_failed, it.reason(this@SettingsActivity)),
+                    this@SettingsActivity, getString(R.string.preview_end_failed, it.reason(this@SettingsActivity)),
                     Toast.LENGTH_LONG
                 ).show()
             }
             render()
         }
+    }
+
+    // The card heading the list: Preview changes, or while one runs,
+    // Previewing changes with when it started.
+    private fun previewCard(): SettingItem.SectionLink = SettingItem.SectionLink(
+        R.string.preview_card,
+        icon = R.drawable.ic_settings_preview,
+        subtitle = {
+            changePreview.flow.value?.let { started ->
+                getString(
+                    R.string.preview_card_running,
+                    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(started))
+                )
+            } ?: getString(R.string.preview_card_summary)
+        },
+        onClick = { openPreview() }
+    )
+
+    // Settings search finds the card too, though it is on no page.
+    private fun previewHit(query: String): SettingItem.Row? {
+        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        val haystack = listOf(R.string.preview_card, R.string.preview_card_on, R.string.preview_keywords)
+            .joinToString(" ") { getString(it).lowercase() }
+        if (!words.all { haystack.contains(it) }) return null
+        return SettingItem.Row(
+            0,
+            subtitle = { getString(R.string.preview_search_where) },
+            onClick = { openPreview() },
+            titleText = getString(if (changePreview.active) R.string.preview_card_on else R.string.preview_card)
+        )
     }
 
     private fun setUpdateCheck(on: Boolean) {
@@ -937,8 +990,6 @@ class SettingsActivity : AppCompatActivity() {
             // library and its bundled license text.
             showLicense = { com.hypernova.launcher.ui.settings.OpenSourceLicenses.show(this) },
             showForkCredits = { com.hypernova.launcher.ui.settings.ForkCredits.show(this) },
-            tryOutActive = { tryOut.active },
-            setTryOut = ::setTryOut,
             showWhatsNew = {
                 MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.about_whats_new_title, HypernovaApp.versionLabel(this).orEmpty()))
@@ -1279,11 +1330,11 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        // Try-out mode lives beside the settings: its switch and the card at
-        // the top follow it.
+        // Preview mode lives beside the settings: the card heading the list
+        // follows it.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                tryOut.flow.collect {
+                changePreview.flow.collect {
                     adapter.updatePrefs(viewModel.state.value.prefs)
                     if (!searchActive) render()
                 }
@@ -1786,6 +1837,9 @@ class SettingsActivity : AppCompatActivity() {
         val grouped = groups.flatMap { it.second }.toSet()
         val unplaced = shown.filter { it.title !in grouped }
         return buildList {
+            // Preview mode heads the list: started here, and while it runs,
+            // the way to keep or restore is here too.
+            add(previewCard())
             add(
                 SettingItem.SectionLink(
                     R.string.default_launcher,
@@ -1794,23 +1848,6 @@ class SettingsActivity : AppCompatActivity() {
                     onClick = {
                         if (isHomeRoleNeeded()) requestHomeRole() else openHomeSettings()
                     }
-                )
-            )
-            // While Try-out mode is on, its way back heads the list.
-            add(
-                SettingItem.SectionLink(
-                    R.string.try_out_card,
-                    icon = R.drawable.ic_settings_modes,
-                    subtitle = {
-                        tryOut.flow.value?.let { started ->
-                            getString(
-                                R.string.try_out_card_summary,
-                                java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(started))
-                            )
-                        }
-                    },
-                    onClick = { askEndTryOut() },
-                    visibleIf = { tryOut.active }
                 )
             )
             groups.forEachIndexed { index, (label, titles) ->
@@ -2113,6 +2150,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun searchResultItems(): List<SettingItem> {
         val query = searchInput().text?.toString().orEmpty()
         val found = searchIndex.search(query, viewModel.state.value.prefs, limit = 40)
+        val preview = previewHit(query)
+        if (preview != null) return listOf(preview) + searchHitRows(found)
         // A query that finds nothing says so, rather than leave a blank list.
         if (found.isEmpty() && query.isNotBlank()) {
             return listOf(
@@ -2124,6 +2163,11 @@ class SettingsActivity : AppCompatActivity() {
                 )
             )
         }
+        return searchHitRows(found)
+    }
+
+    // The index's hits as result rows.
+    private fun searchHitRows(found: List<SettingsSearchIndex.Hit>): List<SettingItem> {
         val pages = sections + styleSection
         return found.map { hit ->
             val entry = hit.entry
@@ -2237,11 +2281,10 @@ class SettingsActivity : AppCompatActivity() {
     // Deep link from the global search overlay: land on the section and flash
     // the matched row.
     private fun handleDeepLink(intent: Intent) {
-        // Try-out mode's notification: Modes, asking to keep or go back.
-        if (intent.getBooleanExtra(EXTRA_END_TRY_OUT, false)) {
-            intent.removeExtra(EXTRA_END_TRY_OUT)
-            navigateTo(R.string.modes, R.string.try_out_mode)
-            askEndTryOut()
+        // Preview mode's notification: the list, asking to keep or restore.
+        if (intent.getBooleanExtra(EXTRA_END_PREVIEW, false)) {
+            intent.removeExtra(EXTRA_END_PREVIEW)
+            if (changePreview.active) askEndPreview()
             return
         }
         if (intent.getBooleanExtra(EXTRA_OPEN_SEARCH_BAR, false)) {
@@ -4845,8 +4888,9 @@ class SettingsActivity : AppCompatActivity() {
         // The home search bar's "Search bar settings" row opens the bar's
         // own page, not just the Search page that leads to it.
         const val EXTRA_OPEN_SEARCH_BAR = "extra_open_search_bar"
-        const val EXTRA_END_TRY_OUT = "extra_end_try_out"
-        private const val TRY_OUT_LISTED = 12
+        const val EXTRA_END_PREVIEW = "extra_end_preview"
+        private const val PREVIEW_LISTED = 12
+        private const val PREVIEW_BOX_INSET_DP = 20
         const val EXTRA_SECTION_TITLE_RES = "extra_section_title_res"
         const val EXTRA_HIGHLIGHT_TITLE_RES = "extra_highlight_title_res"
         private const val SHOW_ROW = "show_row"

@@ -8,6 +8,7 @@ import com.hypernova.launcher.ui.Animations
 import com.hypernova.launcher.ui.theme.ThemeEngine
 import com.hypernova.launcher.ui.theme.ThemeMode
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -29,18 +30,27 @@ class HypernovaApp : Application() {
         // Require unlock to show hidden apps (#117): an unlock lasts until
         // the launcher goes to the background.
         com.hypernova.launcher.ui.HiddenAppsGate.install(this)
-        showTryOut()
+        showChangePreview()
     }
 
-    // Try-out mode's notification follows the mode: up while it is on (put
-    // back when the process starts again), gone as it ends.
-    private fun showTryOut() {
+    // Preview mode's notification follows the mode: up while it is on (put
+    // back when the process starts again), gone as it ends. Each full day it
+    // has run, it comes back once as a reminder that alerts; a process
+    // started after a day's mark reminds at once.
+    private fun showChangePreview() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).launch {
-            appGraph.tryOut.flow.collect { startedAt ->
-                if (startedAt != null) {
-                    com.hypernova.launcher.notification.TryOutNotification.post(this@HypernovaApp, startedAt)
-                } else {
-                    com.hypernova.launcher.notification.TryOutNotification.cancel(this@HypernovaApp)
+            appGraph.changePreview.flow.collectLatest { startedAt ->
+                if (startedAt == null) {
+                    com.hypernova.launcher.notification.ChangePreviewNotification.cancel(this@HypernovaApp)
+                    return@collectLatest
+                }
+                val days = ((System.currentTimeMillis() - startedAt) / PREVIEW_REMINDER_MS).coerceAtLeast(0)
+                com.hypernova.launcher.notification.ChangePreviewNotification.post(this@HypernovaApp, startedAt, reminder = days > 0)
+                var next = startedAt + (days + 1) * PREVIEW_REMINDER_MS
+                while (true) {
+                    kotlinx.coroutines.delay((next - System.currentTimeMillis()).coerceAtLeast(0))
+                    com.hypernova.launcher.notification.ChangePreviewNotification.post(this@HypernovaApp, startedAt, reminder = true)
+                    next += PREVIEW_REMINDER_MS
                 }
             }
         }
@@ -109,6 +119,9 @@ class HypernovaApp : Application() {
     }
 
     companion object {
+        // Preview mode reminds once a day while it runs.
+        private const val PREVIEW_REMINDER_MS = 24L * 60 * 60 * 1000
+
         // Every entry opens with this marker, so a count of lines starting
         // with it is the number of crashes on record.
         const val CRASH_ENTRY = "=== "

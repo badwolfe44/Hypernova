@@ -113,9 +113,6 @@ object SettingsCatalogue {
         val editThemeLocation: () -> Unit = {},
         val showLicense: () -> Unit = {},
         val showForkCredits: () -> Unit = {},
-        // Modes' Try-out mode (data/TryOut): kept beside the settings.
-        val tryOutActive: () -> Boolean = { false },
-        val setTryOut: (Boolean) -> Unit = {},
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
         val editHomeButton: () -> Unit = {},
@@ -3507,12 +3504,6 @@ object SettingsCatalogue {
                     titleText = context.getString(R.string.modes_note),
                     look = SettingItem.RowLook(end = 0, tappable = false, status = true)
                 ),
-                SettingItem.Toggle(
-                    R.string.try_out_mode,
-                    get = { actions.tryOutActive() },
-                    set = actions.setTryOut,
-                    subtitle = R.string.try_out_mode_summary
-                ).keptOutside(false).searchableBy(R.string.try_out_mode_keywords),
                 SettingItem.Toggle(
                     R.string.low_spec_mode,
                     get = { com.hypernova.launcher.ui.LauncherModes.lowSpec(it) },

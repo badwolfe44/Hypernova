@@ -127,10 +127,13 @@ class FrequentAppsRowView @JvmOverloads constructor(
                     textSize = 12f
                     maxLines = 1
                     gravity = android.view.Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(LABEL_SIDE_PADDING_DP), dp(6), dp(LABEL_SIDE_PADDING_DP), 0)
+                    setPadding(dp(LABEL_SIDE_PADDING_DP), 0, dp(LABEL_SIDE_PADDING_DP), 0)
                     look?.styleLabel?.invoke(this)
                 },
-                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                // The tiles' own gap over the label (item_drawer_app.xml).
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = resources.getDimensionPixelSize(R.dimen.icon_label_gap)
+                }
             )
             addView(
                 cell,

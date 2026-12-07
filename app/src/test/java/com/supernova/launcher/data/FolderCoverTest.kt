@@ -64,6 +64,26 @@ class FolderCoverTest {
         assertEquals("a", FolderCover.cover(folder.copy(coverId = "x"), inner)?.id)
     }
 
+    // Open first app (GestureAction.LAUNCH_FOLDER_ITEM): an app or shortcut
+    // by its place, a folder inside passed over as First app passes it.
+    @Test
+    fun openFirstAppTakesTheAppAtItsPlace() {
+        assertEquals("a", FolderCover.itemAt(members, 0)?.id)
+        assertEquals("c", FolderCover.itemAt(members, 2)?.id)
+        val inner = listOf(member("x", 0, ItemType.FOLDER), member("a", 1), member("b", 2))
+        assertEquals("a", FolderCover.itemAt(inner, 0)?.id)
+        assertEquals("b", FolderCover.itemAt(inner, 1)?.id)
+    }
+
+    // A place the folder no longer has, or a folder of folders: nothing to
+    // launch, so the folder opens instead.
+    @Test
+    fun openFirstAppHasNothingPastTheFolderApps() {
+        assertNull(FolderCover.itemAt(members, 3))
+        assertNull(FolderCover.itemAt(emptyList(), 0))
+        assertNull(FolderCover.itemAt(listOf(member("x", 0, ItemType.FOLDER)), 0))
+    }
+
     @Test
     fun aFolderOfFoldersOpensItsFirstAndHasNoFace() {
         val inner = listOf(member("x", 0, ItemType.FOLDER), member("y", 1, ItemType.FOLDER))

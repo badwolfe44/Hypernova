@@ -81,7 +81,14 @@ enum class GestureAction {
     // over the icon (ui/WidgetPopup). Means nothing without the icon, so the
     // gesture, Home and Back pickers never list it. A version without it
     // reads it as Nothing.
-    SHOW_WIDGET;
+    SHOW_WIDGET,
+
+    // A folder icon's swipe only: an app inside the swiped folder, by its
+    // place among the folder's apps and shortcuts (FolderCover.itemAt).
+    // Payload = 0-based place; with none, the first. Means nothing without
+    // the folder, so the gesture, Home and Back pickers never list it. A
+    // version without it reads it as Nothing.
+    LAUNCH_FOLDER_ITEM;
 
     // Actions that mean nothing without a target.
     val needsPayload: Boolean
@@ -192,7 +199,8 @@ object GestureDefaults {
     // a second "Open search" that saved as Nothing.
     val pickerActions: List<GestureAction> = GestureAction.entries.filterNot {
         it == GestureAction.NONE || it == GestureAction.LAUNCH_APP || it == GestureAction.LAUNCH_SHORTCUT ||
-            it == GestureAction.LAUNCH_INTENT || it == GestureAction.SEARCH_QUERY || it == GestureAction.SHOW_WIDGET
+            it == GestureAction.LAUNCH_INTENT || it == GestureAction.SEARCH_QUERY || it == GestureAction.SHOW_WIDGET ||
+            it == GestureAction.LAUNCH_FOLDER_ITEM
     }
 
     // Whether a swipe up on the home screen pulls the drawer in, the gesture

@@ -1,6 +1,7 @@
 package com.supernova.launcher.gesture
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -21,6 +22,38 @@ class ActionShortcutTest {
         val decoded = ActionShortcut.decode(uri)
         assertEquals(GestureAction.JUMP_TO_PAGE, decoded?.action)
         assertEquals("2", decoded?.payload)
+    }
+
+    // A folder's Open first app: the first is place 0, and a payload of "0"
+    // is a payload; one saved with none still decodes (the first).
+    @Test
+    fun folderItemCarriesItsPlace() {
+        val decoded = ActionShortcut.decode(ActionShortcut.encode(GestureAction.LAUNCH_FOLDER_ITEM, "0"))
+        assertEquals(GestureAction.LAUNCH_FOLDER_ITEM, decoded?.action)
+        assertEquals("0", decoded?.payload)
+        val bare = ActionShortcut.decode("supernova://action/LAUNCH_FOLDER_ITEM")
+        assertEquals(GestureAction.LAUNCH_FOLDER_ITEM, bare?.action)
+        assertNull(bare?.payload)
+    }
+
+    // The folder is the icon the swipe is on, so neither the gesture, Home
+    // and Back pickers nor the standalone action list offer it.
+    @Test
+    fun folderItemIsOnlyOfferedOnAFolderIcon() {
+        assertFalse(GestureAction.LAUNCH_FOLDER_ITEM in GestureDefaults.pickerActions)
+        assertFalse(GestureAction.LAUNCH_FOLDER_ITEM in HomeButtonAction.choices)
+        assertFalse(GestureAction.LAUNCH_FOLDER_ITEM in BackButtonAction.choices)
+        assertFalse(GestureAction.LAUNCH_FOLDER_ITEM in ActionShortcut.choices)
+    }
+
+    // Swipe actions saved before Open first app still decode as they were,
+    // and a newer backup's action this version doesn't know reads as Nothing.
+    @Test
+    fun olderAndNewerSwipeActionsStillDecode() {
+        assertEquals(GestureAction.OPEN_DRAWER, ActionShortcut.decode("supernova://action/OPEN_DRAWER")?.action)
+        assertEquals("3", ActionShortcut.decode("supernova://action/JUMP_TO_PAGE?p=3")?.payload)
+        assertEquals(GestureAction.NONE, ActionShortcut.decode("supernova://action/SOME_LATER_ACTION?p=1")?.action)
+        assertEquals(GestureAction.NONE, GestureDefaults.decodeBinding("SOME_LATER_ACTION").action)
     }
 
     @Test

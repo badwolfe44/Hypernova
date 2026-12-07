@@ -67,4 +67,7 @@
          list's edit mode (its Move up and Move down use a11y_move_up and
          a11y_move_down). -->
     <item name="a11y_remove_favourite" type="id" />
+    <!-- Accessibility action on a swipe-to-open folder inside a folder: it
+         opens, as its tap launches the first app. -->
+    <item name="a11y_open_folder" type="id" />
 </resources>

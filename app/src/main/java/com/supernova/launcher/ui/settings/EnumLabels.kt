@@ -90,6 +90,7 @@ object EnumLabels {
         GestureAction.GUEST_MODE -> R.string.action_guest_mode
         GestureAction.LAUNCH_INTENT -> R.string.action_launch_shortcut
         GestureAction.SHOW_WIDGET -> R.string.action_show_widget
+        GestureAction.LAUNCH_FOLDER_ITEM -> R.string.action_first_item_in_folder
     }
 
     // Home screen's Style (#134).

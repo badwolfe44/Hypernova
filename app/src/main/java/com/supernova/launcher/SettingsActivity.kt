@@ -2241,6 +2241,9 @@ class SettingsActivity : AppCompatActivity() {
                 is com.supernova.launcher.ui.ActionPick.Activity -> GestureBinding(
                     GestureAction.LAUNCH_INTENT, payload = pick.intentUri, label = pick.label
                 )
+                // Only a folder icon's swipe rows offer it: a gesture or a
+                // button has no folder to open an app of.
+                is com.supernova.launcher.ui.ActionPick.FolderItem -> return@show
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
                     pendingShortcutPick = save
                     pendingShortcutTarget = target

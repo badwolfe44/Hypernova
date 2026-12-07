@@ -24,6 +24,13 @@ object FolderCover {
     fun choices(members: List<LauncherItem>): List<LauncherItem> =
         members.filter { it.itemType != ItemType.FOLDER }
 
+    // A folder's Open first app swipe (GestureAction.LAUNCH_FOLDER_ITEM):
+    // the app or shortcut at [index] among them, in the window's order, a
+    // folder inside passed over as First app passes it. Null when there is
+    // none there, and the folder opens instead.
+    fun itemAt(members: List<LauncherItem>, index: Int): LauncherItem? =
+        choices(members).getOrNull(index)
+
     // The member whose icon and name the folder shows, or null for its own
     // preview: Show cover app is off, the folder doesn't open on a swipe,
     // or it holds no app or shortcut.

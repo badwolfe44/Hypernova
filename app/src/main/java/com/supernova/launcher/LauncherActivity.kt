@@ -4203,8 +4203,11 @@ class LauncherActivity :
     }
 
     // An app picked for Pause before opening (#123) first shows the pause,
-    // wherever it is opened from in the launcher; Open anyway opens it.
-    private fun launchApp(app: LaunchableApp, anchor: View? = null) {
+    // wherever it is opened from in the launcher; Open anyway opens it. A
+    // gesture or swipe action set before the app switched its launcher
+    // entry asks about the entry it opens now.
+    private fun launchApp(target: LaunchableApp, anchor: View? = null) {
+        val app = viewModel.launchedAs(target)
         if (viewModel.pausesBeforeOpening(app)) {
             showLaunchPause(app)
         } else {

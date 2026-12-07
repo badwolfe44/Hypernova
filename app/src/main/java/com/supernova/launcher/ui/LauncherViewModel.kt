@@ -642,7 +642,7 @@ class LauncherViewModel(
         // Behind the drawn frame: the list the drawer needs, and every other
         // icon. The first-frame icons are cache hits here.
         val apps = catalog.listLaunchableApps()
-        repository.followApps(appsFlow.value, apps, ::mainActivityOf)
+        followApps(apps)
         privateSpaceFlow.value = catalog.privateSpace()
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
@@ -669,6 +669,17 @@ class LauncherViewModel(
             com.supernova.launcher.search.LatinNames.warm(labels)
         }.getOrDefault(false)
         if (added) latinNames.update { it + 1 }
+    }
+
+    // What the launcher keeps by app, after a renamed or switched app
+    // (LauncherRepository.followApps). Guarded as pruneUninstalled's writes
+    // are: the rescan's collector is not a launchWrite, so a full disk would
+    // otherwise crash the launcher, and at startup leave the drawer on the
+    // cached list.
+    private suspend fun followApps(apps: List<LaunchableApp>) {
+        com.supernova.launcher.runLogged("follow renamed and switched apps") {
+            repository.followApps(appsFlow.value, apps, ::mainActivityOf)
+        }
     }
 
     // An app's own launcher activity, the first the system lists for it.
@@ -931,7 +942,7 @@ class LauncherViewModel(
         val stale = iconsStale
         iconsStale = false
         val apps = catalog.listLaunchableApps()
-        repository.followApps(appsFlow.value, apps, ::mainActivityOf)
+        followApps(apps)
         privateSpaceFlow.value = catalog.privateSpace()
         pausedAppsFlow.value = catalog.pausedApps()
         appsFlow.value = apps
@@ -2281,6 +2292,22 @@ class LauncherViewModel(
     // Whether opening the app from the launcher first shows the pause
     // (#123): the drawer entry's pick, wherever this copy is.
     fun pausesBeforeOpening(app: LaunchableApp): Boolean = overrideFor(app).pauseBeforeOpening
+
+    // The app as a launch opens it (AppCatalog.launchFollowing): one named by
+    // a launcher activity it has since switched off, as a gesture or a swipe
+    // action set before the switch names it, is the activity on now, so its
+    // pause and today's opens are looked up under the right key. Asked of
+    // the system only for an activity the app list doesn't have.
+    fun launchedAs(app: LaunchableApp): LaunchableApp {
+        if (state.value.apps.any {
+                it.packageName == app.packageName && it.className == app.className && it.userSerial == app.userSerial
+            }
+        ) return app
+        val now = com.supernova.launcher.runLogged("find an app's launcher activity") {
+            catalog.launchActivity(app.packageName, app.className, app.userSerial)
+        }.getOrNull()
+        return if (now == null || now == app.className) app else app.copy(className = now)
+    }
 
     // The switch as the usage store holds it, for Settings' row to read
     // without touching the disk: null until the store has been read.

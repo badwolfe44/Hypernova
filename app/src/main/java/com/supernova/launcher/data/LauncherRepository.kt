@@ -215,7 +215,8 @@ class LauncherRepository(private val context: Context) {
                 cellY = cellY,
                 workspaceX = workspaceX,
                 workspaceY = workspaceY,
-                label = group.name
+                label = group.name,
+                hideLabel = group.hideLabel
             )
         )
         val members = FolderFromDrawer.items(folder.id, contents, ::id)
@@ -332,7 +333,8 @@ class LauncherRepository(private val context: Context) {
         if (contents.isEmpty()) return
         val folder = group.withIconOn(
             LauncherItem(
-                id = id(), itemType = ItemType.FOLDER, container = ContainerType.DOCK, rank = rank, label = group.name
+                id = id(), itemType = ItemType.FOLDER, container = ContainerType.DOCK, rank = rank, label = group.name,
+                hideLabel = group.hideLabel
             )
         )
         addNewItemToDock(
@@ -502,6 +504,16 @@ class LauncherRepository(private val context: Context) {
             current.copy(
                 items = current.items.map {
                     if (it.id == folderId && it.itemType == ItemType.FOLDER) it.copy(label = name.trim()) else it
+                }
+            )
+        }
+    }
+
+    suspend fun setFolderHideLabel(folderId: String, hide: Boolean) {
+        mutate { current ->
+            current.copy(
+                items = current.items.map {
+                    if (it.id == folderId && it.itemType == ItemType.FOLDER) it.copy(hideLabel = hide) else it
                 }
             )
         }

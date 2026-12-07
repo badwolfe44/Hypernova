@@ -61,6 +61,8 @@ import com.supernova.launcher.ui.DragPayload
 import com.supernova.launcher.ui.LiveDragController
 import com.supernova.launcher.ui.WidgetController
 import com.supernova.launcher.ui.clampAnchor
+import com.supernova.launcher.ui.folderDescription
+import com.supernova.launcher.ui.shownFolderName
 import com.supernova.launcher.ui.currentWorkspaceCanvas
 import com.supernova.launcher.ui.screenRect
 import com.supernova.launcher.ui.toLaunchableApp
@@ -2364,7 +2366,11 @@ class LauncherActivity :
             folderHits = {
                 val items = viewModel.state.value.model.items
                     .filter { it.itemType == ItemType.FOLDER }
-                    .map { com.supernova.launcher.search.FolderSearchProvider.Hit(it.id, null, it.label) }
+                    .map {
+                        com.supernova.launcher.search.FolderSearchProvider.Hit(
+                            it.id, null, shownFolderName(it.label)
+                        )
+                    }
                 val groups = viewModel.drawerFolderGroups()
                     .map { com.supernova.launcher.search.FolderSearchProvider.Hit(null, it.id, it.name) }
                 items + groups
@@ -3295,7 +3301,7 @@ class LauncherActivity :
     // it, and the first render can happen before the row has been measured.
     private fun dockSignature(state: LauncherUiState): List<Any?> {
         val items = viewModel.dockItems().joinToString(";") { item ->
-            "${item.id}:${item.rank}:${item.label}:${item.packageName}/${item.className}" +
+            "${item.id}:${item.rank}:${item.label}:${item.hideLabel}:${item.packageName}/${item.className}" +
                 // The swipes decide the icon's touch handling and its mark.
                 ":${item.swipeAction}:${item.swipeActionDown}:${item.swipeToOpen}" +
                 PausedIcon.mark(state, item) +
@@ -6157,7 +6163,7 @@ class LauncherActivity :
         val checklist = com.supernova.launcher.ui.AppChecklist(
             this, apps, checked.copyOf(), viewModel.appCatalog()::iconFor, LaunchableApp::label
         )
-        checklist.show(folder.label.ifBlank { getString(R.string.folder) }) { ticks ->
+        checklist.show(shownFolderName(folder.label)) { ticks ->
             val added = ArrayList<LaunchableApp>()
             val removed = HashSet<String>()
             apps.forEachIndexed { index, app ->
@@ -6209,7 +6215,9 @@ class LauncherActivity :
             is com.supernova.launcher.data.GroupPick.Folder -> {
                 val id = "drawer-folder/folder/${pick.group.id}"
                 held[id] = pick.group
-                LauncherItem(id = id, itemType = ItemType.FOLDER, label = pick.group.name)
+                LauncherItem(
+                    id = id, itemType = ItemType.FOLDER, label = pick.group.name, hideLabel = pick.group.hideLabel
+                )
             }
         }
         keys[item.id] = viewModel.drawerMemberKey(pick)
@@ -6878,7 +6886,9 @@ class LauncherActivity :
         val face = viewModel.folderFace(item)
         val displayLabel = face?.let { viewModel.overrideFor(it)?.customLabel ?: it.label }
             ?: override?.customLabel ?: item.label
-        iconBinding.label.text = displayLabel
+        // A folder's Hide label leaves its line blank, the name kept for
+        // screen readers below.
+        iconBinding.label.text = if (item.hideLabel) "" else displayLabel
         LabelStyler.apply(
             iconBinding.label, prefs, onWallpaper = true,
             context = if (inDock) com.supernova.launcher.ui.LabelContext.DOCK
@@ -6888,7 +6898,7 @@ class LauncherActivity :
         if (!inDock) iconBinding.root.setTag(R.id.tag_icon_fit, desktopIconFit(iconBinding, prefs))
         // Announce what the icon actually is; the label may be hidden.
         iconBinding.root.contentDescription = when {
-            item.itemType == ItemType.FOLDER -> getString(R.string.folder_desc, displayLabel)
+            item.itemType == ItemType.FOLDER -> folderDescription(displayLabel)
             item.placeholder -> getString(R.string.placeholder_desc, displayLabel)
             else -> displayLabel
         }

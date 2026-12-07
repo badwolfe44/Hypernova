@@ -15,6 +15,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.R
 import com.supernova.launcher.data.AppCatalog
+import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
@@ -116,17 +117,20 @@ class FolderMemberAdapter(
         @SuppressLint("ClickableViewAccessibility")
         fun bind(item: LauncherItem) {
             binding.root.alpha = if (item.id == hiddenItemId) 0f else 1f
-            // An app's own name and hidden label, from its Edit here.
+            // An app's own name and hidden label, from its Edit here; a
+            // folder's hidden label leaves its line blank (shownLabel).
             val own = item.appEdit
             val label = own?.customLabel ?: item.label
-            binding.label.text = label
+            binding.label.text = own?.customLabel ?: item.shownLabel
             labelPrefs?.let { LabelStyler.apply(binding.label, it, onWallpaper = false, context = LabelContext.FOLDER) }
             binding.label.visibility = if (showLabels && own?.hideLabel != true) View.VISIBLE else View.GONE
-            // A placeholder (#103) says its app is not installed.
-            binding.root.contentDescription = if (item.placeholder) {
-                binding.root.context.getString(com.supernova.launcher.R.string.placeholder_desc, label)
-            } else {
-                label
+            // A placeholder (#103) says its app is not installed; a folder
+            // has words even when its name is blank.
+            val context = binding.root.context
+            binding.root.contentDescription = when {
+                item.placeholder -> context.getString(R.string.placeholder_desc, label)
+                item.itemType == ItemType.FOLDER -> context.shownFolderName(label)
+                else -> label
             }
             binding.icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             // Sized, not scaled, as on the desktop: scaleX/scaleY drew a big

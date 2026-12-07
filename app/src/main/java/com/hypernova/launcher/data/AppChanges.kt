@@ -72,6 +72,13 @@ class AppChanges(
     }
 
     private fun dispatch(change: AppChange) {
+        // Mosaic's categories are read again for a package that changed.
+        when (change) {
+            is AppChange.Added -> com.hypernova.launcher.ui.Mosaic.forget(change.packageName)
+            is AppChange.Removed -> com.hypernova.launcher.ui.Mosaic.forget(change.packageName)
+            is AppChange.Updated -> change.packageNames.forEach(com.hypernova.launcher.ui.Mosaic::forget)
+            else -> Unit
+        }
         listeners.forEach { it(change) }
     }
 }

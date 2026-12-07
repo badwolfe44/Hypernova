@@ -900,6 +900,8 @@ class LauncherActivity :
                 ::drawer.isInitialized && drawer.isExpanded -> if (!drawer.clearQuery()) drawer.hide()
                 // The list-style home's edit mode (#134), with nothing over it.
                 binding.listHome.isEditing -> binding.listHome.exitEdit()
+                // A Mosaic category opened: back to the cards.
+                binding.listHome.isExpanded -> binding.listHome.collapse()
                 // Nothing left to close: the Back button's own action, if
                 // one is bound (#59). Always this callback, never the
                 // system's, so a predictive back on Android 13+ ends here too.
@@ -1669,6 +1671,10 @@ class LauncherActivity :
             binding.pageIndicator.visibility = View.INVISIBLE
         }
         if (!bindRows) return
+        if (com.hypernova.launcher.ui.ListHome.mosaic(state.prefs)) {
+            bindMosaic(state)
+            return
+        }
         val config = state.prefs.styleConfig
         val stored = com.hypernova.launcher.ui.ListHome.favourites(config)
         // An edit's favourites while a later edit's are still on their way:
@@ -1693,6 +1699,22 @@ class LauncherActivity :
             com.hypernova.launcher.ui.ListHome.shown(viewModel.appsForPicking(), keys),
             state.prefs, state.iconGeneration
         )
+    }
+
+    // Mosaic's cards: every app the drawer shows, less the launcher itself,
+    // grouped off the main thread (the package manager); a newer state's
+    // grouping replaces one still under way.
+    private var mosaicJob: kotlinx.coroutines.Job? = null
+
+    private fun bindMosaic(state: LauncherUiState) {
+        val apps = viewModel.visibleApps().filter { it.packageName != packageName }
+        mosaicJob?.cancel()
+        mosaicJob = lifecycleScope.launch {
+            val groups = withContext(Dispatchers.Default) {
+                com.hypernova.launcher.ui.Mosaic.groups(this@LauncherActivity, apps, System.currentTimeMillis())
+            }
+            binding.listHome.bindMosaic(groups, state.prefs, state.iconGeneration)
+        }
     }
 
     override fun onStop() {

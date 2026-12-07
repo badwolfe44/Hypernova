@@ -2129,8 +2129,10 @@ class LauncherRepository(private val context: Context) {
         // import clamps (ModelBounds) and drag's page creation. Past the 20
         // its dots fit at full size, the page indicator draws them closer
         // and smaller to fit, or as a line (PageIndicatorMath.dotScale,
-        // PageLimitTest).
-        const val MAX_PAGES = 40
+        // PageLimitTest). A hundred, as upstream's #453: the reference
+        // launcher has no limit, this only stops a runaway, such as an
+        // import's stray page number.
+        const val MAX_PAGES = 100
         // The top of the Widget padding bar, which a widget's own padding
         // shares.
         const val MAX_WIDGET_PADDING_DP = 24

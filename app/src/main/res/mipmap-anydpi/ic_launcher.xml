@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Supernova's app icon as adaptive layers, so every launcher (and the
-     default-home chooser) can shape it and theme it: the red-over-blue spark
-     with its home on warm paper, and a two-tone alpha spark for themed icons. -->
+<!-- The app icon as adaptive layers, so every launcher (and the default-home
+     chooser) can shape it and theme it: "Wide beams", a collapsing star's
+     twin jets through a ring, with the home in its white core, on a navy
+     sky; and a one-tint version for themed icons. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/launcherIconBackground" />
-    <foreground android:drawable="@drawable/ic_launcher_spark" />
-    <monochrome android:drawable="@drawable/ic_launcher_spark_mono" />
+    <background android:drawable="@color/launcherIconJetsBackground" />
+    <foreground android:drawable="@drawable/ic_launcher_jets" />
+    <monochrome android:drawable="@drawable/ic_launcher_jets_mono" />
 </adaptive-icon>

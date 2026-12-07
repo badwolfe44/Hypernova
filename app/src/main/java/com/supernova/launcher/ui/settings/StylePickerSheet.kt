@@ -39,6 +39,14 @@ import com.supernova.launcher.ui.theme.ToneRamp
 // the top re-resolves from a prefs copy so it always shows the real result.
 object StylePickerSheet {
 
+    // The palette's rows. SECONDARY has none: only the themed icons and the
+    // search bars tinted to match use it.
+    private val ROLE_ROWS = listOf(
+        PaletteRole.PRIMARY to R.string.style_role_primary,
+        PaletteRole.NEUTRAL to R.string.style_role_neutral,
+        PaletteRole.NEUTRAL_VARIANT to R.string.style_role_neutral_variant
+    )
+
     // Mirrors the curated list in SettingsActivity's color picker, minus the
     // Default entry - clearing a slot is the Default chip's job here.
     private val FIXED = listOf(
@@ -51,6 +59,9 @@ object StylePickerSheet {
 
     // The home bar's opacity is on its own page, with its radius.
     private val OPACITY_SURFACES = SurfaceStyleCopy.OPACITY_SURFACES
+
+    // Surfaces whose opacity with none set is read off the colour as drawn.
+    private val RESOLVED_OPACITY_SURFACES = setOf(SurfaceId.HOME, SurfaceId.DRAWER_SEARCH_BAR, SurfaceId.FEED)
 
     private val BAR_SURFACES = setOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR, SurfaceId.FEED_SEARCH_BAR)
 
@@ -168,17 +179,12 @@ object StylePickerSheet {
             }
             renderStrip()
             renderSwatches()
-            // The home background is transparent by default and the drawer's
-            // field a faint tint, and a color picked without an opacity is
-            // drawn solid: the slider shows which.
-            val defaultOpacity = when (surfaceId) {
-                SurfaceId.HOME -> 0
-                SurfaceId.DRAWER_SEARCH_BAR -> DRAWER_FIELD_OPACITY
-                SurfaceId.FEED -> FEED_OPACITY
-                else -> null
-            }
-            if (defaultOpacity != null && style.alpha == null) {
-                val shown = if (style.surface.isDefault) defaultOpacity else FULL_OPACITY
+            // The home background is transparent by default, the drawer's
+            // field a faint tint (solid to match themed icons) and the feed
+            // half dim, and a color picked without an opacity is drawn
+            // solid: the slider shows the opacity as drawn.
+            if (surfaceId in RESOLVED_OPACITY_SURFACES && style.alpha == null) {
+                val shown = (resolvedNow().surface ushr ALPHA_SHIFT) * FULL_OPACITY / ALPHA_MAX
                 binding.opacitySeek.progress = shown
                 binding.opacityValue.text = context.getString(R.string.opacity_percent, shown)
             }
@@ -534,12 +540,7 @@ object StylePickerSheet {
             )
         }
 
-        for (role in PaletteRole.entries) {
-            val labelRes = when (role) {
-                PaletteRole.PRIMARY -> R.string.style_role_primary
-                PaletteRole.NEUTRAL -> R.string.style_role_neutral
-                PaletteRole.NEUTRAL_VARIANT -> R.string.style_role_neutral_variant
-            }
+        for ((role, labelRes) in ROLE_ROWS) {
             addRow(labelRes) { row ->
                 ToneRamp.TONES.forEach { tone ->
                     val spec = ColorSpec(role = role, tone = tone)
@@ -614,7 +615,5 @@ object StylePickerSheet {
     private const val FULL_OPACITY = 100
     private const val ALPHA_SHIFT = 24
     private const val ALPHA_MAX = 255
-    private const val DRAWER_FIELD_OPACITY = 14
     // The feed page's own dim: half black.
-    private const val FEED_OPACITY = 50
 }

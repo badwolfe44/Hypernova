@@ -84,6 +84,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class LauncherViewModel(
@@ -241,6 +242,11 @@ class LauncherViewModel(
     // Themed-icon colors depend on the whole palette, so track a signature.
     private var appliedThemedSig: String? = null
     private var appliedNight: Boolean? = null
+    // The themed colors and Android's palette the icons on screen were drawn in.
+    @Volatile private var drawnLook: com.supernova.launcher.ui.theme.IconLook? = null
+    // One look refresh at a time, so one change redraws once however many
+    // signals bring it.
+    private val lookRefresh = kotlinx.coroutines.sync.Mutex()
     private var autoBackupWritten = false
     private var shortcutsRepinned = false
 
@@ -356,8 +362,9 @@ class LauncherViewModel(
                 // A themed-color change that dropped no icon (Themed icons
                 // off) has nothing to redraw.
                 val redraw = withContext(Dispatchers.Default) {
-                    // Before the pack: a pack loads in the mode it is set to.
-                    val nightEvicted = nightChanged && catalog.applyNight(night)
+                    // Before the pack: a pack loads in the mode and palette
+                    // it is set to.
+                    val lookChanged = applyLook(prefs)
                     if (packChanged) catalog.applyIconPack(prefs.iconPack)
                     if (shapeChanged) {
                         catalog.applyIconShape(
@@ -377,11 +384,7 @@ class LauncherViewModel(
                     }
                     if (resolutionChanged) catalog.applyIconResolution(resolution)
                     if (largeResolutionChanged) catalog.applyLargeIconResolution(largeResolution)
-                    val themedEvicted = themedChanged && run {
-                        val (bg, fg) = themedIconColors(prefs)
-                        catalog.applyThemedIcons(prefs.themedIcons, bg, fg, prefs.themedIconsAutogen)
-                    }
-                    themedEvicted || nightEvicted || packChanged || shapeChanged || normalizeChanged ||
+                    lookChanged || packChanged || shapeChanged || normalizeChanged ||
                         sizeNormalizeChanged || shadowChanged ||
                         glassChanged || resolutionChanged || largeResolutionChanged || workBadgeChanged ||
                         legacyIconsChanged || originalIconsChanged
@@ -1005,28 +1008,16 @@ class LauncherViewModel(
     private fun isNightMode(prefs: com.supernova.launcher.data.LauncherPrefs): Boolean =
         com.supernova.launcher.ui.theme.ThemeEngine.isNight(getApplication(), prefs)
 
-    // The launcher can turn dark or light with no pref changing: the
-    // system's dark mode, or Schedule's and Auto's boundaries. Each of those
-    // recreates the activity, which calls this so themed icons re-tint.
+    // The launcher can turn dark or light, or the palette change, with no
+    // pref changing: the system's dark mode, Schedule's and Auto's
+    // boundaries, the system's colors, the wallpaper. Judged by the colors
+    // themselves, so a signal that changed none of them redraws nothing.
     fun refreshThemedIcons() {
         if (!prefsApplied) return
         viewModelScope.launch {
-            val prefs = state.value.prefs
-            val signature = themedIconSignature(prefs)
-            if (signature == appliedThemedSig) return@launch
-            appliedThemedSig = signature
-            // A day/night icon pack swaps halves too (#288).
-            val night = isNightMode(prefs)
-            val nightChanged = night != appliedNight
-            appliedNight = night
-            val evicted = withContext(Dispatchers.Default) {
-                val packEvicted = nightChanged && catalog.applyNight(night)
-                val (bg, fg) = themedIconColors(prefs)
-                (catalog.applyThemedIcons(prefs.themedIcons, bg, fg, prefs.themedIconsAutogen) || packEvicted)
-                    .also { if (it) warmHomeFirst() }
+            lookRefresh.withLock {
+                if (refreshLook(state.value.prefs)) iconGeneration.value += 1 else return@launch
             }
-            if (!evicted) return@launch
-            iconGeneration.value += 1
             // Nothing else warms after a theme flip: the drawer drew its
             // icons one by one as it was opened.
             withContext(Dispatchers.Default) {
@@ -1035,24 +1026,48 @@ class LauncherViewModel(
         }
     }
 
-    // Android-style themed-icon colors from the palette: a tonal plate with a
-    // contrasting tinted glyph, flipped for dark mode.
+    private suspend fun refreshLook(prefs: com.supernova.launcher.data.LauncherPrefs): Boolean {
+        appliedThemedSig = themedIconSignature(prefs)
+        appliedNight = isNightMode(prefs)
+        return withContext(Dispatchers.Default) {
+            applyLook(prefs).also { if (it) warmHomeFirst() }
+        }
+    }
+
+    // Gives the catalog the mode, palette and themed colors as they now are
+    // (a day/night icon pack swaps halves too, #288). True when the icons on
+    // screen are out of date.
+    private fun applyLook(prefs: com.supernova.launcher.data.LauncherPrefs): Boolean {
+        val look = iconLook(prefs)
+        val packEvicted = catalog.applyNight(isNightMode(prefs), look.systemColors)
+        val themedEvicted =
+            catalog.applyThemedIcons(prefs.themedIcons, look.plate, look.glyph, prefs.themedIconsAutogen)
+        val outdated = look.outdates(drawnLook, prefs.themedIcons, prefs.iconPack.isNotBlank())
+        drawnLook = look
+        return packEvicted || themedEvicted || outdated
+    }
+
+    private fun iconLook(prefs: com.supernova.launcher.data.LauncherPrefs): com.supernova.launcher.ui.theme.IconLook {
+        val (plate, glyph) = themedIconColors(prefs)
+        return com.supernova.launcher.ui.theme.IconLook(
+            plate, glyph, com.supernova.launcher.ui.theme.SystemColors.key(getApplication())
+        )
+    }
+
+    // Android's themed-icon colors from the palette (ThemedColors): a tonal
+    // plate with a contrasting tinted glyph, flipped for dark mode. The
+    // palette is read in the launcher's own dark or light, not the phone's.
     private fun themedIconColors(prefs: com.supernova.launcher.data.LauncherPrefs): Pair<Int, Int> {
         val app = getApplication<Application>()
+        val night = isNightMode(prefs)
         val palette = com.supernova.launcher.ui.theme.PaletteFactory.resolve(
-            app,
+            com.supernova.launcher.ui.theme.ThemedColors.inMode(app, night),
             prefs.paletteSource,
             prefs.paletteSeed,
             fallbackSeed = com.supernova.launcher.ui.theme.ThemeEngine.accentColor(app, prefs.accentColor)
         )
-        val night = isNightMode(prefs)
-        val bg = palette.tone(
-            com.supernova.launcher.ui.theme.PaletteRole.NEUTRAL, if (night) 20 else 90
-        )
-        val fg = palette.tone(
-            com.supernova.launcher.ui.theme.PaletteRole.PRIMARY, if (night) 80 else 40
-        )
-        return bg to fg
+        val themed = com.supernova.launcher.ui.theme.ThemedColors
+        return themed.plate(night).of(palette) to themed.glyph(night).of(palette)
     }
 
     fun folderMembers(folderId: String): List<LauncherItem> {

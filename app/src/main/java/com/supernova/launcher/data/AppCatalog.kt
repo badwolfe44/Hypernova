@@ -328,14 +328,16 @@ class AppCatalog(
 
     // What one icon was drawn from: the app's installed package (its path
     // moves, or its file changes, with every update), its edits, the
-    // resolution, and the themed colors where they reach it. Null when the
+    // resolution, the themed colors where they reach it, and Android's
+    // palette where a pack's art may be drawn in it. Null when the
     // app's package can't be read: then it isn't kept.
     private fun diskStamp(job: RenderJob, override: AppOverride?): String? {
         val sourceDir = job.info?.applicationInfo?.sourceDir ?: return null
         val themed = themedIcons || override?.iconVariant == "THEMED"
         return "$sourceDir|${java.io.File(sourceDir).lastModified()}|${override?.hashCode()}|" +
             "${iconRenderer.resolutionScale}|" + (if (themed) "$themedIconBg/$themedIconFg" else "") +
-            pickedSourceStamp(override)
+            pickedSourceStamp(override) +
+            iconPacks.systemColorsFor(override?.iconPackPackage?.takeUnless(AppIconSource::isAppIcon))
     }
 
     // A picked icon's source: another app's icon, or a pack's drawable. Its
@@ -599,10 +601,11 @@ class AppCatalog(
 
     // The launcher turned dark or light (#288). True when the icons were
     // dropped: only a pack with night icons changes, and every icon then
-    // draws again from its other half. Before the pack is loaded this only
-    // sets the mode the load reads it in.
-    fun applyNight(night: Boolean): Boolean = synchronized(renderLock) {
-        if (!iconPacks.setNight(night)) return false
+    // draws again from its other half. Or Android's palette changed, which
+    // any pack may draw in (SystemColors). Before the pack is loaded this
+    // only sets what the load reads it in.
+    fun applyNight(night: Boolean, systemColors: String): Boolean = synchronized(renderLock) {
+        if (!(iconPacks.setNight(night) or iconPacks.setSystemColors(systemColors))) return false
         iconCache.evictAll()
         dominantColors.clear()
         true

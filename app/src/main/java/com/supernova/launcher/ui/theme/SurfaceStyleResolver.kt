@@ -2,9 +2,12 @@ package com.supernova.launcher.ui.theme
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import com.supernova.launcher.R
+import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.ui.LabelStyler
+import com.supernova.launcher.ui.SearchBarConfig
 
 // Final ints for one surface; the surface color carries its effective alpha.
 class ResolvedSurface(
@@ -53,11 +56,17 @@ object Styles {
         // The system's own palette, for the System source: it can change
         // (a new wallpaper elsewhere, a colour picked in Android's settings)
         // with nothing else here moving, and the styles stayed on the old
-        // one (B121). 0 for the other sources and before Android 12.
-        val system: Long = 0L,
+        // one (B121). A colour from the middle of each of its ramps
+        // (SystemColors.sample); empty for the other sources and before
+        // Android 12.
+        val system: List<Int> = emptyList(),
         // Pure black in effect (PureBlack.applies): the theme's dark
         // defaults below turn black.
-        val pureBlack: Boolean = false
+        val pureBlack: Boolean = false,
+        // Themed icons: the search bars wear their colours (withThemedBars).
+        val themedIcons: Boolean = false,
+        // The search bars' settings: whether each is glass.
+        val bars: String = ""
     )
 
     private var cachedKey: Key? = null
@@ -136,12 +145,13 @@ object Styles {
             prefs.styleConfig, prefs.paletteSource.name, prefs.paletteSeed, night,
             prefs.accentColor.name, prefs.drawerBgColor, prefs.folderBgColor,
             prefs.drawerBgOpacity, prefs.dockBgOpacity, wallpaperGeneration,
-            systemPaletteStamp(context, prefs), PureBlack.applies(prefs.pureBlack, night)
+            systemPaletteStamp(context, prefs), PureBlack.applies(prefs.pureBlack, night),
+            prefs.themedIcons, prefs.searchBarConfig
         )
         cachedStyles?.let { if (key == cachedKey) return it }
 
         val palette = paletteFor(context, prefs, key)
-        val config = StyleConfig.decode(prefs.styleConfig)
+        val config = withThemedBars(StyleConfig.decode(prefs.styleConfig), prefs, night)
         val accent = ThemeEngine.accentColor(context, prefs.accentColor)
         val themeText = context.getColor(R.color.textPrimary)
         val onWallpaper = context.getColor(R.color.onWallpaper)
@@ -243,6 +253,22 @@ object Styles {
         return styles
     }
 
+    // The search bars match the themed icons until coloured themselves; the
+    // feed's bar follows the home bar's as ever. Not a glass one: it has no
+    // plate for the glyph's colour to be read on. As the icons, Android 13
+    // and up.
+    private fun withThemedBars(config: StyleConfig, prefs: LauncherPrefs, night: Boolean): StyleConfig {
+        if (!prefs.themedIcons || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return config
+        val bars = SearchBarConfig.decode(prefs.searchBarConfig)
+        return listOf(
+            SurfaceId.SEARCH_BAR to bars.desktop.glass,
+            SurfaceId.DRAWER_SEARCH_BAR to bars.drawer.glass
+        ).filter { (_, glass) -> IconGlass.fromName(glass) == IconGlass.OFF }
+            .fold(config) { styles, (bar, _) ->
+                styles.with(bar, ThemedColors.barStyle(styles.styleFor(bar), themedIcons = true, night))
+            }
+    }
+
     // Cards wear the popup's colours until styled themselves. Once their
     // color or opacity is set, the text follows the plate (dark on a light
     // one), and the wallpaper's once the plate barely covers it.
@@ -268,22 +294,13 @@ object Styles {
         else -> null
     }
 
-    private fun systemPaletteStamp(context: Context, prefs: LauncherPrefs): Long {
-        if (prefs.paletteSource.name != "SYSTEM" ||
-            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S
-        ) {
-            return 0L
-        }
-        return runCatching {
-            val accent = context.getColor(android.R.color.system_accent1_500).toLong() and 0xFFFFFFFFL
-            val neutral = context.getColor(android.R.color.system_neutral1_500).toLong() and 0xFFFFFFFFL
-            (accent shl 32) or neutral
-        }.getOrDefault(0L)
-    }
+    private fun systemPaletteStamp(context: Context, prefs: LauncherPrefs): List<Int> =
+        if (prefs.paletteSource != PaletteSourceMode.SYSTEM) emptyList() else SystemColors.sample(context)
 
     private fun paletteFor(context: Context, prefs: LauncherPrefs, key: Key): TonalPalette {
         val paletteKey = key.copy(
-            config = "", drawerBgColor = "", folderBgColor = "", drawerAlpha = 0f, dockAlpha = 0f, pureBlack = false
+            config = "", drawerBgColor = "", folderBgColor = "", drawerAlpha = 0f, dockAlpha = 0f, pureBlack = false,
+            themedIcons = false, bars = ""
         )
         cachedPalette?.let { if (paletteKey == cachedPaletteKey) return it }
         val fallback = ThemeEngine.accentColor(context, prefs.accentColor)

@@ -115,6 +115,9 @@ class ActionRunner(
             }
             GestureAction.RECENTS -> globalAction(HypernovaAccessibilityService.showRecents())
             GestureAction.QUICK_SETTINGS -> globalAction(HypernovaAccessibilityService.showQuickSettings())
+            GestureAction.SCREENSHOT -> globalAction(HypernovaAccessibilityService.takeScreenshot())
+            GestureAction.POWER_MENU -> globalAction(HypernovaAccessibilityService.showPowerMenu())
+            GestureAction.SPLIT_SCREEN -> globalAction(HypernovaAccessibilityService.toggleSplitScreen())
             GestureAction.ASSISTANT -> {
                 runLogged("open assistant") { activity.startActivity(Intent(Intent.ACTION_ASSIST)) }
                     .onFailure { Toast.makeText(activity, R.string.assistant_unavailable, Toast.LENGTH_SHORT).show() }

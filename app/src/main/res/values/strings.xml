@@ -167,7 +167,7 @@
     <string name="not_now">Not now</string>
     <string name="continue_label">Continue</string>
     <string name="accessibility_needed_title">Use the Accessibility API?</string>
-    <string name="accessibility_needed_message">Hypernova uses Android\'s Accessibility API only to lock the screen, open Recent apps and open Quick settings when you use a gesture set to one of them.\n\nIt does not read what is on the screen or what you type, and it collects no data. Nothing it uses leaves this phone.\n\nIf you agree, turn on Hypernova on the next screen. You can turn it off there at any time.</string>
+    <string name="accessibility_needed_message">Hypernova uses Android\'s Accessibility API only to lock the screen, open Recent apps or Quick settings, take a screenshot, open the power menu or start split screen when you use a gesture set to one of them.\n\nIt does not read what is on the screen or what you type, and it collects no data. Nothing it uses leaves this phone.\n\nIf you agree, turn on Hypernova on the next screen. You can turn it off there at any time.</string>
     <string name="accessibility_agree">Agree</string>
     <string name="accessibility_decline">Decline</string>
     <string name="gestures_need_accessibility">Needs the accessibility service</string>
@@ -203,7 +203,7 @@
         <item quantity="other">%d shortcuts</item>
     </plurals>
     <string name="gestures">Gestures</string>
-    <string name="accessibility_description">Lets Hypernova lock the screen, open Recent apps and open Quick settings from your gestures. It does not read the screen or collect any data. Optional.</string>
+    <string name="accessibility_description">Lets Hypernova lock the screen, open Recent apps or Quick settings, take a screenshot, open the power menu or start split screen from your gestures. It does not read the screen or collect any data. Optional.</string>
     <string name="hidden_apps">Hidden apps</string>
     <string name="drawer_groups">Drawer groups</string>
     <string name="drawer_style">Drawer style</string>
@@ -1741,6 +1741,9 @@
     <string name="home_profile_action_unsaved">The home screen as it is now isn\'t saved in a profile. Save it, or switch, in Settings, Home screen, Home profiles</string>
     <!-- Guest mode (#133): the action that turns guest mode on. -->
     <string name="action_guest_mode">Start guest mode</string>
+    <string name="action_screenshot">Take screenshot</string>
+    <string name="action_power_menu">Power menu</string>
+    <string name="action_split_screen">Split screen</string>
     <!-- An app icon's swipe action (#129): the app's widget pops up over the icon. -->
     <string name="action_show_widget">Show widget</string>
     <!-- A folder icon's swipe action: the first app or shortcut inside the swiped folder. -->

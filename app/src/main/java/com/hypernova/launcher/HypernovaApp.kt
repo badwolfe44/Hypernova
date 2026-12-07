@@ -37,7 +37,7 @@ class HypernovaApp : Application() {
     private fun followLauncherAnimations() {
         AnimationScale.install(this)
         MainScope().launch {
-            graph.preferences.flow.map { !it.disableAnimations to Animations.followsSystem(it) }.distinctUntilChanged()
+            graph.preferences.flow.map { !Animations.off(it) to Animations.followsSystem(it) }.distinctUntilChanged()
                 .collect { (on, followsSystem) -> AnimationScale.setLauncherAnimations(on, followsSystem) }
         }
     }

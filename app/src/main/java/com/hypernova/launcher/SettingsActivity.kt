@@ -1653,7 +1653,8 @@ class SettingsActivity : AppCompatActivity() {
                 R.string.settings_section_folders, R.string.settings_section_feed
             ),
             R.string.settings_group_customize to listOf(
-                R.string.settings_section_icons, R.string.gestures, R.string.settings_section_search
+                R.string.settings_section_icons, R.string.gestures, R.string.settings_section_search,
+                R.string.modes
             ),
             R.string.settings_group_app to listOf(
                 R.string.about, R.string.settings_section_backup, R.string.data_privacy, R.string.permissions,
@@ -4623,6 +4624,7 @@ class SettingsActivity : AppCompatActivity() {
             R.string.data_privacy to (R.drawable.ic_settings_data to R.string.section_data_privacy_subtitle),
             R.string.about to (R.drawable.ic_settings_about to R.string.section_about_subtitle),
             R.string.labs to (R.drawable.ic_settings_labs to R.string.section_labs_subtitle),
+            R.string.modes to (R.drawable.ic_settings_modes to R.string.section_modes_subtitle),
             R.string.permissions to (R.drawable.ic_settings_permissions to R.string.section_permissions_subtitle)
         )
 

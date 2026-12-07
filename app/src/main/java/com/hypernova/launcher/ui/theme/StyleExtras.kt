@@ -1,0 +1,22 @@
+package com.hypernova.launcher.ui.theme
+
+import kotlinx.serialization.Serializable
+
+// The settings added after 1.0, kept together in the style settings
+// (StyleConfig.extras) as LauncherPrefs has no room for more fields. They go
+// in backups with the rest of the style settings. Every field is optional:
+// settings and backups from before a field read as its default, which
+// leaves the launcher as it was.
+@Serializable
+data class StyleExtras(
+    // Settings > Modes > Low-spec mode (ui/LauncherModes): no animations,
+    // page effects, wallpaper zoom or wallpaper scrolling, and only the
+    // pages the first frame needs made ready, for slow phones. Off = the
+    // launcher's own settings, as always.
+    val lowSpec: Boolean = false
+) {
+    // The part a home page is drawn from, for StyleConfig.drawnKey: the
+    // rest is read as it is needed (a swipe's effect, an animation), so a
+    // change to it rebinds no page.
+    fun drawn(): StyleExtras = copy(lowSpec = false)
+}

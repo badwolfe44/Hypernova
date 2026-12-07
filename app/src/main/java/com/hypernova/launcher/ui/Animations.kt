@@ -18,7 +18,11 @@ import com.hypernova.launcher.ui.theme.StyleConfig
 // leaves the system's scale alone instead, and that same check turns the
 // launcher's animations off whenever the system's are removed.
 object Animations {
-    fun enabled(prefs: LauncherPrefs): Boolean = !prefs.disableAnimations && ValueAnimator.areAnimatorsEnabled()
+    fun enabled(prefs: LauncherPrefs): Boolean = !off(prefs) && ValueAnimator.areAnimatorsEnabled()
+
+    // Disable animations, or a mode that holds the launcher still
+    // (LauncherModes.still: Low-spec mode).
+    fun off(prefs: LauncherPrefs): Boolean = prefs.disableAnimations || LauncherModes.still(prefs)
 
     // Whether the launcher obeys the system's animation setting (#114). Kept
     // in the style settings (StyleConfig), as LauncherPrefs has no room for
@@ -56,7 +60,7 @@ object Animations {
     // plays with the system's animations removed too, unless the launcher
     // follows the system's setting (#114).
     fun pageEffects(prefs: LauncherPrefs): Boolean =
-        !prefs.disableAnimations && (!followsSystem(prefs) || ValueAnimator.areAnimatorsEnabled())
+        !off(prefs) && (!followsSystem(prefs) || ValueAnimator.areAnimatorsEnabled())
 }
 
 // Playback speed for launcher-owned animations. RELAXED keeps the tuned
@@ -221,8 +225,9 @@ enum class WallpaperScrollMode {
         private const val ONE_PAGE_OFFSET = 0.5f
 
         // "" derives from the legacy wallpaperScroll flag.
+        // Low-spec mode (LauncherModes) holds the wallpaper still.
         fun fromPrefs(prefs: LauncherPrefs): WallpaperScrollMode =
-            entries.firstOrNull { it.name.equals(prefs.wallpaperScrollMode, ignoreCase = true) }
+            if (LauncherModes.lowSpec(prefs)) OFF else entries.firstOrNull { it.name.equals(prefs.wallpaperScrollMode, ignoreCase = true) }
                 ?: if (prefs.wallpaperScroll) ON else OFF
 
         // The scroll position offset() takes, from the pager's position. The

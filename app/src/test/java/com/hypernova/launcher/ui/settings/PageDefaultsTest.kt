@@ -64,7 +64,7 @@ class PageDefaultsTest {
                 drawer = DrawerSearchBarConfig(hint = false),
                 feed = FeedSearchBarConfig(radius = 4)
             ).encode(),
-            styleConfig = StyleConfig()
+            styleConfig = StyleConfig(extras = com.hypernova.launcher.ui.theme.StyleExtras(lowSpec = true))
                 .with(SurfaceId.DOCK, SurfaceStyle(alpha = 0.5f))
                 .with(SurfaceId.FOLDER, SurfaceStyle(cornerRadii = radii))
                 .with(SurfaceId.POPUP, SurfaceStyle(cornerRadii = radii))
@@ -84,7 +84,7 @@ class PageDefaultsTest {
             R.string.settings_section_home, R.string.settings_section_dock, R.string.settings_section_drawer,
             R.string.settings_section_search, R.string.desktop_search_bar, R.string.drawer_search_bar,
             R.string.settings_section_feed, R.string.settings_section_folders, R.string.settings_section_icons,
-            R.string.gestures, R.string.labs, R.string.style_tab
+            R.string.gestures, R.string.labs, R.string.style_tab, R.string.modes
         )
         assertEquals(expected, PageDefaults.titles)
         assertNull(PageDefaults.of(R.string.settings_section_backup))

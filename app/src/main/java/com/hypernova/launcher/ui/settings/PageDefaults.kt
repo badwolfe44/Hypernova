@@ -176,6 +176,21 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // Some of the settings added after 1.0 (StyleExtras), the rest of the
+    // style settings kept.
+    private fun extras(
+        part: (mine: com.hypernova.launcher.ui.theme.StyleExtras, theirs: com.hypernova.launcher.ui.theme.StyleExtras) ->
+        com.hypernova.launcher.ui.theme.StyleExtras
+    ) = { current: LauncherPrefs, source: LauncherPrefs ->
+        val mine = StyleConfig.decode(current.styleConfig)
+        val theirs = StyleConfig.decode(source.styleConfig)
+        val next = mine.copy(extras = part(mine.extras, theirs.extras))
+        current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
+    }
+
+    // Modes (ui/LauncherModes): each mode's switch.
+    private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec) }
+
     // Icons' Apps' original icons (#41), the rest of the style settings
     // kept.
     private val originalIcons = { current: LauncherPrefs, source: LauncherPrefs ->
@@ -363,6 +378,7 @@ object PageDefaults {
                 Pref.homeButtonOnMainPage, Pref.homeReturnToDefaultPage, Pref.backButtonAction, Pref.lockMethod
             )
         ),
+        R.string.modes to Page(emptyList(), listOf(modes), listOf(Pref.styleConfig)),
         // Labs' own switch stays: it is what shows this page.
         R.string.labs to Page(
             listOf(Pref.labsShowComponent, Pref.labsBigGrid, Pref.labsExportPng, Pref.labsExportAsShown)

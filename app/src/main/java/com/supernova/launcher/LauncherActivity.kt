@@ -7199,7 +7199,15 @@ class LauncherActivity :
             // gone from the screen while it nudged.
             val from = v.takeIf { inFolder == null && it.isAttachedToWindow }
             when {
-                up && opensOnSwipe -> showFolderPopup(v, item)
+                // The folder opens from its icon once that is back at rest.
+                // A page rebuilt while it nudged (an app updated, a badge
+                // changed) has taken the swiped icon off the window: the
+                // folder opens from its new icon, and a popup anchored to
+                // the old one had no window to show in and crashed the
+                // launcher.
+                up && opensOnSwipe ->
+                    (v.takeIf { it.isAttachedToWindow } ?: shownItemView(binding.root, item.id))
+                        ?.let { showFolderPopup(it, item) }
                 up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from, openFolder)
                 else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from, openFolder)
             }

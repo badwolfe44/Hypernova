@@ -12,7 +12,7 @@
         <exclude domain="file" path="datastore/hypernova_store.unreadable" />
         <!-- The label font file (#122): the setting goes, the font does not. -->
         <exclude domain="file" path="label_fonts/" />
-        <exclude domain="file" path="try_out_snapshot.json" />
+        <exclude domain="file" path="change_preview.json" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="." />

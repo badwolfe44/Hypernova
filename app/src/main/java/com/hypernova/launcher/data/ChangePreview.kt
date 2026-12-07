@@ -12,14 +12,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Settings > Modes > Try-out mode: the settings as they were when it was
-// turned on, kept as a backup of this phone (the layout too, for a grid
-// size changed meanwhile), so they can be put back when it is turned off.
+// Preview mode, from the top of Settings: the settings and home screen as
+// they were when it started, kept as a backup of this phone, so they can be
+// restored when it ends (the layout only if asked, or if the grid size
+// changed meanwhile).
 // One file of its own, beside the automatic backups and never one of them;
 // left out of cloud backups (backup_rules.xml), so a phone restored from
-// another never starts in try-out mode. A file there means the mode is on;
-// flow gives when it was turned on, or null.
-class TryOut(private val context: Context) {
+// another never starts in preview mode. A file there means the mode is on;
+// flow gives when it started, or null.
+class ChangePreview(private val context: Context) {
 
     private val file: File get() = File(context.filesDir, FILE)
 
@@ -63,6 +64,6 @@ class TryOut(private val context: Context) {
     }
 
     companion object {
-        const val FILE = "try_out_snapshot.json"
+        const val FILE = "change_preview.json"
     }
 }

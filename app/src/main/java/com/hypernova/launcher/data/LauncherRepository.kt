@@ -1493,8 +1493,8 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    // A backup's settings, or null for text that isn't one: Try-out mode's
-    // record of the settings it started from (TryOut).
+    // A backup's settings, or null for text that isn't one: Preview mode's
+    // record of the settings it started from (ChangePreview).
     fun backupPrefs(raw: String): LauncherPrefs? = runCatching {
         json.decodeFromString<BackupPayload>(LegacyBrand.adopt(raw, context.packageName)).prefs
     }.getOrNull()

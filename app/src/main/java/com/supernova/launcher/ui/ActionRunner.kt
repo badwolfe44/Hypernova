@@ -19,6 +19,7 @@ import com.supernova.launcher.data.LaunchTarget
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LockMethod
 import com.supernova.launcher.data.Pref
+import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.Gesture
 import com.supernova.launcher.gesture.GestureAction
 import com.supernova.launcher.gesture.GestureBinding
@@ -140,9 +141,7 @@ class ActionRunner(
                 true
             }
             GestureAction.JUMP_TO_PAGE -> {
-                bound.payload?.toIntOrNull()?.let { page ->
-                    host.showPage(page.coerceIn(0, viewModel.state.value.model.pageCount - 1))
-                }
+                ActionShortcut.pageFor(bound.payload, viewModel.state.value.model.pageCount)?.let(host::showPage)
                 true
             }
             GestureAction.DESKTOP_PREVIEWS -> {

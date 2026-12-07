@@ -5757,7 +5757,7 @@ class LauncherActivity :
         // An app's icon can also pop up the app's widget (#129), and a
         // folder's open its first app, listed first, right under Nothing.
         val actions = listOfNotNull(GestureAction.LAUNCH_FOLDER_ITEM.takeIf { item.itemType == ItemType.FOLDER }) +
-            com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE +
+            com.supernova.launcher.gesture.ActionShortcut.homeChoices +
             listOfNotNull(GestureAction.SHOW_WIDGET.takeIf { item.itemType == ItemType.APP })
         com.supernova.launcher.ui.ActionPickerSheet.show(
             this,

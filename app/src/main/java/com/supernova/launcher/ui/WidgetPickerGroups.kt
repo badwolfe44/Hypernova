@@ -282,7 +282,7 @@ object WidgetPickerGroups {
                 isPrivateSpace(launcherApps, it)
             } != null
         }.getOrDefault(false)
-        val offered = ActionShortcut.offered(ActionShortcut.choices, hasPrivateSpace)
+        val offered = ActionShortcut.offered(ActionShortcut.homeChoices, hasPrivateSpace)
         // Only the row's own icon is drawn up front, so this row is ready
         // to show the moment the sheet opens; the action tiles are drawn
         // when it is opened.

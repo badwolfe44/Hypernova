@@ -52,6 +52,23 @@ object ActionShortcut {
         GestureAction.GUEST_MODE
     )
 
+    // The home-screen shortcut list and the icon-swipe picker: the same,
+    // with Jump to page right after Go to home page. Its page is picked
+    // when it is added and rides in the uri's payload, so a placed icon
+    // keeps it through a backup.
+    val homeChoices: List<GestureAction> = choices.flatMap {
+        if (it == GestureAction.DEFAULT_PAGE) listOf(it, GestureAction.JUMP_TO_PAGE) else listOf(it)
+    }
+
+    // The page a Jump to page payload lands on with pageCount pages: a page
+    // removed since (fewer pages, another home profile) lands on the last
+    // one; null for a payload that is no page, or with no pages at all.
+    fun pageFor(payload: String?, pageCount: Int): Int? {
+        val page = payload?.toIntOrNull() ?: return null
+        if (pageCount < 1) return null
+        return page.coerceIn(0, pageCount - 1)
+    }
+
     // What a picker lists on this phone: the private space action only
     // where there is a private space to open.
     fun offered(actions: List<GestureAction>, hasPrivateSpace: Boolean): List<GestureAction> =

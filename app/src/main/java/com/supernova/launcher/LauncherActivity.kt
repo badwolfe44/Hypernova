@@ -3463,9 +3463,14 @@ class LauncherActivity :
         val slotLimit = dockSlotWidthPx - dp(DOCK_ITEM_PADDING_H_DP * 2)
         val fitted = if (slotLimit > 0) minOf(box, slotLimit) else box
         // A side dock's slot is short as well as narrow: the box, its padding
-        // and its label share the slot's length.
+        // and its label share the slot's length. The label's room counts the
+        // gap over it (icon_label_gap), which item_icon puts above the label.
         if (dockSlotLengthPx <= 0) return fitted
-        val label = if (prefs.dockLabels) dp(DOCK_LABEL_ROOM_DP) else 0
+        val label = if (prefs.dockLabels) {
+            dp(DOCK_LABEL_ROOM_DP) + resources.getDimensionPixelSize(R.dimen.icon_label_gap)
+        } else {
+            0
+        }
         val lengthLimit = dockSlotLengthPx - dp(DOCK_ITEM_PADDING_V_DP * 2 + DOCK_SLOT_PADDING_V_DP * 2) - label
         return if (lengthLimit > 0) minOf(fitted, lengthLimit) else fitted
     }
@@ -7523,7 +7528,8 @@ class LauncherActivity :
         private const val SIDE_DOCK_MARGIN_DP = 4
         // The longest a search pill standing beside a side dock gets.
         private const val SIDE_PILL_MAX_LENGTH_DP = 360
-        // What a dock label takes of a side dock's slot length.
+        // What a dock label's line takes of a side dock's slot length; the
+        // gap over it is added on top.
         private const val DOCK_LABEL_ROOM_DP = 16
         // Start, middle and end.
         private const val SIDE_BY_SIDE_GAPS = 3

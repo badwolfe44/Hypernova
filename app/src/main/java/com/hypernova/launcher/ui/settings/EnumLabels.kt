@@ -442,6 +442,13 @@ object EnumLabels {
         ScrollEffect.WIPE -> R.string.effect_wipe
         ScrollEffect.ZOOM_FADE -> R.string.effect_zoom_fade
         ScrollEffect.THROW -> R.string.effect_throw
+        ScrollEffect.NOD -> R.string.effect_nod
+        ScrollEffect.CROSSFADE -> R.string.effect_crossfade
+        ScrollEffect.DRIFT -> R.string.effect_drift
+        ScrollEffect.POP -> R.string.effect_pop
+        ScrollEffect.LIFT -> R.string.effect_lift
+        ScrollEffect.SPIN -> R.string.effect_spin
+        ScrollEffect.CURTAIN -> R.string.effect_curtain
     }
 
     @StringRes

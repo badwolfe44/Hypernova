@@ -1400,6 +1400,13 @@
     <string name="effect_wipe">Wipe</string>
     <string name="effect_zoom_fade">Zoom fade</string>
     <string name="effect_throw">Throw</string>
+    <string name="effect_nod">Nod</string>
+    <string name="effect_crossfade">Crossfade</string>
+    <string name="effect_drift">Drift</string>
+    <string name="effect_pop">Pop</string>
+    <string name="effect_lift">Lift</string>
+    <string name="effect_spin">Spin</string>
+    <string name="effect_curtain">Curtain</string>
 
     <string name="stepper_decrease">Decrease</string>
     <string name="stepper_increase">Increase</string>

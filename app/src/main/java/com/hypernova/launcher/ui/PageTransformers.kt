@@ -5,7 +5,9 @@ import androidx.viewpager2.widget.ViewPager2
 import com.hypernova.launcher.data.SettingEnumSerializer
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @kotlinx.serialization.Serializable(with = ScrollEffect.Names::class)
 enum class ScrollEffect {
@@ -24,7 +26,14 @@ enum class ScrollEffect {
     GLASS,
     WIPE,
     ZOOM_FADE,
-    THROW;
+    THROW,
+    NOD,
+    CROSSFADE,
+    DRIFT,
+    POP,
+    LIFT,
+    SPIN,
+    CURTAIN;
 
     // Its name in the store and in a backup, read back leniently.
     object Names : SettingEnumSerializer<ScrollEffect>("ScrollEffect", entries, NONE)
@@ -58,6 +67,13 @@ object PageTransformers {
             ScrollEffect.WIPE -> ::wipe
             ScrollEffect.ZOOM_FADE -> ::zoomFade
             ScrollEffect.THROW -> ::throwAway
+            ScrollEffect.NOD -> ::nod
+            ScrollEffect.CROSSFADE -> ::crossfade
+            ScrollEffect.DRIFT -> ::drift
+            ScrollEffect.POP -> ::pop
+            ScrollEffect.LIFT -> ::lift
+            ScrollEffect.SPIN -> ::spin
+            ScrollEffect.CURTAIN -> ::curtain
         }
         return ViewPager2.PageTransformer { page, position ->
             // A page a whole page or more away is out of view in a plain
@@ -292,6 +308,99 @@ object PageTransformers {
         }
     }
 
+    private fun nod(page: View, position: Float) {
+        // A plain slide, each page tipping back a little about its middle
+        // as it goes, most at mid-swipe, and upright again at rest.
+        val dpi = page.resources.displayMetrics.densityDpi
+        page.cameraDistance = page.width * TABLET_CAMERA_PAGES * dpi / CAMERA_UNITS_PER_INCH
+        page.pivotX = page.width / 2f
+        page.pivotY = page.height / 2f
+        page.rotationX = NOD_ANGLE * abs(position)
+        page.alpha = 1f
+    }
+
+    private fun crossfade(page: View, position: Float) {
+        // Neither page moves: the one in view fades out as the next fades in.
+        page.translationX = -position * page.width
+        page.alpha = 1f - abs(position)
+    }
+
+    private fun drift(page: View, position: Float) {
+        // A plain slide that sinks a little and dims as it leaves the middle.
+        val f = abs(position)
+        page.translationY = DRIFT_SINK * page.height * f
+        page.alpha = 1f - DRIFT_DIM * f
+    }
+
+    private fun pop(page: View, position: Float) {
+        // Both pages hold still. The old one shrinks away quickly; the new
+        // one grows in from smaller, past full size and back.
+        page.translationX = -position * page.width
+        val f = abs(position)
+        if (position <= 0f) {
+            val scale = 1f - POP_SHRINK * f
+            page.scaleX = scale
+            page.scaleY = scale
+            page.alpha = (1f - 2f * f).coerceIn(0f, 1f)
+        } else {
+            val t = 1f - f
+            val scale = 1f - POP_SHRINK * f + POP_OVERSHOOT * sin(PI.toFloat() * t)
+            page.scaleX = scale
+            page.scaleY = scale
+            page.alpha = (2f * t).coerceIn(0f, 1f)
+            page.translationZ = 1f
+        }
+    }
+
+    private fun lift(page: View, position: Float) {
+        if (position <= 0f) {
+            // The old page stays where it is and rises toward the viewer,
+            // fading, over the new one sliding in beneath it.
+            page.translationX = -position * page.width
+            page.translationZ = 1f
+            val scale = 1f + LIFT_GROW * -position
+            page.scaleX = scale
+            page.scaleY = scale
+            page.alpha = (1f + position).coerceIn(0f, 1f)
+        } else {
+            page.translationX = 0f
+            page.translationZ = 0f
+            page.scaleX = 1f
+            page.scaleY = 1f
+            page.alpha = 1f
+        }
+    }
+
+    private fun spin(page: View, position: Float) {
+        // A slide that turns each page about its middle, smaller and
+        // fainter the further it has gone.
+        val f = abs(position)
+        page.pivotX = page.width / 2f
+        page.pivotY = page.height / 2f
+        page.rotation = SPIN_ANGLE * position
+        val scale = 1f - SPIN_SHRINK * f
+        page.scaleX = scale
+        page.scaleY = scale
+        page.alpha = 1f - f
+    }
+
+    private fun curtain(page: View, position: Float) {
+        page.translationX = -position * page.width
+        if (position <= 0f) {
+            // The left-hand page holds still and fades as it is covered: a
+            // home page is see-through, so it must be gone, not just hidden.
+            page.translationY = 0f
+            page.translationZ = 0f
+            page.alpha = 1f + position
+        } else {
+            // The right-hand page drops down over it from the top, and
+            // rolls back up going back.
+            page.translationY = -position * page.height
+            page.translationZ = 1f
+            page.alpha = 1f
+        }
+    }
+
     private const val MIN_SCALE = 0.72f
     private const val MIN_ALPHA = 0.35f
     private const val FLIP_CAMERA_DISTANCE = 12000f
@@ -306,4 +415,12 @@ object PageTransformers {
     private const val THROW_HOLD = 0.5f
     private const val THROW_LIFT = 0.7f
     private const val THROW_ROTATION = 20f
+    private const val NOD_ANGLE = 18f
+    private const val DRIFT_SINK = 0.12f
+    private const val DRIFT_DIM = 0.5f
+    private const val POP_SHRINK = 0.2f
+    private const val POP_OVERSHOOT = 0.05f
+    private const val LIFT_GROW = 0.15f
+    private const val SPIN_ANGLE = 45f
+    private const val SPIN_SHRINK = 0.3f
 }

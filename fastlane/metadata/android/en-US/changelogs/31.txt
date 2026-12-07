@@ -1,0 +1,8 @@
+Hypernova 1.0: the first release under the new name.
+
+- New name and logo, with the Wide beams icon
+- Over 130 new features: feed cards, search actions, widget stacks, home profiles, guest mode, a list-style home and more
+- Hundreds of fixes for crashes, slow screens and lost layouts
+- Supernova backups restore in full
+- About credits Supernova, which Hypernova is based on
+- Still no internet permission: nothing leaves your phone

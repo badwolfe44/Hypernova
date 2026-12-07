@@ -244,6 +244,31 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // About > Check for updates (Updater). Turning it on asks to post
+    // notifications on Android 13+, so a new version found by the daily
+    // check can say so; refused, the Update row in About still shows it.
+    private val updater get() = appGraph.updater
+    private val updateFlow by lazy { com.hypernova.launcher.ui.settings.UpdateFlow(this, updater) }
+
+    private val requestUpdateNotifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) Toast.makeText(this, R.string.update_notifications_off, Toast.LENGTH_LONG).show()
+        }
+
+    private fun setUpdateCheck(on: Boolean) {
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { updater.setEnabled(on) }
+            if (!on) return@launch
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestUpdateNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            updater.runIfDue()
+        }
+    }
+
     private fun exportToFolderNow() {
         if (exporter.latest.folder.isEmpty()) {
             pickExportFolder(exportNow = true)
@@ -855,6 +880,11 @@ class SettingsActivity : AppCompatActivity() {
             setExportFrequency = ::setExportFrequency,
             setExportKeep = { keep -> lifecycleScope.launch { exporter.setKeep(keep) } },
             exportToFolderNow = ::exportToFolderNow,
+            updatesOffered = { updater.offered },
+            updateCheck = { updater.current() },
+            updateChecking = { updater.busy.value },
+            setUpdateCheck = ::setUpdateCheck,
+            openUpdate = { updateFlow.open() },
             // Kept beside the settings, so no settings change redraws the
             // rows: the rotation's own store write does (onCreate's collector).
             wallpaperRotation = { rotator.latest },
@@ -1134,6 +1164,17 @@ class SettingsActivity : AppCompatActivity() {
                 rotator.flow.collect {
                     adapter.updatePrefs(viewModel.state.value.prefs)
                     followChanged()
+                }
+            }
+        }
+
+        // About's update rows follow the update check's state, which lives
+        // beside the settings: a check started, finished or failed, or an
+        // update found, while the page is open.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                kotlinx.coroutines.flow.combine(updater.flow, updater.busy) { _, _ -> Unit }.collect {
+                    if (!searchActive && currentSection?.title == R.string.about) render()
                 }
             }
         }

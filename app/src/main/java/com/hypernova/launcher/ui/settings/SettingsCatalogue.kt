@@ -160,6 +160,15 @@ object SettingsCatalogue {
         val setExportFrequency: (com.hypernova.launcher.data.ExportFrequency) -> Unit = {},
         val setExportKeep: (Int) -> Unit = {},
         val exportToFolderNow: () -> Unit = {},
+        // About > Check for updates (Updater): whether this build is offered
+        // updates at all, the switch, the state as last read, and the
+        // status row's tap (the notes of an update found, else a check now).
+        // True by default so the settings search index lists the rows.
+        val updatesOffered: () -> Boolean = { true },
+        val updateCheck: () -> com.hypernova.launcher.data.UpdateCheck = { com.hypernova.launcher.data.UpdateCheck() },
+        val updateChecking: () -> Boolean = { false },
+        val setUpdateCheck: (Boolean) -> Unit = {},
+        val openUpdate: () -> Unit = {},
         // Home screen > Rotate wallpaper (#126): its state as last read, the
         // switch, the system's folder picker, how often, the order, where
         // the pictures go, and the next one now.
@@ -3115,6 +3124,7 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.about_whats_new_summary) },
                     onClick = actions.showWhatsNew
                 ).describedBy(R.string.about_whats_new_summary),
+            ) + updateRows(context, actions) + listOf(
                 SettingItem.Row(
                     R.string.about_license,
                     subtitle = { context.getString(R.string.about_licenses_summary) },
@@ -3879,6 +3889,45 @@ internal fun scheduledExportValue(
     else -> null
 }
 
+// About > Check for updates (Updater): the switch, then the status row,
+// whose tap shows an update found or checks at once. Not shown in builds
+// that aren't offered updates (the debug one).
+private fun updateRows(context: Context, actions: SettingsCatalogue.Actions): List<SettingItem> {
+    if (!actions.updatesOffered()) return emptyList()
+    return listOf(
+        // Kept beside the settings (UpdateCheck), never in a backup: it is
+        // this install's consent to go online.
+        SettingItem.Toggle(
+            R.string.update_check,
+            get = { actions.updateCheck().enabled },
+            set = actions.setUpdateCheck,
+            subtitle = R.string.update_check_summary
+        ).keptOutside(false).describedBy(R.string.update_check_summary),
+        SettingItem.Row(
+            R.string.update_status,
+            subtitle = { updateStatus(context, actions.updateCheck(), actions.updateChecking()) },
+            onClick = actions.openUpdate,
+            look = SettingItem.RowLook(status = true)
+        )
+    )
+}
+
+// How the last update check went, with when.
+private fun updateStatus(context: Context, state: com.hypernova.launcher.data.UpdateCheck, checking: Boolean): CharSequence {
+    if (checking) return context.getString(R.string.update_status_checking)
+    val tried = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        .format(java.util.Date(state.lastCheckAt))
+    val update = state.available
+    return when {
+        update != null -> context.getString(R.string.update_status_available, update.version)
+        state.outcome == com.hypernova.launcher.data.UpdateOutcome.UP_TO_DATE ->
+            context.getString(R.string.update_status_current, installedVersionName(context), tried)
+        state.outcome == com.hypernova.launcher.data.UpdateOutcome.FAILED ->
+            context.getString(R.string.update_status_failed, state.error, tried)
+        else -> context.getString(R.string.update_status_never)
+    }
+}
+
 // How the last export into the folder went, with when.
 private fun scheduledExportStatus(context: Context, state: com.hypernova.launcher.data.ScheduledExport): CharSequence {
     val format = java.text.DateFormat.getDateTimeInstance()
@@ -3892,3 +3941,8 @@ private fun scheduledExportStatus(context: Context, state: com.hypernova.launche
             context.getString(R.string.scheduled_export_last_failed, tried, state.error)
     }
 }
+
+// "v1.0.0", the version installed, for the update status.
+private fun installedVersionName(context: Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+}.getOrNull().orEmpty()

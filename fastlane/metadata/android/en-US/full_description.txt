@@ -1,4 +1,4 @@
-<p>Hypernova is a home screen you can shape to fit the way you use your phone. It works fully offline: no account, no tracking, no ads and no internet permission.</p>
+<p>Hypernova is a home screen you can shape to fit the way you use your phone. It works offline: no account, no tracking and no ads. The only thing it goes online for is checking for its own updates, and only if you turn that on.</p>
 
 <p><b>Home screen and dock</b></p>
 <ul>

@@ -7,6 +7,7 @@ import com.hypernova.launcher.data.IconPackRepository
 import com.hypernova.launcher.data.LauncherPreferences
 import com.hypernova.launcher.data.LauncherRepository
 import com.hypernova.launcher.data.ScheduledExporter
+import com.hypernova.launcher.data.Updater
 import com.hypernova.launcher.data.WallpaperRotator
 
 // The app's one instance of each service, built on first use and held by
@@ -30,6 +31,9 @@ class AppGraph(val application: Application) {
     // Settings > Home screen > Rotate wallpaper (#126), asked after as the
     // launcher comes to the front and as the screen goes off.
     val wallpaperRotator: WallpaperRotator by lazy { WallpaperRotator(application, repository, preferences) }
+    // Settings > About > Check for updates, asked after as the launcher
+    // comes to the front; the only thing in Hypernova that goes online.
+    val updater: Updater by lazy { Updater(application) }
 }
 
 val Context.appGraph: AppGraph

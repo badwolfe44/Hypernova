@@ -123,6 +123,13 @@ class OnboardingActivity : AppCompatActivity() {
 
     // Contact search asks for contacts the moment it is picked; a refusal
     // falls back to the shortcuts alone, so the tile shows what is real.
+    // The done page's Check for updates: refused, About still shows a new
+    // version; nothing else depends on it.
+    private val requestUpdateNotifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) Toast.makeText(this, R.string.update_notifications_off, Toast.LENGTH_LONG).show()
+        }
+
     private val requestContacts =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) {
@@ -942,10 +949,52 @@ class OnboardingActivity : AppCompatActivity() {
     private fun buildDone(): View {
         setTexts(R.string.onboarding_done_title, "")
         liveText = binding.onboardingSubtitle to { prefs -> summary(prefs) }
-        return TextView(this).apply {
+        val later = TextView(this).apply {
             if (!isRerun) setText(R.string.onboarding_done_later)
             setTextColor(getColor(R.color.onboardingSummary))
             textSize = SMALL_TEXT_SP
+        }
+        val updater = appGraph.updater
+        if (!updater.offered) return later
+        // Check for updates (Updater), offered here and in About; off until
+        // turned on, as everywhere. Turning it on asks to post notifications
+        // on Android 13+, so a new version can say so.
+        val updates = androidx.appcompat.widget.SwitchCompat(this).apply {
+            setText(R.string.onboarding_update_check)
+            setTextColor(getColor(R.color.onboardingText))
+            textSize = SMALL_TEXT_SP
+            // The theme's track is near-black on the wizard's dark page.
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            trackTintList = android.content.res.ColorStateList(
+                states,
+                intArrayOf(getColor(R.color.onboardingSwitchTrackOn), getColor(R.color.onboardingSwitchTrackOff))
+            )
+            thumbTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+            isChecked = updater.latest.enabled
+            setOnCheckedChangeListener { _, on ->
+                lifecycleScope.launch { withContext(NonCancellable) { updater.setEnabled(on) } }
+                if (on && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestUpdateNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+        lifecycleScope.launch {
+            val enabled = updater.flow.first().enabled
+            if (updates.isChecked != enabled) updates.isChecked = enabled
+        }
+        return android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(later)
+            addView(
+                updates,
+                android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(OnboardingTiles.GAP_DP * 2) }
+            )
         }
     }
 

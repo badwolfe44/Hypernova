@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only cacheDir/share is exposed: the staging area for "Share backup". -->
+<!-- Only two cache folders are exposed: cacheDir/share, the staging area
+     for "Share backup", and cacheDir/updates, a downloaded update handed to
+     Android's installer. -->
 <paths>
     <cache-path
         name="share"
         path="share/" />
+    <cache-path
+        name="updates"
+        path="updates/" />
 </paths>

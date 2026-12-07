@@ -16,7 +16,7 @@
         android:textStyle="bold" />
 
     <!-- The most used apps' shortcuts are added programmatically (<= 5). -->
-    <com.supernova.launcher.ui.FrequentAppsRowView
+    <com.hypernova.launcher.ui.FrequentAppsRowView
         android:id="@+id/shortcutsRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

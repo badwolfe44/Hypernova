@@ -21,11 +21,11 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.supernova.launcher"
+    namespace = "com.hypernova.launcher"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.supernova.launcher"
+        applicationId = "com.hypernova.launcher"
         minSdk = 28
         targetSdk = 36
         versionCode = 30
@@ -49,7 +49,7 @@ android {
     buildTypes {
         // A separate app beside the release one, so the dev build and the
         // APK testers get can sit on one phone. The namespace (and so every
-        // class name and the settings alias) stays com.supernova.launcher.
+        // class name and the settings alias) stays com.hypernova.launcher.
         debug {
             applicationIdSuffix = ".debug"
         }

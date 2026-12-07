@@ -39,7 +39,7 @@
          List; then it stands where the pager stands (applyDockChrome gives
          it the pager's margins) and the pager, still bound, is hidden
          under it. -->
-    <com.supernova.launcher.ui.ListHomeView
+    <com.hypernova.launcher.ui.ListHomeView
         android:id="@+id/listHome"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -68,7 +68,7 @@
     <!-- Full width for the line style; applyDockChrome centres it over the
          dock, and it takes no touches, so the workspace under it still
          gets them. -->
-    <com.supernova.launcher.ui.PageIndicatorView
+    <com.hypernova.launcher.ui.PageIndicatorView
         android:id="@+id/pageIndicator"
         android:layout_width="match_parent"
         android:layout_height="24dp"
@@ -90,7 +90,7 @@
 
     <!-- Desktop search bar: GONE by default; applyDockChrome drives placement
          margins and visibility from the searchBarConfig pref. -->
-    <com.supernova.launcher.ui.SearchBarView
+    <com.hypernova.launcher.ui.SearchBarView
         android:id="@+id/desktopSearchBar"
         android:layout_width="match_parent"
         android:layout_height="48dp"
@@ -113,7 +113,7 @@
     <!-- At a glance (#128): GONE until turned on; applyDockChrome places it
          at the top, under a top search bar if there is one, and moves the
          workspace down by its height. GlanceHeaderController fills it. -->
-    <com.supernova.launcher.ui.GlanceHeaderView
+    <com.hypernova.launcher.ui.GlanceHeaderView
         android:id="@+id/glanceHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -240,7 +240,7 @@
             app:tabPaddingEnd="12dp"
             app:tabPaddingStart="12dp"
             app:tabSelectedTextColor="@color/textPrimary"
-            app:tabTextAppearance="@style/TextAppearance.Supernova.DrawerTab"
+            app:tabTextAppearance="@style/TextAppearance.Hypernova.DrawerTab"
             app:tabTextColor="@color/textSecondary" />
 
         <!-- The private space tab's controls; DrawerController shows it
@@ -302,7 +302,7 @@
         <!-- The top row of apps (drawerFrequentRow), with a short centred
              rule separating it from the list. DrawerController moves both
              into the list's header, the rule into DrawerSortBars' strip. -->
-        <com.supernova.launcher.ui.FrequentAppsRowView
+        <com.hypernova.launcher.ui.FrequentAppsRowView
             android:id="@+id/drawerFrequentRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -324,7 +324,7 @@
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <com.supernova.launcher.ui.EdgeFadeRecyclerView
+            <com.hypernova.launcher.ui.EdgeFadeRecyclerView
                 android:id="@+id/drawerRecycler"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -382,7 +382,7 @@
             <!-- The drawer search is the search window: while the field
                  holds a query this list - the search controller's results -
                  stands in for the drawer's own. -->
-            <com.supernova.launcher.ui.EdgeFadeRecyclerView
+            <com.hypernova.launcher.ui.EdgeFadeRecyclerView
                 android:id="@+id/drawerSearchResults"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -391,7 +391,7 @@
 
             <!-- The fast scrollbar: the visible 32dp of its 58dp scroller,
                  which hangs 26dp past the list's edge. -->
-            <com.supernova.launcher.ui.FastScrollerView
+            <com.hypernova.launcher.ui.FastScrollerView
                 android:id="@+id/drawerFastScroller"
                 android:layout_width="32dp"
                 android:layout_height="match_parent"
@@ -675,7 +675,7 @@
     <!-- Own drag layer: the picked-up item's picture rides here, above every
          sheet and bar. Touches pass through; the activity routes the drag
          gesture to it directly. -->
-    <com.supernova.launcher.ui.DragLayer
+    <com.hypernova.launcher.ui.DragLayer
         android:id="@+id/dragLayer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

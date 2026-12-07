@@ -1,0 +1,1106 @@
+package com.hypernova.launcher.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.provider.ContactsContract
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.ImageViewCompat
+import androidx.core.widget.doAfterTextChanged
+import com.hypernova.launcher.R
+import com.hypernova.launcher.data.LaunchableApp
+import com.hypernova.launcher.databinding.ActivityLauncherBinding
+import com.hypernova.launcher.databinding.ViewSearchOverlayBinding
+import com.hypernova.launcher.runLogged
+import com.hypernova.launcher.search.AppSearchProvider
+import com.hypernova.launcher.search.ContactSearchProvider
+import com.hypernova.launcher.search.MathSearchProvider
+import com.hypernova.launcher.search.PinnedResults
+import com.hypernova.launcher.data.SearchPin
+import com.hypernova.launcher.data.SearchPins
+import com.hypernova.launcher.search.SearchOrchestrator
+import com.hypernova.launcher.search.SearchResult
+import com.hypernova.launcher.search.ShortcutSearchProvider
+import com.hypernova.launcher.search.WebProvider
+import com.hypernova.launcher.search.SearchChip
+import com.hypernova.launcher.search.WebSearchProvider
+import com.hypernova.launcher.ui.theme.Styles
+import com.hypernova.launcher.ui.theme.SurfaceId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+// Owns the global search overlay: ViewStub-lazy inflation, the orchestrator
+// and its providers, the results adapter, and IME choreography. Launch paths
+// route back through LauncherActivity so reveal animations and launch counts
+// apply exactly as they do everywhere else.
+class SearchController(
+    private val binding: ActivityLauncherBinding,
+    private val viewModel: LauncherViewModel,
+    private val scope: CoroutineScope,
+    private val onLaunchApp: (View?, LaunchableApp) -> Unit,
+    private val onLaunchShortcut: (View?, SearchResult.Shortcut) -> Unit,
+    // A link and the page to try when no app takes it; false when nothing
+    // opened, and the search stays open.
+    private val onOpenUri: (String, String?) -> Boolean,
+    // The top hit's gear: the system App info page for the app.
+    private val onAppInfo: (LaunchableApp) -> Unit = {},
+    // Folder search (D3): cheap name hits, match-time icons, and the opener.
+    private val folderHits: () -> List<com.hypernova.launcher.search.FolderSearchProvider.Hit> = { emptyList() },
+    private val folderIcon: (com.hypernova.launcher.search.FolderSearchProvider.Hit) -> android.graphics.drawable.Drawable? = { null },
+    private val onOpenFolder: (SearchResult.Folder) -> Unit = {},
+    // Custom cards matched by name render as full cards; the activity builds
+    // the binder so launches route (and hide the overlay) its way.
+    private val cardBinder: CardViewBinder? = null,
+    // The drawer's column count, which the app tiles share so they line up
+    // with the drawer's grid in either orientation.
+    private val drawerColumns: (() -> Int)? = null,
+    // The drawer's grid tile with Rows set (its row height, icon box and
+    // fit), which the app tiles copy so their rows sit as close as the
+    // drawer's; null keeps the tiles at their own height.
+    private val drawerTiles: (() -> AppDrawerAdapter.TileLook?)? = null,
+    // The overlay has opened, full screen or as the inset window.
+    private val onShown: (fullScreen: Boolean) -> Unit = {},
+    // The overlay has closed.
+    private val onHidden: () -> Unit = {},
+    // Long-presses on an app, an app shortcut or a drawer folder in the
+    // results, on either surface: the item's menu, and a drag to the home
+    // screen.
+    private val onAppLongPress: (View, LaunchableApp) -> Unit = { _, _ -> },
+    private val onShortcutLongPress: (View, SearchResult.Shortcut) -> Unit = { _, _ -> },
+    private val onFolderLongPress: (View, SearchResult.Folder) -> Unit = { _, _ -> },
+    // The private space's row: its name while the phone has one, and its
+    // icon. onOpenFolder opens it.
+    private val privateSpaceLabel: () -> String? = { null },
+    private val privateSpaceIcon: () -> android.graphics.drawable.Drawable? = { null },
+    // Search's Unlock to show hidden apps row (#117): its icon, offered
+    // while the hidden apps are locked out of search. onOpenFolder asks for
+    // the screen lock; search stays open to show them.
+    private val hiddenAppsIcon: () -> android.graphics.drawable.Drawable? = { null },
+    // A small menu on a long-pressed result (#119: Pin to search), built by
+    // the activity as its item menus are.
+    private val showMenu: (View, (HypernovaPopupMenu) -> Unit) -> Unit = { _, _ -> }
+) {
+
+    private var overlay: ViewSearchOverlayBinding? = null
+    private var overlaySurface: Surface? = null
+    private var drawerSurface: Surface? = null
+    private var appliedStyle: List<Any?>? = null
+    private var suppressQueryEvents = false
+
+    // One place the results render. The drawer search is the search
+    // window, so there are two: the overlay, and the app drawer's own field
+    // with a results list standing in for the drawer's.
+    private inner class Surface(
+        val input: android.widget.EditText,
+        val ghost: android.widget.TextView,
+        val results: androidx.recyclerview.widget.RecyclerView,
+        val cards: CardViewBinder?,
+        // After an app or shortcut launch.
+        private val onLaunched: () -> Unit,
+        // After anything else that leaves search behind (a web search, a
+        // contact, a folder, App info).
+        private val onDismissed: () -> Unit,
+        // What an empty query shows.
+        val onEmptyQuery: (Surface) -> Unit
+    ) {
+        // A query that led somewhere is kept for the empty window's
+        // Recent searches.
+        // private: what was opened lives in the private space, so the query
+        // that found it isn't kept in recent searches, which stay readable
+        // while the space is locked (B60).
+        fun afterLaunch(private: Boolean = false) {
+            if (!private) rememberQuery(input.text?.toString().orEmpty())
+            onLaunched()
+        }
+
+        fun dismiss() {
+            rememberQuery(input.text?.toString().orEmpty())
+            onDismissed()
+        }
+
+        var lastResults: List<SearchResult> = emptyList()
+        // The query lastResults were drawn for.
+        var lastQuery: String = ""
+        var appliedStyle: List<Any?>? = null
+        val topHitShortcuts = TopHitShortcuts(scope) { app -> readTopHitShortcuts(app) }
+        val orchestrator: SearchOrchestrator = buildOrchestrator(cards != null)
+        val adapter: SearchResultsAdapter =
+            SearchResultsAdapter(viewModel.appCatalog(), adapterCallbacks(this)) {
+                viewModel.state.value.pausedApps
+            }.also { created ->
+                cards?.let(created::setCardBinder)
+                results.adapter = created
+                results.itemAnimator = null
+                results.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(results.context)
+            }
+    }
+
+    // The app drawer's hand-off: it forwards its field's text and the IME's
+    // search action, and shows the results list while a query is typed.
+    interface DrawerSearch {
+        fun query(text: String)
+
+        fun submit()
+    }
+
+    fun attachDrawer(
+        input: android.widget.EditText,
+        ghost: android.widget.TextView,
+        results: androidx.recyclerview.widget.RecyclerView,
+        cards: CardViewBinder?,
+        afterLaunch: () -> Unit,
+        dismiss: () -> Unit
+    ): DrawerSearch {
+        val surface = Surface(
+            input, ghost, results, cards, afterLaunch, dismiss,
+            onEmptyQuery = { it.adapter.clear() }
+        )
+        surface.adapter.showNoMatches = false
+        drawerSurface = surface
+        return object : DrawerSearch {
+            override fun query(text: String) = onQueryChanged(surface, text)
+
+            override fun submit() = onSearchAction(surface)
+        }
+    }
+
+    // Shared between the immediate tier and the shortcut provider, so both
+    // agree on which apps matched.
+    private val appProvider = AppSearchProvider(
+        apps = { viewModel.searchableApps() },
+        launchCounts = { viewModel.launchCounts() }
+    )
+
+    var isOpen = false
+        private set
+
+    // The empty window's Recent searches, newest first; read when the
+    // window opens (the store is read off the main thread).
+    private var recentQueries: List<String> = emptyList()
+
+    // Not with Search history off, nor while the keyboard is in private mode:
+    // nothing typed is kept then.
+    private fun rememberQuery(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty() || !com.hypernova.launcher.search.RecentSearches.keeps(viewModel.state.value.prefs)) return
+        viewModel.recordSearch(trimmed)
+        recentQueries = (listOf(trimmed) + recentQueries.filterNot { it.equals(trimmed, ignoreCase = true) })
+            .take(com.hypernova.launcher.data.LauncherPreferences.MAX_RECENT_SEARCHES)
+    }
+
+    private fun loadRecentQueries() {
+        scope.launch {
+            val loaded = viewModel.recentSearches()
+            if (loaded == recentQueries) return@launch
+            recentQueries = loaded
+            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
+        }
+    }
+
+    private fun removeRecentQuery(query: String) {
+        recentQueries = recentQueries - query
+        scope.launch { viewModel.removeRecentSearch(query) }
+        showZeroState()
+    }
+
+    private fun clearRecentQueries() {
+        val cleared = recentQueries
+        recentQueries = emptyList()
+        scope.launch { cleared.forEach { viewModel.removeRecentSearch(it) } }
+        showZeroState()
+    }
+
+    // Pinned search results (#119): the stored pins, read as the controller
+    // starts and again each time the window opens, and the rows they make
+    // now, which the empty window shows on top.
+    private var pins: List<SearchPin> = emptyList()
+    private var pinnedRows: List<SearchResult> = emptyList()
+
+    init {
+        scope.launch { runLogged("read pinned search results") { pins = viewModel.searchPins() } }
+    }
+
+    private val pinResolver by lazy {
+        val context = binding.root.context.applicationContext
+        val catalog = viewModel.appCatalog()
+        val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        com.hypernova.launcher.search.PinnedResolver(
+            contacts = ContactSearchProvider(context) { viewModel.state.value.prefs.searchContactCards },
+            // Only the home app may read shortcuts: otherwise none can be
+            // told apart from gone.
+            shortcuts = { packageName, serial ->
+                val home = launcherApps != null &&
+                    runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+                if (home) catalog.publishedShortcuts(packageName, serial) else null
+            },
+            shortcutIcon = { catalog.badgedShortcutIcon(it) },
+            searchableApps = { viewModel.searchableApps() },
+            // Disabled, archived, mid-update or out of reach is not gone.
+            uninstalled = { packageName, serial -> catalog.isUninstalled(packageName, serial) },
+            profileHidden = { serial ->
+                viewModel.isPrivateSerial(serial) || serial in viewModel.state.value.pausedWorkProfiles
+            }
+        )
+    }
+
+    // The pins read again and made into rows off the main thread; those the
+    // phone no longer has (a deleted contact, an uninstalled app's
+    // shortcut) are dropped quietly.
+    private fun loadPins() {
+        scope.launch {
+            val stored = runLogged("read pinned search results") { viewModel.searchPins() }.getOrNull() ?: return@launch
+            val resolved = withContext(Dispatchers.IO) { pinResolver.resolve(stored) }
+            pins = SearchPins.without(stored, resolved.gone)
+            pinnedRows = resolved.rows
+            if (resolved.gone.isNotEmpty()) {
+                runLogged("drop pinned search results") {
+                    viewModel.updateSearchPins { SearchPins.without(it, resolved.gone) }
+                }
+            }
+            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
+        }
+    }
+
+    // A long press's Pin to search or Unpin from search (#119), for a result
+    // that can be pinned. None for the private space's shortcuts: the empty
+    // window stays readable while the space is locked (B60).
+    class PinRow(@androidx.annotation.StringRes val label: Int, val run: () -> Unit)
+
+    fun pinRow(result: SearchResult): PinRow? {
+        val pin = PinnedResults.pinOf(result) ?: return null
+        if (pin.type == SearchPin.Kind.SHORTCUT && viewModel.isPrivateSerial(pin.userSerial)) return null
+        val pinned = SearchPins.contains(pins, pin)
+        return PinRow(if (pinned) R.string.search_unpin else R.string.search_pin) { setPinned(pin, !pinned) }
+    }
+
+    // Pinned or unpinned as the row said, whatever the store holds by now.
+    private fun setPinned(pin: SearchPin, on: Boolean) {
+        fun change(list: List<SearchPin>): List<SearchPin> = when {
+            !on -> SearchPins.without(list, listOf(pin))
+            SearchPins.contains(list, pin) -> list
+            else -> SearchPins.toggled(list, pin)
+        }
+        pins = change(pins)
+        if (on) {
+            Toast.makeText(binding.root.context, R.string.search_pinned_toast, Toast.LENGTH_SHORT).show()
+        } else {
+            // Unpinned in the empty window: its row goes at once.
+            pinnedRows = pinnedRows.filterNot { PinnedResults.pinOf(it)?.sameAs(pin) == true }
+            if (isOpen && overlay?.searchInput?.text.isNullOrBlank()) showZeroState()
+        }
+        scope.launch {
+            runLogged("save pinned search results") { viewModel.updateSearchPins(::change) }
+            loadPins()
+        }
+    }
+
+    // A contact's, a calculation's, an address's or a typed text's row held:
+    // Keep calculating for an answer (typed into the field, as a recent
+    // search is, with the caret after it: "= 92" becomes "92"), and the pin.
+    private fun showPinMenu(anchor: View, result: SearchResult) {
+        val pin = pinRow(result)
+        val answer = (result as? SearchResult.Calculation)?.value
+        if (pin == null && answer == null) return
+        val context = binding.root.context
+        showMenu(anchor) { menu ->
+            answer?.let { value ->
+                menu.addRow(context.getString(R.string.search_calc_continue), R.drawable.ic_menu_edit) {
+                    runRecentQuery(value)
+                }
+            }
+            pin?.let { row -> menu.addRow(context.getString(row.label), R.drawable.ic_menu_pin) { row.run() } }
+        }
+    }
+
+    // A recent search tapped: typed back in, so its results are on screen.
+    private fun runRecentQuery(query: String) {
+        val input = overlay?.searchInput ?: return
+        input.setText(query)
+        input.setSelection(query.length)
+    }
+
+    // A pinned recent search lands here: open as usual, then type the query in
+    // so the results are already on screen.
+    fun open(query: String) {
+        open()
+        val ui = ensureInflated()
+        ui.searchInput.setText(query)
+        ui.searchInput.setSelection(query.length)
+    }
+
+    fun open() {
+        val ui = ensureInflated()
+        applyStyle(ui)
+        applyImeOptions(ui)
+        if (isOpen) {
+            ui.searchInput.requestFocus()
+            return
+        }
+        isOpen = true
+        onShown(!windowMode())
+        showZeroState()
+        loadRecentQueries()
+        loadPins()
+        // From the top, where Recent searches sit, whatever was scrolled to
+        // last time.
+        ui.searchResults.scrollToPosition(0)
+        ui.root.visibility = View.VISIBLE
+        ui.root.animate().cancel()
+        val backdrop = binding.searchBackdrop
+        backdrop.animate().cancel()
+        backdrop.visibility = if (windowMode()) View.VISIBLE else View.GONE
+        if (Animations.enabled(viewModel.state.value.prefs)) {
+            val duration = Animations.duration(viewModel.state.value.prefs, 160L)
+            ui.root.alpha = 0f
+            ui.root.translationY = binding.root.dp(24f)
+            ui.root.animate()
+                .alpha(1f).translationY(0f)
+                .setDuration(duration)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            backdrop.alpha = 0f
+            backdrop.animate().alpha(1f).setDuration(duration).start()
+        } else {
+            ui.root.alpha = 1f
+            ui.root.translationY = 0f
+            backdrop.alpha = 1f
+        }
+        ui.searchInput.requestFocus()
+        ui.searchInput.post {
+            imm()?.showSoftInput(ui.searchInput, 0)
+        }
+    }
+
+    fun hide() {
+        if (!isOpen) return
+        isOpen = false
+        overlaySurface?.topHitShortcuts?.clear()
+        onHidden()
+        val ui = overlay ?: return
+        overlaySurface?.orchestrator?.cancel()
+        suppressQueryEvents = true
+        ui.searchInput.text?.clear()
+        suppressQueryEvents = false
+        ui.searchGhost.text = null
+        ui.searchInput.clearFocus()
+        imm()?.hideSoftInputFromWindow(ui.searchInput.windowToken, 0)
+        ui.root.animate().cancel()
+        val backdrop = binding.searchBackdrop
+        backdrop.animate().cancel()
+        if (Animations.enabled(viewModel.state.value.prefs)) {
+            val duration = Animations.duration(viewModel.state.value.prefs, 140L)
+            ui.root.animate()
+                .alpha(0f).translationY(binding.root.dp(16f))
+                .setDuration(duration)
+                .withEndAction { if (!isOpen) ui.root.visibility = View.GONE }
+                .start()
+            if (backdrop.visibility == View.VISIBLE) {
+                backdrop.animate().alpha(0f).setDuration(duration)
+                    .withEndAction { if (!isOpen) backdrop.visibility = View.GONE }
+                    .start()
+            }
+        } else {
+            ui.root.alpha = 0f
+            ui.root.visibility = View.GONE
+            backdrop.visibility = View.GONE
+        }
+    }
+
+    private fun windowMode(): Boolean =
+        viewModel.state.value.prefs.searchWindowMode == com.hypernova.launcher.data.SearchWindowMode.WINDOW
+
+    // The window rotated or was resized. The tiles' columns follow the
+    // drawer's, which follow the width, and a query's rows were cut to the
+    // old count, so a surface showing results runs its query again.
+    fun onWindowResized() {
+        overlaySurface?.appliedStyle = null
+        drawerSurface?.appliedStyle = null
+        refresh()
+    }
+
+    // What the results were made from has changed - an app hidden, renamed
+    // or installed, a drawer folder renamed or refilled, often from one of
+    // their own menus: a surface showing results runs its query again. Left
+    // as they were, a renamed folder's row opened nothing (it goes by name).
+    fun refresh() {
+        // Apps or settings changed: a top hit's shortcuts may have too.
+        overlaySurface?.topHitShortcuts?.clear()
+        drawerSurface?.topHitShortcuts?.clear()
+        overlaySurface?.let { surface ->
+            if (isOpen) onQueryChanged(surface, surface.input.text?.toString().orEmpty())
+        }
+        drawerSurface?.let { surface ->
+            val query = surface.input.text?.toString().orEmpty()
+            if (query.isNotBlank()) onQueryChanged(surface, query)
+        }
+    }
+
+    // Wallpaper-palette changes arrive without a prefs emission; drop the
+    // guard so the next open re-resolves the surface.
+    fun invalidateStyle() {
+        appliedStyle = null
+        overlaySurface?.appliedStyle = null
+        drawerSurface?.appliedStyle = null
+        overlay?.let(::applyStyle)
+    }
+
+    private fun ensureInflated(): ViewSearchOverlayBinding {
+        overlay?.let { return it }
+        val root = binding.searchStub.inflate()
+        val ui = ViewSearchOverlayBinding.bind(root)
+        overlay = ui
+        root.visibility = View.GONE
+        // The floating window's surroundings: a tap there closes search,
+        // where before it reached the icons and dock left showing.
+        binding.searchBackdrop.setOnClickListener { hide() }
+
+        // The window is adjustNothing and edge-to-edge, so the panel pads
+        // itself out of the system bars. The keyboard overlaps the panel, but
+        // the results pad past it: a list that nearly fits can't be dragged,
+        // so the drag that drops the keyboard never came and its last rows
+        // stayed under it (#284). The floating window is sized by its list
+        // instead (padPanel).
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            padPanel(ui, view, insets)
+            insets
+        }
+        root.requestApplyInsets()
+
+        val surface = Surface(
+            ui.searchInput, ui.searchGhost, ui.searchResults, cardBinder,
+            onLaunched = ::hide, onDismissed = ::hide,
+            onEmptyQuery = { showZeroState() }
+        )
+        overlaySurface = surface
+
+        // A finger drag on the results takes the keyboard down, as in the
+        // drawer, so the whole list can be read.
+        ui.searchResults.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(rv: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING &&
+                    ui.searchInput.hasFocus()
+                ) {
+                    ui.searchInput.clearFocus()
+                    imm()?.hideSoftInputFromWindow(ui.searchInput.windowToken, 0)
+                }
+            }
+        })
+
+        ui.searchInput.doAfterTextChanged { text ->
+            if (suppressQueryEvents) return@doAfterTextChanged
+            val query = text?.toString().orEmpty()
+            onQueryChanged(surface, query)
+        }
+        ui.searchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                onSearchAction(surface)
+                true
+            } else {
+                false
+            }
+        }
+        return ui
+    }
+
+    private fun buildOrchestrator(hasCards: Boolean): SearchOrchestrator {
+        val context = binding.root.context
+        val immediate = listOf(
+            MathSearchProvider(),
+            com.hypernova.launcher.search.LinkSearchProvider(),
+            com.hypernova.launcher.search.ActionSearchProvider(),
+            appProvider,
+            com.hypernova.launcher.search.FolderSearchProvider(folderHits, folderIcon),
+            com.hypernova.launcher.search.PrivateSpaceSearchProvider(privateSpaceLabel, privateSpaceIcon),
+            com.hypernova.launcher.search.HiddenAppsSearchProvider(
+                locked = { viewModel.hiddenAppsSearchLocked() },
+                label = { context.getString(R.string.hidden_apps_search_unlock) },
+                icon = hiddenAppsIcon
+            ),
+            com.hypernova.launcher.search.CardSearchProvider { viewModel.feedCards() },
+            WebSearchProvider(
+                provider = { com.hypernova.launcher.search.WebEngine.of(viewModel.state.value.prefs) },
+                chips = { SearchChip.decode(viewModel.state.value.prefs.searchChips) }
+            )
+        )
+        val async = listOf(
+            ShortcutSearchProvider(
+                context = context,
+                matchedApps = { query ->
+                    appProvider.search(query).mapNotNull { (it as? SearchResult.App)?.app }
+                },
+                userForSerial = { viewModel.appCatalog().userForSerial(it) },
+                searchableApps = { viewModel.searchableApps() },
+                otherSmsApps = { com.hypernova.launcher.search.SmsApps.others(context.applicationContext) },
+                otherPhoneApps = { com.hypernova.launcher.search.PhoneApps.others(context.applicationContext) },
+                shortcutIcon = { viewModel.appCatalog().badgedShortcutIcon(it) }
+            ),
+            ContactSearchProvider(context.applicationContext) {
+                viewModel.state.value.prefs.searchContactCards
+            },
+            com.hypernova.launcher.search.CalendarSearchProvider(
+                context.applicationContext,
+                range = { viewModel.state.value.prefs.searchCalendarRange },
+                excluded = { viewModel.state.value.prefs.searchCalendarExcluded }
+            )
+        )
+        return SearchOrchestrator(
+            immediateProviders = immediate,
+            asyncProviders = async,
+            scope = scope,
+            isEnabled = { id -> providerEnabled(id, hasCards) }
+        )
+    }
+
+    private fun providerEnabled(id: String, hasCards: Boolean): Boolean =
+        com.hypernova.launcher.search.SearchSources.enabled(id, viewModel.state.value.prefs, hasCards)
+
+    private fun onQueryChanged(surface: Surface, query: String) {
+        if (query.isBlank()) {
+            surface.orchestrator.cancel()
+            // A new search asks for the top hit's shortcuts afresh: the drawer's
+            // search box is never hidden, so hide() alone left them stale. A
+            // read still running for the old query is dropped with them.
+            surface.topHitShortcuts.clear()
+            surface.lastResults = emptyList()
+            surface.lastQuery = ""
+            surface.ghost.text = null
+            surface.onEmptyQuery(surface)
+        } else {
+            styleSurface(surface)
+            surface.orchestrator.search(query) { results ->
+                surface.lastResults = results
+                surface.lastQuery = query.trim()
+                surface.adapter.submitResults(
+                    results, query.trim(), topHit(surface, results, query.trim()),
+                    viewModel.state.value.prefs.searchAppsOneRow,
+                    sectionOrder()
+                )
+                showCompletion(surface, query, results)
+            }
+        }
+    }
+
+    // The list's colors and column count, per surface and only when the
+    // style actually changed: the plate's text and accent, and the POPUP
+    // surface for cards (custom and the top hit), as in the feed.
+    private fun styleSurface(surface: Surface) {
+        val prefs = viewModel.state.value.prefs
+        val columns = gridColumns()
+        // Not in the key: the submit that follows every call rebinds the tiles.
+        surface.adapter.tileLook = drawerTiles?.invoke()
+        val key = listOf(
+            prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor,
+            prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.labelConfig, columns
+        )
+        if (key == surface.appliedStyle) return
+        surface.appliedStyle = key
+        val styles = Styles.resolve(binding.root.context, prefs)
+        val plate = styles.of(SurfaceId.DRAWER)
+        val cards = styles.of(SurfaceId.CARDS)
+        surface.adapter.columns = columns
+        surface.adapter.setAppearance(prefs, plate.accent, plate.text, cards.surface, cards.text)
+        surface.cards?.setAppearance(cards.surface, cards.text, cards.accent)
+    }
+
+    // Inline completion: when the best match starts with what was
+    // typed, its remaining letters appear after the caret, dimmed. Enter
+    // already launches that app. The ghost keeps the typed letters as
+    // transparent text so the remainder lands exactly where the field's
+    // own text ends; it stays hidden when the line would not fit, since the
+    // field would scroll and the ghost would not.
+    private fun showCompletion(surface: Surface, query: String, results: List<SearchResult>) {
+        val ghost = surface.ghost
+        val app = (results.firstOrNull { it is SearchResult.App } as? SearchResult.App)?.app
+        val label = app?.label
+        if (query.isEmpty() || label == null || label.length <= query.length ||
+            !label.startsWith(query, ignoreCase = true)
+        ) {
+            ghost.text = null
+            return
+        }
+        val full = query + label.substring(query.length)
+        val available = ghost.width - ghost.paddingLeft - ghost.paddingRight
+        if (available > 0 && ghost.paint.measureText(full) > available) {
+            ghost.text = null
+            return
+        }
+        ghost.text = android.text.SpannableString(full).apply {
+            setSpan(
+                android.text.style.ForegroundColorSpan(android.graphics.Color.TRANSPARENT),
+                0, query.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+    }
+
+    // Top hit: once the query is a few letters and the best match
+    // starts with it, that app becomes a card carrying its own shortcuts.
+    private fun topHit(surface: Surface, results: List<SearchResult>, query: String): SearchResultsAdapter.TopHit? {
+        val app = (results.firstOrNull { it is SearchResult.App } as? SearchResult.App)?.app
+            ?.takeIf { query.length >= TOP_HIT_MIN_CHARS && it.label.startsWith(query, ignoreCase = true) }
+        // Asked once per app per search, off the main thread: reading an
+        // app's shortcuts and their icons is a binder call each, and used to
+        // land on the keystroke that made the app the top hit. The card shows
+        // at once and its shortcuts join it when they arrive. No top hit (or
+        // another one) drops a read still running for the last. With App
+        // shortcuts off in Search settings the card carries none and none
+        // are read.
+        val withShortcuts = app?.takeIf { viewModel.state.value.prefs.searchShortcuts }
+        val shortcuts = surface.topHitShortcuts.forApp(withShortcuts) { loaded ->
+            // The app is still the top hit (a read for another is dropped):
+            // the results on screen again, with them. Those of the latest
+            // search, not of the keystroke that started the read, which may
+            // be several letters behind by now.
+            val now = surface.lastQuery
+            if (loaded.isNotEmpty() && now.isNotEmpty()) {
+                surface.adapter.submitResults(
+                    surface.lastResults, now, topHit(surface, surface.lastResults, now),
+                    viewModel.state.value.prefs.searchAppsOneRow,
+                    sectionOrder()
+                )
+            }
+        }
+        return app?.let { SearchResultsAdapter.TopHit(it, shortcuts) }
+    }
+
+    // Runs on a worker thread (TopHitShortcuts).
+    private fun readTopHitShortcuts(app: LaunchableApp): List<SearchResult.Shortcut> {
+        val catalog = viewModel.appCatalog()
+        return catalog.appShortcuts(app.packageName, app.userSerial)
+            .take(TopHitShortcuts.MAX_SHORTCUTS)
+            .map { shortcut ->
+                SearchResult.Shortcut(
+                    packageName = app.packageName,
+                    shortcutId = shortcut.id,
+                    label = (shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id).toString(),
+                    userSerial = app.userSerial,
+                    icon = catalog.shortcutIcon(shortcut)
+                )
+            }
+    }
+
+    // The results' groups in the order the Search settings put them (#73).
+    private fun sectionOrder(): List<com.hypernova.launcher.search.SearchSection> =
+        com.hypernova.launcher.search.SearchSection.decode(viewModel.state.value.prefs.searchSectionOrder)
+
+    // The app tiles follow the drawer's column setting; automatic means as
+    // many 72dp cells as fit.
+    private fun gridColumns(): Int {
+        drawerColumns?.let { return it().coerceAtLeast(1) }
+        val prefs = viewModel.state.value.prefs
+        if (prefs.drawerColumns > 0) return prefs.drawerColumns
+        val metrics = binding.root.resources.displayMetrics
+        return (metrics.widthPixels / (72 * metrics.density)).toInt().coerceIn(3, 8)
+    }
+
+    // Enter opens the first result, else falls through to a web search - the
+    // drawer's enter-to-launch feel, extended.
+    private fun onSearchAction(surface: Surface) {
+        val query = surface.input.text?.toString().orEmpty().trim()
+        if (query.isEmpty()) return
+        when (val first = SearchResult.firstOpenable(surface.lastResults)) {
+            is SearchResult.Link -> if (onOpenUri(first.url, null)) surface.dismiss()
+            is SearchResult.App -> {
+                onLaunchApp(null, first.app)
+                surface.afterLaunch(first.app.privateSpace)
+            }
+            is SearchResult.Folder -> {
+                onOpenFolder(first)
+                surface.dismiss()
+            }
+            is SearchResult.Shortcut -> {
+                onLaunchShortcut(null, first)
+                surface.afterLaunch(viewModel.isPrivateSerial(first.userSerial))
+            }
+            is SearchResult.Contact -> {
+                openContact(first)
+                surface.dismiss()
+            }
+            else -> {
+                val engine = com.hypernova.launcher.search.WebEngine.of(viewModel.state.value.prefs)
+                if (onOpenUri(engine.searchUrl(query), null)) surface.dismiss()
+            }
+        }
+    }
+
+    private fun adapterCallbacks(surface: Surface) = SearchResultsAdapter.Callbacks(
+        onApp = { view, app ->
+            onLaunchApp(view, app)
+            surface.afterLaunch(app.privateSpace)
+        },
+        onShortcut = { view, shortcut ->
+            onLaunchShortcut(view, shortcut)
+            surface.afterLaunch(viewModel.isPrivateSerial(shortcut.userSerial))
+        },
+        onContact = { contact ->
+            openContact(contact)
+            surface.dismiss()
+        },
+        onContactCall = { number ->
+            dialContact(number)
+            surface.dismiss()
+        },
+        onContactMessage = { number ->
+            messageContact(number)
+            surface.dismiss()
+        },
+        onContactChooseNumber = { contact, message ->
+            chooseContactNumber(contact) { number ->
+                if (message) messageContact(number) else dialContact(number)
+                surface.dismiss()
+            }
+        },
+        onChip = { chip, query ->
+            if (onOpenUri(chip.url(query), chip.fallbackUrl(query))) surface.dismiss()
+        },
+        onWeb = { web ->
+            if (onOpenUri(web.provider.searchUrl(web.query), null)) surface.dismiss()
+        },
+        onCopyCalculation = ::copyToClipboard,
+        onOpenLink = { url ->
+            if (onOpenUri(url, null)) surface.dismiss()
+        },
+        // As an event: closed only when an app took it, else a toast.
+        onAction = { action ->
+            if (runAction(action)) {
+                surface.dismiss()
+            } else {
+                Toast.makeText(binding.root.context, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+            }
+        },
+        // Closed only when the event opened: with no app to show it, a
+        // toast says so and the search stays (B19).
+        onEvent = { event ->
+            if (openEvent(event)) {
+                surface.dismiss()
+            } else {
+                android.widget.Toast.makeText(
+                    binding.root.context, R.string.launch_failed, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        },
+        onFrequentApp = { view, app ->
+            onLaunchApp(view, app)
+            surface.afterLaunch(app.privateSpace)
+        },
+        onFolder = { folder ->
+            onOpenFolder(folder)
+            if (!folder.hiddenApps) surface.dismiss()
+        },
+        onAppInfo = { app ->
+            onAppInfo(app)
+            surface.dismiss()
+        },
+        onAppLongPress = onAppLongPress,
+        onShortcutLongPress = onShortcutLongPress,
+        onFolderLongPress = onFolderLongPress,
+        onRecent = ::runRecentQuery,
+        onRemoveRecent = ::removeRecentQuery,
+        onClearRecents = ::clearRecentQueries,
+        onPinLongPress = ::showPinMenu
+    )
+
+    // The empty search window: pinned results, recent searches, suggested
+    // shortcuts, the recently opened apps, then - under a hairline - the
+    // drawer's folders and every app that isn't in one. The floating WINDOW
+    // card stops after the recent apps and stays the size of what it shows.
+    // The suggested shortcuts, looked up again only when the launch counts
+    // or the app list move, as the drawer's row does: each lookup asks
+    // several apps for their shortcuts and icons, on the main thread.
+    private var pillsKey: Pair<Int, Int>? = null
+    private var pillsCache: List<SuggestedShortcuts.Pill> = emptyList()
+
+    private fun zeroStatePills(): List<SuggestedShortcuts.Pill> {
+        val apps = viewModel.state.value.apps.size
+        // The app list is empty at start-up: a lookup made then must not stand.
+        // And the shortcuts told Don't suggest.
+        val key = (viewModel.launchCounts().hashCode() * 31 +
+            viewModel.state.value.prefs.frequentShortcutsHidden.hashCode()) to apps
+        if (key != pillsKey || apps == 0) {
+            pillsCache = SuggestedShortcuts.pills(viewModel)
+            pillsKey = key
+        }
+        return pillsCache
+    }
+
+    private fun showZeroState() {
+        val frequent = viewModel.recentApps(gridColumns())
+        val shortcuts = zeroStatePills()
+        // Folder members live inside their folder, as in the drawer.
+        // A folder inside another (#229) lives inside it too.
+        // The floating window stops after the recent apps (SearchWindowFit).
+        val drawerApps = SearchWindowFit.listsDrawerApps(windowMode())
+        val groups = if (drawerApps) {
+            viewModel.drawerFolderGroups().filter { viewModel.drawerFolderHasContent(it) }
+        } else {
+            emptyList()
+        }
+        val inFolders = groups.filter { viewModel.leavesMainList(it) }.flatMapTo(HashSet()) { it.members }
+        val shown = groups.filterNot { com.hypernova.launcher.data.TabFolders.keyOf(it.id) in inFolders }
+        val folders = shown.map { group ->
+            SearchResult.Folder(
+                itemId = null, groupId = group.id, label = group.name,
+                icon = folderIcon(com.hypernova.launcher.search.FolderSearchProvider.Hit(null, group.id, group.name))
+            )
+        }
+        val allApps = if (drawerApps) {
+            com.hypernova.launcher.data.LabelOrder.sorted(
+                viewModel.visibleApps().filterNot { viewModel.hiddenKey(it) in inFolders }
+            ) { it.label }
+        } else {
+            emptyList()
+        }
+        val surface = overlaySurface ?: return
+        styleSurface(surface)
+        val recents = com.hypernova.launcher.search.RecentSearches.shown(viewModel.state.value.prefs, recentQueries)
+        surface.adapter.submitZeroState(shortcuts, frequent, allApps, folders, recents, pinnedRows)
+    }
+
+    // The panel pads itself out of the system bars. The full-screen sheet
+    // fills the window and its results pad past the keyboard; the floating
+    // card wraps its list, capped above the keyboard or its bottom gap.
+    private fun padPanel(ui: ViewSearchOverlayBinding, view: View, insets: WindowInsetsCompat) {
+        val bars = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        )
+        // The panel keeps its surface out to the window edges; the field
+        // and the results sit in a centred column on a wide screen.
+        val gutter = WideScreen.gutterPx(
+            view.context, view.resources.displayMetrics.widthPixels - bars.left - bars.right
+        )
+        val density = view.resources.displayMetrics.density
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        if (windowMode()) {
+            view.setPadding(
+                bars.left + gutter, SearchWindowFit.topPadding(bars.top, density), bars.right + gutter, 0
+            )
+            val screen = (view.parent as? View)?.height?.takeIf { it > 0 }
+                ?: view.resources.displayMetrics.heightPixels
+            ui.searchResults.maxHeight = SearchWindowFit.listCap(screen, bars.top, ime, density)
+            // The last row's own spacing already sits under it; the card
+            // ends a step below, near its side margins.
+            ui.searchResults.setPadding(0, 0, 0, (SearchWindowFit.FOOT_DP * density).toInt())
+            return
+        }
+        // Navigation buttons (tappableElement; 0 for a gesture handle)
+        // get a strip of the panel to themselves, so results never
+        // scroll behind them (#324); a handle has the results run under it.
+        val nav = bars.bottom
+        val buttons = insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom.coerceIn(0, nav)
+        view.setPadding(bars.left + gutter, bars.top, bars.right + gutter, buttons)
+        val covered = (maxOf(nav, ime) - buttons).coerceAtLeast(0)
+        ui.searchResults.maxHeight = BoundedRecyclerView.NO_CAP
+        ui.searchResults.setPadding(0, 0, 0, (RESULTS_FOOT_DP * density).toInt() + covered)
+    }
+
+    private fun openContact(contact: SearchResult.Contact) {
+        val uri = ContactsContract.Contacts.getLookupUri(contact.contactId, contact.lookupKey)
+        runLogged("open contact") {
+            binding.root.context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        }
+    }
+
+    private fun dialContact(number: String) = ContactActions.dial(binding.root.context, number)
+
+    private fun messageContact(number: String) = ContactActions.message(binding.root.context, number)
+
+    // The contact's numbers with their types (Mobile, Work), the default
+    // first (#72). They were read with the search, off the main thread.
+    private fun chooseContactNumber(contact: SearchResult.Contact, onPick: (String) -> Unit) =
+        ContactActions.chooseNumber(binding.root.context, contact.name, contact.phoneNumbers, onPick)
+
+    // A typed number, address, timer or alarm handed to the app for it
+    // (#118). Call opens the dialer with the number filled in, as a
+    // contact's Call does; the timer and the alarm open the clock app to
+    // confirm them. False when no app takes it.
+    private fun runAction(action: SearchResult.Action): Boolean {
+        val match = action.match
+        val number = (match as? com.hypernova.launcher.search.TypedActions.Match.Phone)?.number.orEmpty()
+        val intent = when (action.kind) {
+            com.hypernova.launcher.search.TypedActions.Kind.CALL ->
+                Intent(Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))
+            com.hypernova.launcher.search.TypedActions.Kind.MESSAGE ->
+                Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null))
+            com.hypernova.launcher.search.TypedActions.Kind.SAVE_CONTACT ->
+                Intent(ContactsContract.Intents.Insert.ACTION)
+                    .setType(ContactsContract.RawContacts.CONTENT_TYPE)
+                    .putExtra(ContactsContract.Intents.Insert.PHONE, number)
+            com.hypernova.launcher.search.TypedActions.Kind.EMAIL -> Intent(
+                Intent.ACTION_SENDTO,
+                android.net.Uri.fromParts(
+                    "mailto", (match as? com.hypernova.launcher.search.TypedActions.Match.Email)?.address.orEmpty(), null
+                )
+            )
+            com.hypernova.launcher.search.TypedActions.Kind.TIMER -> Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                .putExtra(
+                    android.provider.AlarmClock.EXTRA_LENGTH,
+                    (match as? com.hypernova.launcher.search.TypedActions.Match.Timer)?.seconds ?: return false
+                )
+                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            com.hypernova.launcher.search.TypedActions.Kind.ALARM -> {
+                val alarm = match as? com.hypernova.launcher.search.TypedActions.Match.Alarm ?: return false
+                Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(android.provider.AlarmClock.EXTRA_HOUR, alarm.hour)
+                    .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, alarm.minute)
+                    .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            }
+        }
+        return runLogged("search action") { binding.root.context.startActivity(intent) }.isSuccess
+    }
+
+    // The event in the calendar app, at the occurrence that matched.
+    private fun openEvent(event: SearchResult.Event): Boolean =
+        runLogged("open calendar event") {
+            binding.root.context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, event.eventId)
+                )
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMs)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+
+    private fun copyToClipboard(value: String) {
+        val context = binding.root.context
+        context.getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("calculation", value))
+        Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun applyStyle(ui: ViewSearchOverlayBinding) {
+        val prefs = viewModel.state.value.prefs
+        val key = listOf(
+            prefs.searchBarConfig, prefs.themedIcons,
+            prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.accentColor,
+            prefs.labelSize, prefs.labelColor, prefs.labelFont, prefs.searchWindowMode,
+            prefs.searchWindowHint,
+            // The bar as Custom glass draws with these.
+            com.hypernova.launcher.data.CustomGlass.from(prefs)
+        )
+        if (key == appliedStyle) return
+        appliedStyle = key
+        val styles = Styles.resolve(binding.root.context, prefs)
+        // Search window: the plate wears the drawer's surface and the
+        // pill on it the search bar's, so the two read as bar-on-drawer the
+        // way the drawer's own field does. A style-picker alpha below 1.0 is
+        // a deliberate user choice and passes through.
+        // WINDOW mode (D2) floats the panel as a rounded inset card instead
+        // of the full-screen sheet.
+        val resolved = styles.of(SurfaceId.DRAWER)
+        val bar = styles.of(SurfaceId.SEARCH_BAR)
+        val windowMode = windowMode()
+        val params = ui.root.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+        if (params != null) {
+            val side = if (windowMode) binding.root.dp(SearchWindowFit.SIDE_DP).toInt() else 0
+            params.leftMargin = side
+            params.rightMargin = side
+            params.topMargin = if (windowMode) binding.root.dp(SearchWindowFit.TOP_DP).toInt() else 0
+            params.bottomMargin = if (windowMode) binding.root.dp(SearchWindowFit.BOTTOM_DP).toInt() else 0
+            // The floating card wraps its list; the full-screen sheet fills
+            // the window.
+            params.height = if (windowMode) {
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            } else {
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            }
+            ui.root.layoutParams = params
+            // The inset listener caps the card's list from these margins.
+            ViewCompat.requestApplyInsets(ui.root)
+        }
+        (ui.searchResults.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { list ->
+            list.height = if (windowMode) android.view.ViewGroup.LayoutParams.WRAP_CONTENT else 0
+            list.weight = if (windowMode) 0f else 1f
+            ui.searchResults.layoutParams = list
+        }
+        if (windowMode) {
+            ui.root.background = com.hypernova.launcher.ui.theme.SurfaceShapes.background(
+                resolved.surface, null, binding.root.dp(24f)
+            )
+            ui.root.clipToOutline = true
+        } else {
+            ui.root.setBackgroundColor(resolved.surface)
+            ui.root.clipToOutline = false
+        }
+        ui.searchPill.background = windowBarBackground(prefs, bar)
+        ui.searchPill.elevation = windowBarElevation(prefs)
+        ui.searchInput.hint = if (prefs.searchWindowHint) binding.root.context.getString(R.string.search_hint) else null
+        ui.searchInput.setTextColor(bar.text)
+        ui.searchInput.setHintTextColor((0x99 shl 24) or (bar.text and 0xFFFFFF))
+        ui.searchGhost.setTextColor((0x80 shl 24) or (bar.text and 0xFFFFFF))
+        ui.searchGhost.typeface = ui.searchInput.typeface
+        val iconTint = ColorStateList.valueOf(SearchBarButtons.iconTint(bar.text))
+        ImageViewCompat.setImageTintList(ui.searchIcon, iconTint)
+        overlaySurface?.let { surface ->
+            surface.appliedStyle = null
+            styleSurface(surface)
+        }
+    }
+
+    // The home bar's shadow, as SearchBarView draws it: none on glass, which
+    // would show it through (#324: the window took the bar's shape but not
+    // its shadow).
+    private fun windowBarElevation(prefs: com.hypernova.launcher.data.LauncherPrefs): Float {
+        val config = SearchBarConfig.decode(prefs.searchBarConfig).desktop
+        val glass = com.hypernova.launcher.data.IconGlass.fromName(config.glass)
+        val shadow = config.shadow && glass == com.hypernova.launcher.data.IconGlass.OFF
+        return if (shadow) binding.root.dp(BAR_SHADOW_DP) else 0f
+    }
+
+    // The window's bar is the home bar opened up: the same glass or fill,
+    // radius, opacity, outline and shadow.
+    private fun windowBarBackground(
+        prefs: com.hypernova.launcher.data.LauncherPrefs,
+        bar: com.hypernova.launcher.ui.theme.ResolvedSurface
+    ): android.graphics.drawable.Drawable {
+        val config = SearchBarConfig.decode(prefs.searchBarConfig).desktop
+        val radius = binding.root.dp(config.radius.coerceIn(0, DesktopSearchBarConfig.MAX_RADIUS).toFloat())
+        val alpha = (config.alpha.coerceIn(0f, 1f) * OPAQUE).toInt()
+        val glass = com.hypernova.launcher.data.IconGlass.fromName(config.glass)
+        if (glass != com.hypernova.launcher.data.IconGlass.OFF) {
+            val custom = com.hypernova.launcher.data.CustomGlass.from(prefs)
+            return GlassPillDrawable(glass, radius, custom).also { it.alpha = alpha }
+        }
+        return android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = radius
+            if (config.wireframe) {
+                setStroke(binding.root.dp(2f).toInt(), (alpha shl 24) or (bar.text and 0xFFFFFF))
+            } else {
+                setColor((alpha shl 24) or (bar.surface and 0xFFFFFF))
+            }
+        }
+    }
+
+    // IME_FLAG_NO_PERSONALIZED_LEARNING is applied before focus, so the flag
+    // is present when the input connection starts. No full-screen keyboard
+    // (a phone in landscape): the live results stay in view while typing.
+    private fun applyImeOptions(ui: ViewSearchOverlayBinding) {
+        val privateKeyboard = viewModel.state.value.prefs.searchPrivateKeyboard
+        val target = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+            EditorInfo.IME_FLAG_NO_FULLSCREEN or
+            (if (privateKeyboard) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0)
+        if (ui.searchInput.imeOptions != target) {
+            ui.searchInput.imeOptions = target
+        }
+    }
+
+    private fun imm(): InputMethodManager? =
+        binding.root.context.getSystemService(InputMethodManager::class.java)
+
+
+    private companion object {
+        const val OPAQUE = 255
+        const val BAR_SHADOW_DP = 4f
+        const val TOP_HIT_MIN_CHARS = 3
+        // Under the full-screen sheet's last row.
+        const val RESULTS_FOOT_DP = 24f
+    }
+}

@@ -18,7 +18,7 @@
     <!-- Circular photo/letter tiles are added programmatically, as many as
          Starred contacts shown says (eight until changed), wrapping onto
          more lines when they don't fit on one. -->
-    <com.supernova.launcher.ui.FlowLayout
+    <com.hypernova.launcher.ui.FlowLayout
         android:id="@+id/contactsRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -35,7 +35,7 @@
 
     <Button
         android:id="@+id/contactsGrantButton"
-        style="@style/Widget.Supernova.Button.Text"
+        style="@style/Widget.Hypernova.Button.Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/feed_grant_access"

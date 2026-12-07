@@ -4717,8 +4717,8 @@ class LauncherActivity :
     // It closes with the drawer when the app goes home, before Edit (as a
     // focusable window it would keep the sheet's field from the keyboard),
     // after Hide, which takes the app out of it, and after a shortcut the
-    // menu opens on a locked desktop if the Close folder when launching
-    // setting is on, as after the card's own launches.
+    // menu opens if the Close folder when launching setting is on, as after
+    // the card's own launches.
     private fun showDrawerItemMenu(
         anchor: View,
         app: LaunchableApp,
@@ -4797,37 +4797,20 @@ class LauncherActivity :
         }
         addExtraRows(menu, extras, app)
 
-        // Drawer semantics: tapping a shortcut pins it to the workspace. A
-        // locked desktop takes nothing new, so there the row opens the
-        // shortcut instead, as a home icon's menu does, and the card or
-        // search window it came from closes as after
-        // any launch from them.
+        // A tapped shortcut opens, as from a home icon's menu (it used to be
+        // put on the home screen); held, it drags out onto the home screen
+        // unless that takes nothing new (a locked desktop, a private space
+        // app). The card or search window it came from closes as after any
+        // launch from them.
         viewModel.appCatalog().appShortcuts(app.packageName, app.userSerial).take(4).forEach { shortcut ->
             menu.addShortcut(
                 shortcut.shortLabel ?: shortcut.longLabel ?: shortcut.id,
                 shortcutIcon(shortcut),
                 onLongPress = shortcutDrag(menu, app.packageName, shortcut, app.userSerial).takeUnless { homeClosed }
             ) {
-                if (homeClosed) {
-                    launchShortcut(app.packageName, shortcut.id, app.userSerial, anchor)
-                    if (viewModel.state.value.prefs.folderCloseOnLaunch) source?.dismiss()
-                    if (::search.isInitialized && search.isOpen) search.hide()
-                    return@addShortcut
-                }
-                placeTapped(viewModel.state.value.currentPage) { spot ->
-                    viewModel.addShortcutToWorkspace(
-                        app = app,
-                        shortcutId = shortcut.id,
-                        label = shortcut.shortLabel?.toString() ?: app.label,
-                        page = spot.page,
-                        cellX = spot.cellX,
-                        cellY = spot.cellY,
-                        iconBase64 = shortcutOwnIcon(shortcut)?.let { com.supernova.launcher.data.GalleryIconCodec.encode(it) }
-                    )
-                    pinShortcut(app.packageName, shortcut.id, app.userSerial)
-                    source?.dismiss()
-                    closeItemSources()
-                }
+                launchShortcut(app.packageName, shortcut.id, app.userSerial, anchor)
+                if (viewModel.state.value.prefs.folderCloseOnLaunch) source?.dismiss()
+                if (::search.isInitialized && search.isOpen) search.hide()
             }
         }
         menu.show(anchor, menuTouchX)
@@ -4942,14 +4925,7 @@ class LauncherActivity :
     // settings that list.
     private fun showDrawerFolderMenu(anchor: View, group: DrawerGroup, apps: List<LaunchableApp>): SupernovaPopupMenu {
         val menu = newItemPopup()
-        if (!desktopLocked && apps.isNotEmpty()) {
-            menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
-                placeTapped(viewModel.state.value.currentPage) { spot ->
-                    viewModel.addFolderToWorkspace(group, apps, spot.page, spot.cellX, spot.cellY)
-                    closeItemSources()
-                }
-            }
-        }
+        addGroupToHomeRow(menu, group, apps)
         menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) { showDrawerGroupChecklist(group) }
         // A drawer folder lists its apps in the drawer's order until they
         // are dragged into one of their own (#76); Sort puts that order
@@ -4965,6 +4941,19 @@ class LauncherActivity :
         menu.addRow(getString(R.string.group_settings), R.drawable.ic_tab_settings) { openDrawerGroupSettings(null) }
         menu.show(anchor, menuTouchX)
         return menu
+    }
+
+    // Add to Home for a drawer folder or a group tab: a home folder with the
+    // group's name, icon and the apps given. None while the desktop is
+    // locked or there is no app to put in it, which the folder would refuse.
+    private fun addGroupToHomeRow(menu: SupernovaPopupMenu, group: DrawerGroup, apps: List<LaunchableApp>) {
+        if (desktopLocked || apps.isEmpty()) return
+        menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
+            placeTapped(viewModel.state.value.currentPage) { spot ->
+                viewModel.addFolderToWorkspace(group, apps, spot.page, spot.cellX, spot.cellY)
+                closeItemSources()
+            }
+        }
     }
 
     // A shortcut held in an item's menu drags out of it onto the home screen
@@ -6343,12 +6332,13 @@ class LauncherActivity :
             .forEach { it.importantForAccessibility = mode }
     }
 
-    // A drawer tab held, or tapped while it shows. A group tab: Edit tab (its
-    // page in Settings > Drawer groups), Select apps, Move left and Move
-    // right (#71; each hidden at its end of the bar), and Group settings (the
-    // Drawer groups list). The All tab: its hidden apps, shown in its list for
-    // a moment (Show hidden apps) or picked (Hide apps), and Group settings.
-    // Handed back so a drag of the tab can close it.
+    // A drawer tab held, or tapped while it shows. A group tab: Add to Home (a
+    // copy as a home folder), Select apps, Edit tab (its page in Settings >
+    // Drawer groups), Move left and Move right (#71; each hidden at its end
+    // of the bar), and Group settings (the Drawer groups list). The All tab:
+    // its hidden apps, shown in its list for a moment (Show hidden apps) or
+    // picked (Hide apps), and Group settings. Handed back so a drag of the
+    // tab can close it.
     private fun showDrawerTabMenu(anchor: View, group: DrawerGroup?): SupernovaPopupMenu {
         drawer.hideKeyboardIfShowing()
         val menu = newItemPopup()
@@ -6370,6 +6360,7 @@ class LauncherActivity :
             }
         } else {
             // Same rows, same order as a drawer folder's menu (#241).
+            addGroupToHomeRow(menu, group, viewModel.appsInGroup(group))
             menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
                 showDrawerGroupChecklist(group)
             }

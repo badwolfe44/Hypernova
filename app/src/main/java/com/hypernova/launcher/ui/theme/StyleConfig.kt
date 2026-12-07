@@ -126,7 +126,10 @@ data class StyleConfig(
     // icon read from its own package, without the plate a phone's skin adds
     // behind it. Kept here, and so in backups, for the same lack of room.
     // Missing = off: the icons the system gives, as they always were.
-    val originalIcons: Boolean = false
+    val originalIcons: Boolean = false,
+    // The settings added after 1.0 (StyleExtras), in one place of their
+    // own. Missing = all at their defaults.
+    val extras: StyleExtras = StyleExtras()
 ) {
 
     fun styleFor(id: SurfaceId): SurfaceStyle = surfaces[id] ?: EMPTY_SURFACE
@@ -180,6 +183,8 @@ data class StyleConfig(
         // length (#123) draws nothing either, and nor does the At a glance
         // header (#128) on any page: it stands above them, and the chrome
         // pass, which reads the whole text, shows it and makes room for it.
+        // Of the settings added after 1.0 (StyleExtras), only those that
+        // draw on a page count (StyleExtras.drawn).
         // List-style home (#134) draws on no page either: its list stands in
         // their place, and the grid under it is left as it was. The popup's
         // notification lines (#32) are read as a menu opens, on no page,
@@ -196,7 +201,8 @@ data class StyleConfig(
                 listHome = false, listHomeIcons = false, listHomeApps = null,
                 popupNotificationLines = POPUP_NOTIFICATION_LINES,
                 folderOpenAnimation = com.hypernova.launcher.ui.FolderOpenAnimation.DEFAULT,
-                originalIcons = false
+                originalIcons = false,
+                extras = config.extras.drawn()
             )
             return if (drawn == config) raw else drawn.encode()
         }

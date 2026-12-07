@@ -18,7 +18,10 @@ object HomePreload {
 
     // Kept in the style settings (StyleConfig), as LauncherPrefs has no room
     // for another field; settings and backups from before it read as off.
-    fun enabled(prefs: LauncherPrefs): Boolean = StyleConfig.decode(prefs.styleConfig).loadAllPages
+    // Never in Low-spec mode (LauncherModes), whose phones are short of
+    // memory for every page's icons.
+    fun enabled(prefs: LauncherPrefs): Boolean =
+        StyleConfig.decode(prefs.styleConfig).loadAllPages && !LauncherModes.lowSpec(prefs)
 
     // The style settings' text with the switch set, all else kept.
     fun into(styleConfig: String, on: Boolean): String =

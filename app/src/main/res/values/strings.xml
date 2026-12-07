@@ -1512,6 +1512,16 @@
     <string name="nova_gestures_already">Your gestures already match</string>
     <string name="nova_gestures_applied">Nova-style gestures applied</string>
     <string name="section_labs_subtitle">Experiments and icon theme tools</string>
+    <!-- Settings > Modes (ui/LauncherModes): switches that change how the
+         whole launcher behaves, overriding other settings without changing
+         them, so turning one off puts everything back. -->
+    <string name="modes">Modes</string>
+    <string name="section_modes_subtitle">Low-spec and other whole-launcher modes</string>
+    <string name="modes_note">A mode overrides other settings while it is on, without changing them. Turn it off and everything is as it was.</string>
+    <string name="low_spec_mode">Low-spec mode</string>
+    <string name="low_spec_mode_summary">For slow phones: no animations, page effects, wallpaper zoom or wallpaper scrolling, and pages made ready only as they are needed</string>
+    <string name="low_spec_mode_keywords">slow old phone fast lite light performance lag battery speed</string>
+    <string name="needs_low_spec_off">Low-spec mode is on, in Modes</string>
     <string name="labs_show_component">Show component in edit dialog</string>
     <string name="labs_show_component_summary">Show the component name in the app edit sheet</string>
     <string name="labs_big_grid">Big grid size options</string>

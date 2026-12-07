@@ -574,7 +574,11 @@ object SettingsCatalogue {
 
     // The reasons rows on other pages are greyed (SettingItem.blockedWhen).
     private val animationsOff: (LauncherPrefs) -> Int? = {
-        R.string.needs_animations.takeIf { _ -> it.disableAnimations }
+        when {
+            com.hypernova.launcher.ui.LauncherModes.lowSpec(it) -> R.string.needs_low_spec_off
+            it.disableAnimations -> R.string.needs_animations
+            else -> null
+        }
     }
 
     // The settings rows hide behind (SettingItem.hiddenWhen), shared by
@@ -585,7 +589,7 @@ object SettingsCatalogue {
 
     // A page's master switch off: the rows it governs stay listed, greyed,
     // and a tap on one leads to it (SettingItem.waitsOn).
-    private val noAnimations: (LauncherPrefs) -> Boolean = { it.disableAnimations }
+    private val noAnimations: (LauncherPrefs) -> Boolean = { com.hypernova.launcher.ui.Animations.off(it) }
     private val dockOff: (LauncherPrefs) -> Boolean = { !it.dockEnabled }
     private val feedOff: (LauncherPrefs) -> Boolean = { !it.feedEnabled }
     private val badgesOff: (LauncherPrefs) -> Boolean = { !it.badges }
@@ -3183,6 +3187,7 @@ object SettingsCatalogue {
             )
         ),
         problemsSection(context, actions),
+        modesSection(context, viewModel),
         // Labs: switches for unusual setups and icon theme makers.
         SettingsSection(
             R.string.labs,
@@ -3372,6 +3377,37 @@ object SettingsCatalogue {
         look = SettingItem.RowLook(icon = R.drawable.ic_settings_warn, warn = true),
         visibleIf = visibleIf
     ).apply { describedBy(summary) }
+
+    // Settings > Modes (ui/LauncherModes): whole-launcher switches that
+    // override other settings while they are on, without changing them.
+    // Kept in the style settings' extras (StyleExtras), as LauncherPrefs has
+    // no room left.
+    private fun modesSection(context: Context, viewModel: LauncherViewModel): SettingsSection {
+        val setExtras = { change: (com.hypernova.launcher.ui.theme.StyleExtras) -> com.hypernova.launcher.ui.theme.StyleExtras ->
+            viewModel.set(
+                Pref.styleConfig,
+                com.hypernova.launcher.ui.LauncherModes.extrasInto(viewModel.state.value.prefs.styleConfig, change)
+            )
+        }
+        return SettingsSection(
+            R.string.modes,
+            listOf(
+                SettingItem.Row(
+                    0,
+                    subtitle = { null },
+                    onClick = {},
+                    titleText = context.getString(R.string.modes_note),
+                    look = SettingItem.RowLook(end = 0, tappable = false, status = true)
+                ),
+                SettingItem.Toggle(
+                    R.string.low_spec_mode,
+                    get = { com.hypernova.launcher.ui.LauncherModes.lowSpec(it) },
+                    set = { on -> setExtras { it.copy(lowSpec = on) } },
+                    subtitle = R.string.low_spec_mode_summary
+                ).searchableBy(R.string.low_spec_mode_keywords)
+            )
+        )
+    }
 
     // About > Problems and performance (#113), read-only: Copy, the home
     // screen's last start-up time, then the newest freezes and problems in

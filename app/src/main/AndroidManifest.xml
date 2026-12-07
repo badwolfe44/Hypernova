@@ -52,6 +52,13 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Settings > About > Check for updates, and nothing else: asks
+         GitHub for this app's newest release and downloads its APK. Off
+         until the user turns it on (or taps Check now). See Updater. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hands a downloaded update, checked to be this app signed with the
+         same key, to Android's installer, which asks the user first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <intent>

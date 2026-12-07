@@ -85,4 +85,8 @@
     <color name="onboardingTextQuiet">#9EFFFFFF</color>
     <color name="onboardingTrack">#38FFFFFF</color>
     <color name="onboardingSummary">#B8FFFFFF</color>
+    <!-- The done page's Check for updates switch: the logo's blue when on,
+         a faint white track when off, both visible on the dark page. -->
+    <color name="onboardingSwitchTrackOn">#3D8BFF</color>
+    <color name="onboardingSwitchTrackOff">#55FFFFFF</color>
 </resources>

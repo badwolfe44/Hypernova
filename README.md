@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>An infinitely customizable Android home screen.</b><br>
-  No ads. No tracking. No account. No internet permission.
+  No ads. No tracking. No account. Offline unless you turn on update checks.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-9%2B-22D3EE" alt="Android 9 or newer">
-  <img src="https://img.shields.io/badge/internet%20permission-none-FF4D3A" alt="No internet permission">
+  <img src="https://img.shields.io/badge/tracking-none-FF4D3A" alt="No tracking">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/badwolfe44/Hypernova?color=0B1020" alt="License"></a>
 </p>
 
@@ -34,7 +34,7 @@
 - **Make it yours in a minute.** A setup wizard restyles the whole screen in one tap (Classic, Glass, Quiet or Bold), then lets you fine-tune colours, icon shape, grid size, labels and search.
 - **Then change everything.** Grid, icons, labels, dock, drawer, folders, gestures, animations and fonts all have their own settings, and *Changed settings* shows everything you've changed from its default.
 - **A feed one swipe away.** Cards for your apps, widgets, calendar, notes, countdowns, quick toggles, places and a weekly look at your most-used apps.
-- **Private by design.** Hypernova can't go online. Nothing you do leaves your phone, and every permission is optional.
+- **Private by design.** Nothing you do leaves your phone. Hypernova goes online only to check GitHub for its own updates, and only if you turn that on. Every permission is optional.
 - **Never lose your layout.** Automatic restore points, scheduled backups to a folder, and imports from other launchers.
 
 ## Features
@@ -101,7 +101,7 @@ Swipes, double taps, pinches and two- and three-finger gestures can open apps, s
 
 ## Privacy
 
-Hypernova has **no internet permission**, so it can't send anything anywhere. It collects no data and has no ads, analytics or accounts. Every permission is optional and used only by the feature that asks for it:
+Hypernova collects no data and has no ads, analytics or accounts. It goes online for one thing only: checking GitHub for a newer Hypernova, which is off until you turn it on. Every permission is optional and used only by the feature that asks for it:
 
 | Permission | Used for |
 | --- | --- |
@@ -111,12 +111,16 @@ Hypernova has **no internet permission**, so it can't send anything anywhere. It
 | Photos | The latest photos and screenshots cards |
 | Notification access | Badges and the media card |
 | Accessibility or device admin | Gestures that lock the screen or open recent apps and quick settings |
+| Internet | Update checks, if you turn them on: asks GitHub for the newest release and downloads it |
+| Install apps | Handing a downloaded update to Android's installer, which asks you first |
 
 See [PRIVACY.md](PRIVACY.md) for the full policy.
 
 ## Install
 
 Download the APK from the [latest release](https://github.com/badwolfe44/Hypernova/releases/latest) and open it on your phone, then choose Hypernova as your home app. Each release lists the APK's SHA-256 checksum and signing certificate, so you can check your download.
+
+To stay up to date, turn on **Check for updates** at the end of setup or in **Settings → About**. Hypernova then checks GitHub once a day, tells you when a new version is out, and installs it when you say so. It only installs Hypernova, signed with the same key as the copy you have.
 
 ## Build from source
 

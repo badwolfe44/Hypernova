@@ -1665,6 +1665,9 @@ class LauncherActivity :
         // one is owed. Its first use also starts listening for the screen
         // going off, while a rotation is on.
         appGraph.wallpaperRotator.runIfDue()
+        // Settings > About > Check for updates: GitHub asked once a day,
+        // and only while the user has turned checks on.
+        appGraph.updater.runIfDue()
         // An add whose answer was lost: one "Finish adding" prompt (#107).
         // Posted: a screen recreated behind a see-through one (the allow
         // dialog) is resumed and paused at once, with that dialog's answer

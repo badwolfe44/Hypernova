@@ -2684,10 +2684,12 @@ class DrawerController(
         binding.drawerFrequentRow.bindLabeled(entries, textColor, columns, sidePaddingDp = 0, look = look)
     }
 
-    // The label prefs LabelStyler reads for the drawer and the badge prefs
+    // The label prefs LabelStyler reads for the drawer (the drawer's style
+    // too: a picked text color wins over Label color) and the badge prefs
     // decorateIcon reads, so a change to any of them rebinds the recents row.
     private fun styleKey(prefs: LauncherPrefs): String =
         listOf(
+            com.supernova.launcher.ui.theme.StyleConfig.drawnKey(prefs.styleConfig),
             prefs.labelSize, prefs.labelColor, prefs.labelShadow, prefs.labelFont,
             prefs.labelSingleLine, LabelStyler.evenRows(LabelContext.DRAWER, prefs),
             prefs.labelConfig, prefs.drawerLabels,

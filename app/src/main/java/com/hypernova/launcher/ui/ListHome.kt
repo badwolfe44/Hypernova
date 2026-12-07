@@ -11,14 +11,15 @@ import java.text.Collator
 
 // Home screen's Style (#134): Grid, the pages of icons, or List, a plain
 // list of the user's favourite apps by name (ListHomeView) standing where
-// the pages stand. The dock, the gestures, the drawer and the At a glance
+// the pages stand, or Tiles, the same favourites as a Start screen of
+// coloured tiles (ListHomeView's tile look). The dock, the gestures, the drawer and the At a glance
 // header stay as they are. The grid is never touched by List: its pages stay
 // bound under the list, so switching back shows them exactly as they were.
 //
 // The style, the icons switch and the favourites are kept in the style
 // settings (StyleConfig), as LauncherPrefs has no room for another field (a
 // JVM method takes at most 255 arguments); they go in backups with them.
-enum class HomeStyle { GRID, LIST }
+enum class HomeStyle { GRID, LIST, TILES }
 
 object ListHome {
 
@@ -26,12 +27,20 @@ object ListHome {
     // at its apps.
     val LETTERS: List<String> = ('A'..'Z').map(Char::toString)
 
-    fun style(styleConfig: String): HomeStyle =
-        if (StyleConfig.decode(styleConfig).listHome) HomeStyle.LIST else HomeStyle.GRID
+    fun style(styleConfig: String): HomeStyle = StyleConfig.decode(styleConfig).let {
+        when {
+            it.extras.tileHome -> HomeStyle.TILES
+            it.listHome -> HomeStyle.LIST
+            else -> HomeStyle.GRID
+        }
+    }
 
     fun style(prefs: LauncherPrefs): HomeStyle = style(prefs.styleConfig)
 
-    fun enabled(prefs: LauncherPrefs): Boolean = style(prefs) == HomeStyle.LIST
+    // List or Tiles: the favourites stand where the pages stand.
+    fun enabled(prefs: LauncherPrefs): Boolean = style(prefs) != HomeStyle.GRID
+
+    fun tiles(prefs: LauncherPrefs): Boolean = style(prefs) == HomeStyle.TILES
 
     fun icons(styleConfig: String): Boolean = StyleConfig.decode(styleConfig).listHomeIcons
 
@@ -42,8 +51,9 @@ object ListHome {
     fun favourites(styleConfig: String): List<String>? = StyleConfig.decode(styleConfig).listHomeApps
 
     // The style set, the rest of the style settings kept.
-    fun styleInto(styleConfig: String, style: HomeStyle): String =
-        StyleConfig.decode(styleConfig).copy(listHome = style == HomeStyle.LIST).encode()
+    fun styleInto(styleConfig: String, style: HomeStyle): String = StyleConfig.decode(styleConfig).let {
+        it.copy(listHome = style == HomeStyle.LIST, extras = it.extras.copy(tileHome = style == HomeStyle.TILES)).encode()
+    }
 
     fun iconsInto(styleConfig: String, on: Boolean): String =
         StyleConfig.decode(styleConfig).copy(listHomeIcons = on).encode()

@@ -28,8 +28,8 @@ android {
         applicationId = "com.hypernova.launcher"
         minSdk = 28
         targetSdk = 36
-        versionCode = 30
-        versionName = "v0.3.0"
+        versionCode = 31
+        versionName = "v1.0.0"
         // For app/src/androidTest (SmokeTest): read its warning before
         // running it on a phone in use.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

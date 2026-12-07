@@ -64,7 +64,7 @@ class PageDefaultsTest {
                 drawer = DrawerSearchBarConfig(hint = false),
                 feed = FeedSearchBarConfig(radius = 4)
             ).encode(),
-            styleConfig = StyleConfig(extras = com.hypernova.launcher.ui.theme.StyleExtras(lowSpec = true))
+            styleConfig = StyleConfig(extras = com.hypernova.launcher.ui.theme.StyleExtras(lowSpec = true, allTabName = "Apps", allTabLast = true, tabTextSize = 18))
                 .with(SurfaceId.DOCK, SurfaceStyle(alpha = 0.5f))
                 .with(SurfaceId.FOLDER, SurfaceStyle(cornerRadii = radii))
                 .with(SurfaceId.POPUP, SurfaceStyle(cornerRadii = radii))

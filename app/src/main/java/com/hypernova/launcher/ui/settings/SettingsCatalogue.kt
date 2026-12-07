@@ -1631,7 +1631,7 @@ object SettingsCatalogue {
                     // Stored by the tab's group id; shown by its name.
                     subtitle = { prefs ->
                         viewModel.drawerTabGroups().firstOrNull { it.id == prefs.drawerDefaultTab }?.name
-                            ?: context.getString(R.string.drawer_all)
+                            ?: com.hypernova.launcher.ui.AllTab.name(context, prefs)
                     },
                     onClick = {
                         // FOLDER-type groups have no tab to default to.
@@ -1641,7 +1641,7 @@ object SettingsCatalogue {
                         rows.pick(
                             R.string.drawer_default_tab, ids,
                             ids.indexOf(viewModel.state.value.prefs.drawerDefaultTab).coerceAtLeast(0),
-                            { names[it] ?: context.getString(R.string.drawer_all) }
+                            { names[it] ?: com.hypernova.launcher.ui.AllTab.name(context, viewModel.state.value.prefs) }
                         ) { viewModel.set(Pref.drawerDefaultTab, it) }
                     },
                     visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
@@ -1651,6 +1651,41 @@ object SettingsCatalogue {
                     get = { it.drawerHideAllTab },
                     set = { viewModel.set(Pref.drawerHideAllTab, it) },
                     visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
+                ),
+                // The All tab's name and place, and the bar's text size,
+                // kept in the style settings' extras (AllTab).
+                SettingItem.Row(
+                    R.string.all_tab_name,
+                    subtitle = { com.hypernova.launcher.ui.AllTab.name(context, it) },
+                    onClick = {
+                        com.hypernova.launcher.ui.AllTab.rename(context, viewModel.state.value.prefs) { name ->
+                            editExtras(viewModel) { it.copy(allTabName = name) }
+                        }
+                    },
+                    visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
+                ).hiddenWhen { needsOff(R.string.drawer_hide_all_tab, it.drawerHideAllTab) }
+                    .searchableBy(R.string.all_tab_keywords),
+                rows.choice(
+                    R.string.all_tab_place, listOf(false, true),
+                    { com.hypernova.launcher.ui.AllTab.last(it) },
+                    { if (it) R.string.all_tab_place_last else R.string.all_tab_place_first },
+                    visibleIf = { viewModel.drawerTabGroups().isNotEmpty() }
+                ) { last -> editExtras(viewModel) { it.copy(allTabLast = last) } }
+                    .hiddenWhen { needsOff(R.string.drawer_hide_all_tab, it.drawerHideAllTab) },
+                SettingItem.Slider(
+                    R.string.tab_text_size,
+                    min = com.hypernova.launcher.ui.AllTab.TEXT_SIZE_MIN,
+                    max = com.hypernova.launcher.ui.AllTab.TEXT_SIZE_MAX,
+                    get = {
+                        com.hypernova.launcher.ui.AllTab.textSize(it)
+                            .takeIf { size -> size > 0 } ?: com.hypernova.launcher.ui.AllTab.TEXT_SIZE_DEFAULT
+                    },
+                    set = { size ->
+                        val stored = if (size == com.hypernova.launcher.ui.AllTab.TEXT_SIZE_DEFAULT) 0 else size
+                        editExtras(viewModel) { it.copy(tabTextSize = stored) }
+                    },
+                    display = { context.getString(R.string.label_size_value, it) },
+                    visibleIf = { viewModel.drawerTabGroups().isNotEmpty() || viewModel.workTabActive() }
                 ),
                 // All's recent apps, shortcuts and cards, which go with it,
                 // on the default tab instead. hiddenWhen, not visibleIf, for
@@ -3377,6 +3412,17 @@ object SettingsCatalogue {
         look = SettingItem.RowLook(icon = R.drawable.ic_settings_warn, warn = true),
         visibleIf = visibleIf
     ).apply { describedBy(summary) }
+
+    // The style settings' extras (StyleExtras) with a change, all else kept.
+    private fun editExtras(
+        viewModel: LauncherViewModel,
+        change: (com.hypernova.launcher.ui.theme.StyleExtras) -> com.hypernova.launcher.ui.theme.StyleExtras
+    ) {
+        viewModel.set(
+            Pref.styleConfig,
+            com.hypernova.launcher.ui.LauncherModes.extrasInto(viewModel.state.value.prefs.styleConfig, change)
+        )
+    }
 
     // Settings > Modes (ui/LauncherModes): whole-launcher switches that
     // override other settings while they are on, without changing them.

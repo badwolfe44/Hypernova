@@ -41,6 +41,9 @@ sealed class ActionPick {
     data object None : ActionPick()
     data class Action(val action: GestureAction, val label: String) : ActionPick()
     data class Page(val index: Int, val label: String) : ActionPick()
+    // A place among the apps of the folder the swiped icon is; index is
+    // 0-based (GestureAction.LAUNCH_FOLDER_ITEM).
+    data class FolderItem(val index: Int, val label: String) : ActionPick()
     data class App(val app: LaunchableApp) : ActionPick()
     data class Shortcut(val app: LaunchableApp, val shortcutId: String, val label: String) : ActionPick()
     data class Legacy(val component: ComponentName, val label: String) : ActionPick()
@@ -295,10 +298,13 @@ class ActionPickerSheet private constructor(
             val tile = AppCompatResources.getDrawable(context, ActionIcons.of(action))
                 ?.let { viewModel.appCatalog().renderActionTile(it) }
             Row(tile, label) {
-                if (action == GestureAction.JUMP_TO_PAGE) {
-                    pickPage { index, pageLabel -> picked(ActionPick.Page(index, pageLabel)) }
-                } else {
-                    picked(ActionPick.Action(action, label))
+                when (action) {
+                    // A folder's own swipe opens its first app; the payload
+                    // leaves room for other places.
+                    GestureAction.LAUNCH_FOLDER_ITEM -> picked(ActionPick.FolderItem(0, label))
+                    GestureAction.JUMP_TO_PAGE ->
+                        pickPage { index, pageLabel -> picked(ActionPick.Page(index, pageLabel)) }
+                    else -> picked(ActionPick.Action(action, label))
                 }
             }
         }

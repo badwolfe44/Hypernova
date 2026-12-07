@@ -180,6 +180,9 @@ class ActionRunner(
             // Only an app icon's swipe runs it, with the icon's app
             // (LauncherActivity.launchSwipeAction): nothing to show here.
             GestureAction.SHOW_WIDGET -> false
+            // Only a folder icon's swipe runs it, with the swiped folder
+            // (LauncherActivity.launchSwipeAction): no folder here.
+            GestureAction.LAUNCH_FOLDER_ITEM -> false
         }
     }
 

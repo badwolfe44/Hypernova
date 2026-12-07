@@ -5754,8 +5754,10 @@ class LauncherActivity :
     // screen. Targets are stored as LaunchTarget strings, action uris
     // (ActionShortcut) or intent URIs (CreatedShortcuts).
     private fun showSwipeActionPicker(item: LauncherItem, down: Boolean, onPicked: (String?) -> Unit = {}) {
-        // An app's icon can also pop up the app's widget (#129).
-        val actions = com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE +
+        // An app's icon can also pop up the app's widget (#129), and a
+        // folder's open its first app, listed first, right under Nothing.
+        val actions = listOfNotNull(GestureAction.LAUNCH_FOLDER_ITEM.takeIf { item.itemType == ItemType.FOLDER }) +
+            com.supernova.launcher.gesture.ActionShortcut.choices + GestureAction.JUMP_TO_PAGE +
             listOfNotNull(GestureAction.SHOW_WIDGET.takeIf { item.itemType == ItemType.APP })
         com.supernova.launcher.ui.ActionPickerSheet.show(
             this,
@@ -5776,6 +5778,12 @@ class LauncherActivity :
                     val target = com.supernova.launcher.gesture.ActionShortcut.encode(GestureAction.JUMP_TO_PAGE, page)
                     save(target, pick.label)
                 }
+                is com.supernova.launcher.ui.ActionPick.FolderItem -> save(
+                    com.supernova.launcher.gesture.ActionShortcut.encode(
+                        GestureAction.LAUNCH_FOLDER_ITEM, pick.index.toString()
+                    ),
+                    pick.label
+                )
                 // With the app's profile: a swipe can open a work app from a
                 // personal icon, and used to open its personal copy.
                 is com.supernova.launcher.ui.ActionPick.App -> {
@@ -5912,13 +5920,36 @@ class LauncherActivity :
     // A tap in a home folder's card. A folder inside opens in the card's
     // place (#369); Back then closes it, as a drawer folder's does.
     private fun openFolderMember(anchor: View, member: LauncherItem, closeCard: () -> Unit) {
-        if (member.itemType == ItemType.FOLDER) {
+        // A swipe-to-open folder inside works as on home: a tap opens its
+        // cover app, and only a folder with nothing to launch opens.
+        val target = if (member.itemType == ItemType.FOLDER && member.swipeToOpen) {
+            viewModel.folderCoverMember(member) ?: member
+        } else {
+            member
+        }
+        if (target.itemType == ItemType.FOLDER) {
             closeCard()
-            showFolderPopup(anchor, member)
+            showFolderPopup(anchor, target)
         } else {
             if (viewModel.state.value.prefs.folderCloseOnLaunch) closeCard()
-            launchItem(member)
+            launchItem(target)
         }
+    }
+
+    // A swipe-to-open folder inside a folder: its tap launches its cover
+    // app, so a screen reader gets the open as an action of its own, as on
+    // home. Tiles are recycled, so another member's tile drops it (no label
+    // and no command).
+    private fun bindOpenFolderAction(tile: View, member: LauncherItem, open: (LauncherItem) -> Unit) {
+        val opensOnSwipe = member.itemType == ItemType.FOLDER && member.swipeToOpen
+        ViewCompat.replaceAccessibilityAction(
+            tile,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                R.id.a11y_open_folder, null
+            ),
+            if (opensOnSwipe) getString(R.string.open_folder) else null,
+            if (opensOnSwipe) { _, _ -> open(member); true } else null
+        )
     }
 
     // A home folder card's icons: apps with their badges, shortcuts with
@@ -6006,18 +6037,19 @@ class LauncherActivity :
             }
         )
         drawFolderTiles(adapter)
-        // An app's swipes work in the open folder too, as on the home screen.
-        // A folder inside opens on a tap, so it has none here.
+        // Swipes work in the open folder too, as on the home screen: an
+        // app's, and a folder inside's from its Edit sheet. A swipe-to-open
+        // folder's swipe up opens it in place of this card.
+        val openInPlace: (LauncherItem) -> Unit = {
+            popup?.dismiss()
+            showFolderPopup(anchor, it)
+        }
         adapter.attachSwipe = { tile, member ->
-            val swipes = member.itemType != ItemType.FOLDER
             val close = { if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss() }
-            if (swipes) attachIconSwipe(tile, member, close)
+            attachIconSwipe(tile, member, close, openFolder = openInPlace)
             // A recycled tile drops the last member's swipe actions here too.
-            attachSwipeActions(
-                tile, member,
-                if (swipes) com.supernova.launcher.ui.IconSwipeActions.offered(member) else emptyList(),
-                close
-            )
+            attachSwipeActions(tile, member, com.supernova.launcher.ui.IconSwipeActions.offered(member), close)
+            bindOpenFolderAction(tile, member, openInPlace)
         }
         folderAdapter = adapter
         // Move earlier / Move later on each app: the reorder a drag in the
@@ -7012,8 +7044,15 @@ class LauncherActivity :
     // (up and down independently), while taps and long-presses keep working
     // through the normal listeners. `inFolder` is set for an app in an open
     // folder (#224) and runs just before the action (the folder's close on
-    // launch).
-    private fun attachIconSwipe(view: View, item: LauncherItem, inFolder: (() -> Unit)? = null) {
+    // launch). `openFolder` opens a swipe-to-open folder inside an open
+    // folder, which replaces that folder's card instead of opening from the
+    // tile.
+    private fun attachIconSwipe(
+        view: View,
+        item: LauncherItem,
+        inFolder: (() -> Unit)? = null,
+        openFolder: ((LauncherItem) -> Unit)? = null
+    ) {
         // A swipe-to-open folder's swipe up is its own: it opens the folder,
         // whatever swipe-up action it still holds.
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
@@ -7048,7 +7087,12 @@ class LauncherActivity :
                     val up = iconSwipeAt(event.rawX - startX, startY - event.rawY, claimsUp, claimsDown)
                     if (up != null) {
                         swiped = true
-                        runIconSwipe(v, event, item, up, inFolder)
+                        if (up && opensOnSwipe && openFolder != null) {
+                            cancelIconPress(v, event)
+                            openFolder(item)
+                        } else {
+                            runIconSwipe(v, event, item, up, inFolder)
+                        }
                     }
                 }
             }
@@ -7084,10 +7128,13 @@ class LauncherActivity :
                 // screen's corner.
                 val where = view.screenRect()
                 inFolder?.invoke()
+                // A folder's Open first app launches from its icon, unless
+                // that sat in a folder card that has just closed.
+                val from = view.takeIf { inFolder == null }
                 if (swipe.down) {
-                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where)
+                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from)
                 } else {
-                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, where)
+                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from)
                 }
                 true
             }
@@ -7128,14 +7175,7 @@ class LauncherActivity :
         inFolder: (() -> Unit)?
     ) {
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
-        // The rest of the stream never reaches the icon's own handler, so its
-        // press state and pending long-press are cancelled by hand; a folder
-        // opening in place would keep the ripple.
-        val cancel = MotionEvent.obtain(event)
-        cancel.action = MotionEvent.ACTION_CANCEL
-        v.onTouchEvent(cancel)
-        cancel.recycle()
-        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        cancelIconPress(v, event)
         // A side dock's icon swiped along the column ran its own swipe: the
         // lift is not also a page turn.
         dockTouchDownX = Float.NaN
@@ -7143,11 +7183,25 @@ class LauncherActivity :
         // folder's close on launch detaches its tile.
         val where = v.screenRect()
         inFolder?.invoke()
+        // A folder's Open first app launches from its icon, unless that sat
+        // in a folder card that has just closed.
+        val from = v.takeIf { inFolder == null }
         when {
             up && opensOnSwipe -> showFolderPopup(v, item)
-            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where)
-            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where)
+            up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from)
+            else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from)
         }
+    }
+
+    // The rest of the stream never reaches the icon's own handler, so its
+    // press state and pending long-press are cancelled by hand; a folder
+    // opening in place would keep the ripple.
+    private fun cancelIconPress(v: View, event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        v.onTouchEvent(cancel)
+        cancel.recycle()
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     }
 
     // A swipe-to-open folder's tap: its cover (#127), the app picked in its
@@ -7162,17 +7216,42 @@ class LauncherActivity :
         launchItem(first, anchor)
     }
 
+    // A folder's Open first app swipe: the app or shortcut at [index] among
+    // its apps (FolderCover.itemAt), launched from the folder's icon. A
+    // place it no longer has opens the folder, as a swipe-to-open folder's
+    // tap does with nothing to launch.
+    private fun launchFolderItem(folder: LauncherItem, index: Int, from: View?) {
+        val member = com.supernova.launcher.data.FolderCover.itemAt(viewModel.folderMembers(folder.id), index)
+        if (member == null) {
+            showFolderPopup(from ?: binding.root, folder)
+            return
+        }
+        launchItem(member, from)
+    }
+
     // anchor: the swiped icon's bounds on screen, which a pop-up widget
-    // (#129) opens over.
-    private fun launchSwipeAction(item: LauncherItem, action: String?, label: String?, anchor: Rect? = null) {
+    // (#129) opens over. from: the swiped icon, while it is still on show,
+    // which a folder's Open first app launches from.
+    private fun launchSwipeAction(
+        item: LauncherItem,
+        action: String?,
+        label: String?,
+        anchor: Rect? = null,
+        from: View? = null
+    ) {
         action ?: return
         // A launcher-action uri runs through the shared action dispatcher,
-        // but for Show widget, which is the swiped app's own.
+        // but for Show widget, which is the swiped app's own, and Open first
+        // app, which is the swiped folder's.
         com.supernova.launcher.gesture.ActionShortcut.decode(action)?.let {
-            if (it.action == GestureAction.SHOW_WIDGET) {
-                if (anchor != null && item.itemType == ItemType.APP) widgets.showWidgetPopup(item, anchor)
-            } else {
-                actions.run(it)
+            when (it.action) {
+                GestureAction.SHOW_WIDGET ->
+                    if (anchor != null && item.itemType == ItemType.APP) widgets.showWidgetPopup(item, anchor)
+                GestureAction.LAUNCH_FOLDER_ITEM ->
+                    if (item.itemType == ItemType.FOLDER) {
+                        launchFolderItem(item, it.payload?.toIntOrNull()?.coerceAtLeast(0) ?: 0, from)
+                    }
+                else -> actions.run(it)
             }
             return
         }

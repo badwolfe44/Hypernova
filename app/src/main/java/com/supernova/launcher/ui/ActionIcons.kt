@@ -31,6 +31,7 @@ object ActionIcons {
         GestureAction.GUEST_MODE -> R.drawable.ic_action_guest_mode
         GestureAction.SEARCH_QUERY -> R.drawable.ic_action_search
         GestureAction.SHOW_WIDGET -> R.drawable.ic_action_widget
+        GestureAction.LAUNCH_FOLDER_ITEM -> R.drawable.ic_action_folder_item
         // Not offered as standalone home icons (they need a specific gesture
         // context or a payload target), but map to something sensible.
         GestureAction.LAUNCH_APP,

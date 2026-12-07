@@ -197,9 +197,10 @@ class FolderMemberAdapter(
             FolderReorderMath.stepped(positionOf(item.id), step, itemCount)
 
         // The same mark a home icon with a swipe shows, in the folder's
-        // label color.
+        // label color. A swipe-to-open folder inside has a swipe too.
         private fun swipeMark(item: LauncherItem): Drawable? {
-            val swipes = item.swipeAction != null || item.swipeActionDown != null
+            val swipes = item.swipeAction != null || item.swipeActionDown != null ||
+                (item.itemType == ItemType.FOLDER && item.swipeToOpen)
             if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
             return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
         }

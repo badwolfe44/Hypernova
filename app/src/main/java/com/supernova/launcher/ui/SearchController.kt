@@ -128,6 +128,8 @@ class SearchController(
         }
 
         var lastResults: List<SearchResult> = emptyList()
+        // The query lastResults were drawn for.
+        var lastQuery: String = ""
         var appliedStyle: List<Any?>? = null
         val topHitShortcuts = TopHitShortcuts(scope) { app -> readTopHitShortcuts(app) }
         val orchestrator: SearchOrchestrator = buildOrchestrator(cards != null)
@@ -590,12 +592,14 @@ class SearchController(
             // read still running for the old query is dropped with them.
             surface.topHitShortcuts.clear()
             surface.lastResults = emptyList()
+            surface.lastQuery = ""
             surface.ghost.text = null
             surface.onEmptyQuery(surface)
         } else {
             styleSurface(surface)
             surface.orchestrator.search(query) { results ->
                 surface.lastResults = results
+                surface.lastQuery = query.trim()
                 surface.adapter.submitResults(
                     results, query.trim(), topHit(surface, results, query.trim()),
                     viewModel.state.value.prefs.searchAppsOneRow,
@@ -667,11 +671,17 @@ class SearchController(
         // app's shortcuts and their icons is a binder call each, and used to
         // land on the keystroke that made the app the top hit. The card shows
         // at once and its shortcuts join it when they arrive. No top hit (or
-        // another one) drops a read still running for the last.
-        val shortcuts = surface.topHitShortcuts.forApp(app) { loaded ->
-            // Still the same search: the card again, with them.
-            val now = surface.input.text?.toString().orEmpty().trim()
-            if (loaded.isNotEmpty() && now == query) {
+        // another one) drops a read still running for the last. With App
+        // shortcuts off in Search settings the card carries none and none
+        // are read.
+        val withShortcuts = app?.takeIf { viewModel.state.value.prefs.searchShortcuts }
+        val shortcuts = surface.topHitShortcuts.forApp(withShortcuts) { loaded ->
+            // The app is still the top hit (a read for another is dropped):
+            // the results on screen again, with them. Those of the latest
+            // search, not of the keystroke that started the read, which may
+            // be several letters behind by now.
+            val now = surface.lastQuery
+            if (loaded.isNotEmpty() && now.isNotEmpty()) {
                 surface.adapter.submitResults(
                     surface.lastResults, now, topHit(surface, surface.lastResults, now),
                     viewModel.state.value.prefs.searchAppsOneRow,

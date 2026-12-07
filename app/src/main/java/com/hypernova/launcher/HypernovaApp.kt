@@ -31,6 +31,21 @@ class HypernovaApp : Application() {
         com.hypernova.launcher.ui.HiddenAppsGate.install(this)
     }
 
+    // In the background with memory short: let the icons go (AppCatalog
+    // .trimMemory). Short while still in the foreground (Android before 14
+    // says so; the gestures' accessibility service keeps the launcher
+    // there): the older half goes. Hidden alone (UI_HIDDEN, the user opened
+    // an app) keeps them, so going home stays quick.
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        when {
+            level >= TRIM_MEMORY_BACKGROUND -> graph.catalog.trimMemory(all = true)
+            level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL ->
+                graph.catalog.trimMemory(all = false)
+        }
+    }
+
     // The launcher's animations follow its own switch, whatever the
     // system's animation setting, unless Follow the system's animation
     // setting (#114) says otherwise (ui/AnimationScale).

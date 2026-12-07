@@ -625,6 +625,23 @@ class AppCatalog(
         true
     }
 
+    // Android is short of memory and the launcher is in the background, among
+    // the first processes it would end: the rendered icons go, so the
+    // launcher frees what it can rather than be killed and start cold. Icons
+    // on screen keep their own pictures; the rest render again, from the
+    // icons kept on disk, when next shown. The pack stays loaded.
+    // [all] false: Android is short while the launcher is still in use
+    // (a bound service keeps it in the foreground), so only the icons least
+    // recently drawn go, down to half the cache.
+    fun trimMemory(all: Boolean) = synchronized(renderLock) {
+        if (all) {
+            iconCache.evictAll()
+            dominantColors.clear()
+        } else {
+            iconCache.trimToSize(iconCache.maxSize() / 2)
+        }
+    }
+
     // Labs' Clear icon cache: the pack is read again, since it may have
     // been updated since it was parsed, and every icon renders afresh. What
     // was worked out about the pack goes too, so nothing of it is kept.

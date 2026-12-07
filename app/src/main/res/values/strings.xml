@@ -1553,6 +1553,10 @@
     <string name="low_spec_mode_summary">For slow phones: no animations, page effects, wallpaper zoom or wallpaper scrolling, and pages made ready only as they are needed</string>
     <string name="low_spec_mode_keywords">slow old phone fast lite light performance lag battery speed</string>
     <string name="needs_low_spec_off">Low-spec mode is on, in Modes</string>
+    <string name="eink_mode">E-ink mode</string>
+    <string name="eink_mode_summary">For e-paper screens: no animations, a light theme, black on white panels and home screen, grey icons and no tap ripples</string>
+    <string name="eink_mode_keywords">eink e-paper epaper kindle boox reader monochrome black white grayscale greyscale high contrast</string>
+    <string name="needs_eink_off">E-ink mode is on, in Modes</string>
     <string name="labs_show_component">Show component in edit dialog</string>
     <string name="labs_show_component_summary">Show the component name in the app edit sheet</string>
     <string name="labs_big_grid">Big grid size options</string>

@@ -32,7 +32,9 @@ object IconPress {
     private const val DOWN_MS = 90L
     private const val UP_MS = 160L
 
-    fun of(prefs: LauncherPrefs): PressEffect = LauncherModes.extras(prefs).pressEffect
+    // E-ink mode draws no press: a ripple is a smear on e-paper.
+    fun of(prefs: LauncherPrefs): PressEffect =
+        if (LauncherModes.eink(prefs)) PressEffect.NONE else LauncherModes.extras(prefs).pressEffect
 
     // Sets [item]'s press effect; [icon] is its picture, which SHRINK
     // scales. The picture takes its pressed state from the item, which

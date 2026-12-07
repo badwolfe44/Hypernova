@@ -575,7 +575,7 @@ object SettingsCatalogue {
     // The reasons rows on other pages are greyed (SettingItem.blockedWhen).
     private val animationsOff: (LauncherPrefs) -> Int? = {
         when {
-            com.hypernova.launcher.ui.LauncherModes.lowSpec(it) -> R.string.needs_low_spec_off
+            com.hypernova.launcher.ui.LauncherModes.still(it) -> com.hypernova.launcher.ui.LauncherModes.stillReason(it)
             it.disableAnimations -> R.string.needs_animations
             else -> null
         }
@@ -590,10 +590,9 @@ object SettingsCatalogue {
     // A page's master switch off: the rows it governs stay listed, greyed,
     // and a tap on one leads to it (SettingItem.waitsOn).
     private val noAnimations: (LauncherPrefs) -> Boolean = { it.disableAnimations }
-    // Low-spec mode (Modes) holds the animations off whatever their rows say.
-    private val lowSpecHolds: (LauncherPrefs) -> Int? = {
-        R.string.needs_low_spec_off.takeIf { _ -> com.hypernova.launcher.ui.LauncherModes.lowSpec(it) }
-    }
+    // Low-spec and E-ink mode (Modes) hold the animations off whatever
+    // their rows say.
+    private val lowSpecHolds: (LauncherPrefs) -> Int? = { com.hypernova.launcher.ui.LauncherModes.stillReason(it) }
     private val dockOff: (LauncherPrefs) -> Boolean = { !it.dockEnabled }
     private val feedOff: (LauncherPrefs) -> Boolean = { !it.feedEnabled }
     private val badgesOff: (LauncherPrefs) -> Boolean = { !it.badges }
@@ -3501,7 +3500,13 @@ object SettingsCatalogue {
                     get = { com.hypernova.launcher.ui.LauncherModes.lowSpec(it) },
                     set = { on -> setExtras { it.copy(lowSpec = on) } },
                     subtitle = R.string.low_spec_mode_summary
-                ).searchableBy(R.string.low_spec_mode_keywords)
+                ).searchableBy(R.string.low_spec_mode_keywords),
+                SettingItem.Toggle(
+                    R.string.eink_mode,
+                    get = { com.hypernova.launcher.ui.LauncherModes.eink(it) },
+                    set = { on -> setExtras { it.copy(eink = on) } },
+                    subtitle = R.string.eink_mode_summary
+                ).searchableBy(R.string.eink_mode_keywords)
             )
         )
     }

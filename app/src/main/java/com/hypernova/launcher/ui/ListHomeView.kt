@@ -166,7 +166,7 @@ class ListHomeView @JvmOverloads constructor(
         boundKey = key
         if (sameLook && apps == rows.apps) return
         this.prefs = prefs
-        textColor = LabelStyler.parseColor(prefs.labelColor, context.getColor(R.color.onWallpaper))
+        textColor = LabelStyler.wallpaperText(context, prefs)
         rows.apps = apps.toMutableList()
         rows.showIcons = showIcons
         rows.notifyDataSetChanged()

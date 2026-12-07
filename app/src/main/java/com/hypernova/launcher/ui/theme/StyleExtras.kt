@@ -14,6 +14,9 @@ data class StyleExtras(
     // pages the first frame needs made ready, for slow phones. Off = the
     // launcher's own settings, as always.
     val lowSpec: Boolean = false,
+    // Settings > Modes > E-ink mode (ui/LauncherModes.eink): for e-paper
+    // screens - still, light, black on white, icons in grey. Off = as always.
+    val eink: Boolean = false,
     // App drawer's All tab (ui/AllTab): its own name ("" = All), whether it
     // stands after the group tabs rather than first, and the tab bar's text
     // size in sp (0 = the bar's own). The drawer still opens on All, wherever

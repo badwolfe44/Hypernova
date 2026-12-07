@@ -93,7 +93,8 @@ object ThemeEngine {
     private fun modeFor(
         prefs: com.hypernova.launcher.data.LauncherPrefs,
         recheckIn: ((Long) -> Unit)?
-    ): Int = when (prefs.themeMode) {
+    ): Int = if (com.hypernova.launcher.ui.LauncherModes.eink(prefs)) AppCompatDelegate.MODE_NIGHT_NO
+    else when (prefs.themeMode) {
         ThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
         ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES

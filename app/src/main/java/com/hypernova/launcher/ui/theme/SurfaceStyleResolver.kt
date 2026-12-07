@@ -151,7 +151,10 @@ object Styles {
         cachedStyles?.let { if (key == cachedKey) return it }
 
         val palette = paletteFor(context, prefs, key)
-        val config = withThemedBars(StyleConfig.decode(prefs.styleConfig), prefs, night)
+        val stored = StyleConfig.decode(prefs.styleConfig)
+        val config = withThemedBars(
+            if (stored.extras.eink) EinkLook.over(stored) else stored, prefs, night
+        )
         val accent = ThemeEngine.accentColor(context, prefs.accentColor)
         val themeText = context.getColor(R.color.textPrimary)
         val onWallpaper = context.getColor(R.color.onWallpaper)

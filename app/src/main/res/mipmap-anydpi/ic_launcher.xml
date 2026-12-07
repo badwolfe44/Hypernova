@@ -4,7 +4,7 @@
      twin jets through a ring, with the home in its white core, on a navy
      sky; and a one-tint version for themed icons. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/launcherIconJetsBackground" />
+    <background android:drawable="@color/launcherIconBackground" />
     <foreground android:drawable="@drawable/ic_launcher_jets" />
     <monochrome android:drawable="@drawable/ic_launcher_jets_mono" />
 </adaptive-icon>

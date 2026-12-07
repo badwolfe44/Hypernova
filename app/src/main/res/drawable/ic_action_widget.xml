@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher-action icon, built as Hypernova's own icons are: the icon paper
-     behind a glyph split like the logo's spark, the whole glyph painted blue
+<!-- Launcher-action icon, built as Hypernova's own icons are: the icon navy
+     behind a glyph split like the logo's beams, the whole glyph painted blue
      and its top half laid over it in red. An adaptive icon, so it takes the
      icon shape, glass and shadow as any other does. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
@@ -19,12 +19,12 @@
                     android:translateX="27"
                     android:translateY="27">
                     <path
-                        android:fillColor="#3F72AF"
+                        android:fillColor="#3D8BFF"
                         android:pathData="M3,3h8v8H3V3zM13,3h8v5h-8V3zM3,13h5v8H3v-8zM10,13h11v8H10v-8z" />
                     <group>
                         <clip-path android:pathData="M0,0H24V12H0Z" />
                         <path
-                            android:fillColor="#D4574B"
+                            android:fillColor="#FF4D3A"
                             android:pathData="M3,3h8v8H3V3zM13,3h8v5h-8V3zM3,13h5v8H3v-8zM10,13h11v8H10v-8z" />
                     </group>
                 </group>

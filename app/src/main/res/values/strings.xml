@@ -968,6 +968,10 @@
     <string name="about_source">Source code</string>
     <!-- This fork's repository: About > Source code opens it, and About > Report an issue opens a new issue on it. -->
     <string name="about_source_url" translatable="false">https://github.com/badwolfe44/Hypernova</string>
+    <!-- About's credit to the project Hypernova is based on; the row opens its repository. -->
+    <string name="about_based_on">Based on Supernova</string>
+    <string name="about_based_on_summary">Supernova Launcher by tanujnotes, at github.com/tanujnotes/Supernova</string>
+    <string name="about_based_on_url" translatable="false">https://github.com/tanujnotes/Supernova</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_privacy_summary">No data collected; nothing leaves this phone</string>
     <string name="about_privacy_url" translatable="false">https://github.com/badwolfe44/Hypernova/blob/main/PRIVACY.md</string>

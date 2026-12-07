@@ -2,6 +2,8 @@ package com.supernova.launcher.data
 
 import android.content.Context
 import android.content.res.Resources
+import android.util.AtomicFile
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.supernova.launcher.R
 import com.supernova.launcher.runLogged
@@ -1264,7 +1266,6 @@ class LauncherRepository(private val context: Context) {
     // The layout now on show, or null when the target already was.
     suspend fun switchHomeProfile(
         targetId: String,
-        prefs: LauncherPrefs,
         installed: (packageName: String, userSerial: Long) -> Boolean,
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean
     ): LauncherModel? {
@@ -1272,7 +1273,7 @@ class LauncherRepository(private val context: Context) {
         val activeBefore = HomeProfiles.activeIn(before, context.supernovaStore.data.first()[StoreKeys.activeHomeProfile])
         if (activeBefore == targetId) return null
         if (!before.switched || activeBefore == null) {
-            check(writeAutoBackup(prefs, skipIfUnchanged = true)) { "couldn't save a backup first" }
+            check(writeAutoBackup(skipIfUnchanged = true)) { "couldn't save a backup first" }
         }
         val shown = underProfileLock {
             val values = context.supernovaStore.data.first()
@@ -1312,34 +1313,72 @@ class LauncherRepository(private val context: Context) {
     // newest would only push the snapshot taken before a reset or an import
     // out of the newest five.
     // Off the main thread whoever calls it: Reset to default called it there,
-    // encoding and writing the whole layout on the UI thread (E7).
-    suspend fun writeAutoBackup(prefs: LauncherPrefs, skipIfUnchanged: Boolean = false): Boolean =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeAutoBackupHere(prefs, skipIfUnchanged) }
+    // encoding and writing the whole layout on the UI thread (E7). The layout
+    // and settings are read from the store under the layout lock, so the
+    // snapshot is one state of both, not a screen's view of them.
+    suspend fun writeAutoBackup(skipIfUnchanged: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            runLogged("write automatic backup") {
+                writeAutoBackupFrom(context.supernovaStore.data.first(), skipIfUnchanged)
+            }.isSuccess
+        }
+    }
 
-    private suspend fun writeAutoBackupHere(prefs: LauncherPrefs, skipIfUnchanged: Boolean): Boolean =
-        runLogged("write automatic backup") {
-        val payload = exportBackup(prefs)
+    // Throws when the snapshot couldn't be written, or the layout in values
+    // can't be read. Each name is unique (layout-<ms>-<id>.json), so two
+    // snapshots in the same millisecond can't overwrite each other, and the
+    // file is written whole or not at all (AtomicFile, synced to disk).
+    private fun writeAutoBackupFrom(values: Preferences, skipIfUnchanged: Boolean = false) {
+        val payload = encodeBackup(values)
         if (skipIfUnchanged) {
             val newest = autoBackups().firstOrNull()?.let { file ->
                 runCatching { json.decodeFromString<BackupPayload>(file.readText()) }.getOrNull()
             }
-            if (newest != null && sameSnapshot(json.decodeFromString(payload), newest)) return@runLogged
+            if (newest != null && sameSnapshot(json.decodeFromString(payload), newest)) return
         }
-        autoBackupDir.mkdirs()
-        val written = File(autoBackupDir, "layout-${System.currentTimeMillis()}.json")
-        written.writeText(payload)
-        // The newest by name are kept, but never at the cost of the one
-        // just written: a clock set back names it older than the rest, and
-        // the snapshot taken before a reset or an import must survive.
-        autoBackupDir.listFiles()
-            ?.filter { it != written }
-            ?.sortedByDescending { it.name }
-            ?.drop(AUTO_BACKUP_KEEP - 1)
-            ?.forEach { it.delete() }
-    }.isSuccess
+        check(autoBackupDir.isDirectory || autoBackupDir.mkdirs()) { "couldn't create the backup folder" }
+        val written = File(autoBackupDir, autoBackupName(System.currentTimeMillis(), id()))
+        writeAtomically(written, payload)
+        // The newest are kept, but never at the cost of the one just
+        // written: a clock set back names it older than the rest, and the
+        // snapshot taken before a reset or an import must survive.
+        autoBackups().filter { it != written }.drop(AUTO_BACKUP_KEEP - 1).forEach { it.delete() }
+    }
 
-    fun autoBackups(): List<File> =
-        autoBackupDir.listFiles()?.sortedByDescending { it.name }.orEmpty()
+    // What an import or a reset replaces, kept first, from inside the very
+    // store edit that replaces it: no change can land in between and be
+    // lost. A stored layout this build can't read is copied aside instead
+    // (unreadable_model.json), for a newer build to bring back, rather than
+    // taking a snapshot of the empty stand-in that would rotate a good one
+    // out of the newest five. Throws when neither could be written: no
+    // snapshot, no import or reset.
+    private fun snapshotBeforeReplace(values: Preferences) {
+        val raw = values[StoreKeys.model]
+        if (raw != null && decode(raw) == null) {
+            writeAtomically(File(context.filesDir, "unreadable_model.json"), raw)
+            return
+        }
+        writeAutoBackupFrom(values)
+    }
+
+    private fun writeAtomically(file: File, contents: String) {
+        val atomic = AtomicFile(file)
+        val output = atomic.startWrite()
+        try {
+            output.write(contents.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        } catch (failure: Throwable) {
+            atomic.failWrite(output)
+            throw failure
+        }
+        atomic.finishWrite(output)
+        // finishWrite logs a failed rename rather than throwing.
+        check(file.isFile) { "couldn't finish writing ${file.name}" }
+    }
+
+    // Newest first; only the snapshots, not AtomicFile's leftovers or any
+    // other file in the folder.
+    fun autoBackups(): List<File> = autoBackupFilesIn(autoBackupDir)
 
     // Settings > Automatic backups: each snapshot with what it holds, newest
     // first, read off the main thread. Counts are null for a file that
@@ -1362,17 +1401,24 @@ class LauncherRepository(private val context: Context) {
 
     // usage: the usage history, for an export taken with Include usage data
     // on (#111); automatic backups never carry it.
+    // The layout and settings are read from the store together, as one
+    // state of both. A layout this build can't read fails the export rather
+    // than saving the empty stand-in in its place.
+    suspend fun exportBackup(usage: BackupUsage? = null): String = withContext(Dispatchers.IO) {
+        encodeBackup(context.supernovaStore.data.first(), usage)
+    }
+
     // The saved home profiles (#132) go with it, and which of them the
     // layout is; a file that can't be read is left out rather than failing
     // the backup.
-    suspend fun exportBackup(prefs: LauncherPrefs, usage: BackupUsage? = null): String {
-        val model = modelFlow.first()
-        val profiles = withContext(Dispatchers.IO) { profileStore.read() }?.takeIf { it.profiles.isNotEmpty() }
-        val active = context.supernovaStore.data.first()[StoreKeys.activeHomeProfile]
+    private fun encodeBackup(values: Preferences, usage: BackupUsage? = null): String {
+        val model = checkNotNull(decode(values[StoreKeys.model])) { "the current layout is unreadable" }
+        val profiles = profileStore.read()?.takeIf { it.profiles.isNotEmpty() }
+        val active = values[StoreKeys.activeHomeProfile]
         val payload = BackupPayload(
             exportedAtEpochMs = System.currentTimeMillis(),
             model = model,
-            prefs = prefs,
+            prefs = LauncherPreferences.decode(values),
             usage = usage,
             homeProfiles = profiles?.profiles,
             activeHomeProfile = profiles?.let { HomeProfiles.activeIn(it, active) }
@@ -1421,7 +1467,8 @@ class LauncherRepository(private val context: Context) {
         }
     }
 
-    // currentPrefs are the prefs being replaced, for the snapshot taken first.
+    // currentPrefs are the prefs being replaced, which keep what the parts
+    // chosen leave out (#110). The snapshot taken first reads the store.
     suspend fun importBackup(
         raw: String,
         currentPrefs: LauncherPrefs,
@@ -1441,7 +1488,7 @@ class LauncherRepository(private val context: Context) {
         val read = withRetiredFolderSort(raw, payload)
         val restored = restore(
             read.copy(prefs = parts.prefs(read.prefs, currentPrefs)),
-            currentPrefs, isInstalled, widgetBound, snapshotFirst,
+            isInstalled, widgetBound, snapshotFirst,
             settingsFromFile = parts.settings,
             layoutFromFile = parts.layout,
             cardsFromFile = parts.layout
@@ -1484,7 +1531,7 @@ class LauncherRepository(private val context: Context) {
         )
         // Only the converted home items are the file's: the cards and the
         // settings beyond the grid are the user's own (B134 review).
-        val restored = restore(payload, currentPrefs, isInstalled, widgetBound, settingsFromFile = false)
+        val restored = restore(payload, isInstalled, widgetBound, settingsFromFile = false)
         return restored.copy(
             droppedMissingApps = restored.droppedMissingApps + converted.missing, leftOut = converted.skipped
         )
@@ -1492,7 +1539,6 @@ class LauncherRepository(private val context: Context) {
 
     private suspend fun restore(
         payload: BackupPayload,
-        currentPrefs: LauncherPrefs,
         isInstalled: (packageName: String, userSerial: Long) -> Boolean,
         widgetBound: (appWidgetId: Int, provider: String?) -> Boolean,
         snapshotFirst: Boolean = true,
@@ -1514,11 +1560,11 @@ class LauncherRepository(private val context: Context) {
             backupPrefs.copy(searchBarWidgetId = 0, searchBarWidgetProvider = "")
         }
         if (!layoutFromFile) {
-            if (snapshotFirst) {
-                check(writeAutoBackup(currentPrefs)) { "couldn't save a backup of the current layout first" }
-            }
             lock.withLock {
-                context.supernovaStore.edit { prefs -> LauncherPreferences.writeAll(prefs, restoredPrefs) }
+                context.supernovaStore.edit { prefs ->
+                    if (snapshotFirst) snapshotBeforeReplace(prefs)
+                    LauncherPreferences.writeAll(prefs, restoredPrefs)
+                }
             }
             return ImportResult(restored = 0, droppedMissingApps = 0, widgetsNeedingRebind = 0, settingsOnly = true)
         }
@@ -1562,19 +1608,18 @@ class LauncherRepository(private val context: Context) {
         }
 
         // What is being replaced stays recoverable from Automatic backups, as
-        // Reset's does: without that snapshot, no import. Written under the
-        // lock, so no layout edit lands in between and is lost.
-        if (snapshotFirst) {
-            check(writeAutoBackup(currentPrefs)) { "couldn't save a backup of the current layout first" }
-        }
+        // Reset's does: without that snapshot, no import. Taken inside the
+        // edit that replaces it (snapshotBeforeReplace), before the profiles
+        // are written, so the snapshot holds the ones being replaced too.
         lock.withLock {
-            if (restoredProfiles != null) {
-                withContext(Dispatchers.IO) {
-                    val kept = profileStore.read() ?: HomeProfileList()
-                    profileStore.write(kept.copy(profiles = restoredProfiles))
-                }
-            }
             context.supernovaStore.edit { prefs ->
+                if (snapshotFirst) snapshotBeforeReplace(prefs)
+                if (restoredProfiles != null) {
+                    withContext(Dispatchers.IO) {
+                        val kept = profileStore.read() ?: HomeProfileList()
+                        profileStore.write(kept.copy(profiles = restoredProfiles))
+                    }
+                }
                 prefs[StoreKeys.model] = json.encodeToString(validated)
                 LauncherPreferences.writeAll(prefs, restoredPrefs)
                 prefs.remove(StoreKeys.retiredFolderSortAz)
@@ -1603,8 +1648,8 @@ class LauncherRepository(private val context: Context) {
     // Whether the snapshot was saved. None of an unreadable one: it would be
     // the empty stand-in, pushing a real backup out of the newest five, as
     // an import's snapshot would (its snapshotFirst).
-    suspend fun clearLayout(prefs: LauncherPrefs): Boolean {
-        val saved = modelReadable() && writeAutoBackup(prefs, skipIfUnchanged = true)
+    suspend fun clearLayout(): Boolean {
+        val saved = modelReadable() && writeAutoBackup(skipIfUnchanged = true)
         lock.withLock {
             context.supernovaStore.edit { target ->
                 target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
@@ -1634,24 +1679,26 @@ class LauncherRepository(private val context: Context) {
         mutate { current -> current.copy(items = items) }
     }
 
-    // Settings > Reset to default. The auto-backup snapshot goes first so the
-    // reset itself is recoverable from Automatic backups; then one atomic edit
-    // replaces the model document and every LauncherPrefs key. Device-local
-    // keys (launch counts, onboarding/home-prompt flags, dock page state,
-    // search recents) are deliberately untouched. Host widget ids of the
+    // Settings > Reset to default. The auto-backup snapshot goes first, in the
+    // same atomic edit that then replaces the model document and every
+    // LauncherPrefs key, so the reset itself is recoverable from Automatic
+    // backups. Device-local keys (launch counts, onboarding/home-prompt
+    // flags, dock page state, search recents) are deliberately untouched. Host widget ids of the
     // removed widgets are deleted by the caller, which can reach the host by
     // id; the next launcher create's sweepOrphanWidgetIds would reclaim them
     // regardless.
-    suspend fun resetToDefaults(prefs: LauncherPrefs, fresh: LauncherPrefs) {
-        // No snapshot, no reset: the reset has to be undoable.
-        check(writeAutoBackup(prefs)) { "couldn't save a backup first" }
-        lock.withLock {
-            context.supernovaStore.edit { target ->
-                target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
-                LauncherPreferences.writeAll(target, fresh)
-                // The saved home profiles stay (#132), but the empty layout
-                // is none of them.
-                target.remove(StoreKeys.activeHomeProfile)
+    suspend fun resetToDefaults(fresh: LauncherPrefs) {
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                context.supernovaStore.edit { target ->
+                    // No snapshot, no reset: the reset has to be undoable.
+                    snapshotBeforeReplace(target)
+                    target[StoreKeys.model] = json.encodeToString(LauncherModel(version = CURRENT_MODEL_VERSION))
+                    LauncherPreferences.writeAll(target, fresh)
+                    // The saved home profiles stay (#132), but the empty layout
+                    // is none of them.
+                    target.remove(StoreKeys.activeHomeProfile)
+                }
             }
         }
     }
@@ -2215,10 +2262,24 @@ class LauncherRepository(private val context: Context) {
     }
 }
 
-// The time an automatic backup's file name carries (layout-<ms>.json), or
-// null for a name that doesn't carry one.
+// An automatic backup's file name: layout-<ms>-<id>.json, or layout-<ms>.json
+// as older builds (and upstream's before its id) named them.
+private val AUTO_BACKUP_NAME = Regex("layout-(\\d+)(?:-[0-9a-f-]+)?\\.json")
+
+internal fun autoBackupName(stampMs: Long, id: String): String = "layout-$stampMs-$id.json"
+
+// The time an automatic backup's file name carries, or null for a name that
+// isn't one.
 internal fun autoBackupStamp(name: String): Long? =
-    name.removePrefix("layout-").removeSuffix(".json").toLongOrNull()
+    AUTO_BACKUP_NAME.matchEntire(name)?.groupValues?.get(1)?.toLongOrNull()
+
+// The automatic backups in dir, newest first: by the time in the name, then
+// by name, so two of the same millisecond keep one order. Anything else in
+// the folder (an AtomicFile's .new or .bak, a stray file) is no snapshot.
+internal fun autoBackupFilesIn(dir: File): List<File> =
+    dir.listFiles { file -> file.isFile && autoBackupStamp(file.name) != null }
+        ?.sortedWith(compareByDescending<File> { autoBackupStamp(it.name) }.thenByDescending { it.name })
+        .orEmpty()
 
 // What an automatic backup holds, so the list can tell them apart.
 internal data class AutoBackupCounts(val items: Int, val pages: Int)

@@ -105,7 +105,7 @@ class SafeModeActivity : AppCompatActivity() {
     private fun reset() {
         val graph = appGraph
         perform(R.string.safe_mode_reset_failed) { app ->
-            graph.repository.clearLayout(graph.preferences.snapshot())
+            graph.repository.clearLayout()
             app.getString(R.string.safe_mode_reset_done)
         }
     }

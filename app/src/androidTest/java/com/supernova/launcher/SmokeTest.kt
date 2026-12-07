@@ -96,7 +96,7 @@ class SmokeTest {
         val prefs = graph.preferences.snapshot()
         val model = graph.repository.modelFlow.first()
 
-        val raw = graph.repository.exportBackup(prefs)
+        val raw = graph.repository.exportBackup()
         val payload = Json { ignoreUnknownKeys = true }.decodeFromString(BackupPayload.serializer(), raw)
 
         assertEquals(prefs, payload.prefs)

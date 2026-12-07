@@ -33,12 +33,13 @@ object SystemBarIcons {
         NavBarButtons.DARK -> StatusBarIcons.DARK
     }
 
-    fun lightStatusBar(context: Context, prefs: LauncherPrefs): Boolean =
+    // E-ink mode's white screen takes dark icons, whatever the choice.
+    fun lightStatusBar(context: Context, prefs: LauncherPrefs): Boolean = LauncherModes.eink(prefs) ||
         lightBar(prefs.darkStatusIcons, isNight(context), prefs.transparentStatus) {
             WallpaperStatusIcons.darkIcons(context)
         }
 
-    fun lightNavBar(context: Context, prefs: LauncherPrefs): Boolean =
+    fun lightNavBar(context: Context, prefs: LauncherPrefs): Boolean = LauncherModes.eink(prefs) ||
         lightBar(navChoice(prefs), isNight(context), prefs.transparentNav) {
             WallpaperStatusIcons.darkIcons(context)
         }

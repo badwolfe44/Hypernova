@@ -101,10 +101,16 @@ object LabelStyler {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size.toFloat())
         // A text color picked for the surface (its Style tab) is the more
         // particular choice: with Label color first, it never reached the labels.
-        view.setTextColor(if (look?.textPicked == true) look.text else parseColor(prefs.labelColor, fallback))
+        view.setTextColor(
+            when {
+                LauncherModes.eink(prefs) -> Color.BLACK
+                look?.textPicked == true -> look.text
+                else -> parseColor(prefs.labelColor, fallback)
+            }
+        )
         view.typeface = typefaceFor(override.font?.let(LabelFont::fromName) ?: prefs.labelFont, view, config.customFont)
         applyLines(view, prefs, context, inGrid)
-        if (override.shadow ?: prefs.labelShadow) {
+        if (!LauncherModes.eink(prefs) && (override.shadow ?: prefs.labelShadow)) {
             view.setShadowLayer(3f, 0f, 1f, 0xB3000000.toInt())
         } else {
             view.setShadowLayer(0f, 0f, 0f, 0)
@@ -174,6 +180,13 @@ object LabelStyler {
         if (view.maxLines != lines) view.maxLines = lines
         if (view.minLines > lines) reserveLines(view, lines)
     }
+
+    // What draws straight on the wallpaper (labels, the page indicator,
+    // the swipe arrow, list home): Label color, else white; black on E-ink
+    // mode's white home screen.
+    fun wallpaperText(context: android.content.Context, prefs: LauncherPrefs, raw: String = prefs.labelColor): Int =
+        if (LauncherModes.eink(prefs)) Color.BLACK
+        else parseColor(raw, context.getColor(R.color.onWallpaper))
 
     fun parseColor(raw: String, fallback: Int = Color.WHITE): Int =
         if (raw.isEmpty()) fallback else runCatching { Color.parseColor(raw) }.getOrDefault(fallback)

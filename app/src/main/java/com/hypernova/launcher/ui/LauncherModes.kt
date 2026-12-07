@@ -17,9 +17,23 @@ object LauncherModes {
     // wallpaper scrolling, and no making every page ready at start.
     fun lowSpec(prefs: LauncherPrefs): Boolean = extras(prefs).lowSpec
 
+    // E-ink mode, for e-paper screens, which redraw slowly and in greys: no
+    // animations, page effects or wallpaper motion (as Low-spec mode); the
+    // light theme; every panel white and solid with black text (EinkLook),
+    // the wallpaper under a white home screen; black labels with no shadow;
+    // icons in grey; no press ripple; dark bar icons.
+    fun eink(prefs: LauncherPrefs): Boolean = extras(prefs).eink
+
     // Whether a mode holds the launcher still: what Disable animations
     // does, whatever that switch says.
-    fun still(prefs: LauncherPrefs): Boolean = lowSpec(prefs)
+    fun still(prefs: LauncherPrefs): Boolean = lowSpec(prefs) || eink(prefs)
+
+    // The mode holding the launcher still, for the reason a row is greyed.
+    fun stillReason(prefs: LauncherPrefs): Int? = when {
+        lowSpec(prefs) -> com.hypernova.launcher.R.string.needs_low_spec_off
+        eink(prefs) -> com.hypernova.launcher.R.string.needs_eink_off
+        else -> null
+    }
 
     // The style settings' text with the extras changed, all else kept.
     fun extrasInto(styleConfig: String, change: (StyleExtras) -> StyleExtras): String {

@@ -296,7 +296,10 @@ class LauncherViewModel(
         // the phone slept.
         viewModelScope.launch {
             combine(
-                preferences.flow.map { GreyIcons.setting(it) }.distinctUntilChanged(),
+                // E-ink mode holds them grey all day.
+                preferences.flow.map {
+                    if (com.hypernova.launcher.ui.LauncherModes.eink(it)) GreyIcons.Setting(on = true) else GreyIcons.setting(it)
+                }.distinctUntilChanged(),
                 greyChecks
             ) { setting, _ -> setting }.collectLatest { setting ->
                 while (true) {

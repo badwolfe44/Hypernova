@@ -227,7 +227,7 @@ enum class WallpaperScrollMode {
         // "" derives from the legacy wallpaperScroll flag.
         // Low-spec mode (LauncherModes) holds the wallpaper still.
         fun fromPrefs(prefs: LauncherPrefs): WallpaperScrollMode =
-            if (LauncherModes.lowSpec(prefs)) OFF else entries.firstOrNull { it.name.equals(prefs.wallpaperScrollMode, ignoreCase = true) }
+            if (LauncherModes.still(prefs)) OFF else entries.firstOrNull { it.name.equals(prefs.wallpaperScrollMode, ignoreCase = true) }
                 ?: if (prefs.wallpaperScroll) ON else OFF
 
         // The scroll position offset() takes, from the pager's position. The

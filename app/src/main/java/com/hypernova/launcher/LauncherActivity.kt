@@ -3009,9 +3009,8 @@ class LauncherActivity :
                         state.prefs.pageIndicatorStyle,
                         workspaceAdapter.realPageCount,
                         state.prefs.pageIndicatorAutoHide,
-                        LabelStyler.parseColor(
-                            state.prefs.pageIndicatorColor.ifEmpty { state.prefs.labelColor },
-                            getColor(R.color.onWallpaper)
+                        LabelStyler.wallpaperText(
+                            this@LauncherActivity, state.prefs, state.prefs.pageIndicatorColor.ifEmpty { state.prefs.labelColor }
                         ),
                         Animations.factor(state.prefs)
                     )
@@ -3322,7 +3321,7 @@ class LauncherActivity :
         applyDockChrome(prefs)
         sideDockDots.show(
             prefs.dockPages, dockPage, edge,
-            LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+            LabelStyler.wallpaperText(this, prefs)
         )
         leaving?.let { dockSlide.play(it, slide, Animations.duration(prefs, DOCK_SLIDE_MS), vertical = side) }
     }
@@ -3706,7 +3705,7 @@ class LauncherActivity :
         val density = resources.displayMetrics.density
         val arrowWanted = swipeArrowWanted(prefs)
         val arrow = if (arrowWanted) {
-            SwipeArrowDrawable(density, LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper)))
+            SwipeArrowDrawable(density, LabelStyler.wallpaperText(this, prefs))
         } else {
             null
         }
@@ -7009,7 +7008,7 @@ class LauncherActivity :
             if (prefs.iconSwipeIndicator && (item.swipeAction != null || item.swipeActionDown != null || item.swipeToOpen)) {
                 com.hypernova.launcher.ui.SwipeIndicatorDrawable(
                     resources.displayMetrics.density,
-                    LabelStyler.parseColor(prefs.labelColor, getColor(R.color.onWallpaper))
+                    LabelStyler.wallpaperText(this, prefs)
                 )
             } else {
                 null

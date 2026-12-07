@@ -59,7 +59,7 @@ internal data class BackupPreview(
             } catch (e: IllegalArgumentException) {
                 // SerializationException is one: text that isn't JSON, or
                 // JSON that isn't a backup.
-                throw UnreadableBackupException("not a launcher backup")
+                throw UnreadableBackupException(com.supernova.launcher.R.string.import_not_a_backup, "not a launcher backup")
             }
             val migrated = ModelMigrations.migrate(payload.model)
             val clamped = ModelBounds.clamped(migrated)

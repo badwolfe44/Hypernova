@@ -16,6 +16,7 @@ import com.supernova.launcher.data.AutoBackupEntry
 import com.supernova.launcher.data.StoreRecovery
 import com.supernova.launcher.data.autoBackupStamp
 import com.supernova.launcher.databinding.ActivitySafeModeBinding
+import com.supernova.launcher.ui.reason
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -141,7 +142,7 @@ class SafeModeActivity : AppCompatActivity() {
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()
                 openHome()
             }.onFailure {
-                Toast.makeText(app, app.getString(running.failed, it.message ?: "unknown"), Toast.LENGTH_LONG).show()
+                Toast.makeText(app, app.getString(running.failed, it.reason(app)), Toast.LENGTH_LONG).show()
                 if (!isDestroyed) showBusy(false)
             }
         }

@@ -472,7 +472,7 @@ class LauncherRepository(private val context: Context) {
     suspend fun mergeIntoDock(item: LauncherItem, rank: Int) {
         mutate { current ->
             val moving = current.items.firstOrNull { it.id == item.id } ?: item
-            DockFolders.merged(current, moving, rank, id())
+            DockFolders.merged(current, moving, rank, id(), context.getString(R.string.folder))
         }
     }
 
@@ -565,7 +565,9 @@ class LauncherRepository(private val context: Context) {
             cols, rows,
             groups = { stored -> moved?.let { FolderToDrawer.withGroupsAdded(stored, it.groups, target) } ?: stored }
         ) { current ->
-            moved = FolderToDrawer.moved(current, folderId, target, DrawerGroup::newId)
+            moved = FolderToDrawer.moved(
+                current, folderId, target, DrawerGroup::newId, context.getString(R.string.folder)
+            )
             moved?.home ?: current
         }
         return moved?.move
@@ -1507,7 +1509,9 @@ class LauncherRepository(private val context: Context) {
         parts: RestoreParts = RestoreParts.BOTH
     ): ImportResult {
         val payload = runCatching { json.decodeFromString<BackupPayload>(raw) }.getOrElse {
-            throw com.supernova.launcher.data.imports.UnreadableBackupException("not a launcher backup")
+            throw com.supernova.launcher.data.imports.UnreadableBackupException(
+                R.string.import_not_a_backup, "not a launcher backup"
+            )
         }
         val read = withRetiredFolderSort(raw, payload)
         val restored = restore(
@@ -1544,7 +1548,9 @@ class LauncherRepository(private val context: Context) {
     ): ImportResult {
         val converted = com.supernova.launcher.data.imports.LayoutConverter.convert(layout, currentPrefs, phone)
         if (converted.items.isEmpty()) {
-            throw com.supernova.launcher.data.imports.UnreadableBackupException("nothing in the backup to bring over")
+            throw com.supernova.launcher.data.imports.UnreadableBackupException(
+                R.string.import_nothing_to_bring, "nothing in the backup to bring over"
+            )
         }
         val payload = BackupPayload(
             exportedAtEpochMs = System.currentTimeMillis(),
@@ -1842,7 +1848,7 @@ class LauncherRepository(private val context: Context) {
             // A folder made on a large icon is as large.
             spanX = target.spanX,
             spanY = target.spanY,
-            label = "Folder"
+            label = context.getString(R.string.folder)
         )
 
         val itemsWithoutTarget = current.items.filterNot { it.id == target.id }

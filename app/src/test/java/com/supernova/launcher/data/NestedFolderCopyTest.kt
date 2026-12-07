@@ -138,7 +138,7 @@ class NestedFolderCopyTest {
     )
 
     private fun move(model: LauncherModel, id: String, target: DrawerTarget = DrawerTarget.MainList) =
-        FolderToDrawer.moved(model, id, target, Ids("#"))
+        FolderToDrawer.moved(model, id, target, Ids("#"), "Folder")
 
     private fun undone(moved: MovedFolder) =
         ItemRemoval.replaced(moved.home, moved.move.items, cols = 5, rows = 6, dockSlots = 5)

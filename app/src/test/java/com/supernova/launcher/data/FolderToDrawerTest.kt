@@ -31,9 +31,17 @@ class FolderToDrawerTest {
 
     @Test
     fun nameIsTheFolders() {
-        assertEquals("Games", FolderToDrawer.groupName(" Games "))
-        assertEquals("Folder", FolderToDrawer.groupName("  "))
-        assertEquals("a/b", FolderToDrawer.groupName("a|b"))
+        assertEquals("Games", FolderToDrawer.groupName(" Games ", "Folder"))
+        assertEquals("Folder", FolderToDrawer.groupName("  ", "Folder"))
+        assertEquals("a/b", FolderToDrawer.groupName("a|b", "Folder"))
+    }
+
+    // An unnamed folder's group takes the word given (strings.xml's, in the
+    // user's language); a named one keeps its own.
+    @Test
+    fun anUnnamedFolderTakesTheWordGiven() {
+        assertEquals("Ordner", FolderToDrawer.groupName("", "Ordner"))
+        assertEquals("Games", FolderToDrawer.groupName("Games", "Ordner"))
     }
 
     // Ids the new groups get, in the order they are made.
@@ -43,7 +51,7 @@ class FolderToDrawerTest {
     }
 
     private fun moved(members: List<LauncherItem>, target: DrawerTarget) =
-        FolderToDrawer.moved(LauncherModel(items = listOf(folder) + members), "f", target, Ids())
+        FolderToDrawer.moved(LauncherModel(items = listOf(folder) + members), "f", target, Ids(), "Folder")
 
     private fun groups(stored: List<DrawerGroup>, members: List<LauncherItem>, target: DrawerTarget) =
         FolderToDrawer.withGroupsAdded(stored, moved(members, target)!!.groups, target)

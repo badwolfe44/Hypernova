@@ -96,7 +96,7 @@ class BackupTransfer(
                 Toast.makeText(app, R.string.backup_exported, Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(
-                    app, app.getString(R.string.backup_export_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
+                    app, app.getString(R.string.backup_export_failed, it.reason(app)), Toast.LENGTH_LONG
                 ).show()
             }
         }
@@ -122,7 +122,7 @@ class BackupTransfer(
             }
             read.onFailure {
                 Toast.makeText(
-                    app, app.getString(R.string.backup_import_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
+                    app, app.getString(R.string.backup_import_failed, it.reason(app)), Toast.LENGTH_LONG
                 ).show()
             }
         }
@@ -305,7 +305,7 @@ class BackupTransfer(
                 model.importDone.value = true
             }.onFailure {
                 Toast.makeText(
-                    app, app.getString(R.string.backup_import_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
+                    app, app.getString(R.string.backup_import_failed, it.reason(app)), Toast.LENGTH_LONG
                 ).show()
             }
         }

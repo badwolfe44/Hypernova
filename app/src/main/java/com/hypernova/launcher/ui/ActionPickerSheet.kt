@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -254,7 +253,7 @@ class ActionPickerSheet private constructor(
     }
 
     private fun fitAboveKeyboard(root: View, frame: View, listHeight: Int) {
-        sheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        sheet.window?.setSoftInputMode(LegacyApis.ADJUST_RESIZE)
         val parent = sheet.findViewById<View>(com.google.android.material.R.id.coordinator) ?: return
         parent.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top == oldBottom - oldTop) return@addOnLayoutChangeListener

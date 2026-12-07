@@ -178,7 +178,7 @@ class DesktopPreviewsOverlay(
         thumb.post {
             if (!thumb.isAttachedToWindow) return@post
             thumb.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-            announcement?.let { thumb.announceForAccessibility(it) }
+            announcement?.let { LegacyApis.announce(thumb, it) }
         }
     }
 

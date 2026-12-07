@@ -627,7 +627,7 @@ object IconPickerSheet {
             adapter.show(cells(grid, kept, query, recentTitle))
             binding.iconGrid.scrollToPosition(0)
         }
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.window?.setSoftInputMode(LegacyApis.ADJUST_RESIZE)
         dialog.show()
     }
 

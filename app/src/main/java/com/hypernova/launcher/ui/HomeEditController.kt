@@ -193,7 +193,7 @@ class HomeEditController(
                 if (host.onAddPage()) return@setOnClickListener
                 if (DesktopLock.refused(activity, viewModel)) return@setOnClickListener
                 host.setDefaultPage(host.currentPage())
-                it.announceForAccessibility(activity.getString(R.string.edit_home_page_set))
+                LegacyApis.announce(it, activity.getString(R.string.edit_home_page_set))
                 // Saved in the background, so the stored home page is still
                 // the old one here: the marker lights for the page just set,
                 // where before it stayed dim until a swipe away and back.
@@ -276,7 +276,7 @@ class HomeEditController(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activity.window.isNavigationBarContrastEnforced = false
         }
-        activity.window.navigationBarColor = surface
+        LegacyApis.setNavigationBarColor(activity.window, surface)
         binding.navBarBand.setBackgroundColor(surface)
         // Buttons that read on the sheet's colour, whatever the home choice.
         androidx.core.view.WindowInsetsControllerCompat(activity.window, binding.root)
@@ -329,8 +329,10 @@ class HomeEditController(
         binding.glanceHeader.inert = false
         binding.pageIndicator.animate().alpha(1f).setDuration(duration).start()
         // Mirror applySystemChrome's resting nav-bar state.
-        activity.window.navigationBarColor =
+        LegacyApis.setNavigationBarColor(
+            activity.window,
             if (prefs.transparentNav) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
+        )
         binding.navBarBand.setBackgroundColor(android.graphics.Color.BLACK)
         androidx.core.view.WindowInsetsControllerCompat(activity.window, binding.root)
             .isAppearanceLightNavigationBars = SystemBarIcons.lightNavBar(activity, prefs)
@@ -401,9 +403,9 @@ class HomeEditController(
         pageMoving = true
         host.moveCurrentPage(to) {
             pageMoving = false
-            overlay?.editHomeMarker?.announceForAccessibility(
-                activity.getString(R.string.page_moved, to + 1, count)
-            )
+            overlay?.editHomeMarker?.let { marker ->
+                LegacyApis.announce(marker, activity.getString(R.string.page_moved, to + 1, count))
+            }
         }
     }
 

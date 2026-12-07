@@ -238,7 +238,7 @@ class ListHomeView @JvmOverloads constructor(
         mosaic.open = group.key
         mosaic.notifyDataSetChanged()
         list.scrollToPosition(0)
-        announceForAccessibility(group.title)
+        LegacyApis.announce(this, group.title)
     }
 
     // The list's shape for the style: a column of rows; the tiles' grid of
@@ -288,7 +288,7 @@ class ListHomeView @JvmOverloads constructor(
         if (isEditing || look == Look.MOSAIC) return
         isEditing = true
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        announceForAccessibility(context.getString(R.string.list_home_editing))
+        LegacyApis.announce(this, context.getString(R.string.list_home_editing))
         refreshRows()
         syncChrome()
     }

@@ -250,7 +250,7 @@ internal object LayoutConverter {
 
         private fun app(item: ForeignItem, start: LauncherItem): LauncherItem? {
             val pkg = item.intent?.targetPackage
-            val cls = pkg?.let { phone.activityFor(it, item.intent?.component?.second, item.userSerial) }
+            val cls = pkg?.let { phone.activityFor(it, item.intent.component?.second, item.userSerial) }
             return cls?.let { start.copy(packageName = pkg, className = it) }
         }
 
@@ -263,7 +263,7 @@ internal object LayoutConverter {
                 start.copy(
                     itemType = ItemType.SHORTCUT,
                     packageName = pkg,
-                    className = phone.activityFor(pkg, item.intent?.component?.second, item.userSerial),
+                    className = phone.activityFor(pkg, item.intent.component?.second, item.userSerial),
                     shortcutId = id,
                     iconBase64 = item.icon?.let(phone.encodeIcon)
                 )

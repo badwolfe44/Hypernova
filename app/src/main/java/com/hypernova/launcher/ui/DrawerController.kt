@@ -34,7 +34,6 @@ import com.hypernova.launcher.data.LaunchableApp
 import com.hypernova.launcher.data.LauncherPrefs
 import com.hypernova.launcher.data.PausedApps
 import com.hypernova.launcher.runLogged
-import com.hypernova.launcher.search.AppSearchProvider
 import com.hypernova.launcher.databinding.ActivityLauncherBinding
 import com.hypernova.launcher.ui.theme.Styles
 import com.hypernova.launcher.ui.theme.SurfaceId
@@ -2365,7 +2364,7 @@ class DrawerController(
         val space = viewModel.privateSpace()
         val shown = space != null && privateSectionActive(viewModel.state.value.prefs)
         // Still locked, or the apps not listed yet: wait for the next submit.
-        val waiting = shown && (space?.locked != false || viewModel.privateApps().isEmpty())
+        val waiting = shown && (space.locked || viewModel.privateApps().isEmpty())
         if (waiting) return
         revealPrivateSection = false
         val position = adapter.privateSectionPosition()
@@ -2818,7 +2817,7 @@ class DrawerController(
         if (tag != null && tag !is DrawerGroup) return false
         if (!tab.isSelected) tab.select()
         // The tab holds its group as it was when the bar was built.
-        val group = (tag as? DrawerGroup)?.let { held ->
+        val group = tag?.let { held ->
             viewModel.drawerTabGroups().firstOrNull { it.id == held.id } ?: held
         }
         val menu = onTabMenu(tab.view, group)
@@ -2870,7 +2869,7 @@ class DrawerController(
         view.post {
             if (!view.isAttachedToWindow) return@post
             view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-            if (move.announce) view.announceForAccessibility(view.context.getString(R.string.a11y_moved))
+            if (move.announce) LegacyApis.announce(view, view.context.getString(R.string.a11y_moved))
         }
     }
 

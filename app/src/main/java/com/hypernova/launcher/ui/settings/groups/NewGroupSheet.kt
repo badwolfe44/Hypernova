@@ -62,7 +62,7 @@ object NewGroupSheet {
         // The name is the first thing to give: the keyboard comes up with
         // the sheet, which resizes to stay over it.
         dialog.window?.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or com.hypernova.launcher.ui.LegacyApis.ADJUST_RESIZE
         )
         binding.newGroupName.requestFocus()
         dialog.show()

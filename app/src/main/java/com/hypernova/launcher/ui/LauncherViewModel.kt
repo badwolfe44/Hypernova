@@ -1545,17 +1545,19 @@ class LauncherViewModel(
     internal fun switchToNextHomeProfile(
         onDone: (target: com.hypernova.launcher.data.HomeProfiles.ActionTarget, failed: Boolean) -> Unit
     ) {
-        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
-            val next = com.hypernova.launcher.runLogged("read home profiles") { nextHomeProfile() }
-            val target = next.getOrNull()
-            if (target !is com.hypernova.launcher.data.HomeProfiles.ActionTarget.To) {
-                onDone(target ?: com.hypernova.launcher.data.HomeProfiles.ActionTarget.None, next.isFailure)
-                return@launch
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                val next = com.hypernova.launcher.runLogged("read home profiles") { nextHomeProfile() }
+                val target = next.getOrNull()
+                if (target !is com.hypernova.launcher.data.HomeProfiles.ActionTarget.To) {
+                    onDone(target ?: com.hypernova.launcher.data.HomeProfiles.ActionTarget.None, next.isFailure)
+                    return@withContext
+                }
+                val switched = com.hypernova.launcher.runLogged("switch home profile") {
+                    switchHomeProfile(target.profile.id)
+                }
+                onDone(target, switched.isFailure)
             }
-            val switched = com.hypernova.launcher.runLogged("switch home profile") {
-                switchHomeProfile(target.profile.id)
-            }
-            onDone(target, switched.isFailure)
         }
     }
 
@@ -1689,21 +1691,23 @@ class LauncherViewModel(
     // file in unused.
     fun importLabelFont(uri: android.net.Uri, target: LabelContext?) {
         val app = getApplication<Application>()
-        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
-            val name = withContext(Dispatchers.IO) { CustomLabelFont.import(app, uri) }
-            if (name == null) {
-                android.widget.Toast.makeText(app, R.string.font_custom_failed, android.widget.Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            com.hypernova.launcher.runLogged("save to the settings store") {
-                preferences.update(Pref.labelConfig) { stored ->
-                    val config = LabelConfig.decode(stored.labelConfig).withCustomFont(name)
-                    val chosen = target?.let { config.with(it, config.stored(it).copy(font = LabelFont.CUSTOM.name)) }
-                    (chosen ?: config).encode()
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                val name = withContext(Dispatchers.IO) { CustomLabelFont.import(app, uri) }
+                if (name == null) {
+                    android.widget.Toast.makeText(app, R.string.font_custom_failed, android.widget.Toast.LENGTH_LONG).show()
+                    return@withContext
                 }
-                if (target == null) preferences.set(Pref.labelFont, LabelFont.CUSTOM)
-                withContext(Dispatchers.IO) { CustomLabelFont.removeExcept(app, name) }
-            }.onFailure { tellSaveFailed() }
+                com.hypernova.launcher.runLogged("save to the settings store") {
+                    preferences.update(Pref.labelConfig) { stored ->
+                        val config = LabelConfig.decode(stored.labelConfig).withCustomFont(name)
+                        val chosen = target?.let { config.with(it, config.stored(it).copy(font = LabelFont.CUSTOM.name)) }
+                        (chosen ?: config).encode()
+                    }
+                    if (target == null) preferences.set(Pref.labelFont, LabelFont.CUSTOM)
+                    withContext(Dispatchers.IO) { CustomLabelFont.removeExcept(app, name) }
+                }.onFailure { tellSaveFailed() }
+            }
         }
     }
 

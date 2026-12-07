@@ -373,7 +373,7 @@ class LauncherActivity :
 
             override fun announce(message: Int) = announce(getString(message))
 
-            override fun announce(message: String) = binding.root.announceForAccessibility(message)
+            override fun announce(message: String) = com.hypernova.launcher.ui.LegacyApis.announce(binding.root, message)
 
             override fun dialogContext(): android.content.Context = this@LauncherActivity
 
@@ -2048,7 +2048,7 @@ class LauncherActivity :
             pager.scrollState == androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_SETTLING &&
             abs(pages.computeHorizontalScrollOffset() - pager.currentItem * pages.width) <= dp(SETTLE_TAP_THROUGH_DP)
         if (!nearRest) return
-        pages?.stopScroll()
+        pages.stopScroll()
         pager.setCurrentItem(pager.currentItem, false)
     }
 
@@ -2324,7 +2324,7 @@ class LauncherActivity :
                     val framePage = viewModel.state.value.model.items.firstOrNull { it.id == frame.itemId }?.page
                     if (addPage || framePage != page) widgets.dismissResizeFrame()
                 }
-                binding.workspacePager.announceForAccessibility(
+                com.hypernova.launcher.ui.LegacyApis.announce(binding.workspacePager, 
                     if (addPage) getString(R.string.add_page) else getString(R.string.page_desc, page + 1, pages)
                 )
             }
@@ -3165,14 +3165,18 @@ class LauncherActivity :
             isAppearanceLightNavigationBars = lightNav
         }
 
-        window.statusBarColor =
+        com.hypernova.launcher.ui.LegacyApis.setStatusBarColor(
+            window,
             if (prefs.transparentStatus) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
+        )
         // Same contrast scrim story as the nav bar below, on the other edge.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isStatusBarContrastEnforced = !prefs.transparentStatus
+            com.hypernova.launcher.ui.LegacyApis.setStatusBarContrastEnforced(window, !prefs.transparentStatus)
         }
-        window.navigationBarColor =
+        com.hypernova.launcher.ui.LegacyApis.setNavigationBarColor(
+            window,
             if (prefs.transparentNav) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
+        )
         // Without this the system paints its own translucent scrim over a
         // transparent nav bar (API 29+ contrast enforcement), leaving a dim
         // strip instead of true wallpaper.
@@ -6267,22 +6271,20 @@ class LauncherActivity :
         // makeModal), and the card's window is the host here: the activity
         // never sees taps in a folder.
         cardSwipeClose.onCardShown()
-        popup?.let { window ->
-            window.setTouchInterceptor { _, ev ->
-                cardSwipeClose.onTouch(ev.actionMasked)
-                drag.routeGesture(ev, window)
-            }
+        popup.setTouchInterceptor { _, ev ->
+            cardSwipeClose.onTouch(ev.actionMasked)
+            drag.routeGesture(ev, popup)
         }
-        reorder = (popup?.contentView as? ViewGroup)?.let { content ->
+        reorder = (popup.contentView as? ViewGroup)?.let { content ->
             FolderReorderDrag(content, adapter, { viewModel.state.value.prefs }) { order ->
                 reorderFolderByHand(folder.id, order)
             }
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
-        openFolder = popup?.let { OpenFolder(it, itemId = folder.id, groupId = null) }
+        openFolder = OpenFolder(popup, itemId = folder.id, groupId = null)
         if (spring == null) return null
-        val window = popup ?: return null
+        val window = popup
         val inCard = reorder ?: return null
         inCard.springIn(spring.member.id, spring.picture) { index ->
             val before = viewModel.state.value.model
@@ -6501,13 +6503,13 @@ class LauncherActivity :
         // Every touch on the card goes through the item gesture first: an
         // app held there, the drag it becomes, and the press that closes its
         // menu once modal (without also launching the app it lands on).
-        popup?.let { window -> window.setTouchInterceptor { _, ev -> drag.routeGesture(ev, window) } }
-        reorder = (popup?.contentView as? ViewGroup)?.let { content ->
+        popup.setTouchInterceptor { _, ev -> drag.routeGesture(ev, popup) }
+        reorder = (popup.contentView as? ViewGroup)?.let { content ->
             FolderReorderDrag(content, adapter, { viewModel.state.value.prefs }, reordered)
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
-        openFolder = popup?.let { OpenFolder(it, itemId = null, groupId = group.id) }
+        openFolder = OpenFolder(popup, itemId = null, groupId = group.id)
     }
 
     // Full screen over the desktop, the search window keeps it faded as the
@@ -6824,7 +6826,6 @@ class LauncherActivity :
                         viewModel.addShortcutToDock(item.owner, payload.shortcutId, payload.label, item.iconBase64, rank, page)
                     }
                     is DragPayload.DrawerFolder -> viewModel.addFolderToDock(payload.group, payload.apps, rank, page)
-                    else -> Unit
                 }
             }
             // Widgets don't dock, nor do the add sheet's shortcut rows.

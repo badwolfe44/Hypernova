@@ -188,7 +188,7 @@ object NoteSheet {
         field.requestFocus()
         field.post {
             field.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-                ?.showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                ?.showSoftInput(field, LegacyApis.SHOW_IMPLICIT)
         }
     }
 

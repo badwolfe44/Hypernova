@@ -211,7 +211,6 @@ class WorkspaceDrops(
                         is DragPayload.DrawerFolder -> viewModel.addFolderToWorkspace(
                             payload.group, payload.apps, spot.page, spot.cellX, spot.cellY
                         )
-                        else -> Unit
                     }
                     return true
                 }
@@ -230,7 +229,6 @@ class WorkspaceDrops(
                     is DragPayload.DrawerFolder -> viewModel.addFolderToWorkspace(
                         payload.group, payload.apps, page, cellX, cellY, workspaceX, workspaceY, displace
                     )
-                    else -> Unit
                 }
                 return true
             }

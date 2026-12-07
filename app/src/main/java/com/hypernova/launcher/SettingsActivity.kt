@@ -837,8 +837,8 @@ class SettingsActivity : AppCompatActivity() {
             layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams
                 .LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        com.hypernova.launcher.ui.LegacyApis.setStatusBarColor(window, android.graphics.Color.TRANSPARENT)
+        com.hypernova.launcher.ui.LegacyApis.setNavigationBarColor(window, android.graphics.Color.TRANSPARENT)
         // The Home screen page shows its preview icons on the real wallpaper:
         // its PreviewPane clears to whatever is under the
         // window, so the window has to be see-through and show the wallpaper

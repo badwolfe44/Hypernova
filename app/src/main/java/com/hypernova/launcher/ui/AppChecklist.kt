@@ -6,7 +6,6 @@ import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.BaseAdapter
 import android.widget.CheckedTextView
@@ -126,7 +125,7 @@ class AppChecklist<T>(
         if (titleField == null) showCount = { ticked -> dialog.setTitle(titledCount(title, ticked)) }
         refresh()
         dialog.setCanceledOnTouchOutside(false)
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.window?.setSoftInputMode(LegacyApis.ADJUST_RESIZE)
         dialog.show()
         OpenDialogs.track(dialog)
         return dialog

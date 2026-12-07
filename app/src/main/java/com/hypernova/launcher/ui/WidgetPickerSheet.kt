@@ -57,7 +57,7 @@ object WidgetPickerSheet {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
             }
-            window.navigationBarColor = surface
+            LegacyApis.setNavigationBarColor(window, surface)
         }
 
         val adapter = WidgetPickerAdapter(
@@ -81,7 +81,7 @@ object WidgetPickerSheet {
         binding.widgetSearch.doAfterTextChanged { adapter.filter(it?.toString().orEmpty()) }
         sayNoMatches(activity, binding, adapter)
         // Searching opens the sheet fully, above the keyboard.
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.window?.setSoftInputMode(LegacyApis.ADJUST_RESIZE)
         binding.widgetSearch.setOnFocusChangeListener { _, focused ->
             if (focused) dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         }

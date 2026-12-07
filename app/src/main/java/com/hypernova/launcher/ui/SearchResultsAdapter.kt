@@ -739,8 +739,11 @@ class SearchResultsAdapter(
             binding.resultLabel.text = event.title
             // An all-day event's date is in UTC, with no time of day.
             val flags = android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_ALL or
-                if (event.allDay) android.text.format.DateUtils.FORMAT_UTC else android.text.format.DateUtils.FORMAT_SHOW_TIME
-            val whenText = android.text.format.DateUtils.formatDateTime(context, event.beginMs, flags)
+                if (event.allDay) 0 else android.text.format.DateUtils.FORMAT_SHOW_TIME
+            val whenText = android.text.format.DateUtils.formatDateRange(
+                context, java.util.Formatter(StringBuilder(), java.util.Locale.getDefault()),
+                event.beginMs, event.beginMs, flags, if (event.allDay) "UTC" else null
+            ).toString()
             binding.resultApp.text = whenText
             binding.resultApp.setTextColor(
                 androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, APP_NAME_ALPHA)

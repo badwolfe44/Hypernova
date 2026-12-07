@@ -75,6 +75,7 @@ import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LARGE_ICON_SPAN
 import com.supernova.launcher.data.LauncherItem
+import com.supernova.launcher.data.launchFollowing
 import com.supernova.launcher.data.isLargeIcon
 import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.data.WorkspaceGeometry
@@ -4238,9 +4239,9 @@ class LauncherActivity :
     private fun launchAppNow(app: LaunchableApp, anchor: View?) {
         launchWithAnimation(anchor) { bounds, options ->
             runLogged("launch app") {
-                viewModel.appCatalog().launch(app, bounds, options)
-            }.onSuccess {
-                viewModel.noteLaunch(app)
+                viewModel.appCatalog().launchFollowing(app, bounds, options)
+            }.onSuccess { launched ->
+                viewModel.noteLaunch(launched)
                 maybeAutoCloseDock()
                 maybeAutoCloseDrawer()
             }.onFailure {

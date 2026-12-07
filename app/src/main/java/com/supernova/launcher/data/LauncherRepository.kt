@@ -406,6 +406,63 @@ class LauncherRepository(private val context: Context) {
         mutate { current -> movedToDock(current, itemId, rank) }
     }
 
+    // The app list went from [before] to [now]: see AppNames, AppRetargets
+    // and AppKeyMoves. Icons left on a switched-off activity are looked for
+    // on every scan, not only on a change: one may have been left so while
+    // the launcher wasn't running, or by an older version. The saved home
+    // profiles (#132) follow too, on a change.
+    suspend fun followApps(
+        before: List<LaunchableApp>,
+        now: List<LaunchableApp>,
+        main: (packageName: String, userSerial: Long) -> String?
+    ) {
+        AppKeyMoves.moves(before, now).takeIf { it.isNotEmpty() }?.let { moveAppKeys(it) }
+        if (before == now && !AppRetargets.needed(modelFlow.first(), now)) return
+        val follow = { model: LauncherModel ->
+            AppNames.followed(AppRetargets.followed(model, before, now, main), before, now)
+        }
+        mutate(block = follow)
+        if (before != now) followInProfiles(follow)
+    }
+
+    // What the launcher keeps by activity, moved to the one an app swapped
+    // to: its drawer edit and feed cards in the layout and the rest in the
+    // settings, in one edit; then its usage and its guest mode pick. A
+    // layout this build can't read is left as it is, as mutate leaves it.
+    private suspend fun moveAppKeys(moves: Map<String, String>) {
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                var written: Pair<String, LauncherModel>? = null
+                context.supernovaStore.edit { prefs ->
+                    prefs[StoreKeys.model]?.let(::decode)?.let { model ->
+                        val moved = AppKeyMoves.movedModel(model, moves)
+                        if (moved != model) {
+                            val raw = json.encodeToString(moved)
+                            prefs[StoreKeys.model] = raw
+                            written = raw to moved
+                        }
+                    }
+                    AppKeyMoves.moveSettings(prefs, moves)
+                }
+                written?.let { lastDecoded = it }
+            }
+        }
+        withContext(Dispatchers.IO) {
+            context.supernovaUsageStore.edit { AppKeyMoves.moveUsage(it, moves) }
+            val guest = GuestModeStore.get(context)
+            val picked = guest.state.value.apps
+            AppKeyMoves.movedSet(picked, moves).takeIf { it != picked }?.let(guest::setApps)
+        }
+    }
+
+    // The saved home profiles' layouts, as the one on show; a file that
+    // can't be read is left as it is.
+    private suspend fun followInProfiles(follow: (LauncherModel) -> LauncherModel) = underProfileLock {
+        val list = profileStore.read() ?: return@underProfileLock
+        val next = list.copy(profiles = list.profiles.map { it.copy(layout = follow(it.layout)) })
+        if (next != list) profileStore.write(next)
+    }
+
     // A drop on the middle of a dock icon: into the folder there, or a new
     // folder of the two. An item from the drawer comes in new.
     suspend fun mergeIntoDock(item: LauncherItem, rank: Int) {

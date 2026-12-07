@@ -6905,6 +6905,7 @@ class LauncherActivity :
         iconBinding.icon.setImageDrawable(itemIcon(item) { redrawItemIcon(iconBinding, item) })
 
         val prefs = viewModel.state.value.prefs
+        com.hypernova.launcher.ui.IconPress.apply(iconBinding.root, iconBinding.icon, prefs)
         val override = viewModel.overrideFor(item)
         val inDock = item.container == ContainerType.DOCK
         val labelVisible = (if (inDock) prefs.dockLabels else prefs.showLabels) &&

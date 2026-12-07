@@ -20,7 +20,10 @@ data class StyleExtras(
     // it stands, unless another default tab is picked.
     val allTabName: String = "",
     val allTabLast: Boolean = false,
-    val tabTextSize: Int = 0
+    val tabTextSize: Int = 0,
+    // Home screen's Press effect (ui/IconPress): what an icon does under
+    // the finger. Missing = RIPPLE, as icons always pressed.
+    val pressEffect: com.hypernova.launcher.ui.PressEffect = com.hypernova.launcher.ui.PressEffect.RIPPLE
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a

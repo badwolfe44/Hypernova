@@ -630,6 +630,7 @@ class AppDrawerAdapter(
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
             bindIcon(binding.appIcon, app)
+            IconPress.apply(binding.root, binding.appIcon, labelPrefs)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
                 onLongPress(it, app)
@@ -651,6 +652,7 @@ class AppDrawerAdapter(
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             sizeIcon(binding.root, binding.appIcon, baseIconPx, keepInsideTile = false)
             bindIcon(binding.appIcon, app)
+            IconPress.apply(binding.root, binding.appIcon, labelPrefs)
             binding.root.setOnClickListener { onClick(it, app) }
             binding.root.setOnLongClickListener {
                 onLongPress(it, app)
@@ -673,6 +675,7 @@ class AppDrawerAdapter(
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             applyTileFit(binding, baseIconPx)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
+            IconPress.apply(binding.root, binding.appIcon, labelPrefs)
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             binding.root.setOnLongClickListener {
                 onFolderLongPress(it, folder)
@@ -694,6 +697,7 @@ class AppDrawerAdapter(
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             sizeIcon(binding.root, binding.appIcon, baseIconPx, keepInsideTile = false)
             binding.appIcon.setImageDrawable(decorateFolderIcon(folder.icon, folder))
+            IconPress.apply(binding.root, binding.appIcon, labelPrefs)
             binding.root.setOnClickListener { onFolderClick(it, folder) }
             binding.root.setOnLongClickListener {
                 onFolderLongPress(it, folder)

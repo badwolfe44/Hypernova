@@ -141,8 +141,17 @@ data class LauncherItem(
     // userSerial and widgetColors (WidgetStacks). Empty and 0 on every
     // widget saved before them: a single widget.
     val stackWidgets: List<StackedWidget> = emptyList(),
-    val stackIndex: Int = 0
-)
+    val stackIndex: Int = 0,
+    // Folders only, Edit's Hide label: the icon shows no label. The name
+    // stays, for the open folder, search and screen readers. Apps and
+    // shortcuts keep theirs in appEdit and shortcutEdit. False on every
+    // folder saved before it.
+    val hideLabel: Boolean = false
+) {
+    // The label as drawn under the icon. A folder's hidden one is blank, not
+    // gone, so it keeps its line and the icon stays level with its row.
+    val shownLabel: String get() = if (hideLabel) "" else label
+}
 
 // A widget of a stack (#130) that isn't the one showing: bound and kept by
 // its own host id, with what a placed widget keeps of its own. A backup
@@ -814,8 +823,14 @@ data class DrawerGroup(
     // A drawer folder whose apps were dragged into an order of their own
     // (#76): its card and preview list them in members' order. False, as
     // every group from before it, follows the drawer's order.
-    val manualOrder: Boolean = false
+    val manualOrder: Boolean = false,
+    // A folder's Hide label, as a placed folder has (LauncherItem.hideLabel).
+    // Never set on a tab. False on every group saved before it.
+    val hideLabel: Boolean = false
 ) {
+    // As LauncherItem.shownLabel.
+    val shownLabel: String get() = if (hideLabel) "" else name
+
     val hasCustomIcon: Boolean get() = iconName != null || !iconBase64.isNullOrEmpty()
 
     // A home or dock folder made from this drawer folder (Add to Home, or
@@ -842,8 +857,11 @@ data class DrawerGroup(
     // name, "raw" and photo after it; none of them can hold a "|". An id
     // other than the name comes last; an entry without one has its name as
     // its id, so groups stored before ids keep the identity tabs hold them by.
-    // A folder in an order of its own ends with "ordered" after the id
-    // (written then even when it is the name); old builds ignore it.
+    // A folder in an order of its own has "ordered" after the id (written
+    // then even when it is the name); old builds ignore it. A folder whose
+    // label is hidden ends with "hide" one place further on, after an empty
+    // order segment when it is not ordered. Upstream Supernova writes "hide"
+    // straight after the id, in the order segment; that reads too.
     fun encode(): String {
         val base = "$name|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
         val keep = when (keepInMain) {
@@ -853,7 +871,9 @@ data class DrawerGroup(
         }
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
+        val ordered = if (manualOrder) ORDERED_MARKER else ""
         return when {
+            hideLabel -> "$base|$keep|$icon|$id|$ordered|$HIDE_MARKER"
             manualOrder -> "$base|$keep|$icon|$id|$ORDERED_MARKER"
             // An id other than the name follows every other segment.
             id != name -> "$base|$keep|$icon|$id"
@@ -875,6 +895,8 @@ data class DrawerGroup(
         private const val ID_FIELD = 10
         private const val ORDER_FIELD = 11
         private const val ORDERED_MARKER = "ordered"
+        private const val HIDE_LABEL_FIELD = 12
+        private const val HIDE_MARKER = "hide"
         private const val RAW_MARKER = "raw"
         private const val ID_PREFIX = "#"
 
@@ -907,7 +929,10 @@ data class DrawerGroup(
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
                 id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name,
-                manualOrder = parts.getOrNull(ORDER_FIELD) == ORDERED_MARKER
+                manualOrder = parts.getOrNull(ORDER_FIELD) == ORDERED_MARKER,
+                // Ours one place after the order's; upstream's in it.
+                hideLabel = parts.getOrNull(HIDE_LABEL_FIELD) == HIDE_MARKER ||
+                    parts.getOrNull(ORDER_FIELD) == HIDE_MARKER
             )
         }
     }

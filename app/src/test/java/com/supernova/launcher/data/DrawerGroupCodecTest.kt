@@ -204,6 +204,62 @@ class DrawerGroupCodecTest {
         assertEquals("0/c/c.M,0/a/a.M,0/b/b.M", parts[1])
     }
 
+    // Hide label (upstream #426), one place after the order segment, which
+    // upstream Supernova uses for it instead.
+    @Test
+    fun aHiddenLabelRoundTripsWithAndWithoutTheOrderedFlag() {
+        listOf("Games", "#0123456789ab").forEach { id ->
+            listOf(false, true).forEach { ordered ->
+                val original = DrawerGroup(
+                    "Games", setOf("0/com.a/com.a.Main"), order = 1, type = DrawerGroupType.FOLDER, id = id,
+                    manualOrder = ordered, hideLabel = true
+                )
+                val decoded = DrawerGroup.decode(original.encode())!!
+                assertEquals(original, decoded)
+                assertEquals("", decoded.shownLabel)
+                assertEquals("Games", decoded.name)
+            }
+        }
+        val plain = DrawerGroup("A", setOf("k"), 1, DrawerGroupType.FOLDER, hideLabel = true)
+        assertEquals("A|k|1|FOLDER|||||||A||hide", plain.encode())
+        assertEquals("A|k|1|FOLDER|||||||A|ordered|hide", plain.copy(manualOrder = true).encode())
+    }
+
+    @Test
+    fun groupsSavedByThisForkBeforeHideLabelStillDecode() {
+        listOf(
+            "Games|0/com.a/com.a.Main",
+            "Work|0/com.a/com.a.Main|2",
+            "A|k|1|FOLDER|",
+            "A|k|1|FOLDER||keep",
+            "Games|k|1|FOLDER||keep||star||",
+            "A|k|1|FOLDER|||||||#0a1b2c3d4e5f",
+            "A|k|1|FOLDER|||||||A|ordered",
+            "A|k|1|FOLDER|||||||#0a1b2c3d4e5f|ordered"
+        ).forEach { raw ->
+            val group = DrawerGroup.decode(raw)!!
+            assertFalse(raw, group.hideLabel)
+            assertEquals(raw, group.name, group.shownLabel)
+        }
+        val ordered = DrawerGroup.decode("A|k|1|FOLDER|||||||#0a1b2c3d4e5f|ordered")!!
+        assertTrue(ordered.manualOrder)
+        assertEquals("#0a1b2c3d4e5f", ordered.id)
+    }
+
+    @Test
+    fun groupsInUpstreamsFormatStillDecode() {
+        // Upstream writes "hide" straight after the id, where this fork keeps "ordered".
+        val hidden = DrawerGroup.decode("Games|k|1|FOLDER|||||||#0123456789ab|hide")!!
+        assertTrue(hidden.hideLabel)
+        assertFalse(hidden.manualOrder)
+        assertEquals("#0123456789ab", hidden.id)
+        assertEquals("Games", hidden.name)
+        val shown = DrawerGroup.decode("Games|k|1|FOLDER|||||||#0123456789ab")!!
+        assertFalse(shown.hideLabel)
+        // Saved again, it takes this fork's place for it.
+        assertEquals(hidden, DrawerGroup.decode(hidden.encode()))
+    }
+
     @Test
     fun withoutTheFlagTheEncodingIsUnchanged() {
         val group = DrawerGroup("A", setOf("k"), 1, DrawerGroupType.FOLDER)

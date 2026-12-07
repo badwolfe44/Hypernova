@@ -188,6 +188,11 @@ object PageDefaults {
         current.copy(styleConfig = text(mine, next, theirs, current.styleConfig, source.styleConfig) { it.encode() })
     }
 
+    // App drawer's All tab name and place, and the tab text size (AllTab).
+    private val allTab = extras { mine, theirs ->
+        mine.copy(allTabName = theirs.allTabName, allTabLast = theirs.allTabLast, tabTextSize = theirs.tabTextSize)
+    }
+
     // Modes (ui/LauncherModes): each mode's switch.
     private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec) }
 
@@ -305,7 +310,7 @@ object PageDefaults {
             ),
             listOf(
                 labels(LabelContext.DRAWER), evenRows(LabelContext.DRAWER), style(SurfaceId.DRAWER, opacity),
-                pauseSeconds
+                pauseSeconds, allTab
             ),
             listOf(Pref.labelConfig, Pref.labelEvenRows, Pref.drawerEvenRows, Pref.folderEvenRows, Pref.styleConfig)
         ),

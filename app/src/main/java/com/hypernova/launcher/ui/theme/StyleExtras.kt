@@ -13,7 +13,14 @@ data class StyleExtras(
     // page effects, wallpaper zoom or wallpaper scrolling, and only the
     // pages the first frame needs made ready, for slow phones. Off = the
     // launcher's own settings, as always.
-    val lowSpec: Boolean = false
+    val lowSpec: Boolean = false,
+    // App drawer's All tab (ui/AllTab): its own name ("" = All), whether it
+    // stands after the group tabs rather than first, and the tab bar's text
+    // size in sp (0 = the bar's own). The drawer still opens on All, wherever
+    // it stands, unless another default tab is picked.
+    val allTabName: String = "",
+    val allTabLast: Boolean = false,
+    val tabTextSize: Int = 0
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a

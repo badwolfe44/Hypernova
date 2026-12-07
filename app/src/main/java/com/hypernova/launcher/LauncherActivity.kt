@@ -5524,7 +5524,11 @@ class LauncherActivity :
         byId.forEach { (id, target) ->
             val chip = layoutInflater.inflate(R.layout.chip_move_tab, group, false) as Chip
             chip.id = id
-            chip.text = if (target is DrawerTarget.InTab) target.label else getString(R.string.drawer_all)
+            chip.text = if (target is DrawerTarget.InTab) {
+                target.label
+            } else {
+                com.hypernova.launcher.ui.AllTab.name(this, viewModel.state.value.prefs)
+            }
             group.addView(chip)
         }
         group.check(byId.keys.first())
@@ -6447,6 +6451,15 @@ class LauncherActivity :
             }
             menu.addRow(getString(R.string.hide_apps), R.drawable.ic_menu_hide) {
                 hiddenGate.reveal(then = ::showHiddenAppsChecklist)
+            }
+            menu.addRow(getString(R.string.rename), R.drawable.ic_menu_edit) {
+                com.hypernova.launcher.ui.AllTab.rename(this, viewModel.state.value.prefs) { name ->
+                    val prefs = viewModel.state.value.prefs
+                    viewModel.set(
+                        com.hypernova.launcher.data.Pref.styleConfig,
+                        com.hypernova.launcher.ui.LauncherModes.extrasInto(prefs.styleConfig) { it.copy(allTabName = name) }
+                    )
+                }
             }
         } else {
             // Same rows, same order as a drawer folder's menu (#241).

@@ -81,7 +81,7 @@ class GroupListBuilder(private val context: Context, private val viewModel: Laun
         val prefs = viewModel.state.value.prefs
         val work = viewModel.workTabActive()
         val builtIn = buildList {
-            if (!prefs.drawerHideAllTab) add(context.getString(R.string.drawer_all))
+            if (!prefs.drawerHideAllTab) add(com.hypernova.launcher.ui.AllTab.name(context, prefs))
             if (work) add(context.getString(R.string.drawer_work))
         }
         val opensOn = tabs.firstOrNull { it.id == prefs.drawerDefaultTab }

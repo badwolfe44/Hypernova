@@ -1524,15 +1524,15 @@ class DrawerController(
         if (binding.drawerPager.currentItem != first) binding.drawerPager.setCurrentItem(first, false)
     }
 
-    // Selects the default tab (else the first) with no slide; a no-op when
-    // the bar is hidden or that tab already shows.
+    // Selects the default tab (else All, wherever it stands, else the first)
+    // with no slide; a no-op when the bar is hidden or that tab already shows.
     private fun showDefaultTab(prefs: LauncherPrefs) {
         val tabs = binding.drawerTabs
         if (tabs.visibility != View.VISIBLE || tabs.tabCount == 0) return
         val defaultId = prefs.drawerDefaultTab.takeIf { it.isNotEmpty() }
         val target = defaultId?.let { id ->
             (0 until tabs.tabCount).firstOrNull { (tabs.getTabAt(it)?.tag as? DrawerGroup)?.id == id }
-        } ?: 0
+        } ?: (0 until tabs.tabCount).firstOrNull { tabs.getTabAt(it)?.tag == null } ?: 0
         if (target == tabs.selectedTabPosition) return
         rebuildingTabs = true
         try {
@@ -2902,17 +2902,27 @@ class DrawerController(
     private fun iconKey(group: DrawerGroup): String =
         if (group.hasCustomIcon) "${group.iconPack}/${group.iconName}/${group.iconBase64?.hashCode()}" else ""
 
+    // App drawer's Tab text size in pixels, 0 for the bar's own (AllTab).
+    private fun tabTextPx(prefs: LauncherPrefs): Float =
+        AllTab.textSize(prefs).takeIf { it > 0 }?.let {
+            android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP, it.toFloat(), binding.root.resources.displayMetrics
+            )
+        } ?: 0f
+
     private fun allTabLabel(): String =
-        binding.root.context.getString(R.string.drawer_all) + if (hiddenAppsShown) "*" else ""
+        AllTab.name(binding.root.context, viewModel.state.value.prefs) + if (hiddenAppsShown) "*" else ""
 
     // The bar's tabs in order: All, Work, the group tabs (none while the bar
-    // is off), Private. Added unselected; see rebuildTabs.
+    // is off), Private; or, with the All tab set to stand last, All after
+    // the group tabs. Added unselected; see rebuildTabs.
     private fun addTabs(
         groups: List<DrawerGroup>,
         content: DrawerTabContent,
         all: Boolean,
         work: Boolean,
-        private: Boolean
+        private: Boolean,
+        allLast: Boolean = false
     ) {
         val tabs = binding.drawerTabs
         val context = binding.root.context
@@ -2922,9 +2932,8 @@ class DrawerController(
             if (content.showsIcon) tab.icon = icon()
             tabs.addTab(tab, false)
         }
-        if (all) {
-            add(null, allTabLabel()) { TabIcons.glyph(context, TabIcons.ALL) }
-        }
+        val addAll = { add(null, allTabLabel()) { TabIcons.glyph(context, TabIcons.ALL) } }
+        if (all && !allLast) addAll()
         if (work) {
             add(WorkTab, context.getString(R.string.drawer_work)) { TabIcons.glyph(context, TabIcons.WORK) }
         }
@@ -2933,6 +2942,7 @@ class DrawerController(
                 customTabIcon(group)?.let { TabIcons.Untinted(it) } ?: TabIcons.groupGlyph(context, group.name)
             }
         }
+        if (all && allLast) addAll()
         if (private) {
             add(PrivateTab, context.getString(R.string.drawer_private)) { TabIcons.glyph(context, TabIcons.PRIVATE) }
         }
@@ -2949,7 +2959,8 @@ class DrawerController(
         val tabsOff = tabBarMode == DrawerTabBar.NONE
         val hideAll = prefs.drawerHideAllTab && groups.isNotEmpty() && !tabsOff
         val key = "${tabBarMode.name}|${groups.joinToString { "${it.id}:${it.name}:${it.order}:${iconKey(it)}" }}|" +
-            "$workTab|$privateTab|$hideAll|${prefs.drawerDefaultTab}|${prefs.drawerTabContent.name}"
+            "$workTab|$privateTab|$hideAll|${prefs.drawerDefaultTab}|${prefs.drawerTabContent.name}|" +
+            "${AllTab.name(binding.root.context, prefs)}|${AllTab.last(prefs)}"
         if (key == renderedTabsKey) return
         renderedTabsKey = key
         // A dragged tab and the ones it moved stay offset until here, where
@@ -2987,8 +2998,9 @@ class DrawerController(
         // so every rebuild landed on the default tab.
         addTabs(
             if (tabsOff) emptyList() else groups, prefs.drawerTabContent,
-            all = !hideAll, work = workTab && !tabsOff, private = privateTab
+            all = !hideAll, work = workTab && !tabsOff, private = privateTab, allLast = AllTab.last(prefs)
         )
+        com.google.android.material.tabs.TabTextSizes.apply(tabs, tabTextPx(prefs))
         // Held, a tab opens its menu. Every view, reused ones too: TabLayout
         // pools them, and a reused one keeps the listener of the tab it had.
         for (i in 0 until tabs.tabCount) {
@@ -3010,7 +3022,9 @@ class DrawerController(
         // The default tab is stored by the group's id (its name, for one
         // from before ids).
         val defaultId = prefs.drawerDefaultTab.takeIf { it.isNotEmpty() }
-        val defaultIndex = defaultId?.let { id -> indexOf { it is DrawerGroup && it.id == id } } ?: 0
+        // With none picked, All, wherever it stands; else the first tab.
+        val defaultIndex = defaultId?.let { id -> indexOf { it is DrawerGroup && it.id == id } }
+            ?: indexOf { it == null } ?: 0
         val target = kept ?: defaultIndex
         topRowsStandIn = DrawerTopRows.standIn(hideAll, tabs.getTabAt(defaultIndex)?.tag)
         rebuildingTabs = true
@@ -3141,6 +3155,7 @@ class DrawerController(
         // The group tabs follow the drawer palette too. The Tab type: a
         // short bar under the label (Classic) or a pill behind it (Bubble).
         tabs.setTabTextColors(withAlpha(resolvedForBar.text, TAB_TEXT_ALPHA), resolvedForBar.text)
+        com.google.android.material.tabs.TabTextSizes.apply(tabs, tabTextPx(prefs))
         // The default tab glyphs follow the labels' colours; the icon sits
         // before the label (Label and icon), keeping the bar one line tall.
         tabs.tabIconTint = android.content.res.ColorStateList(

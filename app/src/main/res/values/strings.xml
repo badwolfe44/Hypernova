@@ -307,6 +307,16 @@
     <string name="drawer_work_tab">Separate Work tab</string>
     <string name="drawer_default_tab">Default tab</string>
     <string name="drawer_hide_all_tab">Hide the All tab</string>
+    <!-- The All tab's own name and place, and the tab bar's text size
+         (ui/AllTab). -->
+    <string name="all_tab_name">All tab name</string>
+    <string name="all_tab_name_message">Leave it empty to call it All again.</string>
+    <string name="all_tab_keywords">rename all tab title label everything apps</string>
+    <string name="all_tab_place">All tab position</string>
+    <string name="all_tab_place_first">First</string>
+    <string name="all_tab_place_last">After the other tabs</string>
+    <string name="tab_text_size">Tab text size</string>
+    <string name="rename">Rename</string>
     <string name="drawer_top_rows_on_default_tab">Top rows on default tab</string>
     <string name="drawer_top_rows_on_default_tab_summary">Show recent apps, frequent shortcuts and drawer cards at the top of the default tab</string>
     <string name="edit">Edit</string>

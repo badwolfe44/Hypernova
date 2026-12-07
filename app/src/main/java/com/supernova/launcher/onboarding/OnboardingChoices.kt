@@ -13,12 +13,11 @@ import com.supernova.launcher.ui.LabelFont
 import com.supernova.launcher.ui.SearchBarConfig
 import com.supernova.launcher.ui.SearchBarPlacement
 import com.supernova.launcher.ui.theme.AccentColor
-import com.supernova.launcher.ui.theme.ColorSpec
-import com.supernova.launcher.ui.theme.PaletteRole
 import com.supernova.launcher.ui.theme.PaletteSourceMode
 import com.supernova.launcher.ui.theme.StyleConfig
 import com.supernova.launcher.ui.theme.SurfaceId
 import com.supernova.launcher.ui.theme.SurfaceStyle
+import com.supernova.launcher.ui.theme.ThemedColors
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -71,10 +70,10 @@ internal object OnboardingChoices {
             var styles = StyleConfig.decode(prefs.styleConfig)
             for (bar in BAR_SURFACES) {
                 styles = when {
-                    themed -> styles.with(bar, tintedBar(night))
-                    // Only the tint this step put there comes off; a style
-                    // set in the Style tab stays.
-                    styles.styleFor(bar) in TINTED_BARS -> styles.with(bar, SurfaceStyle())
+                    themed -> styles.with(bar, ThemedColors.bar(night))
+                    // Only a tint this step put there, today's or an older
+                    // release's, comes off; a style set in the Style tab stays.
+                    styles.styleFor(bar) in ThemedColors.TINTED_BARS -> styles.with(bar, SurfaceStyle())
                     else -> styles
                 }
             }
@@ -91,23 +90,6 @@ internal object OnboardingChoices {
                 entries.firstOrNull { it.glass == prefs.iconGlass && it.themed == prefs.themedIcons }
 
             private val BAR_SURFACES = listOf(SurfaceId.SEARCH_BAR, SurfaceId.DRAWER_SEARCH_BAR)
-
-            // A search bar tinted as themed icons are (LauncherViewModel's
-            // themedIconColors): the palette's neutral plate with its glyph
-            // tone for the text and icons, dark at night and light by day.
-            private fun tintedBar(night: Boolean): SurfaceStyle {
-                val ink = ColorSpec(PaletteRole.PRIMARY, if (night) NIGHT_INK else DAY_INK)
-                return SurfaceStyle(
-                    surface = ColorSpec(PaletteRole.NEUTRAL, if (night) NIGHT_PLATE else DAY_PLATE),
-                    text = ink,
-                    accent = ink
-                )
-            }
-            private const val DAY_PLATE = 90
-            private const val NIGHT_PLATE = 20
-            private const val DAY_INK = 40
-            private const val NIGHT_INK = 80
-            private val TINTED_BARS = listOf(tintedBar(night = false), tintedBar(night = true))
         }
     }
 

@@ -3021,7 +3021,7 @@ class DrawerController(
             prefs.drawerColumnsLandscape, prefs.drawerRowsLandscape,
             prefs.drawerBgOpacity,
             prefs.drawerFastScroller, prefs.drawerBgColor,
-            prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
+            prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.themedIcons,
             prefs.searchBarConfig, prefs.drawerTabBar, prefs.drawerTabStyle, prefs.drawerTabAlign,
             prefs.drawerScrubberColor,
             prefs.drawerActionButtons, prefs.drawerTransition,

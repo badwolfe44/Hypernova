@@ -860,7 +860,8 @@ class LauncherActivity :
         }
         rememberConfiguration(resources.configuration)
         setUpEdgeToEdge()
-        // A theme flip recreates this activity with no pref changing.
+        // A theme flip, or new system colors, recreates this activity with no
+        // pref changing; by now its colors are the new ones.
         viewModel.refreshThemedIcons()
 
         widgets = WidgetController(this, binding, viewModel, host = this)
@@ -1270,6 +1271,9 @@ class LauncherActivity :
             if (which and WallpaperManager.FLAG_SYSTEM != 0) {
                 com.supernova.launcher.ui.theme.Styles.onWallpaperChanged()
                 com.supernova.launcher.widget.WidgetColors.invalidate()
+                // A Wallpaper palette's themed icons: nothing recreates the
+                // activity for that one.
+                viewModel.refreshThemedIcons()
                 // Based-on-wallpaper status icons; the guard skips it when
                 // their colour stays.
                 applySystemChrome(viewModel.state.value.prefs)
@@ -3540,7 +3544,7 @@ class LauncherActivity :
             edge,
             prefs.dockEnabled, prefs.dockBgStyle, prefs.dockBgOpacity, prefs.dockBgRadius,
             prefs.dockOverlay, prefs.showScrims, prefs.dockShadow,
-            prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
+            prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed, prefs.themedIcons,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
             // The bar as Custom glass draws with these.
             com.supernova.launcher.data.CustomGlass.from(prefs),

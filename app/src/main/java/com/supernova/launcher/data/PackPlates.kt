@@ -6,9 +6,9 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 
 // What a pack puts on the apps it has no icon for, read from its appfilter:
-// every image an iconback, iconmask or iconupon names (img1, img2, ...), and
-// the scale the app's icon is drawn at among them. Each app gets one of each
-// list, picked from its component.
+// every image an iconback, iconmask or iconupon names (img1, img2, ..., and
+// any named otherwise), and the scale the app's icon is drawn at among them.
+// Each app gets one of each list, picked from its component.
 class PackPlates(
     private val backs: List<Drawable>,
     private val masks: List<Drawable>,
@@ -68,18 +68,25 @@ class PackPlates(
 
         fun keepsInside(cornerAlpha: Int, middleAlpha: Int): Boolean = cornerAlpha == 0 && middleAlpha >= SOLID
 
-        // The images an iconback, iconmask or iconupon names: its img1,
-        // img2, ... attributes in their number's order, whatever order the
-        // file has them in, blanks left out. Packs that start at img0 or
-        // skip one still count (B87: only img1 was read, so packs meant to
-        // vary their plates gave every app the same one).
-        fun images(attributes: List<Pair<String, String>>): List<String> =
-            attributes.mapNotNull { (name, value) ->
-                name.takeIf { it.startsWith("img") }?.removePrefix("img")?.toIntOrNull()?.let { it to value.trim() }
+        // The images an iconback, iconmask or iconupon names: every
+        // attribute's value, blanks left out. Its img1, img2, ... come first,
+        // in their number's order whatever order the file has them in, and
+        // packs that start at img0 or skip one still count (B87: only img1
+        // was read, so packs meant to vary their plates gave every app the
+        // same one). An image under any other name (img="gloss", mask="m")
+        // follows them in the file's order; one that names no drawable the
+        // pack has is dropped when the plates are decoded.
+        fun images(attributes: List<Pair<String, String>>): List<String> {
+            val numbered = attributes.mapNotNull { (name, value) ->
+                name.takeIf { it.startsWith("img") }?.removePrefix("img")?.toIntOrNull()?.let { it to value }
             }
-                .sortedBy { it.first }
-                .map { it.second }
+            val named = attributes.filter { (name, _) ->
+                !(name.startsWith("img") && name.removePrefix("img").toIntOrNull() != null)
+            }
+            return (numbered.sortedBy { it.first }.map { it.second } + named.map { it.second })
+                .map { it.trim() }
                 .filter { it.isNotEmpty() }
+        }
 
         // A <scale factor>, clamped to what a pack can mean by it; a factor
         // that isn't a positive number leaves the scale as it was.

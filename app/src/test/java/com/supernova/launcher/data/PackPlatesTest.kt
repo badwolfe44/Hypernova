@@ -24,9 +24,12 @@ class PackPlatesTest {
     }
 
     @Test
-    fun otherAttributesAreNoImages() {
-        val attributes = listOf("image" to "x", "imgA" to "y", "scale" to "0.8", "img1" to "back")
-        assertEquals(listOf("back"), PackPlates.images(attributes))
+    fun otherwiseNamedImagesFollowTheNumberedOnes() {
+        // A gloss or mask under another name is read too, after img1, img2...
+        assertEquals(listOf("gloss"), PackPlates.images(listOf("img" to "gloss")))
+        assertEquals(listOf("m"), PackPlates.images(listOf("mask" to " m ")))
+        val attributes = listOf("image" to "x", "img2" to "b", "imgA" to "y", "other" to " ", "img1" to "a")
+        assertEquals(listOf("a", "b", "x", "y"), PackPlates.images(attributes))
     }
 
     @Test
@@ -72,5 +75,17 @@ class PackPlatesTest {
         assertNull(IconPackRepository.rememberedProbes("1600|480|1|0.8", 1700L))
         assertNull(IconPackRepository.rememberedProbes(null, 1700L))
         assertNull(IconPackRepository.rememberedProbes("1700|480", 1700L))
+    }
+
+    @Test
+    fun anotherPacksBoxIsRememberedPerVersion() {
+        assertEquals(0.84f, PackArtBox.decode(IconPackRepository.rememberedArtBox("1700|0.84", 1700L))!!, 0f)
+        // A pack with no art to measure is remembered as having none.
+        assertEquals("", IconPackRepository.rememberedArtBox("1700|", 1700L))
+        // Nothing remembered (a cache from before boxes were kept, or one
+        // cleared), another version's, or anything else: measured afresh.
+        assertNull(IconPackRepository.rememberedArtBox(null, 1700L))
+        assertNull(IconPackRepository.rememberedArtBox("1600|0.84", 1700L))
+        assertNull(IconPackRepository.rememberedArtBox("1700|480|0|0.84", 1700L))
     }
 }

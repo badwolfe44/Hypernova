@@ -37,8 +37,16 @@ class AppCatalog(
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
     private val pm = context.packageManager
+    // Set when a render drew another pack's art before that pack was
+    // measured (artBox, asked on the main thread): sized on its own, that
+    // icon isn't kept, in memory or on disk, so it draws again at its set's
+    // size once the pack is measured.
+    @Volatile private var sizedAlone = false
+
     // Each pack's art is sized as one set, by its typical icon (artBox).
-    private val iconRenderer = IconRenderer(context).apply { packArtBox = iconPacks::artBox }
+    private val iconRenderer = IconRenderer(context).apply {
+        packArtBox = { pack -> iconPacks.artBox(pack) { sizedAlone = true } }
+    }
     private val iconDensity =
         context.getSystemService(android.app.ActivityManager::class.java).launcherLargeIconDensity
     private val dynamicIcons = DynamicAppIcons(pm, iconDensity)
@@ -301,14 +309,16 @@ class AppCatalog(
     private fun renderLocked(job: RenderJob): Drawable? {
         val override = job.own ?: overrides[job.appKey]
         val ready = packCalendarIcon(job, override) ?: packClockIcon(job, override) ?: storedIcon(job, override)
-        return ready ?: drawEdited(job.app, job.user, override)?.let { rendered ->
-            storeIcon(job, override, rendered)
-            if (job.own == null && LARGE_KEY !in job.cacheKey) {
-                dominantColorOf(IconRenderer.bitmapOf(rendered))?.let { dominantColors[job.appKey] = it }
-            }
-            runLogged("badge icon for its profile") { badged(rendered, job.user) }
-                .getOrNull()?.also { iconCache.put(job.cacheKey, it) }
+        if (ready != null) return ready
+        sizedAlone = false
+        val rendered = drawEdited(job.app, job.user, override) ?: return null
+        val keep = !sizedAlone
+        if (keep) storeIcon(job, override, rendered)
+        if (job.own == null && LARGE_KEY !in job.cacheKey) {
+            dominantColorOf(IconRenderer.bitmapOf(rendered))?.let { dominantColors[job.appKey] = it }
         }
+        return runLogged("badge icon for its profile") { badged(rendered, job.user) }
+            .getOrNull()?.also { if (keep) iconCache.put(job.cacheKey, it) }
     }
 
     // A rendered icon from the disk cache (IconDiskCache), badged and in

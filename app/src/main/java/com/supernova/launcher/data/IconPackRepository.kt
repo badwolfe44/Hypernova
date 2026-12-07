@@ -488,23 +488,59 @@ class IconPackRepository(private val context: Context) {
     // few of its icons spread over its list: every icon of the pack is then
     // drawn at one scale. Null for a pack with no art to measure. Another
     // pack than the applied one is measured off the main thread only - its
-    // icons are read from the pack - so one drawn on the main thread before
-    // then is sized on its own; Edit's picker measures it as it lists it.
-    fun artBox(packageName: String): Float? {
+    // icons are read from the pack - and remembered per pack version, so
+    // after a restart the main thread finds it again rather than sizing that
+    // pack's icons on their own. Asked on the main thread for one never
+    // measured, it is measured on the icon thread and `unmeasured` is told:
+    // the icon drawn meanwhile is sized on its own, and isn't to be kept.
+    fun artBox(packageName: String, unmeasured: () -> Unit = {}): Float? {
         if (packageName == loadedPackage) return loadedBox
-        synchronized(artBoxes) { if (artBoxes.containsKey(packageName)) return artBoxes[packageName] }
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return null
-        val box = runLogged("measure icon pack $packageName") {
-            PackArtBox.of(PackArtBox.spread(listDrawables(packageName)).mapNotNull { browsedDrawable(packageName, it) })
-        }.getOrNull()
-        synchronized(artBoxes) { artBoxes[packageName] = box }
+        val onMain = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+        synchronized(artBoxes) {
+            if (artBoxes.containsKey(packageName)) return artBoxes[packageName]
+            // Already queued: no second look at the pack's version meanwhile.
+            if (onMain && packageName in measuring) {
+                unmeasured()
+                return null
+            }
+        }
+        val version = runCatching { pm.getPackageInfo(packageName, 0).lastUpdateTime }.getOrNull()
+        val probes = context.getSharedPreferences(PROBE_CACHE, Context.MODE_PRIVATE)
+        val remembered = version?.let { rememberedArtBox(probes.getString(ART_BOX_KEY + packageName, null), it) }
+        val box = if (remembered != null) {
+            PackArtBox.decode(remembered)
+        } else if (onMain) {
+            if (synchronized(artBoxes) { measuring.add(packageName) }) {
+                IconThread.compute({ artBox(packageName) }) { }
+            }
+            unmeasured()
+            return null
+        } else {
+            runLogged("measure icon pack $packageName") {
+                PackArtBox.of(PackArtBox.spread(listDrawables(packageName)).mapNotNull { browsedDrawable(packageName, it) })
+            }.getOrNull().also { measured ->
+                if (version != null) {
+                    probes.edit { putString(ART_BOX_KEY + packageName, "$version|${PackArtBox.encode(measured)}") }
+                }
+            }
+        }
+        synchronized(artBoxes) {
+            artBoxes[packageName] = box
+            measuring.remove(packageName)
+        }
         return box
     }
 
     // Other packs measured so far; dropped when packs are read afresh.
     private val artBoxes = HashMap<String, Float?>()
 
-    private fun forgetArtBoxes() = synchronized(artBoxes) { artBoxes.clear() }
+    // Other packs the icon thread has been asked to measure.
+    private val measuring = HashSet<String>()
+
+    private fun forgetArtBoxes() = synchronized(artBoxes) {
+        artBoxes.clear()
+        measuring.clear()
+    }
 
     // Lists a pack's pickable drawables without touching the loaded-pack
     // state: the pack's own icon list (drawable.xml, which also carries the
@@ -667,7 +703,8 @@ class IconPackRepository(private val context: Context) {
     }
 
     companion object {
-        // What load() remembers per pack: "version|density|followsNight".
+        // What load() remembers per pack: "version|density|followsNight|box";
+        // and artBox, for other packs, "version|box" (ART_BOX_KEY).
         const val PROBE_CACHE = "icon_pack_probes"
 
         // How icon packs advertise themselves: the ADW and GO theme actions,
@@ -703,6 +740,16 @@ class IconPackRepository(private val context: Context) {
         // out afresh.
         fun rememberedProbes(text: String?, version: Long): List<String>? =
             text?.split('|')?.takeIf { it.size >= 3 && it[0] == version.toString() }
+
+        // Where artBox remembers another pack than the applied one's box,
+        // beside load()'s entries (which are keyed by the bare package).
+        const val ART_BOX_KEY = "art:"
+
+        // What artBox remembered for a pack at `version`: the encoded box
+        // ("" for a pack with no art to measure), or null for none or
+        // another version's.
+        fun rememberedArtBox(text: String?, version: Long): String? =
+            text?.split('|')?.takeIf { it.size == 2 && it[0] == version.toString() }?.get(1)
 
         // Pack convention: the icon for day N is `prefix` + N (1..31).
         fun calendarDrawableName(prefix: String, dayOfMonth: Int): String = "$prefix$dayOfMonth"

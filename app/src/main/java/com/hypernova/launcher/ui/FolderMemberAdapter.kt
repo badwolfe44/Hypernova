@@ -117,6 +117,7 @@ class FolderMemberAdapter(
         @SuppressLint("ClickableViewAccessibility")
         fun bind(item: LauncherItem) {
             binding.root.alpha = if (item.id == hiddenItemId) 0f else 1f
+            IconPress.apply(binding.root, binding.icon, labelPrefs)
             // An app's own name and hidden label, from its Edit here; a
             // folder's hidden label leaves its line blank (shownLabel).
             val own = item.appEdit

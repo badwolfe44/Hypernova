@@ -195,6 +195,7 @@ object PageDefaults {
 
     // Modes (ui/LauncherModes): each mode's switch.
     private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec) }
+    private val pressEffect = extras { mine, theirs -> mine.copy(pressEffect = theirs.pressEffect) }
 
     // Icons' Apps' original icons (#41), the rest of the style settings
     // kept.
@@ -281,7 +282,7 @@ object PageDefaults {
                 Pref.widgetPadding, Pref.widgetCornerRadius, Pref.widgetColorMode, Pref.widgetColorAccent,
                 Pref.widgetColorCustom
             ),
-            listOf(followSystemAnimations, loadAllPages, glanceHeader, listHome),
+            listOf(followSystemAnimations, loadAllPages, glanceHeader, listHome, pressEffect),
             listOf(Pref.styleConfig)
         ),
         R.string.settings_section_dock to Page(

@@ -317,6 +317,11 @@
     <string name="all_tab_place_last">After the other tabs</string>
     <string name="tab_text_size">Tab text size</string>
     <string name="rename">Rename</string>
+    <string name="press_effect">Press effect</string>
+    <string name="press_effect_ripple">Ripple</string>
+    <string name="press_effect_shrink">Shrink</string>
+    <string name="press_effect_none">None</string>
+    <string name="press_effect_keywords">tap feedback, touch, icon press, ripple, shrink, bounce</string>
     <string name="drawer_top_rows_on_default_tab">Top rows on default tab</string>
     <string name="drawer_top_rows_on_default_tab_summary">Show recent apps, frequent shortcuts and drawer cards at the top of the default tab</string>
     <string name="edit">Edit</string>

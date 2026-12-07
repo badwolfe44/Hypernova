@@ -965,6 +965,18 @@ object SettingsCatalogue {
                     { it.launchAnimation }, { EnumLabels.of(it) }
                 ) { viewModel.set(Pref.launchAnimation, it) }.waitsOn(R.string.disable_animations, noAnimations)
                     .blockedWhen(lowSpecHolds),
+                rows.choice(
+                    R.string.press_effect, com.hypernova.launcher.ui.PressEffect.entries,
+                    { com.hypernova.launcher.ui.IconPress.of(it) },
+                    {
+                        when (it) {
+                            com.hypernova.launcher.ui.PressEffect.RIPPLE -> R.string.press_effect_ripple
+                            com.hypernova.launcher.ui.PressEffect.SHRINK -> R.string.press_effect_shrink
+                            com.hypernova.launcher.ui.PressEffect.NONE -> R.string.press_effect_none
+                        }
+                    }
+                ) { effect -> editExtras(viewModel) { it.copy(pressEffect = effect) } }
+                    .searchableBy(R.string.press_effect_keywords),
                 SettingItem.Header(R.string.group_system),
                 // Notification bar / system chrome group (Part E).
                 SettingItem.Toggle(

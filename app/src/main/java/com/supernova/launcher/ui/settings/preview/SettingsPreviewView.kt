@@ -1743,9 +1743,11 @@ class SettingsPreviewView @JvmOverloads constructor(
         // The real labels' sides (item_icon.xml, item_drawer_app.xml).
         text.setPadding(dp(2), 0, dp(2), 0)
         labelViews += text
+        // The real labels' gap over them (icon_label_gap).
         column.addView(
             text,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = resources.getDimensionPixelSize(R.dimen.icon_label_gap) }
         )
         return column
     }

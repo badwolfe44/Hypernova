@@ -1745,9 +1745,9 @@ class LiveDragController(
     // The frame of the item a drop is about to lay out. An item moved on the
     // desktop brings its own view, laid out as the drop will lay it out
     // again, label and all. Anything else is built from the parts: the icon
-    // box over one line of label (twice labelLift, about 16dp at the default
-    // size), padded all round, so the icon sits labelLift above the item's
-    // centre.
+    // box over the gap and one line of label (about 16dp at the default
+    // size), padded all round, so the icon sits half of those above the
+    // item's centre.
     private fun desktopItemFrame(prefs: LauncherPrefs, box: Int): ItemFrame {
         val source = dragSourceView?.takeIf { it.parent is WorkspaceCanvas && it.height > 0 }
         val icon = source?.findViewById<View>(R.id.icon)
@@ -1757,9 +1757,10 @@ class LiveDragController(
             )
         }
         val pad = context.dp(ICON_ITEM_PADDING_DP)
-        val labelLift = if (prefs.showLabels) context.dp(8) else 0
+        val gap = context.resources.getDimensionPixelSize(R.dimen.icon_label_gap)
+        val labelHeight = if (prefs.showLabels) gap + context.dp(LABEL_LINE_DP) else 0
         val content = max(box, host.desktopIconBasePx())
-        return ItemFrame(content + pad * 2, box + labelLift * 2 + pad * 2, pad + (content - box) / 2, pad)
+        return ItemFrame(content + pad * 2, box + labelHeight + pad * 2, pad + (content - box) / 2, pad)
     }
 
     private fun dockIconRect(slot: View, prefs: LauncherPrefs): RectF {
@@ -2097,6 +2098,8 @@ class LiveDragController(
         private const val SPRING_FADE_MS = 120L
 
         private const val ICON_ITEM_PADDING_DP = 4
+        // One line of label at the default size.
+        private const val LABEL_LINE_DP = 16
     }
 }
 

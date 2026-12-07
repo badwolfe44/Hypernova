@@ -1554,7 +1554,7 @@
     <string name="low_spec_mode_keywords">slow old phone fast lite light performance lag battery speed</string>
     <string name="needs_low_spec_off">Low-spec mode is on, in Modes</string>
     <string name="eink_mode">E-ink mode</string>
-    <string name="eink_mode_summary">For e-paper screens: no animations, a light theme, black on white panels and home screen, grey icons and no tap ripples</string>
+    <string name="eink_mode_summary">For e-paper screens: no animations, a light theme, black on white panels and home screen, grey icons, no tap ripples, and the volume keys turn pages</string>
     <string name="eink_mode_keywords">eink e-paper epaper kindle boox reader monochrome black white grayscale greyscale high contrast</string>
     <string name="needs_eink_off">E-ink mode is on, in Modes</string>
     <string name="easy_mode">Easy mode</string>

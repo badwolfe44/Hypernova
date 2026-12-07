@@ -996,6 +996,29 @@
     <string name="about_based_on">Based on Supernova</string>
     <string name="about_based_on_summary">Supernova Launcher by tanujnotes, at github.com/tanujnotes/Supernova</string>
     <string name="about_based_on_url" translatable="false">https://github.com/tanujnotes/Supernova</string>
+    <string name="about_fork_credits">Ideas from other forks</string>
+    <string name="about_fork_credits_summary">Features first made in NovaRedux, Kilonova and other forks of the original project, credited to their authors</string>
+    <string name="fork_by">%1$s, by %2$s</string>
+    <string name="fork_novaredux" translatable="false">NovaRedux</string>
+    <string name="fork_novaredux_author" translatable="false">revelationnow</string>
+    <string name="fork_novaredux_url" translatable="false">https://github.com/revelationnow/NovaRedux</string>
+    <string name="fork_novaredux_ideas">E-ink mode and its volume-key page turns, Easy mode, the Tiles home style, notification text in icon labels, and the Take screenshot, Power menu and Split screen gestures</string>
+    <string name="fork_kilonova" translatable="false">Kilonova</string>
+    <string name="fork_kilonova_author" translatable="false">bezeza</string>
+    <string name="fork_kilonova_url" translatable="false">https://github.com/bezeza/Kilonova</string>
+    <string name="fork_kilonova_ideas">The Mosaic home style (category tiles), bar icons that follow the app drawer, freeing the icon cache when memory runs short, and the text size of the drawer tabs</string>
+    <string name="fork_frostyoni" translatable="false">Supernova fork</string>
+    <string name="fork_frostyoni_author" translatable="false">frostyoni</string>
+    <string name="fork_frostyoni_url" translatable="false">https://github.com/frostyoni/Supernova</string>
+    <string name="fork_frostyoni_ideas">Low-spec mode, the device status widget, the one-handed app drawer (list starts lower, fast scroller on the left), and the Nod, Crossfade, Drift, Pop, Lift, Spin and Curtain page effects</string>
+    <string name="fork_fnova" translatable="false">fNova</string>
+    <string name="fork_fnova_author" translatable="false">ffps</string>
+    <string name="fork_fnova_url" translatable="false">https://github.com/ffps/fNova</string>
+    <string name="fork_fnova_ideas">Naming the All tab and putting it after the other tabs</string>
+    <string name="fork_tidalmist" translatable="false">Supernova fork</string>
+    <string name="fork_tidalmist_author" translatable="false">TidalMist</string>
+    <string name="fork_tidalmist_url" translatable="false">https://github.com/TidalMist/Supernova</string>
+    <string name="fork_tidalmist_ideas">The icon press effect: ripple, shrink or none</string>
     <!-- Settings > About > Check for updates (Updater): the only thing
          Hypernova goes online for, and off until turned on. -->
     <string name="update_check">Check for updates</string>

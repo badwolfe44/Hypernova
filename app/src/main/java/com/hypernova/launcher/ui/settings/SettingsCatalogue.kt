@@ -112,6 +112,7 @@ object SettingsCatalogue {
         val editGreyIconHours: () -> Unit = {},
         val editThemeLocation: () -> Unit = {},
         val showLicense: () -> Unit = {},
+        val showForkCredits: () -> Unit = {},
         val showWhatsNew: () -> Unit = {},
         val editGesture: (Gesture) -> Unit = {},
         val editHomeButton: () -> Unit = {},
@@ -3230,6 +3231,13 @@ object SettingsCatalogue {
                     subtitle = { context.getString(R.string.about_based_on_summary) },
                     onClick = { AboutLinks.open(context, context.getString(R.string.about_based_on_url)) }
                 ).describedBy(R.string.about_based_on_summary),
+                // The other forks whose ideas Hypernova took up, each credited
+                // with its author and a link (ForkCredits).
+                SettingItem.Row(
+                    R.string.about_fork_credits,
+                    subtitle = { context.getString(R.string.about_fork_credits_summary) },
+                    onClick = actions.showForkCredits
+                ).describedBy(R.string.about_fork_credits_summary),
                 SettingItem.Row(
                     R.string.about_privacy,
                     subtitle = { context.getString(R.string.about_privacy_summary) },

@@ -828,6 +828,7 @@ class SettingsActivity : AppCompatActivity() {
             // About > Open-source licenses: Hypernova's notice, then each
             // library and its bundled license text.
             showLicense = { com.hypernova.launcher.ui.settings.OpenSourceLicenses.show(this) },
+            showForkCredits = { com.hypernova.launcher.ui.settings.ForkCredits.show(this) },
             showWhatsNew = {
                 MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.about_whats_new_title, HypernovaApp.versionLabel(this).orEmpty()))

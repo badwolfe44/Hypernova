@@ -876,12 +876,13 @@ class ListHomeView @JvmOverloads constructor(
         // icon setting changed), or none (recycled from another app).
         if (cached == null && view.getTag(R.id.tag_icon_app) != key) view.setImageDrawable(null)
         view.setTag(R.id.tag_icon_app, key)
+        // Grey under Greyscale icons and E-ink mode, as every other icon is.
         if (cached != null) {
-            view.setImageDrawable(cached)
+            view.setImageDrawable(GreyIcons.of(cached))
             return
         }
         host.renderIcon(app) { icon ->
-            if (view.getTag(R.id.tag_icon_app) == key) view.setImageDrawable(host.cachedIcon(app) ?: icon)
+            if (view.getTag(R.id.tag_icon_app) == key) view.setImageDrawable(GreyIcons.of(host.cachedIcon(app) ?: icon))
         }
     }
 

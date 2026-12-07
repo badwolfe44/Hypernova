@@ -195,7 +195,9 @@ object PageDefaults {
 
     // Modes (ui/LauncherModes): each mode's switch.
     private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec) }
-    private val pressEffect = extras { mine, theirs -> mine.copy(pressEffect = theirs.pressEffect) }
+    private val pressEffect = extras { mine, theirs ->
+        mine.copy(pressEffect = theirs.pressEffect, barsFollowDrawer = theirs.barsFollowDrawer)
+    }
 
     // Icons' Apps' original icons (#41), the rest of the style settings
     // kept.

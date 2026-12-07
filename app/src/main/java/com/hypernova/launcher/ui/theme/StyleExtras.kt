@@ -23,10 +23,15 @@ data class StyleExtras(
     val tabTextSize: Int = 0,
     // Home screen's Press effect (ui/IconPress): what an icon does under
     // the finger. Missing = RIPPLE, as icons always pressed.
-    val pressEffect: com.hypernova.launcher.ui.PressEffect = com.hypernova.launcher.ui.PressEffect.RIPPLE
+    val pressEffect: com.hypernova.launcher.ui.PressEffect = com.hypernova.launcher.ui.PressEffect.RIPPLE,
+    // Home screen's Bar icons follow the drawer: while the app drawer
+    // covers the screen, the status and navigation bar icons take the
+    // drawer's text colour (dark text, dark icons), whatever Status bar
+    // icons says. Missing = on.
+    val barsFollowDrawer: Boolean = true
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a
     // change to it rebinds no page.
-    fun drawn(): StyleExtras = copy(lowSpec = false)
+    fun drawn(): StyleExtras = copy(lowSpec = false, barsFollowDrawer = true)
 }

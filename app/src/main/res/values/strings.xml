@@ -317,6 +317,8 @@
     <string name="all_tab_place_last">After the other tabs</string>
     <string name="tab_text_size">Tab text size</string>
     <string name="rename">Rename</string>
+    <string name="bars_follow_drawer">Bar icons follow the drawer</string>
+    <string name="bars_follow_drawer_summary">With the app drawer open, the status and navigation bar icons match its text, so they stay readable</string>
     <string name="press_effect">Press effect</string>
     <string name="press_effect_ripple">Ripple</string>
     <string name="press_effect_shrink">Shrink</string>

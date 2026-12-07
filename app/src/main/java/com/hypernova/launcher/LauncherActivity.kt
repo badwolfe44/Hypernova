@@ -109,6 +109,7 @@ import com.hypernova.launcher.ui.BadgeDiff
 import com.hypernova.launcher.ui.BadgeStyle
 import com.hypernova.launcher.ui.FolderEditSheet
 import com.hypernova.launcher.ui.LabelStyler
+import com.hypernova.launcher.ui.LauncherModes
 import com.hypernova.launcher.ui.SwipeArrowDrawable
 import com.hypernova.launcher.ui.FolderIconDrawable
 import com.hypernova.launcher.ui.FolderMemberAdapter
@@ -3425,7 +3426,7 @@ class LauncherActivity :
 
     // The dock's icon box before any slot squeezes it.
     private fun dockBoxPx(prefs: LauncherPrefs): Int =
-        (dp(ICON_BASE_DP) * if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale).toInt()
+        (dp(ICON_BASE_DP) * LauncherModes.iconScale(prefs, if (prefs.dockMatchDesktop) prefs.iconScale else prefs.dockIconScale)).toInt()
 
     // A dock slot's width: roomy, about a portrait dock's spacing, or as
     // tight as an icon (and its label) still reads at.
@@ -3510,7 +3511,7 @@ class LauncherActivity :
         val box = if (prefs.dockMatchDesktop) {
             desktopDrawnIconBoxPx(prefs)
         } else {
-            (dp(ICON_BASE_DP) * prefs.dockIconScale).toInt()
+            (dp(ICON_BASE_DP) * LauncherModes.iconScale(prefs, prefs.dockIconScale)).toInt()
         }
         val slotLimit = dockSlotWidthPx - dp(DOCK_ITEM_PADDING_H_DP * 2)
         val fitted = if (slotLimit > 0) minOf(box, slotLimit) else box
@@ -3542,7 +3543,8 @@ class LauncherActivity :
     // The icon box a desktop item draws in, sized for the same reason. It has
     // no slot to stay inside: the canvas places an item by its centre, and a
     // big icon's item may be larger than its cell.
-    override fun desktopIconBoxPx(prefs: LauncherPrefs): Int = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
+    override fun desktopIconBoxPx(prefs: LauncherPrefs): Int =
+        (dp(ICON_BASE_DP) * LauncherModes.iconScale(prefs, prefs.iconScale)).toInt()
 
     // How many cells a side a desktop icon takes, and how many times the
     // desktop size its icon is drawn: 2 for a large icon.
@@ -3608,7 +3610,8 @@ class LauncherActivity :
             prefs.dockPaddingH, prefs.dockPaddingV, prefs.dockPages,
             prefs.dockBgBehindNav, prefs.dockBgPadding, prefs.dockSideSearchPill,
             // What a landscape dock's width is worked out from.
-            prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
+            prefs.dockCount, LauncherModes.iconScale(prefs, prefs.iconScale),
+            LauncherModes.iconScale(prefs, prefs.dockIconScale), prefs.dockMatchDesktop,
             swipeArrowWanted(prefs), prefs.labelColor,
             prefs.pageIndicatorStyle != IndicatorStyle.NONE, prefs.pageIndicatorTouch, prefs.desktopPaddingV,
             systemInsets, dockHeightPx, isLandscape,
@@ -6059,7 +6062,9 @@ class LauncherActivity :
             appCatalog = viewModel.appCatalog(),
             showLabels = folderPrefs.folderLabels,
             labelPrefs = folderPrefs,
-            iconScale = if (folderPrefs.folderMatchDesktop) folderPrefs.iconScale else folderPrefs.folderIconScale,
+            iconScale = LauncherModes.iconScale(
+                folderPrefs, if (folderPrefs.folderMatchDesktop) folderPrefs.iconScale else folderPrefs.folderIconScale
+            ),
             onClick = { openFolderMember(anchor, it) { popup?.dismiss() } },
             // An app in a home folder is a home icon like any other: its
             // menu while the finger is held, and a drag once it moves - to
@@ -6100,7 +6105,7 @@ class LauncherActivity :
         // card makes, for a screen reader or a switch (#76). Not under a
         // locked desktop, which refuses that drag.
         adapter.onReordered = { order -> reorderFolderByHand(folder.id, order) }
-        adapter.canReorder = { !viewModel.state.value.prefs.desktopLocked }
+        adapter.canReorder = { !com.hypernova.launcher.ui.LauncherModes.locked(viewModel.state.value.prefs) }
         // The item a drag springs the folder open for waits at the end, an
         // empty place until it is let go in the card.
         spring?.let { adapter.hiddenItemId = it.member.id }
@@ -6325,7 +6330,7 @@ class LauncherActivity :
             appCatalog = viewModel.appCatalog(),
             showLabels = prefs.folderLabels,
             labelPrefs = prefs,
-            iconScale = if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale,
+            iconScale = LauncherModes.iconScale(prefs, if (prefs.folderMatchDesktop) prefs.iconScale else prefs.folderIconScale),
             onClick = { item ->
                 // A folder inside opens in this card's place; Back then
                 // closes it, not back to this one.
@@ -6360,7 +6365,7 @@ class LauncherActivity :
         )
         // Move earlier / Move later on each tile, as in a home folder.
         adapter.onReordered = reordered
-        adapter.canReorder = { !viewModel.state.value.prefs.desktopLocked }
+        adapter.canReorder = { !com.hypernova.launcher.ui.LauncherModes.locked(viewModel.state.value.prefs) }
         adapter.decorateIcon = { icon, member ->
             itemIcons.withBadge(icon, member)
         }
@@ -6565,7 +6570,7 @@ class LauncherActivity :
     }
 
     private val desktopLocked: Boolean
-        get() = viewModel.state.value.prefs.desktopLocked
+        get() = LauncherModes.locked(viewModel.state.value.prefs)
 
     // ---- LiveDragController.Host: what the drag engine asks of the activity
     // beyond the functions above that it shares with the rest of the screen.

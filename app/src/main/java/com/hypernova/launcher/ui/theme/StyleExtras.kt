@@ -17,6 +17,9 @@ data class StyleExtras(
     // Settings > Modes > E-ink mode (ui/LauncherModes.eink): for e-paper
     // screens - still, light, black on white, icons in grey. Off = as always.
     val eink: Boolean = false,
+    // Settings > Modes > Easy mode (ui/LauncherModes.easy): bigger icons,
+    // big bold labels, the layout locked. Off = as always.
+    val easy: Boolean = false,
     // App drawer's All tab (ui/AllTab): its own name ("" = All), whether it
     // stands after the group tabs rather than first, and the tab bar's text
     // size in sp (0 = the bar's own). The drawer still opens on All, wherever

@@ -197,7 +197,7 @@ object PageDefaults {
     }
 
     // Modes (ui/LauncherModes): each mode's switch.
-    private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec, eink = theirs.eink) }
+    private val modes = extras { mine, theirs -> mine.copy(lowSpec = theirs.lowSpec, eink = theirs.eink, easy = theirs.easy) }
     private val notificationLabels = extras { mine, theirs -> mine.copy(notificationLabels = theirs.notificationLabels) }
     private val pressEffect = extras { mine, theirs ->
         mine.copy(pressEffect = theirs.pressEffect, barsFollowDrawer = theirs.barsFollowDrawer)

@@ -75,7 +75,7 @@ object FolderEditSheet {
         }
         // A locked desktop keeps the name and icon editable but hides the
         // swipe rows, as an app's Edit does.
-        val swipeRows = if (viewModel.state.value.prefs.desktopLocked) View.GONE else View.VISIBLE
+        val swipeRows = if (com.hypernova.launcher.ui.LauncherModes.locked(viewModel.state.value.prefs)) View.GONE else View.VISIBLE
         binding.swipeToOpenRow.visibility = if (isFolder) swipeRows else View.GONE
         binding.swipeUpRow.visibility = swipeRows
         binding.swipeDownRow.visibility = swipeRows

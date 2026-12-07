@@ -3415,8 +3415,9 @@ class DrawerController(
     // The drawer's own icon size, or the desktop's when it follows that.
     // This is the size asked for: the grid is laid out against it, so a
     // home cell shrinking an icon never moves the drawer's columns or rows.
-    private fun iconScale(prefs: LauncherPrefs): Float =
-        if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
+    private fun iconScale(prefs: LauncherPrefs): Float = LauncherModes.iconScale(
+        prefs, if (prefs.drawerMatchDesktop) prefs.iconScale else prefs.drawerIconScale
+    )
 
     // The size the drawer DRAWS an icon at: while it follows the desktop,
     // the desktop's drawn icon, which a cell too small for the size has

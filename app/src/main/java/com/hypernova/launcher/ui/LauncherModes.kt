@@ -24,6 +24,27 @@ object LauncherModes {
     // icons in grey; no press ripple; dark bar icons.
     fun eink(prefs: LauncherPrefs): Boolean = extras(prefs).eink
 
+    // Easy mode, for anyone who finds the phone fiddly: icons a quarter
+    // bigger everywhere (home, dock, drawer, folders), labels large, bold
+    // and shadowed, and the layout locked so nothing is dragged away by
+    // mistake. Drawn over the settings, never written into them.
+    fun easy(prefs: LauncherPrefs): Boolean = extras(prefs).easy
+
+    // An icon size setting as drawn: a quarter bigger in Easy mode, up to
+    // the largest the slider offers.
+    fun iconScale(prefs: LauncherPrefs, scale: Float): Float =
+        if (easy(prefs)) (scale * EASY_ICONS).coerceAtMost(EASY_ICONS_MAX) else scale
+
+    // A label size as drawn: Easy mode's at least.
+    fun labelSize(prefs: LauncherPrefs, size: Int): Int = if (easy(prefs)) maxOf(size, EASY_LABEL_SP) else size
+
+    // Whether the layout is locked: Lock layout, or Easy mode.
+    fun locked(prefs: LauncherPrefs): Boolean = prefs.desktopLocked || easy(prefs)
+
+    private const val EASY_ICONS = 1.25f
+    private const val EASY_ICONS_MAX = 2f
+    const val EASY_LABEL_SP = 16
+
     // Whether a mode holds the launcher still: what Disable animations
     // does, whatever that switch says.
     fun still(prefs: LauncherPrefs): Boolean = lowSpec(prefs) || eink(prefs)

@@ -871,7 +871,12 @@ class DrawerController(
         binding.drawerSearchResults.setPadding(0, 0, 0, context.dp(18) + resultsInset)
         // clipToPadding is false, so the list scrolls under the navigation bar
         // and comes to rest above it.
-        binding.drawerRecycler.setPadding(sidePad, topPad, sidePad, context.dp(18) + listInset + bottomPad)
+        // List starts lower: more room above the first row, which the list
+        // scrolls up through (clipToPadding is false), so the apps open in
+        // reach of a thumb and can still go up to the top.
+        reachPx = if (currentStyle == DrawerStyle.PAGED_GRID) 0 else
+            (context.resources.displayMetrics.heightPixels * LauncherModes.extras(prefs).drawerReach.coerceIn(0, REACH_MAX) / PERCENT)
+        binding.drawerRecycler.setPadding(sidePad, topPad + reachPx, sidePad, context.dp(18) + listInset + bottomPad)
         // A page doesn't scroll, so the paged style keeps its pages where the
         // list comes to rest, and cuts them to fit there (syncPages). The
         // sides pad each page instead (PageHolder), so a page effect still
@@ -3080,6 +3085,7 @@ class DrawerController(
         appliedStyle = key
 
         applyTransition(prefs)
+        placeFastScroller(LauncherModes.extras(prefs).scrollerLeft)
 
         val sheet = binding.drawerSheet
         val tabs = binding.drawerTabs
@@ -3703,7 +3709,9 @@ class DrawerController(
     // (#268): the rows take the height the list has without it.
     private fun gridRowsHeight(): Int {
         val recycler = binding.drawerRecycler
-        val laidOut = recycler.height - recycler.paddingTop - recycler.paddingBottom
+        // The rows share out the height without List starts lower's room:
+        // that room is scrolled through, not taken from them.
+        val laidOut = recycler.height - recycler.paddingTop - recycler.paddingBottom + reachPx
         gridInnerHeightPx = laidOut
         val keyboardUp = imeVisible || keyboardHeight > 0 || searchRowLifted
         if (!keyboardUp && laidOut > 0) keyboardFreeHeightPx = laidOut
@@ -3713,6 +3721,34 @@ class DrawerController(
     // The list's height inside its padding when refreshGridRows last ran,
     // and the last one taken with no keyboard up.
     private var gridInnerHeightPx = 0
+
+    // List starts lower's room above the first row, in px (applyInsetPadding).
+    private var reachPx = 0
+
+    // Fast scroller on the left: the strip, its letter bubble and the
+    // bubble's pointing corner on the screen's left, whatever the layout's
+    // direction. The strip draws its track on its outer edge, which it
+    // takes from its own direction.
+    private fun placeFastScroller(left: Boolean) {
+        val scroller = binding.drawerFastScroller
+        val bubble = binding.drawerFastScrollBubble
+        val parentRtl = (scroller.parent as? View)?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val atStart = left != parentRtl
+        scroller.layoutDirection = if (left) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        (scroller.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
+            it.gravity = if (atStart) android.view.Gravity.START else android.view.Gravity.END
+            scroller.layoutParams = it
+        }
+        (bubble.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
+            val margin = context.resources.getDimensionPixelSize(R.dimen.space_ml)
+            it.gravity = android.view.Gravity.TOP or
+                if (atStart) android.view.Gravity.START else android.view.Gravity.END
+            it.marginStart = if (atStart) margin else 0
+            it.marginEnd = if (atStart) 0 else margin
+            bubble.layoutParams = it
+        }
+        bubble.setBackgroundResource(if (left) R.drawable.bg_fast_scroll_bubble_left else R.drawable.bg_fast_scroll_bubble)
+    }
     private var keyboardFreeHeightPx = 0
 
     // The rows share out the list's height, so they follow it: insets,
@@ -3750,6 +3786,10 @@ class DrawerController(
     private companion object {
         // How far open the drawer is when the bars' icons turn to it.
         const val BARS_AT = 0.5f
+        const val PERCENT = 100
+        // List starts lower's furthest, in percent: the settings slider's
+        // end too.
+        const val REACH_MAX = 50
         // A group tab's Move left and Move right actions: toward the left,
         // the action's id, its label.
         val TAB_MOVE_ACTIONS = listOf(

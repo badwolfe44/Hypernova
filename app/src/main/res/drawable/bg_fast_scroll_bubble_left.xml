@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The letter bubble for a fast scrollbar on the left (Fast scroller on
+     the left): bg_fast_scroll_bubble mirrored, its square corner pointing
+     down at a finger to its left. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners
+        android:bottomLeftRadius="0dp"
+        android:bottomRightRadius="44dp"
+        android:topLeftRadius="44dp"
+        android:topRightRadius="44dp" />
+    <solid android:color="#FFFFFFFF" />
+</shape>

@@ -28,7 +28,13 @@ data class StyleExtras(
     // covers the screen, the status and navigation bar icons take the
     // drawer's text colour (dark text, dark icons), whatever Status bar
     // icons says. Missing = on.
-    val barsFollowDrawer: Boolean = true
+    val barsFollowDrawer: Boolean = true,
+    // App drawer's one-handed options (ui/DrawerController): how far down
+    // the list starts, in percent of its height (it still scrolls up to the
+    // top), and the fast scroller on the left. Missing = 0, the right: as
+    // the drawer always was.
+    val drawerReach: Int = 0,
+    val scrollerLeft: Boolean = false
 ) {
     // The part a home page is drawn from, for StyleConfig.drawnKey: the
     // rest is read as it is needed (a swipe's effect, an animation), so a

@@ -317,6 +317,10 @@
     <string name="all_tab_place_last">After the other tabs</string>
     <string name="tab_text_size">Tab text size</string>
     <string name="rename">Rename</string>
+    <string name="scroller_left">Fast scroller on the left</string>
+    <string name="drawer_reach">List starts lower</string>
+    <string name="drawer_reach_off">Off</string>
+    <string name="one_handed_keywords">one-handed, one hand, reach, thumb, left-handed, left hand, reachability</string>
     <string name="bars_follow_drawer">Bar icons follow the drawer</string>
     <string name="bars_follow_drawer_summary">With the app drawer open, the status and navigation bar icons match its text, so they stay readable</string>
     <string name="press_effect">Press effect</string>

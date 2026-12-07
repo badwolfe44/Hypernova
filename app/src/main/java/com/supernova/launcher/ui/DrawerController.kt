@@ -906,14 +906,24 @@ class DrawerController(
     // Under a tab bar the top row keeps as much room above its icons as it
     // has between its labels and the rule under it; its own padding alone
     // left them close to the tabs. The search field brings its own room.
-    // Ported from upstream db48a5a4.
+    // Ported from upstream db48a5a4. The top row is whichever of the
+    // recents row, the shortcuts row and the cards shows first: the room
+    // goes on that one, so a hidden recents row doesn't leave the next row
+    // against the tabs. The sort strip alone keeps its own spacing.
+    private var topRowUnderTabs = false
+
     private fun spaceTopRow(underTabs: Boolean) {
-        val row = binding.drawerFrequentRow
-        val lp = row.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val top = if (underTabs) context.resources.getDimensionPixelSize(R.dimen.space_ms) else 0
-        if (lp.topMargin == top) return
-        lp.topMargin = top
-        row.layoutParams = lp
+        topRowUnderTabs = underTabs
+        val rows = listOf(binding.drawerFrequentRow, frequentShortcutsRow, cardsContainer)
+        val first = rows.firstOrNull { it.visibility == View.VISIBLE }
+        val room = context.resources.getDimensionPixelSize(R.dimen.space_ms)
+        rows.forEach { row ->
+            val lp = row.layoutParams as? ViewGroup.MarginLayoutParams ?: return@forEach
+            val top = if (underTabs && row === first) room else 0
+            if (lp.topMargin == top) return@forEach
+            lp.topMargin = top
+            row.layoutParams = lp
+        }
     }
 
     // The recents row scrolls away with the app list rather than sitting
@@ -2738,6 +2748,7 @@ class DrawerController(
         val anyRow = visible || shortcutsShown || cardsContainer.visibility == View.VISIBLE
         sortBars.show(prefs, topRow = anyRow, list = list)
         headerVisible = anyRow || sortBars.listBar.visibility == View.VISIBLE
+        spaceTopRow(topRowUnderTabs)
         placeListHeader()
     }
 

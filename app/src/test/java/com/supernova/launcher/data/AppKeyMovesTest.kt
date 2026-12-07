@@ -3,7 +3,9 @@ package com.supernova.launcher.data
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.supernova.launcher.feed.CardAction
 import com.supernova.launcher.feed.FeedCard
+import com.supernova.launcher.ui.theme.StyleConfig
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -146,5 +148,48 @@ class AppKeyMovesTest {
 
         val untouched = LauncherModel(feedCards = listOf(clockCard))
         assertSame(untouched, AppKeyMoves.movedModel(untouched, moves))
+    }
+
+    @Test
+    fun listHomeFavouritesFollow() {
+        val style = StyleConfig(listHome = true, listHomeApps = listOf(clockKey, default, masked)).encode()
+        val prefs = mutablePreferencesOf(Pref.styleConfig.key to style)
+        AppKeyMoves.moveSettings(prefs, moves)
+        val after = StyleConfig.decode(prefs[Pref.styleConfig.key].orEmpty())
+        // In the old one's place, and only once.
+        assertEquals(listOf(clockKey, masked), after.listHomeApps)
+        assertTrue(after.listHome)
+
+        // Style settings with no favourites, or none that move, stay as written.
+        val none = StyleConfig(listHome = true).encode()
+        assertNull(AppKeyMoves.movedStyleConfig(none, moves))
+        assertNull(AppKeyMoves.movedStyleConfig("", moves))
+        assertNull(AppKeyMoves.movedStyleConfig(StyleConfig(listHomeApps = listOf(clockKey)).encode(), moves))
+    }
+
+    @Test
+    fun iconsPickedFromTheAppFollow() {
+        val picked = AppOverride(iconPackPackage = AppIconSource.PACK, iconDrawableName = default)
+        val pack = AppOverride(iconPackPackage = "com.pack", iconDrawableName = default)
+        val overrides = AppKeyMoves.movedOverrides(mapOf(clockKey to picked, "0/com.pad/Main" to pack), moves)
+        assertEquals(masked, overrides.getValue(clockKey).iconDrawableName)
+        // A drawable of an icon pack that happens to be named alike stays.
+        assertEquals(pack, overrides.getValue("0/com.pad/Main"))
+
+        val copy = LauncherItem(id = "a", itemType = ItemType.APP, packageName = "com.clock", className = "Main", appEdit = picked)
+        val folder = LauncherItem(
+            id = "f", itemType = ItemType.FOLDER, customIconPack = AppIconSource.PACK, customIconName = default
+        )
+        val plain = LauncherItem(id = "p", itemType = ItemType.APP, packageName = "com.clock", className = "Main")
+        val model = AppKeyMoves.movedModel(LauncherModel(items = listOf(copy, folder, plain)), moves)
+        assertEquals(masked, model.items[0].appEdit?.iconDrawableName)
+        assertEquals(masked, model.items[1].customIconName)
+        assertSame(plain, model.items[2])
+
+        val group = DrawerGroup(name = "Safe", members = setOf(clockKey), iconPack = AppIconSource.PACK, iconName = default)
+        assertEquals(masked, AppKeyMoves.movedGroups(listOf(group), moves).single().iconName)
+
+        val untouched = listOf(plain)
+        assertSame(untouched, AppKeyMoves.movedItems(untouched, moves))
     }
 }

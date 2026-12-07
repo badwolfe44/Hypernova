@@ -260,11 +260,21 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setSearchBarWidget(id: Int, provider: String) {
+    // The search bar's Replace widget. With expectedId, a compare-and-set:
+    // written only while the store still holds that id, so a stale caller
+    // (a dead widget's fallback, Restore built-in bar) can't wipe a widget
+    // picked meanwhile. Returns the id it replaced, or null when nothing
+    // was written.
+    suspend fun setSearchBarWidget(id: Int, provider: String, expectedId: Int? = null): Int? {
+        var previous: Int? = null
         context.supernovaStore.edit {
+            val current = it[Pref.searchBarWidgetId.key] ?: 0
+            if (!SearchBarWidgetSave.writes(current, expectedId, id)) return@edit
+            previous = current
             it[Pref.searchBarWidgetId.key] = id
             it[Pref.searchBarWidgetProvider.key] = provider
         }
+        return previous
     }
 
     // Smart Folders bookkeeping: one atomic edit replaces every smart-marked

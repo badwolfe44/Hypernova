@@ -1409,6 +1409,13 @@ class LauncherActivity :
         }
     }
 
+    // ACTION_BATTERY_CHANGED, while started: the device status widgets redrawn.
+    private val batteryStatusReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            com.hypernova.launcher.widget.DeviceStatusWidget.refresh(context)
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         // Started without a recreate: the saved place's rewrite is not needed.
@@ -1416,6 +1423,15 @@ class LauncherActivity :
         MainStallWatch.start()
         startedSinceResume = true
         widgets.startListening()
+        // Device status widgets follow the battery while the home screen is
+        // up, and show what is current as it comes up.
+        com.hypernova.launcher.widget.DeviceStatusWidget.refresh(this)
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, batteryStatusReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
         val filter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
@@ -1642,6 +1658,7 @@ class LauncherActivity :
         widgets.dismissWidgetPopup()
         widgets.stopListening()
         runCatching { unregisterReceiver(dateChangeReceiver) }
+        runCatching { unregisterReceiver(batteryStatusReceiver) }
         glance.stop()
         MainStallWatch.stop()
         finishStart()

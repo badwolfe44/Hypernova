@@ -1,0 +1,5 @@
+Built-in updates.
+
+- Settings > About > Check for updates: once a day, Hypernova asks GitHub whether a newer version is out, tells you, and installs it when you say so. Off until you turn it on; also offered at the end of setup
+- It only installs Hypernova, newer than yours and signed with the same key, and Android asks you first
+- New Internet and Install apps permissions, used for nothing else

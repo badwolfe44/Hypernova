@@ -1328,8 +1328,14 @@ class LauncherRepository(private val context: Context) {
     // can't be read. Each name is unique (layout-<ms>-<id>.json), so two
     // snapshots in the same millisecond can't overwrite each other, and the
     // file is written whole or not at all (AtomicFile, synced to disk).
-    private fun writeAutoBackupFrom(values: Preferences, skipIfUnchanged: Boolean = false) {
-        val payload = encodeBackup(values)
+    // With layoutUnreadable, an empty layout stands in for one this build
+    // can't read, so the settings still go into the snapshot.
+    private fun writeAutoBackupFrom(
+        values: Preferences,
+        skipIfUnchanged: Boolean = false,
+        layoutUnreadable: Boolean = false
+    ) {
+        val payload = encodeBackup(values, emptyForUnreadable = layoutUnreadable)
         if (skipIfUnchanged) {
             val newest = autoBackups().firstOrNull()?.let { file ->
                 runCatching { json.decodeFromString<BackupPayload>(file.readText()) }.getOrNull()
@@ -1347,18 +1353,18 @@ class LauncherRepository(private val context: Context) {
 
     // What an import or a reset replaces, kept first, from inside the very
     // store edit that replaces it: no change can land in between and be
-    // lost. A stored layout this build can't read is copied aside instead
-    // (unreadable_model.json), for a newer build to bring back, rather than
-    // taking a snapshot of the empty stand-in that would rotate a good one
-    // out of the newest five. Throws when neither could be written: no
-    // snapshot, no import or reset.
+    // lost. A stored layout this build can't read is copied aside as well
+    // (unreadable_model.json), for a newer build to bring back; the snapshot
+    // then holds an empty layout, but the settings being replaced are still
+    // in it. Every caller replaces the settings (a Settings only restore,
+    // #110, replaces nothing else), so a snapshot is always needed: without
+    // one, a reset or restore over an unreadable layout couldn't be undone.
+    // Throws when either couldn't be written: no snapshot, no import or reset.
     private fun snapshotBeforeReplace(values: Preferences) {
         val raw = values[StoreKeys.model]
-        if (raw != null && decode(raw) == null) {
-            writeAtomically(File(context.filesDir, "unreadable_model.json"), raw)
-            return
-        }
-        writeAutoBackupFrom(values)
+        val unreadable = raw != null && decode(raw) == null
+        if (unreadable) writeAtomically(File(context.filesDir, "unreadable_model.json"), raw!!)
+        writeAutoBackupFrom(values, layoutUnreadable = unreadable)
     }
 
     private fun writeAtomically(file: File, contents: String) {
@@ -1411,8 +1417,14 @@ class LauncherRepository(private val context: Context) {
     // The saved home profiles (#132) go with it, and which of them the
     // layout is; a file that can't be read is left out rather than failing
     // the backup.
-    private fun encodeBackup(values: Preferences, usage: BackupUsage? = null): String {
-        val model = checkNotNull(decode(values[StoreKeys.model])) { "the current layout is unreadable" }
+    private fun encodeBackup(
+        values: Preferences,
+        usage: BackupUsage? = null,
+        emptyForUnreadable: Boolean = false
+    ): String {
+        val model = decode(values[StoreKeys.model])
+            ?: if (emptyForUnreadable) LauncherModel(version = CURRENT_MODEL_VERSION) else null
+        checkNotNull(model) { "the current layout is unreadable" }
         val profiles = profileStore.read()?.takeIf { it.profiles.isNotEmpty() }
         val active = values[StoreKeys.activeHomeProfile]
         val payload = BackupPayload(

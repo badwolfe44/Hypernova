@@ -6051,7 +6051,9 @@ class LauncherActivity :
             val close = { if (viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss() }
             attachIconSwipe(tile, member, close, openFolder = openInPlace)
             // A recycled tile drops the last member's swipe actions here too.
-            attachSwipeActions(tile, member, com.supernova.launcher.ui.IconSwipeActions.offered(member), close)
+            attachSwipeActions(
+                tile, member, com.supernova.launcher.ui.IconSwipeActions.offered(member), close, openInPlace
+            )
             bindOpenFolderAction(tile, member, openInPlace)
         }
         folderAdapter = adapter
@@ -7094,7 +7096,7 @@ class LauncherActivity :
                             cancelIconPress(v, event)
                             nudgeIcon(v, up = true, atRest = true, inFolder = true) { openFolder(item) }
                         } else {
-                            runIconSwipe(v, event, item, up, inFolder)
+                            runIconSwipe(v, event, item, up, inFolder, openFolder)
                         }
                     }
                 }
@@ -7106,11 +7108,14 @@ class LauncherActivity :
     // Each swipe the icon binds as an accessibility action ("Swipe up
     // action: Camera"), so TalkBack and switch users can run it without a
     // flick. Any the view held from an earlier bind are cleared first.
+    // openFolder: as attachIconSwipe's, for an Open first app with nothing
+    // to launch.
     private fun attachSwipeActions(
         view: View,
         item: LauncherItem,
         swipes: List<com.supernova.launcher.ui.IconSwipeActions.Offered>,
-        inFolder: (() -> Unit)? = null
+        inFolder: (() -> Unit)? = null,
+        openFolder: ((LauncherItem) -> Unit)? = null
     ) {
         ViewCompat.removeAccessibilityAction(view, R.id.a11y_swipe_up)
         ViewCompat.removeAccessibilityAction(view, R.id.a11y_swipe_down)
@@ -7135,9 +7140,9 @@ class LauncherActivity :
                 // that sat in a folder card that has just closed.
                 val from = view.takeIf { inFolder == null }
                 if (swipe.down) {
-                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from)
+                    launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from, openFolder)
                 } else {
-                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from)
+                    launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from, openFolder)
                 }
                 true
             }
@@ -7175,7 +7180,8 @@ class LauncherActivity :
         event: MotionEvent,
         item: LauncherItem,
         up: Boolean,
-        inFolder: (() -> Unit)?
+        inFolder: (() -> Unit)?,
+        openFolder: ((LauncherItem) -> Unit)? = null
     ) {
         val opensOnSwipe = item.itemType == ItemType.FOLDER && item.swipeToOpen
         cancelIconPress(v, event)
@@ -7194,8 +7200,8 @@ class LauncherActivity :
             val from = v.takeIf { inFolder == null && it.isAttachedToWindow }
             when {
                 up && opensOnSwipe -> showFolderPopup(v, item)
-                up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from)
-                else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from)
+                up -> launchSwipeAction(item, item.swipeAction, item.swipeLabel, where, from, openFolder)
+                else -> launchSwipeAction(item, item.swipeActionDown, item.swipeLabelDown, where, from, openFolder)
             }
         }
     }
@@ -7245,11 +7251,19 @@ class LauncherActivity :
     // A folder's Open first app swipe: the app or shortcut at [index] among
     // its apps (FolderCover.itemAt), launched from the folder's icon. A
     // place it no longer has opens the folder, as a swipe-to-open folder's
-    // tap does with nothing to launch.
-    private fun launchFolderItem(folder: LauncherItem, index: Int, from: View?) {
+    // tap does with nothing to launch. openFolder: a folder inside an open
+    // folder's card opens in that card's place (its openInPlace), as its
+    // swipe up and its tap open it, not over the card or at the screen's
+    // corner.
+    private fun launchFolderItem(
+        folder: LauncherItem,
+        index: Int,
+        from: View?,
+        openFolder: ((LauncherItem) -> Unit)? = null
+    ) {
         val member = com.supernova.launcher.data.FolderCover.itemAt(viewModel.folderMembers(folder.id), index)
         if (member == null) {
-            showFolderPopup(from ?: binding.root, folder)
+            if (openFolder != null) openFolder(folder) else showFolderPopup(from ?: binding.root, folder)
             return
         }
         launchItem(member, from)
@@ -7257,13 +7271,15 @@ class LauncherActivity :
 
     // anchor: the swiped icon's bounds on screen, which a pop-up widget
     // (#129) opens over. from: the swiped icon, while it is still on show,
-    // which a folder's Open first app launches from.
+    // which a folder's Open first app launches from. openFolder: how a
+    // folder inside an open folder opens (launchFolderItem).
     private fun launchSwipeAction(
         item: LauncherItem,
         action: String?,
         label: String?,
         anchor: Rect? = null,
-        from: View? = null
+        from: View? = null,
+        openFolder: ((LauncherItem) -> Unit)? = null
     ) {
         action ?: return
         // A launcher-action uri runs through the shared action dispatcher,
@@ -7275,7 +7291,7 @@ class LauncherActivity :
                     if (anchor != null && item.itemType == ItemType.APP) widgets.showWidgetPopup(item, anchor)
                 GestureAction.LAUNCH_FOLDER_ITEM ->
                     if (item.itemType == ItemType.FOLDER) {
-                        launchFolderItem(item, it.payload?.toIntOrNull()?.coerceAtLeast(0) ?: 0, from)
+                        launchFolderItem(item, it.payload?.toIntOrNull()?.coerceAtLeast(0) ?: 0, from, openFolder)
                     }
                 else -> actions.run(it)
             }

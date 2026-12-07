@@ -7,6 +7,8 @@ import com.supernova.launcher.Diagnostics
 import com.supernova.launcher.runLogged
 import com.supernova.launcher.widget.SupernovaWidgetHost
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // A settings store that can't be read (a write cut short, a bad disk) used to
 // throw on every read, so the launcher crashed on every start. The store is
@@ -37,9 +39,10 @@ object StoreRecovery {
         }
     }
 
-    // After a corrupt store was replaced: the newest automatic backup back in
-    // (layout and settings), and the first-run wizard kept away. True when a
-    // backup was restored.
+    // After a corrupt store was replaced: the newest readable automatic
+    // backup back in (layout and settings), and the first-run wizard kept
+    // away. True when a backup was restored. The store stays marked
+    // corrupted until one is, so a later call tries again.
     suspend fun recover(
         context: Context,
         repository: LauncherRepository,
@@ -47,20 +50,26 @@ object StoreRecovery {
         catalog: AppCatalog
     ): Boolean {
         if (!corrupted) return false
-        corrupted = false
-        // Newest first, on to an older one when a snapshot can't be read (a
-        // write cut short, say): only trying the newest left the launcher
-        // empty with good backups beside it (B25).
-        for (backup in repository.autoBackups()) {
-            val restored = runLogged("restore settings after an unreadable store") {
+        val restored = withContext(Dispatchers.IO) {
+            restoreLatest(repository.autoBackups()) { backup ->
                 restoreSnapshot(context, repository, preferences, catalog, backup)
-                preferences.markOnboardingComplete()
-                Diagnostics.note("settings store unreadable", "Restored ${backup.name}")
-            }.isSuccess
-            if (restored) return true
+            }
+        } ?: return false
+        corrupted = false
+        runLogged("finish restoring settings after an unreadable store") {
+            preferences.markOnboardingComplete()
+            Diagnostics.note("settings store unreadable", "Restored ${restored.name}")
         }
-        return false
+        return true
     }
+
+    // Newest first, on to an older one when a snapshot can't be read (a
+    // write cut short, say): only trying the newest left the launcher empty
+    // with good backups beside it (B25). The one restored, or null.
+    internal suspend fun restoreLatest(backups: List<File>, restore: suspend (File) -> Unit): File? =
+        backups.firstOrNull { backup ->
+            runLogged("restore settings after an unreadable store") { restore(backup) }.isSuccess
+        }
 
     // One automatic backup back in, layout and settings, with no snapshot
     // of what it replaces taken first: here and in safe mode (#104) that is

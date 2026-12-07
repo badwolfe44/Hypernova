@@ -248,7 +248,10 @@ class LauncherViewModel(
     // One look refresh at a time, so one change redraws once however many
     // signals bring it.
     private val lookRefresh = kotlinx.coroutines.sync.Mutex()
+    // Set while the session's snapshot is written and once it is in; a
+    // failed write clears it, and the tries are counted.
     private var autoBackupWritten = false
+    private var autoBackupTries = 0
     private var shortcutsRepinned = false
 
     // Whether each of the two icon-configuration collectors has applied its
@@ -728,7 +731,7 @@ class LauncherViewModel(
     fun placeholderCount(): Int = Placeholders.count(state.value.model.items)
 
     fun removePlaceholders() = persist {
-        check(repository.writeAutoBackup(state.value.prefs)) { "couldn't save a backup first" }
+        check(repository.writeAutoBackup()) { "couldn't save a backup first" }
         repository.removePlaceholders()
     }
 
@@ -763,7 +766,7 @@ class LauncherViewModel(
     // found afresh first so an app back since the count keeps its things.
     // The placeholders, and what is kept for their apps, only when asked.
     internal suspend fun cleanUpLeftovers(withPlaceholders: Boolean): Boolean {
-        if (!repository.writeAutoBackup(state.value.prefs)) return false
+        if (!repository.writeAutoBackup()) return false
         val found = findLeftovers()
         repository.removeLeftovers(found, withPlaceholders)
         preferences.forgetHiddenApps(found.hidden(withPlaceholders))
@@ -1494,7 +1497,6 @@ class LauncherViewModel(
         withContext(Dispatchers.IO) {
             repository.switchHomeProfile(
                 id,
-                preferences.snapshot(),
                 { pkg, serial -> !catalog.isUninstalled(pkg, serial) },
                 widgetBoundCheck()
             )
@@ -2810,7 +2812,7 @@ class LauncherViewModel(
     // drawer had none until the next start, which then made the full set.
     suspend fun resetToDefaults() {
         val fresh = freshSettings()
-        repository.resetToDefaults(preferences.snapshot(), fresh)
+        repository.resetToDefaults(fresh)
         if (!fresh.smartFolders) return
         // regenerateSmartFolders reads the groups and hidden apps from the
         // state, which follows the store a moment later.
@@ -2819,7 +2821,7 @@ class LauncherViewModel(
     }
 
     // With the usage history when Include usage data is on (#111).
-    suspend fun exportBackup(): String = repository.exportBackup(state.value.prefs, preferences.usageForExport())
+    suspend fun exportBackup(): String = repository.exportBackup(preferences.usageForExport())
 
     fun autoBackups(): List<java.io.File> = repository.autoBackups()
 
@@ -2831,7 +2833,7 @@ class LauncherViewModel(
     // Automatic backups > Create restore point now: a snapshot of the layout
     // and settings as they are, in the same rolling set, even when nothing
     // changed since the newest. Whether it was written.
-    suspend fun createRestorePoint(): Boolean = repository.writeAutoBackup(state.value.prefs)
+    suspend fun createRestorePoint(): Boolean = repository.writeAutoBackup()
 
     // Settings > Data and privacy, all off the main thread: what each kind
     // amounts to, and clearing one. Nothing here reaches the layout or a
@@ -2870,13 +2872,15 @@ class LauncherViewModel(
     ): LauncherRepository.ImportResult =
         importBackup(withContext(Dispatchers.IO) { file.readText() }, parts)
 
-    // One snapshot per session, taken once the real layout has loaded.
+    // One snapshot per session, taken once the real layout has loaded. A
+    // failed write gets one more try, on a later change, not one on every
+    // change after it: each failure is a crash-log entry.
     fun writeAutoBackupOnce() {
-        if (autoBackupWritten) return
+        if (autoBackupWritten || autoBackupTries >= AUTO_BACKUP_TRIES) return
         autoBackupWritten = true
+        autoBackupTries++
         viewModelScope.launch {
-            val prefs = state.value.prefs
-            withContext(Dispatchers.Default) { repository.writeAutoBackup(prefs, skipIfUnchanged = true) }
+            autoBackupWritten = repository.writeAutoBackup(skipIfUnchanged = true)
         }
     }
 
@@ -3034,6 +3038,9 @@ class LauncherViewModel(
     }
 
     private companion object {
+        // The session's automatic backup: the first write and one retry.
+        const val AUTO_BACKUP_TRIES = 2
+
         // Whether a failed save has been told this run (tellSaveFailed).
         @Volatile
         private var saveFailureTold = false

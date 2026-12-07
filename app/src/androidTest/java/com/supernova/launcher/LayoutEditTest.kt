@@ -69,7 +69,7 @@ class LayoutEditTest {
             storeBefore = context.supernovaStore.data.first()
             prefsBefore = graph.preferences.snapshot()
             modelBefore = graph.repository.modelFlow.first()
-            backup = graph.repository.exportBackup(prefsBefore)
+            backup = graph.repository.exportBackup()
         }
         autoBackupsKept.deleteRecursively()
         if (autoBackups.exists()) autoBackups.copyRecursively(autoBackupsKept, overwrite = true)

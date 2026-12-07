@@ -75,7 +75,7 @@ class ScheduledExporter(
             // log: it would be again at every hourly retry.
             val failure = try {
                 // With the usage history when Include usage data is on (#111).
-                val payload = repository.exportBackup(preferences.snapshot(), preferences.usageForExport())
+                val payload = repository.exportBackup(preferences.usageForExport())
                 write(state.folder.toUri(), payload, state.keep, now)
                 null
             } catch (cancelled: kotlinx.coroutines.CancellationException) {

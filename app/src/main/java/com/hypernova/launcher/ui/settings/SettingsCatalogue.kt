@@ -589,7 +589,11 @@ object SettingsCatalogue {
 
     // A page's master switch off: the rows it governs stay listed, greyed,
     // and a tap on one leads to it (SettingItem.waitsOn).
-    private val noAnimations: (LauncherPrefs) -> Boolean = { com.hypernova.launcher.ui.Animations.off(it) }
+    private val noAnimations: (LauncherPrefs) -> Boolean = { it.disableAnimations }
+    // Low-spec mode (Modes) holds the animations off whatever their rows say.
+    private val lowSpecHolds: (LauncherPrefs) -> Int? = {
+        R.string.needs_low_spec_off.takeIf { _ -> com.hypernova.launcher.ui.LauncherModes.lowSpec(it) }
+    }
     private val dockOff: (LauncherPrefs) -> Boolean = { !it.dockEnabled }
     private val feedOff: (LauncherPrefs) -> Boolean = { !it.feedEnabled }
     private val badgesOff: (LauncherPrefs) -> Boolean = { !it.badges }
@@ -929,7 +933,7 @@ object SettingsCatalogue {
                     R.string.disable_animations,
                     get = { it.disableAnimations },
                     set = { viewModel.set(Pref.disableAnimations, it) }
-                ),
+                ).blockedWhen(lowSpecHolds),
                 // Kept in the style settings, as LauncherPrefs has no room
                 // left (#114, Animations.followsSystem).
                 SettingItem.Toggle(
@@ -944,20 +948,23 @@ object SettingsCatalogue {
                         )
                     },
                     subtitle = R.string.follow_system_animations_summary
-                ).waitsOn(R.string.disable_animations, noAnimations)
+                ).waitsOn(R.string.disable_animations, noAnimations).blockedWhen(lowSpecHolds)
                     .searchableBy(R.string.follow_system_animations_keywords),
                 rows.choice(
                     R.string.animation_speed, com.hypernova.launcher.ui.AnimationSpeed.entries,
                     { it.animationSpeed }, { EnumLabels.of(it) }
-                ) { viewModel.set(Pref.animationSpeed, it) }.waitsOn(R.string.disable_animations, noAnimations),
+                ) { viewModel.set(Pref.animationSpeed, it) }.waitsOn(R.string.disable_animations, noAnimations)
+                    .blockedWhen(lowSpecHolds),
                 motionRows.choice(
                     R.string.scroll_effect, ChoicePreview.PageEffect,
                     { it.scrollEffect }, { EnumLabels.of(it) }
-                ) { viewModel.setScrollEffect(it) }.waitsOn(R.string.disable_animations, noAnimations),
+                ) { viewModel.setScrollEffect(it) }.waitsOn(R.string.disable_animations, noAnimations)
+                    .blockedWhen(lowSpecHolds),
                 motionRows.choice(
                     R.string.launch_animation, ChoicePreview.Launch,
                     { it.launchAnimation }, { EnumLabels.of(it) }
-                ) { viewModel.set(Pref.launchAnimation, it) }.waitsOn(R.string.disable_animations, noAnimations),
+                ) { viewModel.set(Pref.launchAnimation, it) }.waitsOn(R.string.disable_animations, noAnimations)
+                    .blockedWhen(lowSpecHolds),
                 SettingItem.Header(R.string.group_system),
                 // Notification bar / system chrome group (Part E).
                 SettingItem.Toggle(

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The welcome page's mark: the launcher icon's spark in the logo's
-     colours, brick red over denim blue (ic_launcher_spark), with the home
+     colours, brick red over denim blue (the first app icon's spark), with the home
      cut out of the centre (even-odd holes) so the page shows through. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="120dp"

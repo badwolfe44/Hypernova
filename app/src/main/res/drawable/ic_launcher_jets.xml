@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon, "Wide beams": a collapsing star's twin jets, red up and
+     blue down with white-hot centres, tilted through a cyan ring that passes
+     behind them at the top and in front at the bottom, on a navy sky with a
+     cyan glow. The white core holds the home, with a chimney and an arched
+     door, in the sky's colour so it reads as cut out. The background is
+     @color/launcherIconJetsBackground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M29.52,54 A24.48,24.48 0 1,1 78.48,54 A24.48,24.48 0 1,1 29.52,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="24.48"
+                android:type="radial">
+                <item android:color="#F2FFFFFF" android:offset="0" />
+                <item android:color="#739BE7FF" android:offset="0.4" />
+                <item android:color="#0022D3EE" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- The design is drawn in a 100-unit box; this maps it onto the 72dp
+         that the icon mask shows, centred in the 108dp layer. -->
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="18"
+        android:translateY="18">
+        <group
+            android:pivotX="50"
+            android:pivotY="50"
+            android:rotation="-20">
+            <path
+                android:pathData="M10,50 A40,10 0 0,1 90,50"
+                android:strokeAlpha="0.55"
+                android:strokeColor="#22D3EE"
+                android:strokeLineCap="round"
+                android:strokeWidth="3.5" />
+            <path
+                android:fillColor="#FF4D3A"
+                android:pathData="M43,47 L50,-30 L57,47 Z" />
+            <path
+                android:fillColor="#3D8BFF"
+                android:pathData="M43,53 L50,130 L57,53 Z" />
+            <path
+                android:fillAlpha="0.8"
+                android:fillColor="#FFFFFF"
+                android:pathData="M48.8,46 L50,-20 L51.2,46 Z" />
+            <path
+                android:fillAlpha="0.8"
+                android:fillColor="#FFFFFF"
+                android:pathData="M48.8,54 L50,120 L51.2,54 Z" />
+            <path
+                android:pathData="M90,50 A40,10 0 0,1 10,50"
+                android:strokeColor="#22D3EE"
+                android:strokeLineCap="round"
+                android:strokeWidth="3.5" />
+        </group>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M36.5,50 A13.5,13.5 0 1,1 63.5,50 A13.5,13.5 0 1,1 36.5,50 Z" />
+        <path
+            android:fillColor="#0B1020"
+            android:pathData="M50,40.975 L54.275,44.538 V42.4 Q54.275,41.925 54.75,41.925 H56.175 Q56.65,41.925 56.65,42.4 V46.513 L58.55,48.1 Q59.025,48.575 59.025,49.335 V57.6 Q59.025,59.025 57.6,59.025 H52.09 V54.37 A2.09,2.09 0 0,0 47.91,54.37 V59.025 H42.4 Q40.975,59.025 40.975,57.6 V49.335 Q40.975,48.575 41.45,48.1 Z" />
+    </group>
+</vector>

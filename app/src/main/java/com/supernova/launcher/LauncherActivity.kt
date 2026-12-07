@@ -4960,10 +4960,11 @@ class LauncherActivity :
     }
 
     // Add to Home for a drawer folder or a group tab: a home folder with the
-    // group's name, icon and the apps given. None while the desktop is
-    // locked or there is no app to put in it, which the folder would refuse.
+    // group's name, icon and the apps given, and the drawer folders inside
+    // it as folders inside it (#420). None while the desktop is locked or
+    // there is nothing to put in it, which the folder would refuse.
     private fun addGroupToHomeRow(menu: SupernovaPopupMenu, group: DrawerGroup, apps: List<LaunchableApp>) {
-        if (desktopLocked || apps.isEmpty()) return
+        if (desktopLocked || (apps.isEmpty() && !viewModel.drawerFolderHasContent(group))) return
         menu.addRow(getString(R.string.add_to_home), R.drawable.ic_menu_add) {
             placeTapped(viewModel.state.value.currentPage) { spot ->
                 viewModel.addFolderToWorkspace(group, apps, spot.page, spot.cellX, spot.cellY)
@@ -5035,7 +5036,8 @@ class LauncherActivity :
         drawer.hideKeyboardIfShowing()
         // Search finds a folder whose apps are all hidden too; lifted, it
         // closed the drawer only to be refused where it was dropped.
-        drag.arm(view, DragPayload.DrawerFolder(group, apps), draggable = apps.isNotEmpty()) {
+        val draggable = viewModel.drawerFolderHasContent(group)
+        drag.arm(view, DragPayload.DrawerFolder(group, apps), draggable = draggable) {
             showDrawerFolderMenu(view, group, apps)
         }
     }
@@ -5423,10 +5425,10 @@ class LauncherActivity :
     }
 
     // Move to drawer, in a home or dock folder's menus: offered on an
-    // unlocked desktop, for a folder holding an app. `first` runs before the
-    // dialog opens (the open folder closes).
+    // unlocked desktop, for a folder holding an app, in a folder inside it
+    // too. `first` runs before the dialog opens (the open folder closes).
     private fun addMoveToDrawerRow(menu: SupernovaPopupMenu, folder: LauncherItem, first: () -> Unit = {}) {
-        val movable = FolderToDrawer.movable(viewModel.folderMembers(folder.id))
+        val movable = FolderToDrawer.movable(viewModel.folderLeaves(folder.id))
         if (desktopLocked || movable.isEmpty()) return
         menu.addRow(getString(R.string.move_to_drawer), R.drawable.ic_menu_export) {
             first()
@@ -5435,16 +5437,19 @@ class LauncherActivity :
     }
 
     // Move to drawer: a home or dock folder becomes a drawer folder, on the
-    // main list or in a tab, or a tab of its own. Its apps go with it; what a
-    // drawer group can't hold (shortcuts, contacts) stays on the home screen.
+    // main list or in a tab, or a tab of its own. Its apps and the folders
+    // inside it go with it (#420); what a drawer group can't hold
+    // (shortcuts, contacts) stays on the home screen.
     private fun promptMoveFolderToDrawer(opened: LauncherItem) {
         // The folder as stored now: the open folder's menu hands over the
         // copy it opened with, and a title renamed since then is in the store
         // (B43).
         val folder = viewModel.state.value.model.items.firstOrNull { it.id == opened.id } ?: opened
-        val members = viewModel.folderMembers(folder.id)
-        val apps = FolderToDrawer.movable(members).size
-        val stays = members.size - apps
+        val members = viewModel.folderLeaves(folder.id)
+        val movable = FolderToDrawer.movable(members)
+        // An app in two of its folders counts once.
+        val apps = movable.distinctBy(FolderToDrawer::memberKey).size
+        val stays = members.size - movable.size
         val name = FolderToDrawer.groupName(folder.label)
         val view = DialogMoveToDrawerBinding.inflate(layoutInflater)
         val iconSize = resources.getDimensionPixelSize(R.dimen.move_folder_icon)
@@ -5473,8 +5478,7 @@ class LauncherActivity :
             } else {
                 tabTargets[view.moveTabs.checkedChipId] ?: DrawerTarget.MainList
             }
-            val current = viewModel.state.value.model.items.firstOrNull { it.id == folder.id } ?: folder
-            viewModel.moveFolderToDrawer(current, target)?.let(::showFolderMovedBar)
+            viewModel.moveFolderToDrawer(folder.id, target, ::showFolderMovedBar)
         }
     }
 
@@ -5548,7 +5552,7 @@ class LauncherActivity :
         val snackbar = Snackbar.make(binding.root, text, UNDO_DURATION_MS)
             .setAction(R.string.undo) { viewModel.undoFolderMove(move) }
         if (binding.dockBar.isVisible) snackbar.anchorView = binding.dockBar
-        val page = move.items.first().desktopPage()
+        val page = move.items.firstNotNullOfOrNull { it.desktopPage() }
         snackbar.addCallback(object : Snackbar.Callback() {
             override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
                 if (undoSnackbar !== transientBottomBar) return
@@ -6232,11 +6236,12 @@ class LauncherActivity :
             // through its interceptor (below), not dispatchTouchEvent.
             onLongPress = { memberView, item ->
                 // A folder inside: the drawer folder's menu, and a drag of
-                // its apps to the home screen.
+                // it to the home screen.
                 held[item.id]?.let { child ->
                     val apps = viewModel.drawerFolderApps(child)
                     val payload = DragPayload.DrawerFolder(child, apps)
-                    drag.arm(memberView, payload, window = popup, draggable = apps.isNotEmpty()) {
+                    val draggable = viewModel.drawerFolderHasContent(child)
+                    drag.arm(memberView, payload, window = popup, draggable = draggable) {
                         showDrawerFolderMenu(memberView, child, apps).also { memberMenu = it }
                     }
                 }
@@ -6609,9 +6614,11 @@ class LauncherActivity :
                 viewModel.moveItemToDock(payload.itemId, rank)
             }
             is DragPayload.DrawerApp, is DragPayload.DrawerShortcut, is DragPayload.DrawerFolder -> {
-                // A drawer folder with none of its apps showing has nothing
-                // to put there.
-                if (payload is DragPayload.DrawerFolder && payload.apps.isEmpty()) return false
+                // A drawer folder with none of its apps showing, nor any
+                // inside its folders, has nothing to put there.
+                if (payload is DragPayload.DrawerFolder && !viewModel.drawerFolderHasContent(payload.group)) {
+                    return false
+                }
                 val page = workspaceAdapter.realPage(binding.workspacePager.currentItem)
                 // A new item onto an occupied slot sends that icon to the
                 // home screen, which needs a free cell somewhere.

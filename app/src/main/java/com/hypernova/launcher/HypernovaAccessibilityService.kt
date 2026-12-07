@@ -44,6 +44,12 @@ class HypernovaAccessibilityService : AccessibilityService() {
 
         fun showQuickSettings(): Boolean = perform(GLOBAL_ACTION_QUICK_SETTINGS)
 
+        fun takeScreenshot(): Boolean = perform(GLOBAL_ACTION_TAKE_SCREENSHOT)
+
+        fun showPowerMenu(): Boolean = perform(GLOBAL_ACTION_POWER_DIALOG)
+
+        fun toggleSplitScreen(): Boolean = perform(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+
         private fun perform(action: Int): Boolean {
             val service = instance ?: return false
             return service.performGlobalAction(action)

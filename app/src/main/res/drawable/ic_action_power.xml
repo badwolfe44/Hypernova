@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher-action icon for Power menu: the power symbol, built as Hypernova's own icons are: the
+     icon navy behind a glyph split like the logo's beams, the whole glyph
+     painted blue and its top half laid over it in red. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <background android:drawable="@color/launcherIconBackground" />
+    <foreground>
+        <aapt:attr name="android:drawable">
+            <vector
+                android:width="108dp"
+                android:height="108dp"
+                android:viewportWidth="108"
+                android:viewportHeight="108">
+                <group
+                    android:scaleX="2.25"
+                    android:scaleY="2.25"
+                    android:translateX="27"
+                    android:translateY="27">
+                    <path
+                        android:strokeColor="#3D8BFF"
+                        android:strokeWidth="2.2"
+                        android:strokeLineCap="round"
+                        android:pathData="M12,3.5V11.5M7.4,6.6A7,7 0 1,0 16.6,6.6" />
+                    <group>
+                        <clip-path android:pathData="M0,0H24V12H0Z" />
+                        <path
+                            android:strokeColor="#FF4D3A"
+                            android:strokeWidth="2.2"
+                            android:strokeLineCap="round"
+                            android:pathData="M12,3.5V11.5M7.4,6.6A7,7 0 1,0 16.6,6.6" />
+                    </group>
+                </group>
+            </vector>
+        </aapt:attr>
+    </foreground>
+</adaptive-icon>

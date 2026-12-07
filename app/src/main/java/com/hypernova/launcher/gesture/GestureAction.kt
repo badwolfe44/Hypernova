@@ -88,7 +88,14 @@ enum class GestureAction {
     // Payload = 0-based place; with none, the first. Means nothing without
     // the folder, so the gesture, Home and Back pickers never list it. A
     // version without it reads it as Nothing.
-    LAUNCH_FOLDER_ITEM;
+    LAUNCH_FOLDER_ITEM,
+
+    // Through the accessibility service, as Recent apps is: a screenshot,
+    // the power menu, and split screen with the last app. A version without
+    // them reads them as Nothing.
+    SCREENSHOT,
+    POWER_MENU,
+    SPLIT_SCREEN;
 
     // Actions that mean nothing without a target.
     val needsPayload: Boolean

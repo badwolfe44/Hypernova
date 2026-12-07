@@ -91,6 +91,9 @@ object EnumLabels {
         GestureAction.LAUNCH_INTENT -> R.string.action_launch_shortcut
         GestureAction.SHOW_WIDGET -> R.string.action_show_widget
         GestureAction.LAUNCH_FOLDER_ITEM -> R.string.action_first_item_in_folder
+        GestureAction.SCREENSHOT -> R.string.action_screenshot
+        GestureAction.POWER_MENU -> R.string.action_power_menu
+        GestureAction.SPLIT_SCREEN -> R.string.action_split_screen
     }
 
     // Home screen's Style (#134).

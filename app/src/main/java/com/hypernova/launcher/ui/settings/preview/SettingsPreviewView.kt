@@ -436,7 +436,7 @@ class SettingsPreviewView @JvmOverloads constructor(
                 1 -> {
                     badgeIcon = image
                     badgeRaw = icon
-                    badgeLetter = app.label.take(1).toString()
+                    badgeLetter = app.label.take(1)
                     badgeIconColor = dominantColor(viewModel, app)
                 }
                 2 -> swipeIcon = image
@@ -459,7 +459,7 @@ class SettingsPreviewView @JvmOverloads constructor(
         menu.actionIcons = prefs.popupActionIcons
         if (prefs.popupNotifications) {
             menu.addNotification(
-                apps.firstOrNull()?.first?.label?.toString().orEmpty(),
+                apps.firstOrNull()?.first?.label.orEmpty(),
                 context.getString(R.string.preview_popup_notification)
             ) {}
         }

@@ -140,7 +140,7 @@ object DialogField {
     fun error(input: EditText, message: CharSequence?) {
         var parent = input.parent
         while (parent != null && parent !is TextInputLayout) parent = parent.parent
-        val layout = parent as? TextInputLayout
+        val layout = parent
         if (layout == null) input.error = message else layout.error = message
     }
 

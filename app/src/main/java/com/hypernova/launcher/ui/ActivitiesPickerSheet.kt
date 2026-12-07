@@ -3,7 +3,6 @@ package com.hypernova.launcher.ui
 import android.content.ComponentName
 import android.view.LayoutInflater
 import android.view.View
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -81,7 +80,7 @@ class ActivitiesPickerSheet private constructor(
     // The window shrinks over the keyboard (the widget sheet's way), and the
     // list with it, so the search field stays in sight while typing.
     private fun fitAboveKeyboard(listHeight: Int) {
-        sheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        sheet.window?.setSoftInputMode(LegacyApis.ADJUST_RESIZE)
         val parent = sheet.findViewById<View>(com.google.android.material.R.id.coordinator) ?: return
         parent.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top == oldBottom - oldTop) return@addOnLayoutChangeListener

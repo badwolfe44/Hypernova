@@ -221,7 +221,7 @@ class ShortcutPlacer(
         ) {
             return unusable()
         }
-        val name = runCatching { data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME) }.getOrNull().orEmpty()
+        val name = runCatching { data.getStringExtra(LegacyApis.SHORTCUT_NAME) }.getOrNull().orEmpty()
         val mayCall = creator != null && activity.packageManager.checkPermission(
             android.Manifest.permission.CALL_PHONE, creator
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED

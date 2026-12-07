@@ -126,33 +126,35 @@ class PinRequestActivity : AppCompatActivity() {
                     // The request is accepted already: the item is written
                     // even if this screen goes meanwhile, or the shortcut is
                     // pinned to the launcher with no icon (B138).
-                    lifecycleScope.launch(kotlinx.coroutines.NonCancellable) {
-                        val placement = findPlacement(spanX = 1, spanY = 1)
-                        repository.addShortcutToWorkspace(
-                            app = com.hypernova.launcher.data.LaunchableApp(
-                                packageName = shortcut.`package`,
-                                className = shortcut.activity?.className.orEmpty(),
+                    lifecycleScope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            val placement = findPlacement(spanX = 1, spanY = 1)
+                            repository.addShortcutToWorkspace(
+                                app = com.hypernova.launcher.data.LaunchableApp(
+                                    packageName = shortcut.`package`,
+                                    className = shortcut.activity?.className.orEmpty(),
+                                    label = label.toString(),
+                                    // A work app's shortcut opens in the work
+                                    // profile; saved as personal it failed to.
+                                    userSerial = getSystemService(UserManager::class.java)
+                                        ?.getSerialNumberForUser(shortcut.userHandle) ?: 0L
+                                ),
+                                shortcutId = shortcut.id,
                                 label = label.toString(),
-                                // A work app's shortcut opens in the work
-                                // profile; saved as personal it failed to.
-                                userSerial = getSystemService(UserManager::class.java)
-                                    ?.getSerialNumberForUser(shortcut.userHandle) ?: 0L
-                            ),
-                            shortcutId = shortcut.id,
-                            label = label.toString(),
-                            page = placement.page,
-                            cellX = placement.cellX,
-                            cellY = placement.cellY,
-                            cols = placement.cols,
-                            rows = placement.rows,
-                            iconBase64 = icon64,
-                            // The cell is free by the items' real positions. A
-                            // merge goes by stored cells, stale on a free-form
-                            // icon, and folded the new icon into a folder.
-                            mergeFolders = false
-                        )
-                        say(getString(R.string.added_to_page, placement.page + 1))
-                        finish()
+                                page = placement.page,
+                                cellX = placement.cellX,
+                                cellY = placement.cellY,
+                                cols = placement.cols,
+                                rows = placement.rows,
+                                iconBase64 = icon64,
+                                // The cell is free by the items' real positions. A
+                                // merge goes by stored cells, stale on a free-form
+                                // icon, and folded the new icon into a folder.
+                                mergeFolders = false
+                            )
+                            say(getString(R.string.added_to_page, placement.page + 1))
+                            finish()
+                        }
                     }
                 } else {
                     say(getString(R.string.shortcut_unusable))
@@ -231,23 +233,25 @@ class PinRequestActivity : AppCompatActivity() {
         val userManager = getSystemService(android.os.UserManager::class.java)
         val serial = info.profile?.let { userManager?.getSerialNumberForUser(it) } ?: 0L
         // Accepted: written even if this screen goes meanwhile (B138).
-        lifecycleScope.launch(kotlinx.coroutines.NonCancellable) {
-            val placement = findPlacement(spanX, spanY)
-            repository.addWidget(
-                page = placement.page,
-                cellX = placement.cellX,
-                cellY = placement.cellY,
-                cols = placement.cols,
-                rows = placement.rows,
-                appWidgetId = widgetId,
-                provider = info.provider?.flattenToString().orEmpty(),
-                label = label,
-                spanX = spanX,
-                spanY = spanY,
-                userSerial = serial
-            )
-            say(getString(R.string.added_to_page, placement.page + 1))
-            finish()
+        lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                val placement = findPlacement(spanX, spanY)
+                repository.addWidget(
+                    page = placement.page,
+                    cellX = placement.cellX,
+                    cellY = placement.cellY,
+                    cols = placement.cols,
+                    rows = placement.rows,
+                    appWidgetId = widgetId,
+                    provider = info.provider?.flattenToString().orEmpty(),
+                    label = label,
+                    spanX = spanX,
+                    spanY = spanY,
+                    userSerial = serial
+                )
+                say(getString(R.string.added_to_page, placement.page + 1))
+                finish()
+            }
         }
     }
 

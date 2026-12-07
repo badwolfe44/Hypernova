@@ -46,7 +46,7 @@ object CreatedShortcuts {
         // crash.
         val intent = runCatching { data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT) }.getOrNull()
             ?: return null
-        val label = runCatching { data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME) }.getOrNull().orEmpty()
+        val label = runCatching { data.getStringExtra(LegacyApis.SHORTCUT_NAME) }.getOrNull().orEmpty()
         return CreatedShortcut.Legacy(intent.toUri(Intent.URI_INTENT_SCHEME), label)
     }
 

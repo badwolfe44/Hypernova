@@ -188,7 +188,7 @@ class FolderMemberAdapter(
                     if (!canReorder() || to < 0) return false
                     move(from, to)
                     reordered(members.map { it.id })
-                    host.announceForAccessibility(host.context.getString(R.string.a11y_moved))
+                    LegacyApis.announce(host, host.context.getString(R.string.a11y_moved))
                     return true
                 }
             })

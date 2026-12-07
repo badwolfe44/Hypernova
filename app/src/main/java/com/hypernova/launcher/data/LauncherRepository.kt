@@ -1377,7 +1377,7 @@ class LauncherRepository(private val context: Context) {
     private fun snapshotBeforeReplace(values: Preferences) {
         val raw = values[StoreKeys.model]
         val unreadable = raw != null && decode(raw) == null
-        if (unreadable) writeAtomically(File(context.filesDir, "unreadable_model.json"), raw!!)
+        if (unreadable) writeAtomically(File(context.filesDir, "unreadable_model.json"), raw)
         writeAutoBackupFrom(values, layoutUnreadable = unreadable)
     }
 

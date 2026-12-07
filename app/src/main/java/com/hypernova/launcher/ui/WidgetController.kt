@@ -102,7 +102,7 @@ class WidgetController(
 
     // A widget's provider label, for the export-PNG row.
     fun label(widgetId: Int): String? =
-        runCatching { appWidgetManager.getAppWidgetInfo(widgetId)?.loadLabel(activity.packageManager)?.toString() }.getOrNull()
+        runCatching { appWidgetManager.getAppWidgetInfo(widgetId)?.loadLabel(activity.packageManager) }.getOrNull()
 
     // A widget item is leaving the model. Its host id and cached view stay
     // until releaseWidget, so Undo can put the same widget back as it was.
@@ -864,7 +864,7 @@ class WidgetController(
         if (next === item) return
         next.appWidgetId?.let { stackEntrance[itemId] = it to delta }
         viewModel.stepStack(itemId, delta)
-        binding.root.announceForAccessibility(
+        LegacyApis.announce(binding.root, 
             activity.getString(R.string.widget_stack_position, WidgetStacks.position(next) + 1, WidgetStacks.size(next))
         )
     }
@@ -1333,7 +1333,7 @@ class WidgetController(
                     cellY = target.cellY,
                     appWidgetId = pending.widgetId,
                     provider = info.provider?.flattenToString().orEmpty(),
-                    label = info.loadLabel(activity.packageManager)?.toString().orEmpty().ifBlank { activity.getString(R.string.widget) },
+                    label = info.loadLabel(activity.packageManager).orEmpty().ifBlank { activity.getString(R.string.widget) },
                     spanX = spans.first,
                     spanY = spans.second,
                     displace = target.displace,
@@ -1387,7 +1387,7 @@ class WidgetController(
             activity, info, cellWidth, cellHeight, state.prefs.gridCols, state.prefs.gridRows
         )
         val provider = info.provider?.flattenToString().orEmpty()
-        val label = info.loadLabel(activity.packageManager)?.toString().orEmpty()
+        val label = info.loadLabel(activity.packageManager).orEmpty()
             .ifBlank { activity.getString(R.string.widget) }
         val userSerial = serialOf(info.profile)
         viewModel.replaceWidget(oldItemId, widgetId, provider, label, minSpanX, minSpanY, userSerial) { replaced ->
@@ -1404,7 +1404,7 @@ class WidgetController(
     // meanwhile, it is placed as a picked one is.
     private fun addToStack(itemId: String, widgetId: Int, info: AppWidgetProviderInfo) {
         val provider = info.provider?.flattenToString().orEmpty()
-        val label = info.loadLabel(activity.packageManager)?.toString().orEmpty()
+        val label = info.loadLabel(activity.packageManager).orEmpty()
             .ifBlank { activity.getString(R.string.widget) }
         val userSerial = serialOf(info.profile)
         val member = StackedWidget(appWidgetId = widgetId, widgetProvider = provider, label = label, userSerial = userSerial)
@@ -1530,7 +1530,7 @@ class WidgetController(
         val (spanX, spanY) = WidgetSizing.defaultSpans(activity, info, cellWidth, cellHeight, prefs.gridCols, prefs.gridRows)
         val surface = com.hypernova.launcher.ui.theme.Styles.resolve(activity, prefs)
             .of(com.hypernova.launcher.ui.theme.SurfaceId.FOLDER)
-        val title = info.loadLabel(activity.packageManager)?.toString().orEmpty()
+        val title = info.loadLabel(activity.packageManager).orEmpty()
             .ifBlank { activity.getString(R.string.widget) }
         widgetPopup.show(
             anchor = where,
@@ -1609,7 +1609,7 @@ class WidgetController(
     private fun pendingLabel(pending: PendingWidget): String {
         val info = runCatching { appWidgetManager.getAppWidgetInfo(pending.widgetId) }.getOrNull()
             ?: providerInfoFor(pending.provider)
-        return info?.loadLabel(activity.packageManager)?.toString().orEmpty()
+        return info?.loadLabel(activity.packageManager).orEmpty()
             .ifBlank { activity.getString(R.string.widget) }
     }
 

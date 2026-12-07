@@ -96,7 +96,7 @@ class FeedCardOrder(
     fun move(key: String, step: FeedOrder.Step, view: android.view.View): Boolean {
         val (target, after) = FeedOrder.stepTarget(movable(), key, step) ?: return false
         placeNextTo(key, target, after)
-        view.announceForAccessibility(view.resources.getString(label(step)))
+        LegacyApis.announce(view, view.resources.getString(label(step)))
         return true
     }
 
@@ -120,7 +120,7 @@ class FeedCardOrder(
                 val (target, after) = places[which]
                 if (target in movable() && key in movable()) {
                     placeNextTo(key, target, after)
-                    view.announceForAccessibility(context.getString(R.string.a11y_moved))
+                    LegacyApis.announce(view, context.getString(R.string.a11y_moved))
                 }
             }
             .setNegativeButton(R.string.cancel, null)

@@ -299,7 +299,7 @@ class FolderPopup(private val context: Context) {
             softInputMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             } else {
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                LegacyApis.ADJUST_RESIZE
             }
         }
 

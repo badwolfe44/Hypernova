@@ -1581,7 +1581,7 @@ class LiveDragController(
         if (home != null) {
             // A source on the page is where the page will have it at full size.
             val back = RectF(home).let { rect ->
-                if (zoom != null && source?.isInside(binding.workspacePager) == true) zoom.atRest(rect) else rect
+                if (zoom != null && source.isInside(binding.workspacePager)) zoom.atRest(rect) else rect
             }
             dragLayer.settle(back, settleMs) { finishDrag(accepted = false, flewBack = true) }
         } else {

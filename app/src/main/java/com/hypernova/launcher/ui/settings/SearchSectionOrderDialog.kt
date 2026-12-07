@@ -99,7 +99,7 @@ object SearchSectionOrderDialog {
                     // Both rows' actions change with their places.
                     notifyItemRangeChanged(minOf(from, from + delta), 2)
                     changed()
-                    view.announceForAccessibility(resources.getString(label))
+                    com.hypernova.launcher.ui.LegacyApis.announce(view, resources.getString(label))
                     true
                 }
             }
